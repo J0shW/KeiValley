@@ -96,9 +96,9 @@ export class Truck {
           .setCollisionGroups(groups(Layer.Truck, ALL)), this.body);
     };
     const wall = 0.03, gate = bed.gate / 2;
-    add(0.72, 0.36, 0.62, 0, 0.7, 1.04, 0.15, 0.06);          // cab
-    add(0.62, 0.34, 0.36, 0, 1.4, 0.8, 0.15, 0.05);           // roof
-    add(0.68, 0.07, 1.0, 0, bed.floor - 0.1, mid, 0.2);       // under-bed frame
+    add(0.7, 0.36, 0.63, 0, 0.7, 1.04, 0.15, 0.06);          // cab
+    add(0.63, 0.35, 0.36, 0, 1.4, 0.78, 0.15, 0.05);           // roof
+    add(0.66, 0.07, 0.98, 0, bed.floor - 0.1, mid, 0.2);       // under-bed frame
     add(bed.halfWidth + 0.04, 0.03, len + 0.03, 0, bed.floor - 0.03, mid, 1); // bed floor
     for (const k of [1, -1]) add(wall, gate, len, k * (bed.halfWidth + wall), bed.floor + gate, mid, 0.35);
     add(bed.halfWidth, gate, wall, 0, bed.floor + gate, bed.rear - wall, 0.35);

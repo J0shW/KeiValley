@@ -121,7 +121,7 @@ export class CharacterModel {
     this.root.position.y = HIP;
 
     // Pelvis and torso: ribcage, waist, sloped shoulders
-    add(lathe([[0, -0.1], [0.1, -0.09], [0.15, -0.03], [0.152, 0.06], [0.14, 0.13], [0, 0.14]], 1.08 * girth, 0.76 * girth), trousers, this.root);
+    add(lathe([[0, -0.1], [0.1, -0.09], [0.15, -0.03], [0.157, 0.06], [0.154, 0.125], [0.13, 0.135], [0, 0.135]], 1.08 * girth, 0.76 * girth), trousers, this.root);
     this.root.add(this.torso);
     this.torso.position.y = 0.08;
     add(lathe(TORSO, 1.1 * girth, 0.7 * girth), shirt, this.torso);

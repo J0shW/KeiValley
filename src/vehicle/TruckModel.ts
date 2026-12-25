@@ -1,24 +1,60 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh,
-  MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, Shape, TorusGeometry, Vector2, Vector3, type Material,
+  BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh,
+  MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Path, Quaternion, Shape, TorusGeometry, Vector2, Vector3, type Material,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
+import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clamp, lerp, smoothstep } from '../core/math';
 import { mergeByMaterial } from '../core/merge';
-import { canvasTexture, JP_FONT, signTexture } from '../world/textures';
+import { canvasTexture, JP_FONT } from '../world/textures';
+import { wear } from './wear';
 
 /**
- * Key dimensions in metres, shared by the model and the physics. Based on a mid-90s 660cc
- * cab-over: 3.3 m long, 1.48 m wide. Origin is on the ground between the axles; +z is
- * forward, so the driver (on the right, as in Japan) sits at -x.
+ * Key dimensions in metres, shared by the model and the physics. Based on a fifth-generation
+ * Subaru Sambar truck of about 1992: 3.3 m long, 1.4 m wide, 1.885 m wheelbase. Origin is on
+ * the ground between the axles; +z is forward, so the driver (on the right, as in Japan)
+ * sits at -x.
  */
 export const TRUCK = {
   wheelRadius: 0.27,
-  track: 0.635,
-  frontAxle: 1.0,
-  rearAxle: -0.92,
-  bed: { floor: 0.66, halfWidth: 0.68, front: 0.36, rear: -1.62, gate: 0.3 },
-  seat: new Vector3(-0.33, 0.66, 0.78),
-  door: new Vector3(-0.74, 0.8, 0.9),
+  track: 0.605,
+  frontAxle: 0.985,
+  rearAxle: -0.9,
+  bed: { floor: 0.66, halfWidth: 0.66, front: 0.36, rear: -1.6, gate: 0.3 },
+  seat: new Vector3(-0.32, 0.66, 0.78),
+  door: new Vector3(-0.72, 0.8, 0.9),
+};
+
+// ---- the cab's form: half width and leading edge by height ------------------
+const COWL = 1.12, ROOF = 1.7, CROWN = 0.045, CORNER = 0.085, REAR = 0.405;
+const halfWidth = (y: number) => 0.688 - 0.016 * smoothstep(0.75, 0.36, y) - 0.066 * Math.max(0, (y - 0.98) / 0.72) ** 1.25;
+const nose = (y: number) => (y < COWL ? 1.625 - 0.1 * clamp((y - 0.62) / (COWL - 0.62), 0, 1) ** 1.35 : lerp(1.525, 1.13, (y - COWL) / (ROOF - COWL)));
+/** Where the side panels start, behind the rounded front corners. */
+const shoulder = (y: number) => nose(y) - CROWN - CORNER;
+/** Plan of the front, by u: 0..1 across the crowned face, 1..2 round the corner, then straight back. */
+function plan(u: number, hw: number) {
+  const a = Math.abs(u), k = Math.sign(u) || 1, flat = hw - CORNER;
+  if (a <= 1) return { x: u * flat, z: -CROWN * a * a, nx: k * 0.12 * a, nz: 1 };
+  const t = Math.min(1, a - 1) * (Math.PI / 2), back = Math.max(0, a - 2) * 0.1;
+  return { x: k * (flat + CORNER * Math.sin(t)), z: -CROWN - CORNER * (1 - Math.cos(t)) - back, nx: k * Math.sin(t), nz: Math.cos(t) };
+}
+
+/** Outline with a corner radius at each point: [x, y, r]. */
+function outline<T extends Path>(path: T, pts: number[][]) {
+  pts.forEach(([x, y, r = 0], i) => {
+    const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length];
+    const toward = (q: number[]) => { const d = Math.hypot(q[0] - x, q[1] - y) || 1, k = Math.min(r, d * 0.49) / d; return [x + (q[0] - x) * k, y + (q[1] - y) * k]; };
+    const [ax, ay] = toward(a), [bx, by] = toward(b);
+    if (i) path.lineTo(ax, ay); else path.moveTo(ax, ay);
+    if (r) path.quadraticCurveTo(x, y, bx, by);
+  });
+  path.closePath();
+  return path;
+}
+const grow = (pts: number[][], d: number) => {
+  const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  return pts.map(([x, y, r]) => { const l = Math.hypot(x - cx, y - cy); return [x + ((x - cx) / l) * d * 1.3, y + ((y - cy) / l) * d * 1.3, r]; });
 };
 
 type V3 = [number, number, number];
@@ -33,18 +69,22 @@ export class TruckModel {
   private driverDoor = new Group();
   private doorOpen = 0;
 
-  private paint = new MeshPhysicalMaterial({ color: '#f6f3ea', roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.25, vertexColors: true, side: DoubleSide });
+  private paint = wear(new MeshPhysicalMaterial({ color: '#eceae2', roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3, vertexColors: true, side: DoubleSide }), { rust: 0.13, scratches: 1, dust: 0.8, bodywork: true });
+  private plastic = wear(new MeshStandardMaterial({ color: '#5d6268', roughness: 0.82, vertexColors: true, side: DoubleSide }), { rust: -1, scratches: 0.5, dust: 0.22 });
+  private worn = new Set<Material>();
   private black = new MeshLambertMaterial({ color: '#2b2c2e' });
+  private shade = new MeshLambertMaterial({ color: '#8d8b84' });
   private rubber = new MeshLambertMaterial({ color: '#242425' });
   private chrome = new MeshStandardMaterial({ color: '#d5d8d8', roughness: 0.25, metalness: 0.85 });
-  private steel = new MeshStandardMaterial({ color: '#c3c7c6', roughness: 0.42, metalness: 0.55 });
-  private rim = new MeshStandardMaterial({ color: '#e4e4dc', roughness: 0.4, metalness: 0.25, side: DoubleSide });
-  private seat = new MeshLambertMaterial({ color: '#8b8a80' });
+  private steel = wear(new MeshStandardMaterial({ color: '#a9adac', roughness: 0.5, metalness: 0.45, vertexColors: true }), { rust: 0.2, scratches: 1, dust: 0.5 });
+  private rim = wear(new MeshStandardMaterial({ color: '#c9cac6', roughness: 0.42, metalness: 0.45, vertexColors: true, side: DoubleSide }), { rust: 0.17, scratches: 0.4, dust: 0.75 });
+  private seat = new MeshLambertMaterial({ color: '#4c4e52' });
   private amber = new MeshStandardMaterial({ color: '#f08a24', roughness: 0.25, emissive: '#7a3200', emissiveIntensity: 0.3 });
-  private lamp = new MeshStandardMaterial({ color: '#fbfaf2', roughness: 0.12, metalness: 0.1, emissive: '#fff3d4', emissiveIntensity: 0.22 });
+  private lamp = new MeshStandardMaterial({ color: '#d3d6d0', roughness: 0.1, metalness: 0.55, emissive: '#fff3d4', emissiveIntensity: 0.06 });
   private glass = new MeshPhysicalMaterial({ color: '#a9c8cd', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.26, side: DoubleSide, envMapIntensity: 2.2, depthWrite: false });
 
   constructor() {
+    for (const m of [this.paint, this.plastic, this.steel, this.rim]) this.worn.add(m);
     this.cab();
     this.interior();
     this.bed();
@@ -79,22 +119,54 @@ export class TruckModel {
   // ---- parts ----------------------------------------------------------------
 
   private add(geo: BufferGeometry, mat: Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, parent: Group = this.group) {
-    if (mat === this.paint && !geo.attributes.color) this.weather(geo, y + (parent === this.group ? 0 : parent.position.y));
     const m = new Mesh(geo, mat);
     m.position.set(x, y, z);
     m.rotation.set(rx, ry, rz, 'YXZ');
     parent.add(m);
+    if (this.worn.has(mat)) this.locate(m);
     return m;
   }
 
-  /** Faint road dust low on the panels: enough to look used, not neglected. */
-  private weather(geo: BufferGeometry, offsetY: number) {
-    const p = geo.attributes.position, c = new Float32Array(p.count * 3), dust = new Color('#c9b48d'), white = new Color('#ffffff'), t = new Color();
+  /** Record where each vertex sits on the truck, for the wear shader. */
+  private locate(m: Mesh) {
+    this.group.updateMatrixWorld(true);
+    const p = m.geometry.attributes.position, c = new Float32Array(p.count * 3), v = new Vector3();
+    for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).toArray(c, i * 3);
+    m.geometry.setAttribute('color', new BufferAttribute(c, 3));
+  }
+
+  /** A strip of the front, following the cab's plan. Rows are [height, distance proud of the skin]. */
+  private wrap(mat: Material, rows: number[][], u0: number, u1: number, columns = 24) {
+    const pos: number[] = [], idx: number[] = [], w = columns + 1;
+    rows.forEach(([y, off = 0], j) => {
+      for (let i = 0; i <= columns; i++) {
+        const q = plan(lerp(u0, u1, i / columns), halfWidth(y)), l = Math.hypot(q.nx, q.nz);
+        pos.push(q.x + (q.nx / l) * off, y, nose(y) + q.z + (q.nz / l) * off);
+        if (i < columns && j < rows.length - 1) { const k = j * w + i; idx.push(k, k + 1, k + w, k + 1, k + w + 1, k + w); }
+      }
+    });
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setIndex(idx);
+    if (rows[0][0] > rows[rows.length - 1][0]) g.setIndex(idx.reverse());
+    g.computeVertexNormals();
+    return this.add(g, mat);
+  }
+
+  /** A pressed side panel drawn in profile (z, y), then bent to the cab's tumblehome. */
+  private side(mat: Material, k: number, shape: Shape, thick: number, off = 0, parent: Group = this.group) {
+    let g: BufferGeometry = new ExtrudeGeometry(shape, { depth: thick, bevelEnabled: thick > 0.01, bevelSize: 0.003, bevelThickness: 0.003, bevelOffset: -0.003, bevelSegments: 2, curveSegments: 14 });
+    g.deleteAttribute('uv'); g.deleteAttribute('normal');
+    g = new TessellateModifier(0.1, 7).modify(g);
+    const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i) + offsetY;
-      t.copy(white).lerp(dust, Math.min(0.55, Math.max(0, (0.62 - y) * 1.5))).toArray(c, i * 3);
+      const z = p.getX(i), y = p.getY(i), d = p.getZ(i);
+      p.setXYZ(i, k * (halfWidth(y) + off - thick + d), y, z);
     }
-    geo.setAttribute('color', new BufferAttribute(c, 3));
+    g = mergeVertices(g, 1e-4);
+    if (k > 0) g.setIndex([...g.index!.array].reverse());
+    g = toCreasedNormals(g, 0.7);
+    return this.add(g, mat, -parent.position.x, 0, -parent.position.z, 0, 0, 0, parent);
   }
 
   private rounded(w: number, h: number, d: number, r = 0.02) { return new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01)); }
@@ -117,109 +189,159 @@ export class TruckModel {
   }
 
   private cab() {
-    const belt = 1.06, R = 0.355;
-    // Lower body: side profile with the front wheel arch cut out, extruded across the width.
-    const s = new Shape();
-    s.moveTo(-0.42, 0.36);
-    s.lineTo(-(TRUCK.frontAxle - R), 0.36);
-    s.absarc(-TRUCK.frontAxle, 0.29, R, Math.atan2(0.07, R), Math.PI - Math.atan2(0.07, R), false);
-    s.lineTo(-1.52, 0.36);
-    s.quadraticCurveTo(-1.64, 0.36, -1.655, 0.46);
-    s.lineTo(-1.645, 0.8);
-    s.quadraticCurveTo(-1.63, 0.98, -1.565, belt);
-    s.lineTo(-0.42, belt);
-    const depth = 1.38;
-    const g = new ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.045, bevelSegments: 4, curveSegments: 18 });
-    g.translate(0, 0, -depth / 2).rotateY(Math.PI / 2); // shape -x -> forward (+z)
-    this.add(g, this.paint);
-    this.add(new BoxGeometry(1.24, 0.5, 0.72), this.black, 0, 0.62, TRUCK.frontAxle); // wheel well liner
-
-    // Greenhouse: slim pillars around lots of glass, tapering in towards the roof
-    const bx = 0.695, rx = 0.615, roof = 1.72;
-    for (const k of [1, -1]) {
-      this.beam([k * bx, belt - 0.02, 1.545], [k * rx, roof, 1.32], 0.055, 0.06);
-      this.beam([k * bx, belt - 0.02, 0.475], [k * rx, roof, 0.475], 0.05, 0.09);
-      this.beam([k * bx, belt + 0.005, 1.545], [k * bx, belt + 0.005, 0.475], 0.05, 0.05);
-      this.beam([k * rx, roof, 1.33], [k * rx, roof, 0.475], 0.055, 0.05);
-      // Quarter-light bar and window rubber
-      this.beam([k * (bx - 0.005), belt, 1.33], [k * (rx + 0.012), roof - 0.05, 1.27], 0.022, 0.03, this.black);
-      this.beam([k * (bx + 0.012), belt + 0.034, 1.5], [k * (bx + 0.012), belt + 0.034, 0.5], 0.02, 0.018, this.black);
-      this.quad(this.glass, [[k * bx, belt, 1.53], [k * bx, belt, 0.49], [k * rx, roof, 0.49], [k * rx, roof, 1.32]]);
-    }
-    this.beam([-rx, roof - 0.005, 1.32], [rx, roof - 0.005, 1.32], 0.06, 0.06);
-    this.beam([-bx, belt - 0.005, 1.55], [bx, belt - 0.005, 1.55], 0.05, 0.05);
-    this.beam([-bx + 0.03, belt + 0.03, 1.555], [bx - 0.03, belt + 0.03, 1.555], 0.028, 0.02, this.black);
-    this.quad(this.glass, [[-bx + 0.03, belt + 0.01, 1.555], [bx - 0.03, belt + 0.01, 1.555], [rx - 0.02, roof - 0.01, 1.335], [-rx + 0.02, roof - 0.01, 1.335]]);
-    // Back wall with its small window
-    this.add(this.rounded(1.36, 0.28, 0.05), this.paint, 0, 1.15, 0.455);
-    this.add(this.rounded(1.27, 0.12, 0.05), this.paint, 0, 1.67, 0.455);
-    for (const k of [1, -1]) this.add(this.rounded(0.24, 0.5, 0.05), this.paint, k * 0.53, 1.42, 0.455);
-    this.quad(this.glass, [[-0.42, 1.28, 0.45], [0.42, 1.28, 0.45], [0.42, 1.62, 0.45], [-0.42, 1.62, 0.45]]);
-    // Roof: softly crowned slab with pressed ribs and a drip rail
-    this.add(this.rounded(1.3, 0.085, 0.96, 0.04), this.paint, 0, roof + 0.032, 0.89);
-    for (const x of [-0.36, -0.12, 0.12, 0.36]) this.add(this.rounded(0.05, 0.02, 0.74, 0.01), this.paint, x, roof + 0.077, 0.88);
-
-    // Face
-    const f = 1.665;
-    for (const k of [1, -1]) {
-      // Round lamp in a square bezel, amber indicator tucked outboard
-      this.add(this.rounded(0.29, 0.23, 0.05, 0.03), this.black, k * 0.51, 0.755, f - 0.005);
-      this.add(new CylinderGeometry(0.103, 0.103, 0.05, 28), this.chrome, k * 0.485, 0.755, f + 0.008, Math.PI / 2);
-      this.add(new LatheGeometry([new Vector2(0.092, 0), new Vector2(0.08, 0.02), new Vector2(0.045, 0.034), new Vector2(0, 0.038)], 24), this.lamp, k * 0.485, 0.755, f + 0.032, Math.PI / 2);
-      this.add(this.rounded(0.045, 0.19, 0.05, 0.012), this.amber, k * 0.627, 0.755, f + 0.006);
-      this.add(this.rounded(0.05, 0.07, 0.1, 0.015), this.amber, k * 0.735, 0.86, 1.42);
-    }
-    this.add(this.rounded(0.66, 0.17, 0.03, 0.02), this.black, 0, 0.77, f - 0.003); // grille recess
-    for (let i = 0; i < 3; i++) this.add(this.rounded(0.62, 0.026, 0.03, 0.01), this.paint, 0, 0.72 + i * 0.05, f + 0.008);
-    this.add(this.rounded(0.13, 0.045, 0.02, 0.01), this.chrome, 0, 0.9, f - 0.012, -0.12);
-    this.add(this.rounded(1.44, 0.2, 0.14, 0.045), this.paint, 0, 0.47, 1.63); // bumper
-    this.add(this.rounded(1.46, 0.035, 0.15, 0.015), this.black, 0, 0.475, 1.634);
-    this.add(this.rounded(1.3, 0.08, 0.1, 0.02), this.black, 0, 0.35, 1.58);
-    for (const k of [1, -1]) this.add(new CylinderGeometry(0.036, 0.036, 0.02, 16), this.amber, k * 0.56, 0.52, 1.705, Math.PI / 2);
-    this.plate(0, 0.44, 1.712, 0);
-
-    // Wipers
-    for (const x of [-0.42, 0.14]) this.beam([x, belt + 0.03, 1.575], [x + 0.36, belt + 0.12, 1.548], 0.012, 0.012, this.black);
-
-    // Doors: shut lines, handles, the farm's name. The driver's door is a separate hinged skin.
+    const { frontAxle: ax } = TRUCK, R = 0.355, archY = 0.29;
+    // ---- sides: body with a door opening, and a door that really opens
+    const door = [[0.535, 0.67, 0.06], [1.37, 0.67, 0.02], [shoulder(1.02) - 0.02, 1.02, 0.02], [shoulder(COWL) - 0.012, COWL + 0.01, 0.04], [shoulder(1.655) - 0.012, 1.655, 0.07], [0.535, 1.655, 0.035]];
+    const pane = [[0.575, 1.1, 0.03], [1.02, 1.1, 0.05], [1.12, 1.055, 0.05], [1.345, 1.055, 0.02], [shoulder(1.615) - 0.06, 1.615, 0.09], [0.575, 1.615, 0.035]];
+    const body = () => {
+      const s = new Shape();
+      s.moveTo(REAR, 0.37);
+      s.lineTo(ax - R, 0.37);
+      s.absarc(ax, archY, R, Math.PI - Math.atan2(0.08, R), Math.atan2(0.08, R), true);
+      s.lineTo(shoulder(0.37), 0.37);
+      for (let y = 0.45; y < ROOF; y += 0.08) s.lineTo(shoulder(y), y);
+      s.lineTo(shoulder(ROOF), ROOF);
+      s.lineTo(REAR, ROOF);
+      s.closePath();
+      s.holes.push(outline(new Path(), grow(door, 0.004)));
+      return s;
+    };
     this.group.add(this.driverDoor);
-    this.driverDoor.position.set(-0.742, 0, 1.4);
+    this.driverDoor.position.set(-halfWidth(0.9), 0, 1.36);
     for (const k of [1, -1]) {
-      const parent = k < 0 ? this.driverDoor : this.group, ox = k < 0 ? 0.742 : 0, oz = k < 0 ? -1.4 : 0;
-      this.add(this.rounded(0.012, 0.36, 0.86, 0.005), this.paint, k * 0.742 + ox, 0.86, 0.95 + oz, 0, 0, 0, parent);
-      this.add(this.rounded(0.012, 0.28, 0.13, 0.005), this.paint, k * 0.742 + ox, 0.54, 0.585 + oz, 0, 0, 0, parent);
-      this.add(this.rounded(0.03, 0.028, 0.13, 0.01), this.black, k * 0.755 + ox, 0.965, 0.61 + oz, 0, 0, 0, parent);
-      const decal = new MeshLambertMaterial({ map: doorDecal(), transparent: true });
-      const zc = 0.93 + oz, x = k * 0.7495 + ox;
-      this.quad(decal, k > 0
-        ? [[x, 0.75, zc + 0.27], [x, 0.75, zc - 0.27], [x, 0.93, zc - 0.27], [x, 0.93, zc + 0.27]]
-        : [[x, 0.75, zc - 0.27], [x, 0.75, zc + 0.27], [x, 0.93, zc + 0.27], [x, 0.93, zc - 0.27]], parent);
-      this.add(new BoxGeometry(0.006, 0.66, 0.009), this.black, k * 0.7415, 0.72, 0.505);
-      this.add(new BoxGeometry(0.006, 0.32, 0.009), this.black, k * 0.7415, 0.88, 1.395);
-      this.add(new BoxGeometry(0.02, 0.03, 0.2), this.black, k * 0.736, 0.375, 0.54); // sill
-      // Mirrors on stalks
-      this.beam([k * 0.71, 1.12, 1.43], [k * 0.87, 1.23, 1.5], 0.018, 0.018, this.black);
-      this.add(this.rounded(0.125, 0.19, 0.045, 0.02), this.black, k * 0.9, 1.27, 1.5, 0, k * -0.15);
-      this.add(this.rounded(0.1, 0.16, 0.01, 0.005), this.chrome, k * 0.9, 1.27, 1.474, 0, k * -0.15);
+      this.side(this.paint, k, body(), 0.03);
+      const parent = k < 0 ? this.driverDoor : this.group, px = parent.position.x, pz = parent.position.z;
+      const skin = outline(new Shape(), door), seal = outline(new Shape(), grow(door, 0.014)), rubber = outline(new Shape(), pane), glass = outline(new Shape(), pane);
+      skin.holes.push(outline(new Path(), pane));
+      seal.holes.push(outline(new Path(), grow(door, -0.03)));
+      rubber.holes.push(outline(new Path(), grow(pane, -0.014)));
+      this.side(this.paint, k, skin, 0.03, 0, parent);
+      this.side(this.black, k, seal, 0.008, -0.034);
+      this.side(this.black, k, rubber, 0.02, 0.0015, parent);
+      this.side(this.glass, k, glass, 0.003, -0.014, parent);
+      // Black corner plate the mirror bolts to
+      this.side(this.black, k, outline(new Shape(), [[1.2, 1.06, 0.01], [1.345, 1.06, 0.02], [1.235, 1.24, 0.01], [1.2, 1.24, 0.01]]), 0.014, 0.004, parent);
+      const at = (g: BufferGeometry, m: Material, x: number, y: number, z: number, ry = 0) => this.add(g, m, k * x - px, y, z - pz, 0, ry, 0, parent);
+      at(this.rounded(0.012, 0.075, 0.19, 0.005), this.paint, halfWidth(0.96), 0.955, 0.65);          // handle pressing
+      at(this.rounded(0.02, 0.036, 0.115, 0.008), this.black, halfWidth(0.97) + 0.003, 0.972, 0.625);  // handle
+      at(new CylinderGeometry(0.009, 0.009, 0.012, 12).rotateZ(Math.PI / 2), this.chrome, halfWidth(0.9) + 0.002, 0.9, 0.62);
+      at(this.rounded(0.05, 0.03, 0.05, 0.012), this.black, halfWidth(1.1) + 0.025, 1.1, 1.285);
+      at(this.rounded(0.135, 0.205, 0.07, 0.03), this.black, halfWidth(1.1) + 0.1, 1.17, 1.3, k * -0.2);
+      at(this.rounded(0.115, 0.18, 0.008, 0.004), this.chrome, halfWidth(1.1) + 0.093, 1.17, 1.264, k * -0.2);
+      // The farm's name, hand painted and mostly still there
+      const dx = halfWidth(0.86) + 0.0025, decal = new MeshLambertMaterial({ map: doorDecal(), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
+      this.quad(decal, ([[0.28, 0.785], [-0.28, 0.785], [-0.28, 0.945], [0.28, 0.945]] as const).map(([z, y]): V3 => [k * dx - px, y, 0.98 + z * k - pz]), parent);
+      // Pressed swage lines along the flank
+      for (const [y, z0, z1] of [[0.765, 0.545, 1.36], [0.765, REAR + 0.01, 0.525], [0.765, 1.385, 1.45]]) at(this.rounded(0.004, 0.006, z1 - z0, 0.002), this.shade, halfWidth(y) + 0.0005, y, (z0 + z1) / 2);
+      // Vent high on the rear pillar, gutter, sill, step
+      this.side(this.black, k, outline(new Shape(), [[REAR + 0.022, 1.535, 0.008], [REAR + 0.1, 1.535, 0.008], [REAR + 0.1, 1.672, 0.008], [REAR + 0.022, 1.672, 0.008]]), 0.012, 0.004);
+      for (let i = 0; i < 4; i++) this.add(this.rounded(0.01, 0.007, 0.066, 0.003), this.plastic, k * (halfWidth(1.6) + 0.006), 1.562 + i * 0.028, REAR + 0.061);
+      this.beam([k * (halfWidth(1.69) + 0.006), 1.69, shoulder(1.69) + 0.01], [k * (halfWidth(1.69) + 0.006), 1.69, REAR + 0.02], 0.014, 0.016);
+      this.beam([k * 0.655, 0.375, REAR + 0.02], [k * 0.655, 0.375, ax - R - 0.02], 0.05, 0.03);
     }
-    // Aerial
-    this.beam([0.63, 1.1, 1.5], [0.6, 1.98, 1.12], 0.008, 0.008, this.chrome);
+
+    // ---- face: one skin from bumper to windscreen, wrapping round both corners
+    const rows = (a: number, b: number, n: number, off = 0) => Array.from({ length: n + 1 }, (_, i) => [lerp(a, b, i / n), off]);
+    this.wrap(this.paint, rows(0.4, 1.135, 12), -2, 2, 48);
+    this.wrap(this.glass, rows(1.13, 1.655, 6, -0.004), -0.955, 0.955, 24);
+    this.wrap(this.paint, rows(1.65, ROOF, 2), -2, 2, 48);
+    for (const k of [1, -1]) {
+      this.wrap(this.paint, rows(1.13, 1.655, 6), k * (k > 0 ? 0.94 : 2), k * (k > 0 ? 2 : 0.94), 12);
+      this.wrap(this.black, rows(1.12, 1.662, 6, 0.003), k > 0 ? 0.925 : -0.965, k > 0 ? 0.965 : -0.925, 2);
+    }
+    this.wrap(this.black, rows(1.118, 1.142, 1, 0.004), -0.965, 0.965, 24);
+    this.wrap(this.black, rows(1.645, 1.664, 1, 0.004), -0.965, 0.965, 24);
+    this.wrap(this.shade, rows(0.704, 0.71, 1, 0.0012), -0.62, 0.62, 12);  // lower edge of the front hatch
+    for (const k of [1, -1]) this.wrap(this.shade, rows(0.86, 1.115, 4, 0.0012), k * 0.985, k * 0.985 + 0.008, 1);
+
+    // Lamps: a round lens beside a square indicator, sharing a black surround
+    for (const k of [1, -1]) {
+      const span = (a: number, b: number): [number, number] => (k > 0 ? [a, b] : [-b, -a]);
+      this.wrap(this.black, [[0.65, -0.004], [0.655, 0.014], [0.85, 0.014], [0.855, -0.004]], ...span(0.6, 1.96), 22);
+      this.wrap(this.amber, [[0.712, 0.012], [0.717, 0.021], [0.825, 0.021], [0.83, 0.012]], ...span(1.1, 1.82), 12);
+      const lx = k * 0.487, lz = nose(0.755) - 0.021;
+      this.add(new CylinderGeometry(0.088, 0.092, 0.03, 32), this.black, lx, 0.755, lz + 0.006, Math.PI / 2 - 0.1);
+      this.add(new LatheGeometry([[0.084, 0], [0.081, 0.006], [0.03, -0.004], [0, -0.004]].map(([r, h]) => new Vector2(r, h)), 32), this.chrome, lx, 0.755, lz + 0.022, Math.PI / 2 - 0.1);
+      this.add(new LatheGeometry([[0.079, 0], [0.066, 0.013], [0.036, 0.022], [0, 0.026]].map(([r, h]) => new Vector2(r, h)), 32), this.lamp, lx, 0.755, lz + 0.022, Math.PI / 2 - 0.1);
+    }
+    // Small six-star oval, unbranded
+    this.add(new CylinderGeometry(0.037, 0.037, 0.009, 24).scale(1, 1, 0.72), this.chrome, 0, 0.8, nose(0.8) + 0.002, Math.PI / 2 - 0.14);
+    this.add(new CylinderGeometry(0.025, 0.025, 0.01, 24).scale(1, 1, 0.68), this.black, 0, 0.8, nose(0.8) + 0.0025, Math.PI / 2 - 0.14);
+
+    // Big moulded bumper with its slotted intake, gone chalky in the sun
+    this.wrap(this.plastic, [[0.648, -0.01], [0.645, 0.03], [0.63, 0.045], [0.545, 0.052], [0.53, 0.06], [0.4, 0.064], [0.37, 0.05], [0.35, 0.03], [0.345, -0.12]], -2.35, 2.35, 48);
+    this.wrap(this.black, [[0.352, 0.0], [0.345, 0.02], [0.315, 0.01], [0.31, -0.1]], -1.5, 1.5, 24);
+    this.wrap(this.black, rows(0.415, 0.505, 1, 0.0665), -0.33, 0.33, 10);
+    for (const y of [0.415, 0.46, 0.505]) this.wrap(this.plastic, [[y - 0.006, 0.062], [y - 0.006, 0.076], [y + 0.006, 0.076], [y + 0.006, 0.062]], -0.35, 0.35, 10);
+    for (let i = -4; i <= 4; i++) this.wrap(this.plastic, rows(0.415, 0.505, 1, 0.071), i * 0.075 - 0.006, i * 0.075 + 0.006, 1);
+    for (const k of [1, -1]) {
+      this.add(this.rounded(0.125, 0.058, 0.03, 0.01), this.black, k * 0.43, 0.575, nose(0.57) + 0.031, 0, k * 0.09);
+      this.add(this.rounded(0.112, 0.046, 0.03, 0.01), this.amber, k * 0.43, 0.575, nose(0.57) + 0.036, 0, k * 0.09);
+    }
+    this.add(this.rounded(0.34, 0.03, 0.03, 0.008), this.black, 0, 0.63, nose(0.6) + 0.048);
+    this.plate(0, 0.575, nose(0.57) + 0.068, 0, 0.015);
+
+    // Wipers and washer jets
+    for (const x of [-0.44, 0.1]) {
+      const p = (px: number, y: number, off: number): V3 => [px, y, nose(y) - CROWN * (px / 0.6) ** 2 + off];
+      this.beam(p(x, 1.105, 0.012), p(x + 0.13, 1.165, 0.022), 0.014, 0.01, this.black);
+      this.beam(p(x + 0.02, 1.15, 0.014), p(x + 0.36, 1.185, 0.014), 0.009, 0.012, this.black);
+      this.add(new CylinderGeometry(0.014, 0.016, 0.02, 12), this.black, ...p(x, 1.105, 0.008), 1.3);
+    }
+
+    // ---- roof: shallow dome, rolled over at the edges
+    {
+      const N = 28, M = 20, pos: number[] = [], idx: number[] = [], hw = halfWidth(ROOF);
+      for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
+        const u = Math.sin((i / N - 0.5) * Math.PI), v = Math.sin((j / M) * Math.PI * 0.5), x = hw * u;
+        const c = Math.max(0, Math.abs(x) - (hw - CORNER)) / CORNER;
+        const zf = nose(ROOF) - CROWN * Math.min(1, Math.abs(x) / (hw - CORNER)) ** 2 - CORNER * (1 - Math.sqrt(Math.max(0, 1 - c * c)));
+        pos.push(x, ROOF + 0.062 * Math.sqrt((1 - Math.abs(u) ** 5) * (1 - v ** 7)), lerp(REAR, zf, v));
+        if (i < N && j < M) { const k = j * (N + 1) + i; idx.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); }
+      }
+      const g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      this.add(g, this.paint);
+      for (const x of [-0.3, 0, 0.3]) this.add(this.rounded(0.05, 0.012, 0.46, 0.006), this.paint, x, ROOF + 0.062, 0.7);
+    }
+
+    // ---- back wall and its window
+    const back = new Shape();
+    back.moveTo(-0.67, 0.37); back.lineTo(0.67, 0.37);
+    for (let y = 0.5; y <= ROOF + 0.001; y += 0.1) back.lineTo(halfWidth(y) - 0.004, y);
+    back.quadraticCurveTo(0.6, ROOF + 0.058, 0.45, ROOF + 0.06); back.lineTo(-0.45, ROOF + 0.06); back.quadraticCurveTo(-0.6, ROOF + 0.058, -halfWidth(ROOF) + 0.004, ROOF);
+    for (let y = ROOF; y >= 0.5; y -= 0.1) back.lineTo(-halfWidth(y) + 0.004, y);
+    back.closePath();
+    const rear = [[-0.5, 1.16, 0.05], [0.5, 1.16, 0.05], [0.47, 1.62, 0.06], [-0.47, 1.62, 0.06]];
+    back.holes.push(outline(new Path(), rear));
+    this.add(new ExtrudeGeometry(back, { depth: 0.02, bevelEnabled: false }), this.paint, 0, 0, REAR - 0.002);
+    const frame = outline(new Shape(), grow(rear, 0.006)); frame.holes.push(outline(new Path(), grow(rear, -0.018)));
+    this.add(new ExtrudeGeometry(frame, { depth: 0.03, bevelEnabled: false }), this.black, 0, 0, REAR - 0.007);
+    this.quad(this.glass, [[-0.49, 1.165, REAR + 0.008], [0.49, 1.165, REAR + 0.008], [0.46, 1.615, REAR + 0.008], [-0.46, 1.615, REAR + 0.008]]);
+    this.add(new BoxGeometry(1.2, 0.5, 0.7), this.black, 0, 0.6, ax - 0.03); // wheel well liner
+    // Aerial, slightly bent
+    this.beam([0.6, 1.5, 1.24], [0.62, 1.85, 1.02], 0.006, 0.006, this.chrome);
+    this.beam([0.62, 1.85, 1.02], [0.66, 2.02, 0.88], 0.005, 0.005, this.chrome);
   }
 
   private interior() {
-    this.add(new BoxGeometry(1.32, 0.05, 1.05), this.black, 0, 0.62, 0.98);
-    for (const x of [-0.33, 0.33]) {
+    this.add(new BoxGeometry(1.28, 0.05, 0.95), this.black, 0, 0.62, 0.92);
+    for (const x of [-0.32, 0.32]) {
       this.add(this.rounded(0.5, 0.13, 0.46, 0.05), this.seat, x, 0.7, 0.72);
-      this.add(this.rounded(0.48, 0.56, 0.1, 0.05), this.seat, x, 1.0, 0.53, -0.1);
-      this.add(this.rounded(0.25, 0.13, 0.08, 0.035), this.seat, x, 1.36, 0.51);
+      this.add(this.rounded(0.47, 0.5, 0.1, 0.05), this.seat, x, 0.99, 0.51, -0.1);
+      this.add(this.rounded(0.23, 0.17, 0.07, 0.035), this.seat, x, 1.39, 0.49);
+      for (const k of [1, -1]) this.add(new CylinderGeometry(0.007, 0.007, 0.12, 6), this.black, x + k * 0.05, 1.27, 0.49);
     }
-    this.add(this.rounded(1.32, 0.16, 0.24, 0.05), this.black, 0, 1.01, 1.4);
-    this.add(this.rounded(0.32, 0.07, 0.14, 0.03), this.black, -0.33, 1.11, 1.36);
-    this.add(this.rounded(0.24, 0.06, 0.05, 0.02), this.black, 0, 1.6, 1.27); // rear-view mirror
+    this.add(this.rounded(1.26, 0.2, 0.22, 0.06), this.black, 0, 1.0, 1.36);
+    this.add(this.rounded(0.32, 0.07, 0.14, 0.03), this.black, -0.32, 1.11, 1.32);
+    this.quad(new MeshLambertMaterial({ color: '#efe9d6' }), [[0.05, 1.102, 1.4], [0.22, 1.102, 1.37], [0.24, 1.102, 1.29], [0.07, 1.102, 1.31]]); // delivery note
+    this.add(this.rounded(0.24, 0.06, 0.05, 0.02), this.black, 0, 1.58, 1.17); // rear-view mirror
     // A tiny good-luck charm swinging from it
-    this.add(new BoxGeometry(0.035, 0.055, 0.012), new MeshLambertMaterial({ color: '#c8412e' }), 0, 1.53, 1.27);
+    this.add(new BoxGeometry(0.035, 0.055, 0.012), new MeshLambertMaterial({ color: '#c8412e' }), 0, 1.51, 1.17);
     const column = new Group();
-    column.position.set(-0.33, 1.09, 1.21);
+    column.position.set(-0.32, 1.09, 1.17);
     column.rotation.x = 0.95; // near-flat, bus style
     column.add(this.steeringWheel);
     this.group.add(column);
@@ -241,26 +363,45 @@ export class TruckModel {
       g.position.set(x, y, z);
       g.rotation.y = ry;
       this.group.add(g);
-      this.add(this.rounded(w, gate, 0.032, 0.012), this.paint, 0, 0, 0, 0, 0, 0, g);
-      for (const k of [1, -1]) this.add(this.rounded(w, 0.038, 0.05, 0.014), this.paint, 0, k * (gate / 2 - 0.018), 0.006, 0, 0, 0, g);
-      const n = Math.round(w / 0.26);
-      for (let i = 0; i <= n; i++) this.add(this.rounded(0.032, gate - 0.03, 0.02, 0.008), this.paint, -w / 2 + 0.03 + ((w - 0.06) * i) / n, 0, 0.02, 0, 0, 0, g);
+      // Folded sheet: rolled top rail, flat field, two pressed swages, lower lip
+      const section = [[-0.15, 0], [-0.15, 0.014], [-0.118, 0.018], [-0.11, 0.008], [-0.05, 0.008], [-0.042, 0.016], [-0.018, 0.016], [-0.01, 0.007], [0.095, 0.007], [0.104, 0.02], [0.142, 0.022], [0.15, 0.014], [0.15, -0.016], [0.128, -0.016], [0.128, -0.008], [-0.15, -0.008]];
+      const s = outline(new Shape(), section.map(([v, d]) => [d, v, 0.003]));
+      this.add(new ExtrudeGeometry(s, { depth: w, bevelEnabled: false, curveSegments: 2 }).translate(0, 0, -w / 2).rotateY(-Math.PI / 2), this.paint, 0, 0, 0, 0, 0, 0, g);
       for (const k of [1, -1]) {
-        this.add(this.rounded(0.04, 0.1, 0.03, 0.008), this.chrome, k * (w / 2 - 0.06), 0.03, 0.034, 0, 0, 0, g); // latch
-        this.add(this.rounded(0.08, 0.05, 0.035, 0.01), this.black, k * w * 0.28, -gate / 2 - 0.01, 0.018, 0, 0, 0, g); // hinge
+        this.add(this.rounded(0.02, gate - 0.01, 0.03, 0.006), this.paint, k * (w / 2 - 0.008), 0, 0.004, 0, 0, 0, g);
+        this.add(this.rounded(0.085, 0.03, 0.02, 0.008), this.steel, k * (w / 2 - 0.075), 0.075, 0.02, 0, 0, 0, g); // over-centre latch
+        this.add(this.rounded(0.03, 0.042, 0.026, 0.006), this.steel, k * (w / 2 - 0.02), 0.075, 0.02, 0, 0, 0, g);
+      }
+      const n = w > 1.6 ? 4 : 3;
+      for (let i = 0; i < n; i++) {
+        const hx = -w / 2 + w * ((i + 0.5) / n);
+        this.add(this.rounded(0.1, 0.022, 0.03, 0.006), this.steel, hx, -gate / 2 - 0.008, 0.012, 0, 0, 0, g);              // hinge
+        this.add(this.rounded(0.012, 0.045, 0.014, 0.004), this.paint, hx + 0.12, 0.09, 0.02, 0, 0, 0, g);                  // rope hook
+        this.add(this.rounded(0.03, 0.01, 0.014, 0.004), this.paint, hx + 0.129, 0.069, 0.026, 0, 0, 0, g);
       }
     };
-    panel(len, hw + 0.03, mid, Math.PI / 2);
-    panel(len, -hw - 0.03, mid, -Math.PI / 2);
-    panel(hw * 2 + 0.09, 0, rear - 0.02, Math.PI);
-    // Rope hooks
-    for (const k of [1, -1]) for (let i = 0; i < 5; i++) this.add(new TorusGeometry(0.022, 0.006, 5, 10, Math.PI), this.black, k * (hw + 0.045), floor - 0.13, rear + 0.2 + i * 0.4, 0, Math.PI / 2, Math.PI);
+    panel(len, hw + 0.012, mid, Math.PI / 2);
+    panel(len, -hw - 0.012, mid, -Math.PI / 2);
+    panel(hw * 2 + 0.06, 0, rear - 0.012, Math.PI);
+    // Side rails under the bed, with the fuel flap ahead and splash guards round the wheel
+    const { rearAxle: ra } = TRUCK;
+    for (const k of [1, -1]) {
+      this.add(this.rounded(0.03, 0.075, len, 0.008), this.paint, k * (hw + 0.005), floor - 0.075, mid);
+      const flap = outline(new Shape(), [[front + 0.02, floor - 0.04, 0.005], [front + 0.02, 0.36, 0.01], [front - 0.03, 0.37, 0.05], [front - 0.26, floor - 0.1, 0.05], [front - 0.3, floor - 0.04, 0.005]]);
+      this.add(new ExtrudeGeometry(flap, { depth: 0.02, bevelEnabled: false }).rotateY(-Math.PI / 2), this.paint, k * (hw + 0.01) + 0.01, 0, 0);
+      this.add(this.rounded(0.012, 0.075, 0.12, 0.005), this.black, k * (hw + 0.018), floor - 0.13, front - 0.1);
+      for (const [z0, z1] of [[0.24, 0.42], [-0.24, -0.4]]) this.beam([k * (hw - 0.045), floor - 0.08, ra + z0], [k * (hw - 0.045), floor - 0.27, ra + z1], 0.11, 0.022);
+      this.beam([k * (hw - 0.045), floor - 0.085, ra + 0.24], [k * (hw - 0.045), floor - 0.085, ra - 0.24], 0.11, 0.02);
+    }
 
-    // Guard frame behind the cab ("torii")
-    this.add(this.rounded(hw * 2 + 0.09, gate + 0.06, 0.035, 0.012), this.paint, 0, y + 0.03, front + 0.02);
-    for (const x of [-0.62, 0.62]) this.beam([x, floor, front + 0.02], [x, 1.7, front + 0.02], 0.045, 0.04);
-    for (const h of [1.2, 1.7]) this.beam([-0.64, h, front + 0.02], [0.64, h, front + 0.02], 0.04, 0.04);
-    for (const x of [-0.21, 0.21]) this.beam([x, 1.2, front + 0.02], [x, 1.7, front + 0.02], 0.022, 0.022);
+    // Guard frame behind the cab ("torii"), its uprights standing proud of the roof
+    this.add(this.rounded(hw * 2 + 0.05, gate + 0.04, 0.03, 0.012), this.paint, 0, y + 0.02, front + 0.018);
+    for (const k of [1, -1]) {
+      this.beam([k * (hw - 0.02), floor, front + 0.018], [k * (hw - 0.05), 1.72, front + 0.018], 0.05, 0.036);
+      this.beam([k * (hw - 0.05), 1.7, front + 0.018], [k * (hw - 0.05), 1.815, front + 0.022], 0.03, 0.03);
+    }
+    for (const h of [1.12, 1.68]) this.beam([-hw + 0.03, h, front + 0.018], [hw - 0.03, h, front + 0.018], 0.034, 0.034);
+    for (const x of [-0.33, -0.11, 0.11, 0.33]) this.beam([x, 1.12, front + 0.018], [x, 1.68, front + 0.018], 0.018, 0.018);
 
     // Tail
     for (const k of [1, -1]) {
@@ -278,21 +419,24 @@ export class TruckModel {
     for (const x of [-0.32, 0.32]) this.add(new BoxGeometry(0.07, 0.1, 2.3), this.black, x, 0.49, -0.55);
     for (const z of [-1.4, -0.3, 0.3]) this.add(new BoxGeometry(1.2, 0.05, 0.06), this.black, 0, 0.53, z);
     this.add(this.rounded(0.3, 0.2, 0.55, 0.03), this.black, 0.52, 0.42, -0.12); // fuel tank
-    this.add(this.rounded(0.24, 0.2, 0.3, 0.02), this.steel, -0.55, 0.43, 0.08); // battery box
+    this.add(this.rounded(0.22, 0.2, 0.3, 0.02), this.steel, -0.5, 0.43, -0.1); // battery box
+    // Four-cylinder engine slung behind the rear axle
+    this.add(this.rounded(0.62, 0.24, 0.42, 0.04), this.black, 0, 0.42, -1.27);
+    for (let i = 0; i < 4; i++) this.add(this.rounded(0.05, 0.05, 0.3, 0.02), this.steel, -0.18 + i * 0.12, 0.3, -1.27);
     this.add(new CylinderGeometry(0.075, 0.075, 0.5, 14), this.steel, 0.1, 0.36, -1.25, 0, 0, Math.PI / 2);
     this.add(new CylinderGeometry(0.02, 0.02, 0.34, 8), this.steel, 0.4, 0.34, rear + 0.1, Math.PI / 2);
     this.add(new CylinderGeometry(0.035, 0.035, 1.2, 10), this.black, 0, 0.27, TRUCK.rearAxle, 0, 0, Math.PI / 2);
     this.add(new CylinderGeometry(0.24, 0.24, 0.14, 20), this.rubber, -0.05, 0.4, -0.45); // spare
     for (const k of [1, -1]) {
       // Rear arches and mud flaps
-      const arc = new CylinderGeometry(0.335, 0.335, 0.19, 18, 1, true, Math.PI * 0.62, Math.PI * 0.76);
-      this.add(arc.rotateZ(Math.PI / 2).rotateX(Math.PI), new MeshLambertMaterial({ color: '#2b2c2e', side: DoubleSide }), k * TRUCK.track, 0.3, TRUCK.rearAxle);
+      const arc = new CylinderGeometry(0.335, 0.335, 0.17, 18, 1, true, Math.PI * 0.08, Math.PI * 0.84);
+      this.add(arc.rotateZ(Math.PI / 2), new MeshLambertMaterial({ color: '#2b2c2e', side: DoubleSide }), k * TRUCK.track, 0.3, TRUCK.rearAxle);
       this.add(this.rounded(0.2, 0.24, 0.012, 0.005), this.rubber, k * TRUCK.track, 0.31, TRUCK.rearAxle - 0.38, 0.08);
       this.add(this.rounded(0.18, 0.2, 0.012, 0.005), this.rubber, k * TRUCK.track, 0.3, TRUCK.frontAxle - 0.41, 0.08);
     }
   }
 
-  private plate(x: number, y: number, z: number, ry: number) {
+  private plate(x: number, y: number, z: number, ry: number, tilt = 0) {
     const tex = canvasTexture(256, 128, (g) => {
       g.fillStyle = '#f2c531'; g.fillRect(0, 0, 256, 128);
       g.strokeStyle = '#2a2620'; g.lineWidth = 3; g.strokeRect(5, 5, 246, 118);
@@ -303,7 +447,7 @@ export class TruckModel {
     });
     const p = this.quad(new MeshLambertMaterial({ map: tex }), [[-0.15, -0.075, 0], [0.15, -0.075, 0], [0.15, 0.075, 0], [-0.15, 0.075, 0]]);
     p.position.set(x, y, z);
-    p.rotation.y = ry;
+    p.rotation.set(0, ry, tilt); // front one hangs from a bolt and a half
   }
 
   private wheel(x: number, z: number) {
@@ -324,15 +468,13 @@ export class TruckModel {
     this.add(new CylinderGeometry(0.036, 0.042, 0.03, 14).rotateZ(Math.PI / 2), this.chrome, k * 0.045, 0, 0, 0, 0, 0, spin);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      this.add(new CylinderGeometry(0.014, 0.014, 0.01, 8).rotateZ(Math.PI / 2), this.black, k * 0.026, Math.cos(a) * 0.092, Math.sin(a) * 0.092, 0, 0, 0, spin);
+      this.add(new CylinderGeometry(0.017, 0.017, 0.01, 10).rotateZ(Math.PI / 2), this.black, k * 0.026, Math.cos(a) * 0.092, Math.sin(a) * 0.092, 0, 0, 0, spin);
     }
     this.wheels.push({ steer, spin, y: R });
   }
 }
 
 const doorDecal = () => {
-  const t = signTexture('', { bg: '#ffffff', fg: '#000000' });
-  t.dispose();
   return canvasTexture(384, 128, (g) => {
     g.clearRect(0, 0, 384, 128);
     g.fillStyle = '#2f5d49';
@@ -341,5 +483,11 @@ const doorDecal = () => {
     g.fillText('潮見青果', 192, 68);
     g.font = `26px ${JP_FONT}`;
     g.fillText('しおみ島 ・ 港村', 192, 108);
+    // Flaking away
+    g.globalCompositeOperation = 'destination-out';
+    let q = 7;
+    const r = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 520; i++) { const a = r(); g.globalAlpha = 0.35 + r() * 0.65; g.beginPath(); g.ellipse(r() * 384, r() * 128, 0.6 + a * a * 5, 0.5 + a * 2, r() * 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 14; i++) { g.globalAlpha = 0.8; g.lineWidth = 0.8 + r(); g.beginPath(); const yy = r() * 128, xx = r() * 384; g.moveTo(xx, yy); g.lineTo(xx + 50 + r() * 130, yy + (r() - 0.5) * 26); g.stroke(); }
   });
 };
