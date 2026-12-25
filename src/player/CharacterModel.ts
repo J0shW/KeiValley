@@ -13,6 +13,8 @@ export interface Pose {
   talking?: number;
   /** Turn of the head relative to the body. */
   gaze?: number;
+  /** Umbrella up. */
+  umbrella?: boolean;
 }
 
 /** What someone looks like. Everything is optional; the defaults are the player. */
@@ -24,6 +26,7 @@ export interface Look {
   height?: number; girth?: number;
   /** Forward lean of an older back, in radians. */
   stoop?: number;
+  umbrella?: string;
   hands?: 'loose' | 'behind' | 'hips' | 'lap';
 }
 
@@ -96,6 +99,8 @@ export class CharacterModel {
   private sit = 0;
   private talk = 0;
   private gaze = 0;
+  private brolly: Group | null = null;
+  private shelter = 0;
   /** Stepped on each footfall, for audio. */
   footfalls = 0;
 
@@ -202,6 +207,18 @@ add(drape(girth, 0.02, 0.32, 0, 0, 0.72, 0.011), accent, this.torso);
       add(new SphereGeometry(0.02, 10, 8).scale(1.6, 0.8, 1), c, hat, 0, -0.06, -0.105);
     }
 
+    if (L.umbrella) {
+      const u = (this.brolly = new Group()), cloth = mat(L.umbrella, { rough: 0.55 });
+      u.position.set(-0.15, 0.27, 0.31);
+      u.rotation.set(-0.3, 0, -0.12);
+      add(new CylinderGeometry(0.006, 0.006, 0.86, 8), dark, u, 0, 0.33, 0);
+      add(new CylinderGeometry(0.013, 0.013, 0.12, 10), mat('#6b4a32'), u, 0, -0.02, 0);
+      add(new SphereGeometry(0.62, 8, 5, 0, Math.PI * 2, 0, 0.95).scale(1, 0.72, 1), cloth, u, 0, 0.3, 0);
+      add(new CylinderGeometry(0.004, 0.006, 0.06, 6), dark, u, 0, 0.77, 0);
+      u.visible = false;
+      this.torso.add(u);
+    }
+
     const long = L.sleeves === 'long' || outfit === 'robe';
     for (const s of [-1, 1]) {
       const upper = new Group(), lower = new Group();
@@ -248,6 +265,8 @@ add(drape(girth, 0.02, 0.32, 0, 0, 0.72, 0.011), accent, this.torso);
     this.talk = lerp(this.talk, p.talking ?? 0, k(5));
     this.gaze = lerp(this.gaze, clamp(p.gaze ?? 0, -1.1, 1.1), k(4));
 
+    this.shelter = lerp(this.shelter, p.umbrella ? 1 : 0, k(5));
+    if (this.brolly) { this.brolly.visible = this.shelter > 0.05; this.brolly.scale.setScalar(0.2 + this.shelter * 0.8); }
     const move = clamp(this.run / 2.2, 0, 1), sprint = clamp((this.run - 3.4) / 2.6, 0, 1);
     const before = Math.floor(this.phase / Math.PI);
     this.phase += dt * (this.run < 0.1 ? 0 : 3.6 + this.run * 1.5);
@@ -287,6 +306,7 @@ add(drape(girth, 0.02, 0.32, 0, 0, 0.72, 0.011), accent, this.torso);
       ux = lerp(ux, -0.35 - wave * 0.25, t); uy = lerp(uy, 0, t); uz = lerp(uz, arm.side * 0.14, t); lx = lerp(lx, -1.15 - wave * 0.35, t);
       ux = lerp(ux, -0.5, this.air * 0.8); uz = lerp(uz, arm.side * 0.6, this.air * 0.8);
       ux = lerp(ux, -0.6 + Math.abs(c) * 0.03 * walk, this.carry); uz = lerp(uz, arm.side * 0.1, this.carry); lx = lerp(lx, -0.95, this.carry);
+      if (this.brolly && i === 0) { const h = this.shelter; ux = lerp(ux, -0.42, h); uy = lerp(uy, 0, h); uz = lerp(uz, arm.side * 0.06, h); lx = lerp(lx, -1.72, h); }
       const lap = hands === 'lap';
       ux = lerp(ux, lap ? -0.52 : -0.9 - p.steer * arm.side * 0.35, this.sit * (1 - t)); uz = lerp(uz, -arm.side * 0.05, this.sit); lx = lerp(lx, lap ? -0.95 : -0.62 + p.steer * arm.side * 0.25, this.sit * (1 - t));
       arm.upper.rotation.set(ux, uy, uz);

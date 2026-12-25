@@ -1,18 +1,16 @@
 import {
-  BackSide, Color, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PMREMGenerator, Scene, ShaderMaterial,
+  BackSide, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PMREMGenerator, Scene, ShaderMaterial,
   SphereGeometry, Vector3, type PerspectiveCamera, type WebGLRenderer,
 } from 'three';
 import { shared } from './materials';
+import type { Weather } from './Weather';
 
-export const HORIZON = new Color('#c3d3db');
-export const SUN_DIR = new Vector3(-0.52, 0.62, 0.42).normalize();
 const SHADOW_RANGE = 58;
 
 const skyFragment = /* glsl */ `
   varying vec3 vDir;
-  uniform float uTime;
-  uniform vec3 uSun;
-  uniform vec3 uHorizon;
+  uniform float uTime, uDrift, uCover, uMist, uNight, uDusk, uFlash;
+  uniform vec3 uSunDir, uMoonDir, uHorizon, uMid, uZenith, uAir;
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float vnoise(vec2 p) {
     vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -31,7 +29,7 @@ const skyFragment = /* glsl */ `
   }
   // atan() jumps at +-pi; cross-fade into the wrapped copy just before it does.
   float wrappedBank(float az, vec2 off, float y) {
-    vec2 p = vec2((az + uTime * 0.0004) * 1.27, y * 1.7) + off;
+    vec2 p = vec2((az + uDrift * 0.0004) * 1.27, y * 1.7) + off;
     float w = smoothstep(2.4, 3.1415, az);
     float b = bank(p);
     return w > 0.0 ? mix(b, bank(p - vec2(6.28318 * 1.27, 0.0)), w) : b;
@@ -39,26 +37,49 @@ const skyFragment = /* glsl */ `
   void main() {
     vec3 d = normalize(vDir);
     float y = max(d.y, 0.0);
-    vec3 zenith = vec3(0.07, 0.215, 0.5), mid = vec3(0.25, 0.46, 0.71);
-    vec3 col = mix(uHorizon, mid, smoothstep(0.0, 0.24, y));
-    col = mix(col, zenith, smoothstep(0.16, 0.85, y));
-    float sun = max(dot(d, uSun), 0.0);
-    col += vec3(1.0, 0.86, 0.62) * (pow(sun, 6.0) * 0.14 + pow(sun, 60.0) * 0.32);
+    vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.24, y));
+    col = mix(col, uZenith, smoothstep(0.16, 0.85, y));
+    float clear = 1.0 - smoothstep(0.55, 1.0, uCover);
+
+    // Stars and moon
+    if (uNight > 0.0) {
+      vec3 s = d * 175.0, id = floor(s);
+      float pick = hash(id.xy + id.z * 7.13);
+      float star = smoothstep(0.42, 0.05, length(fract(s) - 0.5)) * step(0.988, pick) * (0.35 + 0.65 * hash(id.yz + 3.1));
+      star *= 0.75 + 0.25 * sin(uTime * 2.0 + pick * 900.0);
+      col += vec3(0.85, 0.92, 1.0) * star * uNight * clear * smoothstep(0.02, 0.25, y) * 1.3;
+      float m = dot(d, uMoonDir);
+      vec3 side = normalize(cross(uMoonDir, vec3(0.0, 1.0, 0.0)));
+      vec2 face = vec2(dot(d, side), dot(d, cross(side, uMoonDir))) * 60.0;
+      float disc = smoothstep(0.99955, 0.99965, m);
+      col = mix(col, vec3(0.95, 0.94, 0.86) * (0.62 + 0.45 * vnoise(face * 2.2 + 9.0)), disc * uNight * (0.15 + clear * 0.85));
+      col += vec3(0.35, 0.45, 0.65) * (pow(max(m, 0.0), 220.0) * 0.4 + pow(max(m, 0.0), 14.0) * 0.07) * uNight * (0.3 + clear * 0.7);
+    }
+    float sun = max(dot(d, uSunDir), 0.0), up = smoothstep(-0.14, 0.02, uSunDir.y), through = up * (0.12 + clear * 0.88);
+    col += mix(vec3(1.0, 0.86, 0.62), vec3(1.0, 0.5, 0.2), uDusk) * (pow(sun, 6.0) * 0.12 + pow(sun, 60.0) * 0.32 + smoothstep(0.9996, 0.9998, sun) * 6.0) * through;
+    // Evening and morning glow, strongest on the sun's side
+    float side = dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz)) * 0.5 + 0.5;
+    col += vec3(0.95, 0.34, 0.1) * uDusk * exp(-y * 7.0) * side * side * side * 0.5 * up;
 
     // Drifting wisps overhead
-    vec2 q = d.xz / (y + 0.16) * 0.85 + uTime * vec2(0.0022, 0.0009);
+    vec2 q = d.xz / (y + 0.16) * 0.85 + uDrift * vec2(0.0022, 0.0009);
     float c = fbm(q * 1.4);
-    float cover = smoothstep(0.53, 0.74, c) * smoothstep(0.1, 0.34, y);
-    float lit = clamp((c - fbm(q * 1.4 + uSun.xz * 0.12)) * 3.2 + 0.72, 0.0, 1.0);
-    col = mix(col, mix(vec3(0.60, 0.67, 0.76), vec3(1.0, 0.98, 0.95), lit), cover * 0.72);
+    float cover = smoothstep(0.62 - uCover * 0.24, 0.8 - uCover * 0.2, c) * smoothstep(0.1, 0.34, y);
+    float lit = clamp((c - fbm(q * 1.4 + uSunDir.xz * 0.12)) * 3.2 + 0.72, 0.0, 1.0);
+    col = mix(col, mix(vec3(0.52, 0.59, 0.68), vec3(1.0, 0.98, 0.95), lit) * uAir + uFlash * 0.4, cover * 0.8);
+    // A lid of cloud
+    float deck = smoothstep(0.62, 1.0, uCover);
+    float lumps = fbm(q * 0.8 + 11.0) * 0.6 + c * 0.4;
+    vec3 lid = mix(uHorizon, uHorizon * mix(0.62, 1.12, smoothstep(0.3, 0.68, lumps)), smoothstep(0.02, 0.3, y));
+    col = mix(col, lid * (1.0 + uFlash * (0.4 + lumps)), deck);
 
     // Cumulonimbus along the horizon
     float az = atan(d.z, d.x);
     float b = wrappedBank(az, vec2(0.0), y);
     float shade = clamp((b - wrappedBank(az, vec2(-0.05, 0.05), y)) * 5.0 + 0.5, 0.0, 1.0);
-    vec3 cloud = mix(vec3(0.58, 0.67, 0.77), vec3(1.0, 0.975, 0.94), shade);
+    vec3 cloud = mix(vec3(0.5, 0.58, 0.68), vec3(0.97, 0.945, 0.91), shade) * uAir;
     cloud = mix(uHorizon, cloud, smoothstep(0.0, 0.16, y));
-    col = mix(col, cloud, smoothstep(0.0, 0.05, b) * 0.95);
+    col = mix(col, cloud, smoothstep(0.0, 0.05, b) * 0.95 * (1.0 - deck));
 
     // Neighbouring islands and mainland mountains, paler with distance
     float a2 = atan(d.z, d.x);
@@ -67,10 +88,12 @@ const skyFragment = /* glsl */ `
       vec2 r = vec2(cos(a2 + fi * 1.9), sin(a2 + fi * 1.9));
       float land = smoothstep(0.42, 0.62, vnoise(r * (1.7 + fi * 0.5) + fi * 7.0));
       float ridge = (fbm(r * (6.0 + fi * 4.0) + fi * 11.0) * 0.17 + 0.012 - fi * 0.022) * land;
-      vec3 haze = mix(vec3(0.55, 0.66, 0.74), vec3(0.30, 0.42, 0.50), fi / 2.0);
+      vec3 haze = mix(vec3(0.55, 0.66, 0.74), vec3(0.30, 0.42, 0.50), fi / 2.0) * uAir;
+      haze = mix(haze, uHorizon * (0.86 - fi * 0.1), deck);
       haze = mix(uHorizon, haze, 0.45 + smoothstep(0.0, 0.07, y) * 0.4);
       col = mix(col, haze, smoothstep(0.0, 0.0022, ridge - d.y) * step(0.004, ridge));
     }
+    col = mix(col, uHorizon, uMist * (1.0 - smoothstep(0.05, 0.7, y)));
     gl_FragColor = vec4(d.y < 0.0 ? uHorizon : col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -79,15 +102,20 @@ const skyFragment = /* glsl */ `
 /** Sky dome, sun, fog and a shadow camera that follows the player. */
 export class Sky {
   readonly group = new Group();
-  readonly sun = new DirectionalLight('#ffe6c6', 4.4);
+  readonly sun = new DirectionalLight('#ffe6c6', 1);
+  private ambient = new HemisphereLight('#b9d0e6', '#7d7455', 1);
+  private fog = new FogExp2('#ffffff', 0.0016);
+  private pmrem: PMREMGenerator;
+  private baked: { texture: { dispose(): void }; look: number[] } | null = null;
   private dome: Mesh;
 
-  constructor(private scene: Scene) {
+  constructor(private scene: Scene, renderer: WebGLRenderer) {
+    this.pmrem = new PMREMGenerator(renderer);
     this.dome = new Mesh(
       new SphereGeometry(1, 48, 32),
       new ShaderMaterial({
         side: BackSide, depthWrite: false, fragmentShader: skyFragment,
-        uniforms: { uTime: shared.uTime, uSun: { value: SUN_DIR }, uHorizon: { value: HORIZON } },
+        uniforms: shared,
         vertexShader: `varying vec3 vDir;
           void main() {
             vDir = position;
@@ -98,7 +126,7 @@ export class Sky {
     );
     this.dome.frustumCulled = false;
     this.dome.renderOrder = 10;
-    this.group.add(this.dome, new HemisphereLight('#b9d0e6', '#7d7455', 1.75), this.sun, this.sun.target);
+    this.group.add(this.dome, this.ambient, this.sun, this.sun.target);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const c = this.sun.shadow.camera;
@@ -106,34 +134,55 @@ export class Sky {
     this.sun.shadow.normalBias = 0.05;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.radius = 2.5;
-    scene.fog = new FogExp2(HORIZON, 0.00165);
+    scene.fog = this.fog;
     scene.add(this.group);
   }
 
-  /** Bake a small reflection map from the dome for the truck's paint and windows. */
-  bakeEnvironment(renderer: WebGLRenderer) {
-    const pmrem = new PMREMGenerator(renderer);
-    const s = new Scene();
-    const dome = this.dome.clone();
+  /**
+   * Reflections for paint, windows and wet roads, baked small from the dome. Refreshed only when
+   * the sky has visibly changed, which is every few seconds at dusk and hardly ever at noon.
+   */
+  private reflect(w: Weather) {
+    const h = shared.uHorizon.value, m = shared.uMid.value;
+    const look = [h.r, h.g, h.b, m.r, m.g, m.b].map((v) => Math.log(v + 0.03)).concat(w.now.cover * 0.8);
+    if (this.baked && look.every((v, i) => Math.abs(v - this.baked!.look[i]) < 0.13)) return;
+    const s = new Scene(), dome = this.dome.clone();
+    dome.position.set(0, 0, 0);
     dome.scale.setScalar(50);
     s.add(dome);
-    this.scene.environment = pmrem.fromScene(s, 0, 0.1, 100).texture;
-    this.scene.environmentIntensity = 0.55;
-    pmrem.dispose();
+    const target = this.pmrem.fromScene(s, 0, 0.1, 100);
+    this.scene.environment = target.texture;
+    this.baked?.texture.dispose();
+    this.baked = { texture: target, look };
   }
 
   private focus = new Vector3();
-  private right = new Vector3().crossVectors(new Vector3(0, 1, 0), SUN_DIR).normalize();
-  private up = new Vector3().crossVectors(SUN_DIR, this.right);
-  update(target: Vector3, camera: PerspectiveCamera) {
+  private right = new Vector3();
+  private up = new Vector3();
+  update(target: Vector3, camera: PerspectiveCamera, w: Weather) {
+    const { dir, color, intensity, sky, soil, ambient } = w.light;
+    this.sun.color.copy(color);
+    this.sun.intensity = intensity;
+    // Under heavy cloud there are no shadows to speak of, so don't spend time drawing them.
+    this.sun.shadow.autoUpdate = intensity > 0.12;
+    this.ambient.color.copy(sky);
+    this.ambient.groundColor.copy(soil);
+    this.ambient.intensity = ambient;
+    this.fog.color.copy(shared.uHorizon.value);
+    this.fog.density = shared.uFog.value;
+    this.scene.environmentIntensity = 0.6;
+    this.reflect(w);
+
     this.dome.position.copy(camera.position);
     this.dome.scale.setScalar(100);
     // Snap to shadow texels so edges don't shimmer while moving.
+    this.right.set(0, 1, 0).cross(dir).normalize();
+    this.up.crossVectors(dir, this.right);
     const texel = (SHADOW_RANGE * 2) / 2048;
     const a = Math.round(target.dot(this.right) / texel) * texel;
     const b = Math.round(target.dot(this.up) / texel) * texel;
-    this.focus.copy(this.right).multiplyScalar(a).addScaledVector(this.up, b).addScaledVector(SUN_DIR, target.dot(SUN_DIR));
+    this.focus.copy(this.right).multiplyScalar(a).addScaledVector(this.up, b).addScaledVector(dir, target.dot(dir));
     this.sun.target.position.copy(this.focus);
-    this.sun.position.copy(this.focus).addScaledVector(SUN_DIR, 150);
+    this.sun.position.copy(this.focus).addScaledVector(dir, 150);
   }
 }

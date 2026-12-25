@@ -21,6 +21,8 @@ npm run build    # type-check and build to dist/
 | Shift | Run | |
 | R | Turn the box you're carrying | Reset the truck |
 | H | | Horn |
+| T | Skip to morning, noon, evening or night | Same |
+| N | Change the weather | Same |
 
 On a phone or tablet, touch controls appear instead: the left thumb moves or steers (push the stick
 to its edge to run), dragging elsewhere looks around, and the buttons on the right change with what
@@ -35,12 +37,19 @@ People with a speech bubble need something moved. The note in the corner lists w
 and which way; set the goods down inside the chalk circle, then tell the person waiting. Start with
 Haru, next to where you begin. Seven favours lead to the harbour festival. Progress isn't saved.
 
+## Time and weather
+
+A day lasts about 22 minutes. The weather drifts between fair, cloudy, overcast, rain, storm and
+mist, and wet roads have less grip. `?time=21&weather=rain` in the address starts you there. On a phone, tap the
+clock to skip ahead.
+
 ## Where things live
 
 | Path | What it does |
 |---|---|
 | `src/world/layout.ts` | **The map**: coast, hills, roads, paddies, buildings, groves, place names |
 | `src/world/` | Turns that layout into terrain, roads, buildings, plants, sea and sky |
+| `src/world/Weather.ts` | **Clock and weather**: what each kind does, what follows what, light through the day |
 | `src/vehicle/Truck.ts` | Driving physics. `HANDLING` at the top holds every tuning value |
 | `src/vehicle/TruckModel.ts` | The truck's look and shared dimensions (`TRUCK`), modelled on a 1992 Sambar |
 | `src/vehicle/wear.ts` | Rust, scratches, dents and dust on the truck |

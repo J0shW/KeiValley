@@ -4,6 +4,9 @@ import * as build from './Buildings';
 import { Grass } from './Grass';
 import { buildHarbour, createBoat, type Boat } from './Harbour';
 import { Kit } from './Kit';
+import { Lamps } from './Lamps';
+import { shared } from './materials';
+import { Rain } from './Rain';
 import { PADDIES, SITES, type SiteKind } from './layout';
 import { buildGuardRails, buildPowerLines, buildRoadMeshes, buildSigns } from './Roadside';
 import { Terrain } from './Terrain';
@@ -16,8 +19,10 @@ export class Island {
   readonly terrain: Terrain;
   private grass: Grass;
   private boats: Boat[] = [];
+  private rain: Rain;
+  private lamps: Lamps;
 
-  constructor(physics: Physics) {
+  constructor(physics: Physics, lights: number) {
     const terrain = (this.terrain = new Terrain(physics));
     this.group.add(terrain.group, createSea(terrain.dataTexture));
     buildRoadMeshes(terrain, this.group);
@@ -35,7 +40,10 @@ export class Island {
 
     buildVegetation(terrain, physics, this.group);
     this.grass = new Grass(terrain);
-    this.group.add(this.grass.mesh);
+    this.rain = new Rain(terrain);
+    const tower = SITES.find((s) => s.kind === 'lighthouse')!;
+    this.lamps = new Lamps(kit.lamps, new Vector3(tower.x, terrain.siteHeight(tower) + 10.35, tower.z), lights);
+    this.group.add(this.grass.mesh, this.rain.group, this.lamps.group);
 
     for (const [x, z, ry, style] of [[50, 152.2, Math.PI / 2, 0], [63, 152.4, Math.PI / 2 + 0.05, 1], [79.5, 163, 0.04, 2], [101, 152.5, -Math.PI / 2, 1], [-20, 246, 0.8, 0], [170, 215, 2.4, 2]]) {
       const group = createBoat(physics, style);
@@ -127,14 +135,17 @@ export class Island {
     });
   }
 
-  setDetail(k: number) { this.grass.setDensity(k); }
+  setDetail(k: number) { this.grass.setDensity(k); this.rain.setDetail(k); }
 
-  update(time: number, focus: Vector3) {
-    this.grass.update(focus);
+  update(time: number, eye: Vector3, look: Vector3, player: Vector3, dark: number, viewportHeight: number) {
+    this.grass.update(eye.clone().addScaledVector(look, 18));
+    this.rain.update(eye, look);
+    this.lamps.update(time, dark, player, viewportHeight);
+    const swell = 0.6 + shared.uGust.value * 0.5;
     for (const b of this.boats) {
-      b.group.position.y = b.y + Math.sin(time * 0.9 + b.phase) * 0.08;
-      b.group.rotation.z = Math.sin(time * 0.75 + b.phase * 2) * 0.035;
-      b.group.rotation.x = Math.sin(time * 0.6 + b.phase) * 0.02;
+      b.group.position.y = b.y + Math.sin(time * 0.9 + b.phase) * 0.08 * swell;
+      b.group.rotation.z = Math.sin(time * 0.75 + b.phase * 2) * 0.035 * swell;
+      b.group.rotation.x = Math.sin(time * 0.6 + b.phase) * 0.02 * swell;
     }
   }
 }

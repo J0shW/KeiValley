@@ -50,6 +50,8 @@ export class Truck {
   speed = 0;
   steer = 0;
   braking = false;
+  /** Set from the weather: how wet the ground is, how hard it's raining, how dark it is. */
+  conditions = { wet: 0, rain: 0, dark: 0 };
   /** Vertical jolt from landing or hitting something, for audio and camera. */
   impact = 0;
   private anchor: Vector3 | null = null;
@@ -215,7 +217,7 @@ export class Truck {
       const drag = (H.coast * (accel ? 0.2 : 1) + surf.drag * Math.min(1, abs / 6)) + (brake || (locked ? H.braking * (this.occupied ? 0.75 : 1) : 0));
       driveJ -= clamp(along, -drag * dt, drag * dt) * share;
       // Friction circle, with a floor on load so light rear wheels don't let go on bumps
-      const limit = surf.grip * Math.max(loads[i], share * 5) * dt;
+      const limit = surf.grip * (1 - this.conditions.wet * (w.surface === 'paved' ? 0.17 : 0.1)) * Math.max(loads[i], share * 5) * dt;
       const total = Math.hypot(sideJ, driveJ);
       w.slip = total > limit ? Math.min(1, (total - limit) / limit) * Math.min(1, Math.abs(lateral) / 2) : 0;
       if (total > limit) { sideJ *= limit / total; driveJ *= limit / total; }
@@ -273,7 +275,8 @@ export class Truck {
   update(dt: number) {
     this.wheels.forEach((w, i) => this.model.setWheel(i, w.hard.y - w.length, w.front ? this.steer : 0, w.spin));
     this.model.setSteering(this.steer * 5);
-    this.model.setLights(this.occupied && this.braking, this.occupied && this.speed < -0.2 && this.input.throttle < 0);
+    this.model.setLights(this.occupied && this.braking, this.occupied && this.speed < -0.2 && this.input.throttle < 0, this.occupied && this.conditions.dark > 0.24);
+    this.model.setWipers(dt, this.occupied && this.conditions.rain > 0.06 ? 0.7 + this.conditions.rain : 0);
     this.model.update(dt);
   }
 }

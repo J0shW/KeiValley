@@ -49,6 +49,8 @@ export class TouchControls {
     for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, (e) => this.end(e));
 
     // The prompt itself is the interact button.
+    // Tapping the clock skips ahead, as T does
+    document.getElementById('clock')!.addEventListener('pointerdown', (e) => { if (this.input.touch) { e.preventDefault(); this.input.tap('KeyT'); } });
     prompt.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
       e.preventDefault();

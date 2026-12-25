@@ -1,5 +1,5 @@
 import type { Material } from 'three';
-import { patch } from '../world/materials';
+import { patch, shared } from '../world/materials';
 
 /**
  * Thirty years of sea air. Rust creeping from edges and seams, scratches down to primer, tired
@@ -9,12 +9,13 @@ import { patch } from '../world/materials';
 export function wear<T extends Material>(m: T, o: { rust: number; scratches: number; dust: number; bodywork?: boolean }) {
   const f = (n: number) => n.toFixed(3);
   return patch(m, `wear${o.rust}-${o.scratches}-${o.dust}-${!!o.bodywork}`, (s) => {
+    s.uniforms.uWet = shared.uWet;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vOn;')
       .replace('#include <color_vertex>', 'vOn = color;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vOn;
+        varying vec3 vOn; uniform float uWet;
         float wHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
         float wNoise(vec3 p) {
           vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -71,8 +72,9 @@ export function wear<T extends Material>(m: T, o: { rust: number; scratches: num
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.40, 0.32, 0.215), clamp(dirt, 0.0, 0.7));
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.86, 0.58, 0.36), max(stain * 0.62, run * 0.55));
         vec3 rusty = mix(vec3(0.10, 0.035, 0.018), vec3(0.32, 0.115, 0.035), n3 * 0.6 + n2 * 0.5);
-        diffuseColor.rgb = mix(diffuseColor.rgb, rusty, wRust);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + dirt * 0.4 + broad * 0.12, 0.95, wRust);')
+        diffuseColor.rgb = mix(diffuseColor.rgb, rusty, wRust);
+        diffuseColor.rgb *= 1.0 - uWet * 0.12 - wRust * uWet * 0.25;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + dirt * 0.4 + broad * 0.12, 0.95, wRust) * (1.0 - uWet * 0.55);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { // Shallow dents, and the scabby surface of the rust itself
           float h = wNoise(at * 4.3 + 50.0) * 0.011 + wRust * (n3 * 0.0022 + 0.0008);

@@ -27,10 +27,11 @@ export function createFestival() {
   };
   for (const row of [0, 4]) for (let i = 0; i < 3; i++) string(posts[row + i], posts[row + i + 1]);
   for (let i = 0; i < 4; i++) string(posts[i], posts[i + 4]);
-  const lanterns = new InstancedMesh(new SphereGeometry(0.17, 16, 12).scale(1, 1.2, 1), new MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, emissive: '#ff7a3a', emissiveIntensity: 0.35 }), spots.length);
+  const lanterns = new InstancedMesh(new SphereGeometry(0.17, 16, 12).scale(1, 1.2, 1), new MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, emissive: '#ff6a2a', emissiveIntensity: 0.35 }), spots.length);
   const colours = ['#c9452f', '#efe4cb', '#c9452f', '#d99a3c'].map((c) => new Color(c));
   spots.forEach((p, i) => { lanterns.setMatrixAt(i, new Matrix4().setPosition(p)); lanterns.setColorAt(i, colours[i % 4]); });
   lanterns.castShadow = true;
+  group.userData.glow = lanterns.material;
   group.add(lanterns);
   group.visible = false;
   return group;

@@ -11,6 +11,7 @@ export class Villager {
   readonly model: CharacterModel;
   readonly position = new Vector3();
   talking = false;
+  raining = false;
   private body: RAPIER.RigidBody;
   private yaw: number;
   private restYaw: number;
@@ -75,7 +76,7 @@ export class Villager {
     const gaze = noticed ? angleDelta(this.yaw, toPlayer) : 0;
     this.model.update(dt, {
       speed: this.speed, grounded: true, rising: 0, carrying: false, seated: false, steer: 0,
-      talking: this.talking ? 1 : 0, gaze: Math.abs(gaze) < 1.9 ? gaze : 0,
+      talking: this.talking ? 1 : 0, umbrella: this.raining, gaze: Math.abs(gaze) < 1.9 ? gaze : 0,
     });
   }
 }

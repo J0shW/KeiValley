@@ -62,6 +62,7 @@ function sash(kit: Kit, w: number, h: number, x: number, y: number, z: number, o
   kit.at(x, y, z, o.ry ?? 0, () => {
     const f = o.frame ?? FRAME, panes = o.panes ?? 2;
     kit.box(o.shoji ? 'glow' : 'glass', o.shoji ? PAPER : '#5d7f8c', w, h, 0.05, 0, 0, 0.02);
+    if (o.shoji && w > 2) kit.lamp(0, 0, 0.9, 0.5);
     kit.box('plain', f, w + 0.14, 0.09, 0.13, 0, h / 2, 0.03);
     kit.box('plain', f, w + 0.2, 0.09, 0.18, 0, -h / 2, 0.05);
     for (let i = 0; i <= panes; i++) kit.box('plain', f, 0.07, h, 0.11, -w / 2 + (w * i) / panes, 0, 0.035);
@@ -190,6 +191,7 @@ export function vendingMachine(kit: Kit, x: number, z: number, color: string, ry
     kit.box('plain', color, 1, 1.85, 0.72, 0, 0.98, 0, { solid: true });
     kit.box('plain', '#3a3a3c', 0.96, 0.08, 0.66, 0, 0.04, 0);
     kit.box('glow', '#fbfaf2', 0.84, 0.92, 0.03, 0, 1.36, 0.36);
+    kit.lamp(0, 1.4, 0.9, 0.45);
     const cans = ['#d8483c', '#3c78b8', '#e9b53a', '#4c9a5c', '#f3efe4', '#7a4a2e'];
     for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++)
       kit.cyl('plain', cans[(i * 5 + r * 2) % 6], 0.036, 0.036, 0.15, -0.33 + i * 0.11, 1.05 + r * 0.29, 0.41, { seg: 8 });
@@ -393,6 +395,7 @@ export function stoneLantern(kit: Kit, x: number, z: number) {
     kit.cyl('stone', c, 0.13, 0.16, 0.8, 0, 0.6, 0, { seg: 8, thin: true });
     kit.cyl('stone', c, 0.3, 0.2, 0.14, 0, 1.06, 0, { seg: 6 });
     kit.box('glow', '#ffe9b0', 0.26, 0.26, 0.26, 0, 1.26, 0);
+    kit.lamp(0, 1.3, 0.35, 0.35);
     for (const a of [-1, 1]) for (const b of [-1, 1]) kit.box('stone', c, 0.07, 0.27, 0.07, a * 0.14, 1.26, b * 0.14);
     kit.cyl('stone', c, 0.06, 0.44, 0.26, 0, 1.52, 0, { seg: 6 });
     kit.geo('stone', c, new SphereGeometry(0.08, 7, 6), 0, 1.7, 0);

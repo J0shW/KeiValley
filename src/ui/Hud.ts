@@ -3,7 +3,7 @@ import type { Action } from '../interaction/Interaction';
 export type Mode = 'walk' | 'carry' | 'drive';
 
 const GUIDE: Record<Mode, [string, string][]> = {
-  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact']],
+  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['T', 'Skip ahead'], ['N', 'Weather']],
   carry: [['Mouse', 'Aim'], ['E', 'Set down'], ['R', 'Turn box'], ['WASD', 'Walk']],
   drive: [['W S', 'Go / brake'], ['A D', 'Steer'], ['Space', 'Handbrake'], ['H', 'Horn'], ['R', 'Reset truck'], ['E', 'Get out']],
 };
@@ -20,6 +20,7 @@ export class Hud {
   private fader = el('fader');
   private tasks = el('tasks');
   private note = el('toast');
+  private clock = el('clock');
   private tasksKey = '';
   private toastTimer = 0;
   private last = '';
@@ -87,6 +88,8 @@ export class Hud {
       if (far.textContent !== text) far.textContent = text;
     });
   }
+
+  setClock(text: string) { if (this.clock.textContent !== text) this.clock.textContent = text; }
 
   toast(text: string) {
     this.note.textContent = text;

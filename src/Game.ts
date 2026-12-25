@@ -22,6 +22,7 @@ import { Island } from './world/Island';
 import { PLACES, QUAY } from './world/layout';
 import { shared } from './world/materials';
 import { Sky } from './world/Sky';
+import { Weather } from './world/Weather';
 
 /** Best first; the game steps down this list when frames run long. */
 const QUALITY = [
@@ -52,6 +53,7 @@ export class Game {
   readonly physics = new Physics();
   readonly input: Input;
   readonly sky: Sky;
+  readonly weather = new Weather();
   readonly island: Island;
   readonly player: Player;
   readonly truck: Truck;
@@ -95,9 +97,9 @@ export class Game {
     this.input = new Input(canvas);
     this.touch = new TouchControls(this.input, canvas, document.getElementById('prompt')!);
     if (this.input.touch) this.setQuality(1); // phones start a step down
-    this.sky = new Sky(this.scene);
-    this.sky.bakeEnvironment(r);
-    this.island = new Island(this.physics);
+    this.sky = new Sky(this.scene, r);
+    this.weather.onThunder = (delay, near) => this.sound.thunder(delay, near);
+    this.island = new Island(this.physics, this.input.touch ? 1 : 3);
     this.island.setDetail(QUALITY[this.quality].grass);
     this.scene.add(this.island.group);
 
@@ -167,6 +169,8 @@ export class Game {
   update(dt: number) {
     this.time += dt;
     shared.uTime.value = this.time;
+    this.weather.update(dt);
+    this.truck.conditions = { wet: this.weather.wet, rain: this.weather.now.rain, dark: this.weather.dark };
     this.handleKeys();
 
     const busy = this.dialogue.open;
@@ -196,8 +200,10 @@ export class Game {
     this.effects(dt);
 
     const focus = this.driving ? truckAt : this.player.position;
-    this.sky.update(focus.clone().addScaledVector(this.rig.look.setY(0).normalize(), 20), this.rig.camera);
-    this.island.update(this.time, this.rig.camera.position.clone().addScaledVector(this.rig.look, 18));
+    this.sky.update(focus.clone().addScaledVector(this.rig.look.setY(0).normalize(), 20), this.rig.camera, this.weather);
+    this.hud.setClock(this.weather.label);
+    this.island.update(this.time, this.rig.camera.position, this.rig.look, focus, this.weather.dark, this.renderer.domElement.height);
+    this.festival.userData.glow.emissiveIntensity = 0.25 + this.weather.dark * 0.4;
     this.announcePlaces(focus);
     const mode = this.driving ? 'drive' : this.cargo.held ? 'carry' : 'walk';
     this.hud.setMode(mode);
@@ -213,7 +219,9 @@ export class Game {
     if (i.hit('Tab')) this.hud.toggleGuide();
     if (i.hit('KeyM')) this.sound.toggleMute();
     this.sound.setHorn(this.driving && i.held('KeyH'));
+    if (i.hit('KeyN')) this.weather.cycle();
     if (this.fading) return;
+    if (i.hit('KeyT')) this.transition(() => this.weather.skip());
     if (this.dialogue.open) {
       if (i.hit('KeyE') || i.hit('Space') || i.hit('Enter')) this.dialogue.next();
       return;
@@ -259,7 +267,9 @@ export class Game {
   private updateVillagers(dt: number) {
     if (this.speaker && !this.dialogue.open) { this.speaker.talking = false; this.speaker = null; }
     const at = this.driving ? this.truck.model.group.position : this.player.position;
-    for (const v of this.villagers.values()) v.update(dt, at, this.truck.model.group.position, this.truck.speed);
+    const wet = this.weather.now.rain > 0.12;
+    this.favours.mood = wet ? 'rain' : this.weather.night > 0.6 ? 'night' : null;
+    for (const v of this.villagers.values()) { v.raining = wet; v.update(dt, at, this.truck.model.group.position, this.truck.speed); }
     this.favours.update(this.time, at);
     this.hud.setTasks(this.favours.tasks().map((t) => {
       const dx = t.x - at.x, dz = t.z - at.z;
@@ -270,6 +280,9 @@ export class Game {
   /** Lanterns up, everyone down to the quay. */
   private holdFestival() {
     this.festival.visible = true;
+    // As promised, the weather has been seen to
+    this.weather.hour = 18.4;
+    this.weather.set('fair', true, 420);
     for (const v of this.villagers.values()) v.standAt(...v.def.festival);
     this.hud.announce('夏祭り', 'The Harbour Festival');
   }
@@ -358,7 +371,7 @@ export class Game {
     const t = this.truck, speed = Math.abs(t.speed), wheel = t.wheels[2];
     if (this.driving) {
       this.puff -= dt;
-      const loose = wheel.surface !== 'paved';
+      const loose = wheel.surface !== 'paved' && this.weather.wet < 0.35;
       if (this.puff <= 0) {
         this.puff = loose && speed > 2 ? 0.045 : 0.13;
         const back = new Vector3(0, 0, -1).applyQuaternion(t.model.group.quaternion);
@@ -386,7 +399,7 @@ export class Game {
     const at = this.driving ? t.model.group.position : this.player.position;
     this.sound.update(dt, {
       driving: this.driving, speed: this.driving ? t.speed : 0, throttle: this.driving ? t.input.throttle : 0,
-      rough: HANDLING.surfaces[wheel.surface].rough, coast: this.island.terrain.coastAt(at.x, at.z), altitude: at.y,
+      rough: HANDLING.surfaces[wheel.surface].rough, coast: this.island.terrain.coastAt(at.x, at.z), altitude: at.y, rain: this.weather.now.rain, wind: this.weather.now.wind, night: this.weather.night,
     });
   }
 }

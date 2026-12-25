@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh,
-  MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Path, Quaternion, Shape, TorusGeometry, Vector2, Vector3, type Material,
+  MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Path, Quaternion, Shape, SpotLight, TorusGeometry, Vector2, Vector3, type Material,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
@@ -68,6 +68,10 @@ export class TruckModel {
   private reverseMat = new MeshStandardMaterial({ color: '#f3f1ea', emissive: '#fff6dc', emissiveIntensity: 0, roughness: 0.3 });
   private driverDoor = new Group();
   private doorOpen = 0;
+  private headlight = new SpotLight('#ffe2b0', 0, 60, 0.7, 1, 1.25);
+  private beams = 0;
+  private wipers: Group[] = [];
+  private wipe = 0;
 
   private paint = wear(new MeshPhysicalMaterial({ color: '#eceae2', roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3, vertexColors: true, side: DoubleSide }), { rust: 0.13, scratches: 1, dust: 0.8, bodywork: true });
   private plastic = wear(new MeshStandardMaterial({ color: '#5d6268', roughness: 0.82, vertexColors: true, side: DoubleSide }), { rust: -1, scratches: 0.5, dust: 0.22 });
@@ -95,6 +99,9 @@ export class TruckModel {
       if (m.isMesh && m.material !== this.glass) { m.castShadow = true; m.receiveShadow = true; }
     });
     mergeByMaterial(this.group);
+    this.headlight.position.set(0, 0.78, 1.72);
+    this.headlight.target.position.set(0, -0.35, 11);
+    this.group.add(this.headlight, this.headlight.target);
   }
 
   // ---- animation handles ----------------------------------------------------
@@ -106,9 +113,18 @@ export class TruckModel {
     w.spin.rotation.x = spin;
   }
   setSteering(angle: number) { this.steeringWheel.rotation.z = angle; }
-  setLights(brake: boolean, reverse: boolean) {
-    this.brakeMat.emissiveIntensity = brake ? 2.2 : 0.12;
+  setLights(brake: boolean, reverse: boolean, beams: boolean) {
+    this.beams = lerp(this.beams, beams ? 1 : 0, 0.2);
+    this.headlight.intensity = this.beams * 75;
+    this.lamp.emissiveIntensity = 0.06 + this.beams * 2.4;
+    this.brakeMat.emissiveIntensity = brake ? 2.2 : 0.12 + this.beams * 0.5;
     this.reverseMat.emissiveIntensity = reverse ? 1.3 : 0;
+  }
+  /** Sweep the wipers; they always finish the stroke they're on. `pace` 0 parks them. */
+  setWipers(dt: number, pace: number) {
+    const next = this.wipe + dt * (pace || 1) * 3.4, turn = Math.PI * 2;
+    this.wipe = pace ? next % turn : this.wipe === 0 || next >= turn ? 0 : next;
+    for (const w of this.wipers) w.rotation.z = (0.5 - 0.5 * Math.cos(this.wipe)) * 1.65;
   }
   openDoor() { this.doorOpen = 1; }
   update(dt: number) {
@@ -283,10 +299,14 @@ export class TruckModel {
 
     // Wipers and washer jets
     for (const x of [-0.44, 0.1]) {
-      const p = (px: number, y: number, off: number): V3 => [px, y, nose(y) - CROWN * (px / 0.6) ** 2 + off];
-      this.beam(p(x, 1.105, 0.012), p(x + 0.13, 1.165, 0.022), 0.014, 0.01, this.black);
-      this.beam(p(x + 0.02, 1.15, 0.014), p(x + 0.36, 1.185, 0.014), 0.009, 0.012, this.black);
-      this.add(new CylinderGeometry(0.014, 0.016, 0.02, 12), this.black, ...p(x, 1.105, 0.008), 1.3);
+      const w = new Group();
+      w.position.set(x, 1.135, nose(1.135) - CROWN * (x / 0.6) ** 2 + 0.016);
+      w.rotation.set(-Math.atan((nose(COWL) - nose(ROOF)) / (ROOF - COWL)), 0, 0); // lie in the plane of the glass
+      this.group.add(w);
+      this.add(new CylinderGeometry(0.014, 0.016, 0.02, 12), this.black, 0, 0, 0, Math.PI / 2, 0, 0, w);
+      this.add(this.rounded(0.24, 0.012, 0.01, 0.004), this.black, 0.11, 0.02, 0.012, 0, 0, 0.16, w);
+      this.add(this.rounded(0.36, 0.01, 0.014, 0.004), this.black, 0.26, 0.045, 0.004, 0, 0, 0.05, w);
+      this.wipers.push(w);
     }
 
     // ---- roof: shallow dome, rolled over at the edges

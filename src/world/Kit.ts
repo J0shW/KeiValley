@@ -36,6 +36,8 @@ export class Kit {
   private frame = new Matrix4();
   private col = new Color();
   private parts = 0;
+  /** Places that shine after dark. */
+  readonly lamps: { at: Vector3; power: number }[] = [];
 
   constructor(private physics: Physics) {}
 
@@ -46,6 +48,8 @@ export class Kit {
     fn();
     this.frame.copy(saved);
   }
+
+  lamp(x: number, y: number, z: number, power = 1) { this.lamps.push({ at: this.toWorld(x, y, z), power }); }
 
   toWorld(x: number, y: number, z: number) { return new Vector3(x, y, z).applyMatrix4(this.frame); }
 

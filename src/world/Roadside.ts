@@ -4,7 +4,7 @@ import {
 import { signFace } from './Buildings';
 import type { Kit } from './Kit';
 import { QUAY } from './layout';
-import { registerSign } from './materials';
+import { registerSign, roadMaterial } from './materials';
 import type { Road } from './Road';
 import type { Terrain } from './Terrain';
 import { heightOf, roadSurface, signTexture } from './textures';
@@ -39,10 +39,10 @@ export function buildRoadMeshes(terrain: Terrain, parent: Group) {
     g.setIndex(idx);
     g.computeVertexNormals();
     const surface = roadSurface(kind, width, centre);
-    const mesh = new Mesh(g, new MeshStandardMaterial({
+    const mesh = new Mesh(g, roadMaterial(new MeshStandardMaterial({
       map: surface, bumpMap: heightOf(surface), bumpScale: kind === 'paved' ? 1.2 : 4, roughness: 0.95, envMapIntensity: 0.35, transparent: true, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 - (8 - order),
-    }));
+    }), kind === 'paved'));
     mesh.receiveShadow = true;
     mesh.renderOrder = -10 - order; // side roads first
     parent.add(mesh);
@@ -51,7 +51,7 @@ export function buildRoadMeshes(terrain: Terrain, parent: Group) {
 
 interface Wire { a: Vector3; b: Vector3; sag: number }
 
-function utilityPole(kit: Kit, x: number, y: number, z: number, ry: number, transformer: boolean, wires: Vector3[]) {
+function utilityPole(kit: Kit, x: number, y: number, z: number, ry: number, transformer: boolean, lamp: number, wires: Vector3[]) {
   kit.at(x, y, z, ry, () => {
     kit.cyl('concrete', '#bdb7aa', 0.11, 0.17, 8.6, 0, 4.1, 0, { seg: 9, thin: true });
     kit.box('plain', '#7d8480', 1.9, 0.1, 0.1, 0, 7.9, 0.12);
@@ -60,6 +60,12 @@ function utilityPole(kit: Kit, x: number, y: number, z: number, ry: number, tran
     if (transformer) {
       kit.cyl('metal', '#a9b0ac', 0.27, 0.27, 0.8, 0.42, 6.1, 0, { seg: 12 });
       kit.box('plain', '#7d8480', 0.9, 0.07, 0.3, 0.3, 5.66, 0);
+    }
+    if (lamp) { // street light on a short arm over the road
+      kit.box('metal', '#8f9693', 1.15, 0.05, 0.05, lamp * 0.6, 5.35, 0, { rz: lamp * 0.1 });
+      kit.box('metal', '#a9b0ac', 0.62, 0.09, 0.2, lamp * 1.35, 5.42, 0);
+      kit.box('glow', '#fff3d8', 0.5, 0.04, 0.15, lamp * 1.35, 5.36, 0);
+      kit.lamp(lamp * 1.35, 5.15, 0, 1.5);
     }
     for (let i = 0; i < 4; i++) kit.box('metal', '#8f9693', 0.3, 0.03, 0.03, 0, 2.6 + i * 0.7, 0, { ry: i % 2 ? 0.6 : -0.6 });
     // Yellow and black collision sleeve
@@ -83,7 +89,9 @@ export function buildPowerLines(kit: Kit, terrain: Terrain, parent: Group) {
       }
       if (!at) { last = null; continue; }
       const tops: Vector3[] = [];
-      utilityPole(kit, at.x, terrain.heightAt(at.x, at.z), at.z, heading(road.dir(s)), count++ % 3 === 1, tops);
+      const ry = heading(road.dir(s)), mid = road.at(Math.round(s)), across = (mid.x - at.x) * Math.cos(ry) - (mid.z - at.z) * Math.sin(ry);
+      utilityPole(kit, at.x, terrain.heightAt(at.x, at.z), at.z, ry, count % 3 === 1, count % 2 ? 0 : Math.sign(across), tops);
+      count++;
       if (last) tops.forEach((t, k) => wires.push({ a: last![k], b: t, sag: 0.55 + k * 0.07 }));
       last = tops;
     }

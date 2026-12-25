@@ -42,7 +42,7 @@ export class Grass {
     g.instanceCount = COUNT;
 
     const m = patch(new MeshLambertMaterial({ side: DoubleSide }), 'grass', (s) => {
-      s.uniforms.uTime = shared.uTime;
+      Object.assign(s.uniforms, { uBreeze: shared.uBreeze, uGust: shared.uGust });
       s.uniforms.uCentre = this.centre;
       s.uniforms.uData = { value: terrain.dataTexture };
       s.uniforms.uTint = { value: terrain.colorTexture };

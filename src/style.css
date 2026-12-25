@@ -47,6 +47,8 @@ kbd { text-shadow: none; }
 #loading { margin: 0; font-size: 15px; opacity: 0.75; }
 
 /* ---- favours and talk ---- */
+#clock { position: fixed; right: calc(22px + env(safe-area-inset-right)); top: calc(18px + env(safe-area-inset-top)); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0; text-shadow: 0 1px 4px #1d2d2ab0; transition: opacity 0.35s; }
+.playing #clock { opacity: 0.92; }
 #tasks { position: fixed; left: 22px; top: 20px; display: grid; gap: 8px; max-width: 320px; pointer-events: none; opacity: 0; transition: opacity 0.35s; }
 .playing #tasks { opacity: 1; }
 .talking #tasks, .talking #prompt, .talking #guide { opacity: 0 !important; }
@@ -88,6 +90,10 @@ body { --l: calc(18px + env(safe-area-inset-left)); --r: calc(18px + env(safe-ar
 .touch.talking #touch { opacity: 0; visibility: hidden; }
 .touch #tasks { left: var(--l); top: var(--t); max-width: min(250px, 56vw); }
 .touch:has(#speed.on) #tasks { top: calc(var(--t) + 48px); }
+.touch #clock { right: calc(var(--r) - 10px); top: calc(var(--t) - 8px); padding: 10px; }
+.touch.playing #clock { pointer-events: auto; }
+.touch:has(#speed.on) #clock { top: calc(var(--t) + 42px); }
+.touch.talking #clock { pointer-events: none; }
 .touch #tasks > div { padding: 6px 11px 6px 9px; gap: 8px; }
 .touch #speed { left: var(--l); right: auto; top: var(--t); bottom: auto; }
 .touch #speed b { font-size: 30px; }

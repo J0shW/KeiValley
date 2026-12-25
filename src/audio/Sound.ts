@@ -9,6 +9,9 @@ export class Sound {
   private road!: { gain: GainNode; filter: BiquadFilterNode };
   private sea!: GainNode;
   private cicada!: GainNode;
+  private insects!: { filter: BiquadFilterNode; trem: OscillatorNode };
+  private rain!: { gain: GainNode; filter: BiquadFilterNode };
+  private wind!: { gain: GainNode; filter: BiquadFilterNode };
   private rpm = 0;
   private muted = false;
   private horn: GainNode | null = null;
@@ -56,6 +59,9 @@ export class Sound {
     trem.type = 'triangle'; trem.frequency.value = 23; td.gain.value = 0.5; cOut.gain.value = 0.5;
     cic.gain.disconnect(); cic.gain.connect(cOut).connect(this.master); trem.connect(td).connect(cOut.gain); trem.start();
     this.cicada = cic.gain;
+    this.insects = { filter: cic.filter, trem };
+    this.rain = loop('lowpass', 5000, 0.2);
+    this.wind = loop('bandpass', 380, 0.9);
   }
 
   toggleMute() {
@@ -63,7 +69,7 @@ export class Sound {
     if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.55, this.ctx.currentTime, 0.05);
   }
 
-  update(dt: number, s: { driving: boolean; speed: number; throttle: number; rough: number; coast: number; altitude: number }) {
+  update(dt: number, s: { driving: boolean; speed: number; throttle: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number }) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, v = Math.abs(s.speed);
     // Four imaginary gears
@@ -77,13 +83,21 @@ export class Sound {
     this.road.gain.gain.setTargetAtTime(clamp(v / 17, 0, 1) * (0.09 + s.rough * 9), t, 0.1);
     this.road.filter.frequency.setTargetAtTime(300 + v * 28 + s.rough * 26000, t, 0.1);
     this.sea.gain.setTargetAtTime(0.2 * clamp(1 - s.coast / 85, 0.04, 1), t, 0.6);
-    this.cicada.gain.setTargetAtTime(0.085 * clamp((s.coast - 25) / 60, 0.12, 1) * (s.driving ? 0.6 : 1), t, 0.8);
+    // Drumming on the cab roof is duller than rain in the open
+    this.rain.gain.gain.setTargetAtTime(s.rain * (s.driving ? 0.17 : 0.13), t, 0.8);
+    this.rain.filter.frequency.setTargetAtTime(s.driving ? 1300 : 5200, t, 0.3);
+    this.wind.gain.gain.setTargetAtTime(clamp(s.wind - 0.7, 0, 2) * 0.085 * (1 + Math.sin(t * 0.7) * 0.35), t, 0.9);
+    this.wind.filter.frequency.setTargetAtTime(300 + s.wind * 90 + Math.sin(t * 0.43) * 70, t, 0.6);
+    // Cicadas by day, crickets by night, nobody in the rain
+    this.insects.filter.frequency.setTargetAtTime(s.night > 0.5 ? 4100 : 5200, t, 1);
+    this.insects.trem.frequency.setTargetAtTime(s.night > 0.5 ? 11 : 23, t, 1);
+    this.cicada.gain.setTargetAtTime((s.night > 0.5 ? 0.06 : 0.085) * (1 - clamp(s.rain * 3, 0, 1)) * clamp((s.coast - 25) / 60, 0.12, 1) * (s.driving ? 0.6 : 1), t, 0.8);
   }
 
   private burst(freq: number, length: number, volume: number, type: BiquadFilterType = 'lowpass') {
     if (!this.ctx) return;
     const c = this.ctx, src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
-    src.buffer = this.noise; f.type = type; f.frequency.value = freq;
+    src.buffer = this.noise; src.loop = true; f.type = type; f.frequency.value = freq;
     g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.0008, t + length);
     src.connect(f).connect(g).connect(this.master);
     src.start(t, Math.random() * 2, length + 0.05);
@@ -96,6 +110,13 @@ export class Sound {
     o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.12);
     g.gain.setValueAtTime(clamp(strength * 0.09, 0.03, 0.3), t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.16);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.18);
+  }
+  thunder(delay: number, near: number) {
+    setTimeout(() => {
+      if (near > 0.6) this.burst(1500, 0.5, 0.16 * near);
+      this.burst(170, 2.6 + (1 - near) * 2, 0.55 + near * 0.5);
+      setTimeout(() => this.burst(110, 3.5, 0.6), 450);
+    }, delay * 1000);
   }
   door() { this.burst(520, 0.12, 0.3); setTimeout(() => this.thud(2.4), 320); }
 

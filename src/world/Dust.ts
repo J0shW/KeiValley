@@ -1,3 +1,4 @@
+import { shared } from './materials';
 import { BufferAttribute, BufferGeometry, Color, NormalBlending, Points, ShaderMaterial, Vector3 } from 'three';
 
 const MAX = 260;
@@ -23,11 +24,11 @@ export class Dust {
     g.setAttribute('data', new BufferAttribute(this.data, 2));
     this.points = new Points(g, new ShaderMaterial({
       transparent: true, depthWrite: false, blending: NormalBlending,
-      uniforms: { uScale: { value: 600 } },
+      uniforms: { uScale: { value: 600 }, uAir: shared.uAir },
       vertexShader: `attribute vec3 tint; attribute vec2 data; varying vec3 vTint; varying float vA; uniform float uScale;
         void main() { vTint = tint; vA = data.y; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = data.x * uScale / max(0.3, -p.z); }`,
-      fragmentShader: `varying vec3 vTint; varying float vA;
-        void main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vTint, vA * smoothstep(1.0, 0.15, d));
+      fragmentShader: `uniform vec3 uAir; varying vec3 vTint; varying float vA;
+        void main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vTint * uAir, vA * smoothstep(1.0, 0.15, d));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`,

@@ -23,6 +23,8 @@ export class Favours {
   private bubbles = new Map<VillagerId, Sprite>();
   private chatAt = new Map<VillagerId, number>();
   private icons = { offer: bubble('…'), ready: bubble('✓') };
+  /** What there is to remark on outside. */
+  mood: 'rain' | 'night' | null = null;
   /** Fired when a favour is finished. */
   onDone: (f: Favour) => void = () => {};
 
@@ -71,7 +73,8 @@ export class Favours {
     if (pending) { this.supply(pending); return { lines: [pending.remind] }; }
     const n = this.chatAt.get(id) ?? 0;
     this.chatAt.set(id, n + 1);
-    return { lines: [villager.def.chat[n % villager.def.chat.length]] };
+    if (this.mood && n % 2 === 0) return { lines: [villager.def[this.mood]] };
+    return { lines: [villager.def.chat[(this.mood ? n >> 1 : n) % villager.def.chat.length]] };
   }
 
   private accept(f: Favour) {
