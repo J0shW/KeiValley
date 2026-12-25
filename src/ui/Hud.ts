@@ -10,6 +10,9 @@ const GUIDE: Record<Mode, [string, string][]> = {
 
 const el = (id: string) => document.getElementById(id)!;
 
+/** Long shaft, one head: only one way to read it. Swaps to a dot on arrival. */
+const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 20 11h-5.4v11.5H9.4V11H4z"/><circle cx="12" cy="12" r="5"/></svg>';
+
 /** Thin DOM overlay. Only touches the page when something actually changes. */
 export class Hud {
   private guide = el('guide');
@@ -84,7 +87,7 @@ export class Hud {
       this.tasksKey = key;
       this.tasks.replaceChildren(...tasks.map((t) => {
         const row = document.createElement('div'), arrow = document.createElement('i'), body = document.createElement('div'), title = document.createElement('b'), detail = document.createElement('span'), far = document.createElement('em');
-        arrow.textContent = '▲'; title.textContent = t.title; detail.textContent = t.detail;
+        arrow.innerHTML = ARROW; title.textContent = t.title; detail.textContent = t.detail;
         row.classList.toggle('ready', t.ready);
         body.append(title, detail); row.append(arrow, body, far);
         return row;
@@ -93,6 +96,7 @@ export class Hud {
     tasks.forEach((t, i) => {
       const row = this.tasks.children[i] as HTMLElement, far = row.lastElementChild!, text = t.distance < 6 ? 'here' : `${Math.round(t.distance / 5) * 5} m`;
       (row.firstElementChild as HTMLElement).style.transform = `rotate(${t.bearing.toFixed(2)}rad)`;
+      row.classList.toggle('here', t.distance < 6);
       if (far.textContent !== text) far.textContent = text;
     });
   }
