@@ -1,7 +1,7 @@
-import type { Look } from '../player/CharacterModel';
+import type { Doing, Look } from '../player/CharacterModel';
 
 export type VillagerId = 'haru' | 'hayashi' | 'genzo' | 'tomoe' | 'priest' | 'keeper' | 'mika' | 'ono'
-  | 'sachiko' | 'umeda' | 'daigo' | 'riku';
+  | 'sachiko' | 'umeda' | 'daigo' | 'riku' | 'kiyo' | 'nagi' | 'setsu' | 'hoshino' | 'kanbe' | 'aoi' | 'kenta';
 
 export interface VillagerDef {
   id: VillagerId;
@@ -11,8 +11,8 @@ export interface VillagerDef {
   /** Their place at the summer festival. */
   festival: [number, number, number];
   look: Look;
-  /** Strolls between here and home. */
-  stroll?: [number, number];
+  /** What they do with their hands at their usual spot. */
+  doing?: Doing[];
   /** Said now and then when it's wet, or late. */
   rain: string;
   night: string;
@@ -22,8 +22,8 @@ export interface VillagerDef {
 
 export const CAST: VillagerDef[] = [
   {
-    id: 'haru', name: 'Haru', x: 87, z: 114.6, yaw: 0.2, festival: [66, 139.6, 0.6],
-    look: { umbrella: '#8a5a66', height: 0.92, girth: 1.08, stoop: 0.24, hair: '#c9c6c0', hairStyle: 'bun', hat: 'none', skin: '#d8ab88', top: '#8d7f9a', sleeves: 'long', bottoms: '#5b5148', outfit: 'apron', accent: '#d5cdb9', towel: null, boots: false, shoes: '#4a3a32', hands: 'behind' },
+    id: 'haru', name: 'Haru', x: 87, z: 114.6, yaw: 0.2, festival: [66, 139.6, 0.6], doing: ['sweep', 'lookOut'],
+    look: { umbrella: '#9a6474', height: 0.9, girth: 1.12, stoop: 0.2, hair: '#e4e0da', hairStyle: 'bun', hat: 'none', skin: '#e3b591', top: '#a58fb5', pattern: 'check', sleeves: 'long', bottoms: '#6a5c50', outfit: 'apron', accent: '#f0e7d2', towel: null, boots: false, shoes: '#5a443a', hands: 'behind', eyes: 'smile', age: 0.9, cheeks: 1.15, nose: 1.05 },
     rain: 'Good rain, this. The mikan will be sweeter for it. My knees will not.',
     night: 'Still up? So am I. At my age sleep is more of a suggestion.',
     chat: [
@@ -33,8 +33,8 @@ export const CAST: VillagerDef[] = [
     ],
   },
   {
-    id: 'hayashi', name: 'Mrs. Hayashi', x: 103.4, z: 120.2, yaw: 0, festival: [71, 137.8, 0.1],
-    look: { umbrella: '#355a78', height: 0.96, girth: 1.02, hair: '#2a211d', hairStyle: 'bob', hat: 'none', skin: '#dcb08c', top: '#d9d4c6', sleeves: 'long', bottoms: '#4b4f5a', outfit: 'apron', accent: '#8c3b32', towel: null, boots: false, shoes: '#3b3430', glasses: true, hands: 'hips' },
+    id: 'hayashi', name: 'Mrs. Hayashi', x: 103.4, z: 120.2, yaw: 0, festival: [71, 137.8, 0.1], doing: ['write', 'idle'],
+    look: { umbrella: '#3f6a8c', height: 0.95, girth: 1.02, hair: '#4a3a33', hairStyle: 'bob', hat: 'none', skin: '#e4b896', top: '#f0e8d6', sleeves: 'long', bottoms: '#565c6a', outfit: 'apron', accent: '#b1493c', towel: null, boots: false, shoes: '#443b36', glasses: true, hands: 'hips', age: 0.5, nose: 0.95 },
     rain: 'Everyone wants umbrellas when it rains. I have one left. You are looking at it.',
     night: 'I should have closed hours ago. But then who would you talk to?',
     chat: [
@@ -44,8 +44,8 @@ export const CAST: VillagerDef[] = [
     ],
   },
   {
-    id: 'genzo', name: 'Genzo', x: 47.5, z: 138.4, yaw: 1.3, stroll: [62, 141.5], festival: [79, 139.4, -0.5],
-    look: { umbrella: '#3a4550', height: 1.03, girth: 1.16, hair: '#6a645e', hat: 'cap', hatColor: '#2c4256', skin: '#b98360', top: '#3e5566', sleeves: 'long', bottoms: '#3a4a3f', outfit: 'overalls', accent: '#3a4a3f', towel: '#d8d4c8', beard: '#837c74', shoes: '#27302c', hands: 'behind' },
+    id: 'genzo', name: 'Genzo', x: 47.5, z: 138.4, yaw: 1.3, festival: [79, 139.4, -0.5], doing: ['drink', 'stretch', 'lookOut'],
+    look: { umbrella: '#40505e', height: 1.03, girth: 1.2, hair: '#8b857d', hat: 'cap', hatColor: '#2f4d68', skin: '#c08a66', top: '#f0ebdc', pattern: 'stripe', sleeves: 'long', bottoms: '#3f5a52', outfit: 'overalls', accent: '#3a4a3f', towel: null, beard: '#a39d94', shoes: '#2d3a35', hands: 'behind', eyes: 'sleepy', age: 0.8, nose: 1.35, jaw: 1.12 },
     rain: 'This is not rain. This is the sea being friendly.',
     night: 'Squid boats are out. See their lights? Like a second village.',
     chat: [
@@ -55,8 +55,8 @@ export const CAST: VillagerDef[] = [
     ],
   },
   {
-    id: 'tomoe', name: 'Tomoe', x: -52.5, z: 41, yaw: 0.35, festival: [83, 137.4, -0.7],
-    look: { umbrella: '#7a8a4a', height: 0.99, hair: '#2b201b', hairStyle: 'bob', hat: 'straw', accent: '#5b7a5a', skin: '#c9946c', top: '#7d8f9c', sleeves: 'long', bottoms: '#54503f', outfit: 'trousers', towel: '#c7a89a', shoes: '#4b4a3a', hands: 'hips' },
+    id: 'tomoe', name: 'Tomoe', x: -52.5, z: 41, yaw: 0.35, festival: [83, 137.4, -0.7], doing: ['dig', 'stretch', 'lookOut'],
+    look: { umbrella: '#8a9a52', height: 0.99, girth: 1.04, hair: '#3a2b24', hairStyle: 'tail', hat: 'straw', accent: '#6a8f5c', skin: '#cf9b72', top: '#86a0b4', pattern: 'check', sleeves: 'long', bottoms: '#665d48', outfit: 'trousers', towel: '#e0b7a6', shoes: '#5b5842', hands: 'hips', age: 0.5, cheeks: 1.1 },
     rain: 'The paddies are happy. I am standing here being happy for them.',
     night: 'Hear that? Told you it was frogs.',
     chat: [
@@ -66,8 +66,8 @@ export const CAST: VillagerDef[] = [
     ],
   },
   {
-    id: 'priest', name: 'Father Asahi', x: 131.6, z: 66.2, yaw: -0.65, festival: [74.5, 136.2, 0],
-    look: { umbrella: '#a03c32', height: 1.01, hair: '#6d6a68', hairStyle: 'none', hat: 'none', skin: '#cf9f7b', top: '#e7e3d8', bottoms: '#6f8a92', outfit: 'robe', accent: '#5c757d', towel: null, boots: false, shoes: '#d8d2c2', hands: 'behind' },
+    id: 'priest', name: 'Father Asahi', x: 131.6, z: 66.2, yaw: -0.65, festival: [74.5, 136.2, 0], doing: ['sweep', 'idle'],
+    look: { umbrella: '#b14436', height: 1.02, hair: '#8a8682', hairStyle: 'none', hat: 'none', skin: '#d8a883', top: '#f6f2e8', bottoms: '#6fa0ab', outfit: 'robe', accent: '#4f7c88', towel: null, boots: false, shoes: '#eee8d8', hands: 'behind', eyes: 'smile', age: 0.7, nose: 1.1, jaw: 1.04 },
     rain: 'Rain on cedar. We have no bell half as good.',
     night: 'Mind the steps in the dark. The lanterns do what they can.',
     chat: [
@@ -77,8 +77,8 @@ export const CAST: VillagerDef[] = [
     ],
   },
   {
-    id: 'keeper', name: 'Mr. Shimizu', x: -102.4, z: 208.4, yaw: 2.6, festival: [62.5, 137, 0.8],
-    look: { umbrella: '#2b3440', height: 1.05, girth: 0.95, hair: '#8f8a84', hat: 'cap', hatColor: '#24303d', skin: '#cd9b77', top: '#dedbd0', sleeves: 'long', bottoms: '#2f3947', outfit: 'trousers', towel: null, boots: false, shoes: '#221f1e', glasses: true, stoop: 0.05, hands: 'behind' },
+    id: 'keeper', name: 'Mr. Shimizu', x: -102.4, z: 208.4, yaw: 2.6, festival: [62.5, 137, 0.8], doing: ['lookOut', 'write'],
+    look: { umbrella: '#2f3d4e', height: 1.07, girth: 0.95, hair: '#c9c5bf', hat: 'cap', hatColor: '#26364a', skin: '#d8a681', top: '#2f4258', sleeves: 'long', bottoms: '#39434f', outfit: 'coat', accent: '#d8b45c', towel: null, boots: false, shoes: '#2b2725', glasses: true, moustache: '#d8d4ce', stoop: 0.05, hands: 'behind', age: 0.8, nose: 1.15, jaw: 0.94 },
     rain: 'On days like this I stay near the light. In case it needs company.',
     night: 'There she goes, round and round. Best part of the day, the night.',
     chat: [
@@ -88,8 +88,8 @@ export const CAST: VillagerDef[] = [
     ],
   },
   {
-    id: 'mika', name: 'Mika', x: 58.6, z: -69.6, yaw: 0.1, festival: [69, 142.6, 2.6],
-    look: { umbrella: '#d3a03c', height: 0.97, girth: 0.94, hair: '#3a2820', hairStyle: 'bob', hat: 'none', skin: '#e0b392', top: '#b9893f', sleeves: 'short', bottoms: '#46586c', outfit: 'trousers', towel: null, boots: false, shoes: '#c9c4b8', hands: 'loose' },
+    id: 'mika', name: 'Mika', x: 58.6, z: -69.6, yaw: 0.1, festival: [69, 142.6, 2.6], doing: ['write', 'lookOut', 'write'],
+    look: { umbrella: '#e0ae44', height: 0.97, girth: 0.92, hair: '#8a4b32', hairStyle: 'bob', hat: 'band', hatColor: '#4f86a0', skin: '#eebf9f', top: '#f2ecdc', sleeves: 'short', bottoms: '#4d678a', outfit: 'overalls', accent: '#d3853c', towel: null, boots: false, shoes: '#e2694a', hands: 'loose', iris: '#4a6a4a', nose: 0.85, jaw: 0.95 },
     rain: 'My sky keeps running down the page. I think it is an improvement.',
     night: 'I have six blues for this and none of them are right.',
     chat: [
@@ -99,8 +99,8 @@ export const CAST: VillagerDef[] = [
     ],
   },
   {
-    id: 'ono', name: 'Old Ono', x: -200.6, z: 31, yaw: 1.4, festival: [80.5, 142.4, -2.4],
-    look: { umbrella: '#5b5348', height: 0.94, girth: 0.98, stoop: 0.17, hair: '#d4d1ca', hairStyle: 'none', hat: 'straw', hatColor: '#b99f6b', accent: '#4b4b48', skin: '#c08d68', top: '#a9a48f', sleeves: 'short', bottoms: '#6b6250', outfit: 'trousers', towel: '#e2ddd0', boots: false, shoes: '#5a4a3a', beard: '#d4d1ca', hands: 'behind' },
+    id: 'ono', name: 'Old Ono', x: -200.6, z: 31, yaw: 1.4, festival: [80.5, 142.4, -2.4], doing: ['lookOut', 'drink'],
+    look: { umbrella: '#6b6254', height: 0.94, girth: 1.0, stoop: 0.15, hair: '#e6e3dc', hairStyle: 'none', hat: 'straw', hatColor: '#cdb27a', accent: '#5b6a5a', skin: '#c8946e', top: '#c3bda4', sleeves: 'short', bottoms: '#7a6f5a', outfit: 'trousers', towel: '#f0ebde', boots: false, shoes: '#6a5644', beard: '#eeebe4', hands: 'behind', eyes: 'smile', age: 1, nose: 1.25 },
     rain: 'The bus will be late in this. I will wait. I was not going anywhere.',
     night: 'Last bus went. First bus is not long, if you are patient.',
     chat: [
@@ -110,8 +110,8 @@ export const CAST: VillagerDef[] = [
     ],
   },
   {
-    id: 'sachiko', name: 'Sachiko', x: 24.4, z: 115.2, yaw: 0.15, festival: [76.5, 141.8, -2.7],
-    look: { umbrella: '#4f7a6c', height: 0.98, hair: '#4a3226', hairStyle: 'bun', hat: 'none', skin: '#ddb08e', top: '#c98f6a', sleeves: 'short', bottoms: '#4a4440', outfit: 'apron', accent: '#3f5a4c', towel: null, boots: false, shoes: '#5a4030', hands: 'hips' },
+    id: 'sachiko', name: 'Sachiko', x: 24.4, z: 115.2, yaw: 0.15, festival: [76.5, 141.8, -2.7], doing: ['sweep', 'write'],
+    look: { umbrella: '#56897a', height: 0.98, girth: 1.0, hair: '#6b4532', hairStyle: 'bun', hat: 'scarf', hatColor: '#e0a24a', skin: '#e8b795', top: '#d98a66', sleeves: 'short', bottoms: '#565049', outfit: 'apron', accent: '#47705f', towel: null, boots: false, shoes: '#6b4c3a', hands: 'hips', cheeks: 1.12, nose: 0.9 },
     rain: 'Rain means everyone stays for a second cup. I am not complaining.',
     night: 'Kitchen is closed. The kettle never is.',
     chat: [
@@ -121,8 +121,8 @@ export const CAST: VillagerDef[] = [
     ],
   },
   {
-    id: 'umeda', name: 'Chef Umeda', x: 93.4, z: 142, yaw: 0.1, festival: [66.5, 142.8, 2.2],
-    look: { umbrella: '#e8e2d2', height: 1.04, girth: 1.14, hair: '#3a3430', hairStyle: 'none', hat: 'none', skin: '#cb9874', top: '#ecebe4', sleeves: 'long', bottoms: '#3b4148', outfit: 'apron', accent: '#26415c', towel: '#d9e2e6', boots: false, shoes: '#2a2a2c', hands: 'behind' },
+    id: 'umeda', name: 'Chef Umeda', x: 93.4, z: 142, yaw: 0.1, festival: [66.5, 142.8, 2.2], doing: ['write', 'stretch'],
+    look: { umbrella: '#efe9d8', height: 1.05, girth: 1.22, hair: '#3a3430', hairStyle: 'short', hat: 'scarf', hatColor: '#33557a', skin: '#d6a27c', top: '#f7f5ee', sleeves: 'long', bottoms: '#434a54', outfit: 'apron', accent: '#2c4a6c', towel: null, boots: false, shoes: '#33333a', moustache: '#3a3430', hands: 'behind', age: 0.4, nose: 1.2, jaw: 1.15, cheeks: 1.15 },
     rain: 'Squid like this weather. So do I, but for different reasons. Mostly squid.',
     night: 'Last orders was an hour ago. For you, soup.',
     chat: [
@@ -132,8 +132,8 @@ export const CAST: VillagerDef[] = [
     ],
   },
   {
-    id: 'daigo', name: 'Daigo', x: 127.6, z: 118.6, yaw: -0.35, festival: [84.5, 140.4, -1.3],
-    look: { umbrella: '#59606a', height: 1.04, girth: 1.06, hair: '#211c1a', hat: 'cap', hatColor: '#7d3b2c', skin: '#c58f69', top: '#4c5a66', sleeves: 'short', bottoms: '#4c5a66', outfit: 'overalls', accent: '#3d4a55', towel: '#b9b4a6', shoes: '#2d2a28', hands: 'hips' },
+    id: 'daigo', name: 'Daigo', x: 127.6, z: 118.6, yaw: -0.35, festival: [84.5, 140.4, -1.3], doing: ['drink', 'stretch'],
+    look: { umbrella: '#66707c', height: 1.05, girth: 1.1, hair: '#2a2320', hairStyle: 'tuft', hat: 'band', hatColor: '#d3533c', skin: '#cc946d', top: '#e9e4d6', sleeves: 'short', bottoms: '#4b6478', outfit: 'overalls', accent: '#3d4a55', towel: null, shoes: '#3a3431', hands: 'hips', nose: 1.12, jaw: 1.12 },
     rain: 'Hear that rattle on the roof? That is a loose sheet. I will fix it when it stops raining. It never comes up when it is dry.',
     night: 'I do my best welding at night. The neighbours do their best complaining.',
     chat: [
@@ -143,14 +143,91 @@ export const CAST: VillagerDef[] = [
     ],
   },
   {
-    id: 'riku', name: 'Riku', x: 1.6, z: 118.6, yaw: 0, festival: [68.4, 145, 2.8],
-    look: { umbrella: '#3f8fb0', height: 0.99, girth: 0.95, hair: '#1f1a18', hairStyle: 'bob', hat: 'none', skin: '#dbae8a', top: '#e7e5dc', sleeves: 'short', bottoms: '#39495c', outfit: 'trousers', towel: null, boots: false, shoes: '#d8d4c8', glasses: true, hands: 'loose' },
+    id: 'riku', name: 'Riku', x: 1.6, z: 118.6, yaw: 0, festival: [68.4, 145, 2.8], doing: ['write', 'stretch'],
+    look: { umbrella: '#48a0c4', height: 1.0, girth: 0.94, hair: '#2b2522', hairStyle: 'tuft', hat: 'none', skin: '#e2b490', top: '#74a7bd', sleeves: 'short', bottoms: '#48566a', outfit: 'trousers', accent: '#3a5a70', towel: null, boots: false, shoes: '#eee9dc', glasses: true, hands: 'loose', nose: 0.95 },
     rain: 'I have moved the board under the roof. It was already under the roof. I moved it further.',
     night: 'I am technically off duty. I am always technically off duty.',
     chat: [
       'I put up a board that said "Can anyone move this?" Everyone knew who anyone was. There is only one truck.',
       'I run the hall, the post, the lost property and the brass band. We need a trumpet.',
       'Lost property this week: one sandal, one kite, and a very polite crab.',
+    ],
+  },
+  {
+    id: 'kiyo', name: 'Kiyo', x: -46.6, z: -343.4, yaw: 3, festival: [64, 145.6, 2.2], doing: ['drink', 'sweep'],
+    look: { umbrella: '#7a9a5c', height: 0.91, girth: 1.0, stoop: 0.12, hair: '#b9b3ab', hairStyle: 'bun', hat: 'scarf', hatColor: '#eef0e2', skin: '#d5a47e', top: '#5f8455', pattern: 'check', sleeves: 'long', bottoms: '#4d5a4a', outfit: 'apron', accent: '#c9543f', towel: null, boots: false, shoes: '#4d4438', hands: 'behind', eyes: 'smile', age: 0.9, cheeks: 1.1 },
+    rain: 'Listen to that on the leaves. That is money, that sound. Very small money.',
+    night: 'The kettle is on. The kettle is always on. It is a tea farm.',
+    chat: [
+      'Steep it for sixty seconds. People say ninety. People are wrong, and their tea is bitter.',
+      'You came all the way over the pass? Sit. The hill will still be there afterwards.',
+      'The deer eat the new leaves. I have asked them not to. They looked very sorry.',
+    ],
+  },
+  {
+    id: 'nagi', name: 'Nagi', x: 101.6, z: -325.4, yaw: 0.3, festival: [86.4, 142.6, -2.2], doing: ['write', 'stretch', 'drink'],
+    look: { umbrella: '#2f6a80', height: 1.02, girth: 1.0, hair: '#2e2a2c', hairStyle: 'tail', hat: 'band', hatColor: '#2f6a80', skin: '#c9946c', top: '#d8d3c4', sleeves: 'short', bottoms: '#3f5468', outfit: 'overalls', accent: '#c2703a', towel: '#d9a05a', shoes: '#4a4038', hands: 'hips', jaw: 1.03, iris: '#3f5a66' },
+    rain: 'Good. If she leaks, I will find out before the sea does.',
+    night: 'Best light for planing is morning. Best light for thinking about planing is now.',
+    chat: [
+      'Wood remembers being a tree. You have to talk it into being a boat.',
+      'Kitaura had forty boats once. Now it has two and a half. I am working on the half.',
+      'That bed of yours is good cedar. I noticed it before I noticed you. Sorry.',
+    ],
+  },
+  {
+    id: 'setsu', name: 'Setsu', x: 175.4, z: -278.6, yaw: 0, festival: [78.4, 145.4, 3], doing: ['sweep', 'idle'],
+    look: { umbrella: '#8c3f5a', height: 0.98, girth: 0.98, hair: '#2f2523', hairStyle: 'bun', hat: 'none', skin: '#ecc3a2', top: '#7f4a66', bottoms: '#7f4a66', outfit: 'robe', accent: '#e3c069', towel: null, boots: false, shoes: '#f0ebe0', hands: 'behind', age: 0.35, nose: 0.9, jaw: 0.95 },
+    rain: 'Rain on the water, steam off it. You could not paint it. Mika has tried.',
+    night: 'The lanterns are lit. If you are tired, that is a reason to stop. It is the only one you need.',
+    chat: [
+      'Welcome to Yunohana. The bath is hot, the towels are dry, and nobody will ask you anything.',
+      'The monkeys came down in the big snow. They were better behaved than the tennis club.',
+      'I hear you change gear at the bottom of the valley. I have the tea poured by the time you park.',
+    ],
+  },
+  {
+    id: 'hoshino', name: 'Dr. Hoshino', x: 242.4, z: -186.6, yaw: 0.2, festival: [61, 141.4, 1.4], doing: ['write', 'lookOut', 'stretch'],
+    look: { umbrella: '#2a3558', height: 1.06, girth: 0.93, hair: '#5a5450', hairStyle: 'curly', hat: 'none', skin: '#dcae8a', top: '#4a5478', sleeves: 'long', bottoms: '#5d5a54', outfit: 'coat', accent: '#e8d9a8', towel: null, boots: false, shoes: '#4a3a30', glasses: true, hands: 'loose', age: 0.4, nose: 1.1, eyes: 'open', iris: '#3a4a6a' },
+    rain: 'Cloud. Well. I shall do my paperwork. (There is no paperwork. I shall have a biscuit.)',
+    night: 'Quick, there! No, you have missed it. No, there is another. There is always another.',
+    chat: [
+      'Good morning! Or whatever this is. I have only just got up.',
+      'The road up is dreadful for the truck and wonderful for the sky. Nobody brings headlights here. Except you. Would you mind?',
+      'I have named a small grey asteroid after the café. She was very polite about it.',
+    ],
+  },
+  {
+    id: 'kanbe', name: 'Kanbe', x: 332.4, z: -220.4, yaw: 2.3, festival: [88.6, 139.6, -1.6], doing: ['drink', 'stretch', 'idle'],
+    look: { umbrella: '#4a5a40', height: 1.12, girth: 1.24, hair: '#3a302a', hat: 'beanie', hatColor: '#a4553c', skin: '#c28d67', top: '#a8503c', pattern: 'check', sleeves: 'long', bottoms: '#54493c', outfit: 'trousers', accent: '#54493c', towel: null, beard: '#4a3c33', shoes: '#4a3a2c', hands: 'loose', eyes: 'sleepy', nose: 1.3, jaw: 1.15 },
+    rain: '...Wet.',
+    night: '...Owl. Hear it? Same owl.',
+    chat: [
+      'Hm. Cedar is good this year.',
+      '...You brake too late on the hill. I hear it. Otherwise fine.',
+      'People talk a lot. Trees do not. ...You are all right, though.',
+    ],
+  },
+  {
+    id: 'aoi', name: 'Aoi', x: 324.6, z: 5, yaw: -1.5, festival: [75.2, 146.6, 3.1], doing: ['write', 'lookOut'],
+    look: { umbrella: '#5aa0a8', height: 0.98, girth: 0.95, hair: '#3b2a26', hairStyle: 'long', hat: 'none', skin: '#edc0a0', top: '#f4eee0', sleeves: 'short', bottoms: '#4f7f8c', outfit: 'skirt', accent: '#e0a24a', towel: null, boots: false, shoes: '#7a4a3a', hands: 'loose', nose: 0.85, jaw: 0.94 },
+    rain: 'Indoor break. Nine children, one piano, no survivors.',
+    night: 'Marking. Kenta has written four pages about a whale. The question was about fractions.',
+    chat: [
+      'The children count your trips. You are a line on the wall chart. You are winning, against the bus.',
+      'If you hear shouting, it is either sports or poetry.',
+      'We can see the whole east road from the classroom. I have stopped trying to teach when you go past.',
+    ],
+  },
+  {
+    id: 'kenta', name: 'Kenta', x: 323.6, z: 29.6, yaw: -1.2, festival: [70.6, 146.4, 2.9], doing: ['cheer', 'lookOut', 'stretch'],
+    look: { umbrella: '#e2c23c', child: true, hair: '#2a2220', hairStyle: 'tuft', hat: 'none', skin: '#e4b48e', top: '#f0ebdc', pattern: 'stripe', sleeves: 'short', bottoms: '#3f5f8a', outfit: 'overalls', accent: '#d3533c', towel: null, boots: true, shoes: '#e2b23c', hands: 'loose', cheeks: 1.2, nose: 0.8 },
+    rain: 'I am not wet. I am a submarine.',
+    night: 'I am allowed up because there is a planet. Dr. Hoshino wrote me a note.',
+    chat: [
+      'Is it true it goes fifty? FIFTY?',
+      'I know all the parts of the truck. Wheel. Other wheel. The bed. The beep.',
+      'If you ever need somebody to sit in the back and be cargo, I weigh twenty-six kilos.',
     ],
   },
 ];

@@ -9,7 +9,7 @@ import { terrainMaterial } from './materials';
 import { Road } from './Road';
 
 export const CELL = 2;
-export const CELLS = 320;
+export const CELLS = 440;
 export const HALF = (CELL * CELLS) / 2;
 const SIDE = CELLS + 1;
 
@@ -129,10 +129,11 @@ export class Terrain {
   }
 
   private shapeLand() {
-    const outline = new CatmullRomCurve3(COAST.map(([x, z]) => new Vector3(x, 0, z)), true, 'centripetal').getPoints(260);
+    const outline = new CatmullRomCurve3(COAST.map(([x, z]) => new Vector3(x, 0, z)), true, 'centripetal').getPoints(320);
     outline.pop();
     this.forEach((i, x, z) => {
       // Signed distance to the shoreline, wobbled so it isn't a perfect curve.
+      if (Math.max(Math.abs(x - 78), Math.abs(z + 84)) > 356) { this.coast[i] = -60; this.heights[i] = -9; return; } // open sea
       let best = Infinity, inside = false;
       for (let a = 0, b = outline.length - 1; a < outline.length; b = a++) {
         const p = outline[a], q = outline[b];
@@ -151,8 +152,8 @@ export class Terrain {
         // Rock shelves offshore of the cliffs
       } else {
         const cliff = Math.max(
-          smoothstep(-120, -180, z) * smoothstep(-150, -60, x),
-          smoothstep(120, 200, x) * smoothstep(40, -30, z),
+          smoothstep(-120, -180, z) * smoothstep(-150, -60, x) * smoothstep(34, 78, Math.hypot(x - 96, z + 342)),
+          smoothstep(120, 200, x) * smoothstep(20, -40, z),
           smoothstep(40, 14, Math.hypot(x + 98, z - 222)));
         const beach = lerp(-0.25, 2.3, smoothstep(0, 20, d));
         h = beach + smoothstep(14, 130, d) * 5;
@@ -291,6 +292,7 @@ export class Terrain {
     if (site.kind === 'coop' || site.kind === 'restaurant') return QUAY.y;
     if (site.kind === 'shrine') { const r = this.road('shrineSteps'); return r.at(r.count - 1).y; }
     if (site.kind === 'lookout') { const r = this.road('summit'); return r.at(r.count - 1).y; }
+    if (site.kind === 'observatory') { const r = this.road('star'); return r.at(r.count - 1).y; }
     if (site.kind === 'lighthouse') { const r = this.road('cape'); return r.at(r.count - 1).y; }
     // Sit level with the road outside when there is one.
     let near = { dist: 16, y: this.sample(base, site.x, site.z) };

@@ -76,8 +76,12 @@ function utilityPole(kit: Kit, x: number, y: number, z: number, ry: number, tran
 }
 
 /** Nobody puts a pole in front of a shop window. */
-const FRONTS = SITES.filter((s) => ['home', 'shop', 'cafe', 'hall', 'garage'].includes(s.kind));
-const inTheWay = (x: number, z: number) => FRONTS.some((s) => Math.abs(x - s.x) < s.w / 2 - 1.2 && z > s.z && z < s.z + 24);
+const FRONTS = SITES.filter((s) => ['home', 'shop', 'cafe', 'hall', 'garage', 'teahouse', 'boatyard', 'onsen', 'sawmill', 'school', 'playground'].includes(s.kind));
+/** Nobody puts a pole in front of a shop door. */
+const inTheWay = (x: number, z: number) => FRONTS.some((s) => {
+  const dx = x - s.x, dz = z - s.z, c = Math.cos(s.rot), n = Math.sin(s.rot), across = dx * c - dz * n, out = dx * n + dz * c;
+  return Math.abs(across) < s.w / 2 - 1.2 && out > 0 && out < 24;
+});
 
 export function buildPowerLines(kit: Kit, terrain: Terrain, parent: Group) {
   const wires: Wire[] = [];
@@ -103,6 +107,8 @@ export function buildPowerLines(kit: Kit, terrain: Terrain, parent: Group) {
   const coast = terrain.road('coast');
   run(coast, 0, coast.count - 20, -1, 31);
   run(terrain.road('mountain'), 20, 178, 1, 29);
+  run(terrain.road('north'), 14, terrain.road('north').count - 12, 1, 34);
+  run(terrain.road('valley'), 10, terrain.road('valley').count - 10, -1, 31);
   run(terrain.road('farm'), 26, terrain.road('farm').count - 18, -1, 33);
 
   const pts: number[] = [], a = new Vector3(), b = new Vector3();
@@ -189,6 +195,11 @@ export function buildSigns(kit: Kit, terrain: Terrain) {
   place('mountain', 205, -1, 0.9, false, mirror);
   place('mountain', -12, 1, 0.8, true, mirror);
   place('farm', 10, 1, 0.8, false, mirror);
+  place('north', 12, -1, 0.8, true, guide('g4', '↑ 霞茶園・北浦'));
+  place('north', -14, 1, 0.8, false, guide('g5', '↑ 小学校・製材所'));
+  place('valley', 10, -1, 0.8, true, guide('g6', '↑ 湯の花温泉'));
+  place('star', 8, 1, 0.8, true, guide('g7', '↑ 星見台'));
+  place('north', 300, 1, 0.9, false, mirror); place('north', 640, -1, 0.9, false, mirror); place('valley', 90, 1, 0.9, false, mirror);
   place('paddy', 8, 1, 0.8, false, mirror);
   place('cape', 9, -1, 0.7, true, guide('g2', '↑ 潮見灯台'));
   place('summit', 8, 1, 0.7, true, guide('g3', '↑ 展望台'));

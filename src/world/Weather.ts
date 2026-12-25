@@ -68,6 +68,8 @@ export class Weather {
     this.update(0);
   }
 
+  get sort() { return NAMES[this.kind]; }
+  get clock() { return this.label.split(' ')[0]; }
   get label() {
     const m = Math.floor(this.hour * 6) * 10;
     return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')} · ${NAMES[this.kind]}`;

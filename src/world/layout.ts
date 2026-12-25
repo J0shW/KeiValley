@@ -6,10 +6,14 @@ export type XZ = readonly [number, number];
 
 /** Coastline control points (closed loop). The bay on the south side is the harbour. */
 export const COAST: XZ[] = [
-  [20, -228], [62, -214], [104, -232], [150, -214], [186, -178], [198, -142], [234, -112], [252, -66], [230, -30],
-  [214, 2], [238, 36], [228, 78], [192, 106], [180, 138], [146, 158], [116, 152], [80, 148], [40, 148], [8, 160],
+  // North harbour and the tea coast
+  [-84, -228], [-94, -270], [-122, -310], [-114, -356], [-72, -392], [-20, -406], [30, -398], [60, -374], [80, -346], [112, -342], [134, -368], [176, -400], [228, -408], [278, -384],
+  // The far side, down to the school
+  [312, -342], [334, -296], [370, -264], [400, -216], [406, -164], [382, -118], [354, -88], [344, -40], [360, 0], [348, 46], [312, 72], [276, 62], [250, 74],
+  // Village side
+  [228, 82], [192, 106], [180, 138], [146, 158], [116, 152], [80, 148], [40, 148], [8, 160],
   [-26, 186], [-62, 214], [-98, 240], [-140, 218], [-162, 184], [-198, 160], [-224, 116], [-215, 70], [-228, 24],
-  [-252, -18], [-244, -66], [-210, -96], [-208, -138], [-166, -188], [-112, -200], [-76, -232], [-30, -238],
+  [-252, -18], [-244, -66], [-210, -96], [-208, -138], [-166, -188], [-116, -202],
 ];
 
 /** Rounded hills: centre, height, radius (sigma). */
@@ -20,6 +24,11 @@ export const HILLS = [
   { x: 140, z: 66, h: 9, r: 18 },     // Shrine hill
   { x: -20, z: -158, h: 9, r: 26 },
   { x: -98, z: 214, h: 4, r: 24 },    // Lighthouse cape
+  { x: 240, z: -192, h: 60, r: 42 },  // Mt. Kasumi
+  { x: 168, z: -200, h: 16, r: 30 },
+  { x: -18, z: -300, h: 17, r: 36 },  // Tea hills
+  { x: 204, z: -318, h: 13, r: 30 },
+  { x: 348, z: -164, h: 15, r: 26 },
 ];
 
 export type RoadKind = 'paved' | 'gravel' | 'steps';
@@ -74,6 +83,21 @@ export const ROADS: RoadDef[] = [
       [36, -53], [21, -78], [30, -103], [53, -112], [74, -100], [72, -84], [62, -77],
     ],
   },
+  {
+    id: 'north', kind: 'paved', width: 4.8, centre: true,
+    points: [
+      [-28, -211], [-50, -246], [-72, -290], [-66, -334], [-26, -360], [22, -354], [58, -328], [92, -314], [130, -328], [176, -354], [230, -356],
+      [272, -326], [290, -278], [326, -240], [358, -202], [356, -156], [322, -112], [304, -66], [312, -18], [302, 24], [264, 42], [230, 50], [207, 52],
+    ],
+  },
+  {
+    id: 'valley', kind: 'paved', width: 4.2,
+    points: [[104, -202], [112, -234], [142, -258], [188, -268], [236, -270], [290, -278]],
+  },
+  {
+    id: 'star', kind: 'gravel', width: 3.4,
+    points: [[236, -270], [262, -250], [286, -218], [282, -178], [256, -152], [224, -152], [202, -174], [204, -204], [226, -218], [252, -208], [254, -190], [244, -184]],
+  },
   { id: 'shrineSteps', kind: 'steps', width: 2.4, points: [[112, 95], [118, 87], [130, 72]] },
 ];
 
@@ -97,7 +121,8 @@ export const PIER = { x: 74, z0: 149, z1: 186, width: 4.4 };
 
 export type SiteKind =
   | 'home' | 'house' | 'shop' | 'coop' | 'farmhouse' | 'barn' | 'greenhouse' | 'field' | 'sunflowers'
-  | 'lighthouse' | 'shrine' | 'lookout' | 'shed' | 'hall' | 'cafe' | 'garage' | 'restaurant' | 'garden' | 'pond';
+  | 'lighthouse' | 'shrine' | 'lookout' | 'shed' | 'hall' | 'cafe' | 'garage' | 'restaurant' | 'garden' | 'pond'
+  | 'tea' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale';
 
 /** A flattened plot. `rot` turns the front (+z) of whatever stands on it. */
 export interface Site {
@@ -133,6 +158,20 @@ export const SITES: Site[] = [
   { kind: 'shrine', x: 138, z: 62, w: 21, d: 19, rot: Math.atan2(-8, 10), ground: 'gravel' },
   { kind: 'lookout', x: 54, z: -75, w: 17, d: 15, rot: S, ground: 'gravel' },
   { kind: 'pond', x: -25, z: -13, w: 15, d: 11, rot: S, ground: 'grass' },
+  // The north and the far side
+  { kind: 'teahouse', x: -45, z: -336, w: 16, d: 13, rot: N, ground: 'dirt' },
+  { kind: 'tea', x: -2, z: -332, w: 34, d: 18, rot: 0.1, ground: 'soil' },
+  { kind: 'tea', x: -34, z: -292, w: 24, d: 30, rot: 0.15, ground: 'soil' },
+  { kind: 'boatyard', x: 92, z: -329, w: 22, d: 15, rot: N, ground: 'gravel' },
+  { kind: 'house', x: 62, z: -308, w: 13, d: 12, rot: Math.atan2(-4, -18), style: 3, ground: 'dirt' },
+  { kind: 'house', x: 120, z: -306, w: 14, d: 12, rot: N + 0.35, style: 1, ground: 'dirt' },
+  { kind: 'onsen', x: 178, z: -285, w: 26, d: 22, rot: S - 0.15, ground: 'gravel' },
+  { kind: 'observatory', x: 240, z: -194, w: 17, d: 16, rot: S, ground: 'gravel' },
+  { kind: 'sawmill', x: 328, z: -216, w: 24, d: 20, rot: Math.atan2(16, -16), ground: 'dirt' },
+  { kind: 'school', x: 330, z: 6, w: 26, d: 15, rot: W, ground: 'dirt' },
+  { kind: 'playground', x: 326, z: 32, w: 22, d: 18, rot: W, ground: 'dirt' },
+  { kind: 'house', x: 284, z: 14, w: 13, d: 12, rot: E - 0.2, style: 5, ground: 'dirt' },
+  { kind: 'whale', x: 290, z: -345, w: 13, d: 12, rot: Math.atan2(-18, 18), ground: 'gravel' },
   { kind: 'shed', x: -167, z: 70, w: 7, d: 6, rot: W, ground: 'dirt' },
 ];
 
@@ -173,12 +212,30 @@ export const GROVES: Grove[] = [
   { x: 92, z: 52, r: 24, gap: 5.4, kinds: ['broadleaf'] },
   { x: 14, z: 82, r: 17, gap: 5.6, kinds: ['broadleaf'] },
   { x: 106, z: 66, r: 9, gap: 2.4, kinds: ['bamboo'] },
+  // Mt. Kasumi and the valley
+  { x: 240, z: -196, r: 58, gap: 5.2, kinds: ['cedar', 'cedar', 'broadleaf'] },
+  { x: 168, z: -216, r: 38, gap: 5, kinds: ['cedar', 'broadleaf'] },
+  { x: 210, z: -304, r: 34, gap: 5.2, kinds: ['broadleaf', 'cedar'] },
+  { x: 142, z: -290, r: 24, gap: 5, kinds: ['broadleaf'] },
+  { x: 326, z: -176, r: 34, gap: 4.8, kinds: ['cedar'] },
+  { x: 300, z: -300, r: 20, gap: 5.4, kinds: ['broadleaf'] },
+  // The far side
+  { x: 258, z: -96, r: 40, gap: 5.4, kinds: ['broadleaf', 'cedar'] },
+  { x: 262, z: -20, r: 34, gap: 5.6, kinds: ['broadleaf'] },
+  { x: 338, z: -76, r: 20, gap: 5.6, kinds: ['broadleaf'] },
+  { x: 288, z: 46, r: 14, gap: 5.6, kinds: ['broadleaf'] },
+  // Tea country
+  { x: 14, z: -262, r: 40, gap: 5.4, kinds: ['broadleaf', 'cedar'] },
+  { x: 66, z: -250, r: 32, gap: 5, kinds: ['cedar', 'broadleaf'] },
+  { x: 22, z: -300, r: 13, gap: 2.5, kinds: ['bamboo'] },
+  { x: -96, z: -300, r: 18, gap: 5.6, kinds: ['broadleaf'] },
+  { x: 60, z: -362, r: 12, gap: 7, kinds: ['pine'] },
+  { x: 168, z: -380, r: 20, gap: 8, kinds: ['pine'] },
+  { x: 372, z: -232, r: 18, gap: 8, kinds: ['pine'] },
+  { x: 350, z: 30, r: 16, gap: 8, kinds: ['pine'] },
+  { x: -92, z: -368, r: 18, gap: 8, kinds: ['pine'] },
   // Wind-bent pines on the shore
   { x: 168, z: 140, r: 20, gap: 7, kinds: ['pine'] },
-  { x: 222, z: 62, r: 18, gap: 8, kinds: ['pine'] },
-  { x: 236, z: -82, r: 20, gap: 8, kinds: ['pine'] },
-  { x: 152, z: -202, r: 18, gap: 8, kinds: ['pine'] },
-  { x: -46, z: -224, r: 20, gap: 8, kinds: ['pine'] },
   { x: -236, z: -46, r: 20, gap: 8, kinds: ['pine'] },
   { x: -206, z: 132, r: 18, gap: 8, kinds: ['pine'] },
   { x: -122, z: 208, r: 20, gap: 7.5, kinds: ['pine'] },
@@ -195,5 +252,11 @@ export const PLACES = [
   { x: -204, z: 34, r: 32, name: 'West Beach', jp: '西浜' },
   { x: -30, z: -78, r: 24, name: 'Cedar Pass', jp: '杉峠' },
   { x: -25, z: -13, r: 15, name: 'Kawasemi Pool', jp: '翡翠の淵' },
-  { x: 40, z: -205, r: 46, name: 'North Cliffs', jp: '北の崖' },
+  { x: -30, z: -322, r: 44, name: 'Kasumi Tea Hills', jp: '霞茶園' },
+  { x: 94, z: -324, r: 34, name: 'Kitaura Harbour', jp: '北浦' },
+  { x: 178, z: -280, r: 24, name: 'Yunohana Hot Spring', jp: '湯の花温泉' },
+  { x: 240, z: -194, r: 18, name: 'Star Observatory', jp: '星見台' },
+  { x: 328, z: -216, r: 22, name: 'Kanbe Sawmill', jp: '神戸製材所' },
+  { x: 324, z: 16, r: 30, name: 'Shiomi Island School', jp: '潮見島小学校' },
+  { x: 290, z: -345, r: 18, name: 'Whale Point', jp: '鯨ヶ岬' },
 ];

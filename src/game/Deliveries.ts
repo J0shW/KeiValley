@@ -1,6 +1,6 @@
 import type { Mesh, Scene } from 'three';
 import type { Cargo, CargoItem } from '../cargo/Cargo';
-import { CARGO, type CargoKind } from '../cargo/CrateModels';
+import { howMany, type CargoKind } from '../cargo/CrateModels';
 import { seeded, type Rng } from '../core/math';
 import type { VillagerId } from '../people/cast';
 import type { Truck } from '../vehicle/Truck';
@@ -43,6 +43,9 @@ const STANDING: Template[] = [
   (r) => ({ kind: 'standing', title: 'Vegetables for the shop', note: 'The stand out front is looking thin.', need: { [pick(r, VEG)]: 1 }, to: 'shop' }),
   () => ({ kind: 'standing', title: 'Rice for the café', note: 'One sack from the farm. Lift with your knees.', need: { rice: 1 }, from: 'farm', to: 'cafe' }),
   () => ({ kind: 'standing', title: 'Rice for the restaurant', note: 'They get through a sack in a week.', need: { rice: 1 }, from: 'farm', to: 'restaurant' }),
+  (r) => ({ kind: 'standing', title: 'Vegetables for the inn', note: 'Setsu cooks what the season says. The season says this.', need: { [pick(r, VEG)]: 1 }, to: 'onsen' }),
+  () => ({ kind: 'standing', title: 'Rice for the inn', note: 'For guests. There may even be guests.', need: { rice: 1 }, from: 'farm', to: 'onsen' }),
+  (r) => ({ kind: 'standing', title: 'School lunch', note: 'Nine children. Eight of them eat vegetables.', need: { [pick(r, VEG)]: 1 }, to: 'school' }),
   (r) => ({ kind: 'standing', title: 'Mountain garnish', note: 'Wild things from the woods, for the tempura.', need: { [pick(r, ['mushroom', 'herb'] as const)]: 1 }, to: 'restaurant' }),
 ];
 
@@ -53,6 +56,11 @@ const PARCELS: Template[] = [
   () => ({ kind: 'parcel', title: 'Parts for the garage', note: 'Heavy, oily and overdue, says Daigo.', need: { crate: 1 }, from: 'market', to: 'garage' }),
   () => ({ kind: 'parcel', title: 'Timber for the farm', note: 'Long crate. Sits best across the bed, against the cab.', need: { longCrate: 1 }, from: 'market', to: 'farm' }),
   () => ({ kind: 'parcel', title: 'Supplies for the cape', note: 'A crate and a parcel for Mr. Shimizu. The gravel is rough past the turning.', need: { crate: 1, parcel: 1 }, from: 'shop', to: 'lighthouse' }),
+  (r) => { const to = pick(r, ['school', 'observatory', 'boatyard', 'sawmill'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'Over the pass. Take a drink with you.', need: { [pick(r, ['parcel', 'parcelSmall'] as const)]: 1 }, from: 'hall', to }; },
+  () => ({ kind: 'parcel', title: 'Cedar for the boatyard', note: 'Two long ones. Kanbe says they are straight. Kanbe says that is all.', need: { longCrate: 2 }, from: 'sawmill', to: 'boatyard' }),
+  () => ({ kind: 'parcel', title: 'Tea for the ferry', note: 'Kiyo\'s best, bound for the mainland. Down on the quay before the boat.', need: { crate: 2 }, from: 'teahouse', to: 'quay' }),
+  () => ({ kind: 'parcel', title: 'Laundry for the inn', note: 'Forty towels. They weigh nothing until you stack them.', need: { parcel: 2 }, from: 'market', to: 'onsen' }),
+  () => ({ kind: 'parcel', title: 'School supplies', note: 'Chalk, paper, and one football. The football is not on the invoice.', need: { crate: 1, parcelSmall: 1 }, from: 'shop', to: 'school' }),
   () => ({ kind: 'parcel', title: 'Shrine offerings', note: 'Small parcel. Large number of steps.', need: { parcelSmall: 1 }, from: 'cafe', to: 'shrine' }),
 ];
 
@@ -73,9 +81,17 @@ const ASKS: Ask[] = [
   { who: 'umeda', to: 'restaurant', need: 'seabream', note: 'A wedding party on the mainland boat. They asked for bream. I said of course. I do not have bream.', thanks: 'Beautiful. Look at the eye on it. You have a talent for this.' },
   { who: 'daigo', to: 'garage', need: 'eggplant', note: 'I can fix anything on wheels and cook one thing. It needs aubergines.', thanks: 'Great. If you smell smoke later, that is on purpose.' },
   { who: 'hayashi', to: 'shop', need: 'mushroom', note: 'The dried ones come in a packet with a picture of a forest. I would like some from the forest.', thanks: 'Smell that! You cannot put that in a packet.' },
+  { who: 'kiyo', to: 'teahouse', need: 'mackerel', note: 'I live on a hill. A beautiful hill. There are no mackerel on it.', thanks: 'Salt, charcoal, second flush. You may stay for that.' },
+  { who: 'nagi', to: 'boatyard', need: 'squid', note: 'Launch day is coming and I would like to eat something that is not a sandwich.', thanks: 'Perfect. Sit on the good sawhorse.' },
+  { who: 'setsu', to: 'onsen', need: 'flower', note: 'The alcove wants something blue. It has been wanting it since Tuesday.', thanks: 'There. Now the room can breathe out.' },
+  { who: 'hoshino', to: 'observatory', need: 'loquat', note: 'I have been looking at small round orange things all night and they have made me hungry.', thanks: 'Io, Europa, Ganymede. And this one is lunch.' },
+  { who: 'kanbe', to: 'sawmill', need: 'eggplant', note: '...Aubergines. If you see any.', thanks: '...Good.' },
+  { who: 'aoi', to: 'school', need: 'cucumber', note: 'It is thirty-one degrees and I have nine children. Please send anything cold.', thanks: 'Silence. Crunching, and silence. You are a miracle.' },
   { who: 'riku', to: 'hall', need: 'carrot', note: 'The school is making curry on Friday. There are nine children. They count the carrots.', thanks: 'Nine happy children. Well, eight. Kenta does not like carrots.' },
 ];
 
+const NORTH = new Set<PlaceId>(['teahouse', 'boatyard', 'onsen', 'observatory', 'sawmill', 'school', 'whale']);
+const FIRST: Draft = { kind: 'parcel', title: 'Round the corner', note: 'One parcel for the garage. Daigo has asked about it four times today.', need: { parcel: 1 }, from: 'hall', to: 'garage' };
 const pay = (n: number) => Math.round(n / 10) * 10;
 const MAX_JOBS = 4;
 
@@ -87,8 +103,11 @@ export class Deliveries {
   private rings = new Map<string, Mesh>();
   private settle = new Map<string, number>();
   onDone: (job: Job, earned: number) => void = () => {};
+  onAccept: () => void = () => {};
+  /** The north only comes into it once somebody has driven there. */
+  north = () => true;
 
-  constructor(private state: State, private scene: Scene, private cargo: Cargo, private truck: Truck, private ground: (x: number, z: number) => number, private supply: (kind: CargoKind, at: [number, number], n: number) => void) {}
+  constructor(private state: State, private scene: Scene, private cargo: Cargo, private truck: Truck, private ground: (x: number, z: number) => number) {}
 
   get full() { return this.state.s.jobs.length >= MAX_JOBS; }
 
@@ -96,7 +115,7 @@ export class Deliveries {
   post(day: number) {
     const s = this.state.s, r = seeded(day * 7919 + 13), taken = new Set(s.jobs.map((j) => j.title)), out: Job[] = [];
     const push = (d: Draft | null) => {
-      if (!d || taken.has(d.title)) return false;
+      if (!d || taken.has(d.title) || (!this.north() && (NORTH.has(d.to) || (d.from && NORTH.has(d.from))))) return false;
       taken.add(d.title);
       const value = (Object.entries(d.need) as [CargoKind, number][]).reduce((n, [k, c]) => n + (isGood(k) ? boxValue(k) * c : 0), 0);
       const far = d.from ? apart(d.from, d.to) : apart('home', d.to);
@@ -106,7 +125,8 @@ export class Deliveries {
       return true;
     };
     const some = (from: Template[], n: number) => { for (let tries = 0; n > 0 && tries < 20; tries++) if (push(pick(r, from)(r))) n--; };
-    some(PARCELS, 2);
+    if (day === 1) push(FIRST); // something close to home to start with
+    some(PARCELS, day === 1 ? 1 : 2);
     some(STANDING, 2);
     for (let tries = 0, n = day === 1 ? 1 : 2; n > 0 && tries < 20; tries++) {
       const a = pick(r, ASKS), title = `A request from ${NAMES[a.who]}`;
@@ -121,12 +141,14 @@ export class Deliveries {
     const [job] = s.board.splice(i, 1);
     s.jobs.push(job);
     this.lay(job);
+    this.onAccept();
   }
   /** Changed your mind: it goes back on the board. */
   handBack(id: string) {
     const s = this.state.s, i = s.jobs.findIndex((j) => j.id === id);
     if (i < 0) return;
     s.board.push(...s.jobs.splice(i, 1));
+    this.cargo.recall(id);
     this.lift(id);
   }
 
@@ -138,7 +160,7 @@ export class Deliveries {
       this.rings.set(job.id, ring);
     }
     const at = job.from && PLACE[job.from].pickup;
-    if (goods && at) for (const [kind, n] of Object.entries(job.need) as [CargoKind, number][]) this.supply(kind, at, n);
+    if (goods && at) this.cargo.supply(job.id, job.need, at, PLACE[job.to].drop, this.ground);
   }
   private lift(id: string) {
     const ring = this.rings.get(id);
@@ -156,7 +178,8 @@ export class Deliveries {
 
   /** What's still to come, and the boxes that count so far. */
   progress(job: Job) {
-    const here = setDown(this.cargo, this.truck, PLACE[job.to].drop), use: CargoItem[] = [], missing: { kind: CargoKind; n: number }[] = [];
+    // Goods put out for a job are the ones it wants; otherwise anything you packed will do
+    const mine = job.from ? job.id : undefined, here = setDown(this.cargo, this.truck, PLACE[job.to].drop).filter((i) => i.job === mine), use: CargoItem[] = [], missing: { kind: CargoKind; n: number }[] = [];
     for (const [kind, n] of Object.entries(job.need) as [CargoKind, number][]) {
       const got = here.filter((i) => i.kind === kind).slice(0, n);
       use.push(...got);
@@ -191,7 +214,7 @@ export class Deliveries {
     }
   }
 
-  static list(need: { kind: CargoKind; n: number }[]) { return need.map((m) => `${m.n} × ${CARGO[m.kind].label}`).join(', '); }
+  static list(need: { kind: CargoKind; n: number }[]) { return need.map((m) => howMany(m.kind, m.n)).join(' and '); }
   static needs(job: Job) { return Deliveries.list((Object.entries(job.need) as [CargoKind, number][]).map(([kind, n]) => ({ kind, n }))); }
 
   /** Notes for the corner of the screen. */
@@ -199,10 +222,8 @@ export class Deliveries {
     return this.state.s.jobs.map((j) => {
       const { missing } = this.progress(j), drop = PLACE[j.to].drop, title = j.title;
       if (!missing.length) return j.who ? { title, detail: `Tell ${NAMES[j.who]}`, ready: true, ...where(j.who) } : { title, detail: 'Set down', ready: true, x: drop.x, z: drop.z };
-      const loaded = this.cargo.loaded(), withYou = missing.every((m) => loaded.filter((i) => i.kind === m.kind && !i.spent).length + (this.cargo.held?.kind === m.kind ? 1 : 0) >= m.n);
-      const at = j.from && !withYou ? PLACE[j.from].pickup! : [drop.x, drop.z];
-      const detail = `${Deliveries.list(missing)} ${j.from && !withYou ? `at ${PLACE[j.from].name}` : `to ${PLACE[j.to].name}`}`;
-      return { title, detail, ready: false, x: at[0], z: at[1] };
+      const left = j.from ? this.cargo.astray(j.id, drop) : null;
+      return { title, detail: left ? `Fetch ${Deliveries.list(missing)}` : `Take ${Deliveries.list(missing)} to ${PLACE[j.to].name}`, ready: false, x: left?.x ?? drop.x, z: left?.z ?? drop.z };
     });
   }
 }
@@ -211,4 +232,5 @@ export class Deliveries {
 export const NAMES: Record<VillagerId, string> = {
   haru: 'Haru', hayashi: 'Mrs. Hayashi', genzo: 'Genzo', tomoe: 'Tomoe', priest: 'Father Asahi', keeper: 'Mr. Shimizu', mika: 'Mika', ono: 'Old Ono',
   sachiko: 'Sachiko', umeda: 'Chef Umeda', daigo: 'Daigo', riku: 'Riku',
+  kiyo: 'Kiyo', nagi: 'Nagi', setsu: 'Setsu', hoshino: 'Dr. Hoshino', kanbe: 'Kanbe', aoi: 'Aoi', kenta: 'Kenta',
 };

@@ -1,6 +1,6 @@
 import { SphereGeometry, TorusGeometry } from 'three';
 import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, WOOD } from './Buildings';
-import { bicycle, doorway, downpipe, gasBottles, letterbox, meter, openCrate, tapAndHose, weeds, woodpile } from './Details';
+import { bicycle, doorway, downpipe, gasBottles, letterbox, meter, tapAndHose, weeds, woodpile } from './Details';
 import type { Kit } from './Kit';
 import { registerSign } from './materials';
 import { signTexture } from './textures';
@@ -8,7 +8,7 @@ import { signTexture } from './textures';
 /** Where things are used, in each building's own frame. Kept beside the models they belong to. */
 export const BOARD_AT = { x: -3.4, z: 5.4 };
 
-function noren(kit: Kit, name: string, text: string, color: string, w: number, x: number, y: number, z: number) {
+export function noren(kit: Kit, name: string, text: string, color: string, w: number, x: number, y: number, z: number) {
   const m = registerSign(name, signTexture(text, { bg: color, fg: '#f6f0e0', w: 512, h: 160 }));
   kit.cyl('timber', '#8a6a48', 0.02, 0.02, w + 0.3, x, y + 0.27, z, { rz: Math.PI / 2, seg: 6 });
   signFace(kit, m, w, 0.52, x, y, z);
@@ -107,7 +107,7 @@ export function cafe(kit: Kit) {
     pottedPlants(kit, 3, f + 1.9, 3);
     kit.at(w / 2 + 0.05, 0, 0, Math.PI / 2, () => { gasBottles(kit, 2.3); meter(kit, 0, 1.7); });
     kit.at(0, 0, f, 0, () => { for (const s of [-1, 1]) downpipe(kit, s * (w / 2 - 0.05), 2.7, 0.02, 0.8); });
-    openCrate(kit, 3.8, 0.32, f + 0.5, 0.3); bicycle(kit, 5.6, f + 1.4, 1.75, '#c9b68a'); woodpile(kit, -w / 2 - 0.45, 0.2, Math.PI / 2, 8);
+    bicycle(kit, 5.6, f + 1.4, 1.75, '#c9b68a'); woodpile(kit, -w / 2 - 0.45, 0.2, Math.PI / 2, 8);
     for (let i = 0; i < 6; i++) lantern(kit, -3.9 + i * 1.56, 2.42 - Math.sin((i / 5) * Math.PI) * 0.1, f + 1.5, 0.09, '#ffe6b4');
   });
   // Chalkboard on the path
@@ -133,13 +133,11 @@ export function restaurant(kit: Kit) {
     const s = registerSign('restaurant', signTexture('海鮮 しおかぜ', { bg: '#f3ead0', fg: '#26415c', w: 768, h: 128 }));
     kit.box('planks', '#5b3626', 4.6, 0.84, 0.1, 0, 3.5, f + 0.62); signFace(kit, s, 4.4, 0.7, 0, 3.5, f + 0.68);
     for (const x of [-3.9, -1.7, 1.7, 3.9]) lantern(kit, x, 2.18, f + 1, 0.2, '#ff8d62');
-    // Fish tank and beer crates by the door
+    // Fish tank by the door
     kit.box('glass', '#6fb0bd', 1.3, 0.7, 0.55, -2.9, 0.75, f + 0.5, { solid: true }); kit.box('plain', '#5b6a70', 1.36, 0.4, 0.6, -2.9, 0.2, f + 0.5, { solid: true });
     kit.box('plain', '#dfe6e4', 1.36, 0.05, 0.6, -2.9, 1.12, f + 0.5);
-    for (let i = 0; i < 4; i++) kit.box('plain', i % 2 ? '#c9a13a' : '#b8432e', 0.44, 0.3, 0.34, 2.6 + (i % 2) * 0.5, 0.16 + Math.floor(i / 2) * 0.31, f + 0.42, { ry: i * 0.05 });
-    kit.solid(1, 0.62, 0.36, 2.85, 0.31, f + 0.42);
+    pottedPlants(kit, 2.3, f + 0.45, 3);
     kit.at(-w / 2 - 0.05, 0, 0, -Math.PI / 2, () => { gasBottles(kit, -1.9); meter(kit, 1.8, 1.7); tapAndHose(kit, 2.3); });
-    openCrate(kit, 4, 0, f + 1.1, 0.4, '#8fa6a4'); openCrate(kit, 4.02, 0.29, f + 1.08, 0.5, '#8fa6a4');
     // Glass floats in a net on the wall
     for (let i = 0; i < 5; i++) kit.geo('glass', i % 2 ? '#6fa89a' : '#5f93a8', new SphereGeometry(0.13, 10, 8), 4.1 + (i % 2) * 0.12, 1.2 + i * 0.22, f + 0.12);
   });
@@ -188,7 +186,6 @@ export function storeShed(kit: Kit) {
   for (let i = 0; i < 9; i++) kit.box('metal', '#a9b5ac', 0.05, 1.8, 0.03, -0.92 + i * 0.23, 1.04, 0.61);
   kit.box('metal', '#7d8c84', 2.2, 0.08, 1.45, 0, 2.08, 0.03, { rx: 0.05 });
   for (const x of [-0.04, 0.04]) kit.box('metal', '#6a7570', 0.02, 0.24, 0.03, x, 1, 0.65);
-  for (const [x, c] of [[0.75, '#c9a468'], [1.4, '#dcb27a']] as const) kit.box('planks', c, 0.52, 0.3, 0.38, x + 0.7, 0.16, 0.1);
 }
 
 /** Soil, edging and a tool rack; the beds themselves belong to the garden. */

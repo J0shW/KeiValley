@@ -17,8 +17,10 @@ export interface CargoItem {
   home: Vector3;
   /** Handed over: nobody's to pick up, and gone once you've left. */
   spent?: boolean;
-  /** Somebody else's, so not yours to sell. */
-  lent?: boolean;
+  /** The job or quest it belongs to. Without one, you packed it yourself and it's yours to sell. */
+  job?: string;
+  /** Seconds since it was put out, while it's still popping into place. */
+  age?: number;
 }
 
 interface Placement { p: Vector3; q: Quaternion; valid: boolean; onTruck: boolean }
@@ -93,6 +95,36 @@ export class Cargo {
     this.physics.untrack(item.body);
     this.physics.world.removeRigidBody(item.body);
   }
+  /** Put out whatever a job needs, topping up anything lost and bringing back anything left lying about. */
+  supply(job: string, need: Partial<Record<CargoKind, number>>, [x, z]: [number, number], drop: { x: number; z: number; r: number }, ground: (x: number, z: number) => number) {
+    const lift = ground(x, z) - this.terrain.heightAt(x, z), loaded = this.loaded();
+    for (const i of this.items.filter((i) => i.job === job && !i.spent && i !== this.held && !loaded.includes(i))) {
+      const t = i.body.translation();
+      if (Math.hypot(t.x - x, t.z - z) > 14 && Math.hypot(t.x - drop.x, t.z - drop.z) > drop.r) this.remove(i);
+    }
+    let k = 0;
+    for (const [kind, n] of Object.entries(need) as [CargoKind, number][]) {
+      const have = this.items.filter((i) => i.job === job && i.kind === kind && !i.spent).length;
+      for (let j = have; j < n; j++, k++) {
+        const item = this.spawn(kind, x + (k % 2) * 0.95, z, 0.12 * (k % 3) - 0.1, lift + Math.floor(k / 2) * 0.45);
+        item.job = job; item.age = 0; item.model.scale.setScalar(0.01);
+      }
+    }
+  }
+  /** The nearest of a job's boxes that is neither delivered nor with you. */
+  astray(job: string, drop: { x: number; z: number; r: number }) {
+    const loaded = this.loaded(), me = this.player.position;
+    let best: { x: number; z: number } | null = null, d = Infinity;
+    for (const i of this.items) {
+      if (i.job !== job || i.spent || i === this.held || loaded.includes(i)) continue;
+      const t = i.body.translation(), far = Math.hypot(t.x - me.x, t.z - me.z);
+      if (Math.hypot(t.x - drop.x, t.z - drop.z) > drop.r && far < d) { d = far; best = { x: t.x, z: t.z }; }
+    }
+    return best;
+  }
+  /** The job is off, so its boxes go back where they came from. */
+  recall(job: string) { for (const i of this.items.filter((i) => i.job === job && !i.spent)) this.remove(i); }
+
   /** Handed over. It stays where it is until nobody is looking. */
   retire(item: CargoItem) { item.spent = true; }
   tidy(eye: Vector3) {
@@ -326,12 +358,12 @@ export class Cargo {
         const depth = clamp((-c.y + item.half.y * 0.5) / (item.half.y * 2), 0, 1);
         if (depth > 0) {
           b.applyImpulse({ x: 0, y: b.mass() * 9.81 * 1.9 * depth * dt, z: 0 }, true);
-          const shore = new Vector3(-c.x, 0, -c.z).normalize().multiplyScalar(0.5);
+          const shore = new Vector3(60 - c.x, 0, -60 - c.z).normalize().multiplyScalar(0.5);
           b.setLinvel(v.copy(b.linvel()).lerp(shore, 0.03), true);
           b.setAngvel(new Vector3().copy(b.angvel()).multiplyScalar(0.95), true);
         }
       }
-      if (c.y < -12 || Math.hypot(c.x, c.z) > 330) {
+      if (c.y < -12 || Math.max(Math.abs(c.x), Math.abs(c.z)) > 425) {
         b.setTranslation(item.home.clone().setY(item.home.y + 0.3), true);
         b.setLinvel({ x: 0, y: 0, z: 0 }, true);
         this.physics.snap(b);
@@ -399,6 +431,11 @@ export class Cargo {
   }
 
   update(dt: number) {
+    for (const i of this.items) if (i.age !== undefined) {
+      const k = Math.min(1, (i.age += dt) / 0.4);
+      i.model.scale.setScalar(k < 1 ? Math.max(0.01, 1 - (1 - k) ** 3 + Math.sin(k * Math.PI) * 0.12) : 1);
+      if (k >= 1) i.age = undefined;
+    }
     if (this.tween) {
       const t = this.tween;
       t.t = Math.min(1, t.t + dt / 0.2);

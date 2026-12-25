@@ -45,7 +45,7 @@ function shape(kind: WildId) {
   return mergeGeometries(p)!;
 }
 const YIELD: Record<WildId, [number, number]> = { mushroom: [2, 3], shell: [1, 3], flower: [2, 3], herb: [2, 3], loquat: [3, 4] };
-const PER_KIND = 14;
+const PER_KIND = 24;
 
 /** Wild things to pick. Everything grows back overnight. */
 export class Gathering {
@@ -74,7 +74,7 @@ export class Gathering {
         });
       }
     };
-    const anywhere = (): [number, number] => [(r() - 0.5) * 470, (r() - 0.5) * 460];
+    const anywhere = (): [number, number] => [78 + (r() - 0.5) * 660, -84 + (r() - 0.5) * 650];
     const nearRoad = (): [number, number] => { const road = terrain.roads[Math.floor(r() * terrain.roads.length)], p = road.side(Math.floor(r() * road.count), (r() < 0.5 ? -1 : 1) * (road.half + 2 + r() * 10)); return [p.x, p.z]; };
     const inWoods = (): [number, number] => { const g = GROVES[Math.floor(r() * GROVES.length)], a = r() * 6.28, q = Math.sqrt(r()) * g.r; return [g.x + Math.cos(a) * q, g.z + Math.sin(a) * q]; };
     const open = (x: number, z: number) => terrain.clearance(x, z) > 1.6 && terrain.coastAt(x, z) > 16;

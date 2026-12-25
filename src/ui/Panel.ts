@@ -1,7 +1,7 @@
 import type { Input } from '../core/Input';
 
 export interface Button { label: string; act: () => void; off?: boolean }
-export interface Row { title: string; detail?: string; /** A swatch beside the title. */ color?: string; buttons?: Button[]; /** Section heading. */ head?: boolean }
+export interface Row { title: string; detail?: string; /** A swatch beside the title. */ color?: string; /** A likeness beside the title. */ face?: HTMLElement; /** Stamped on the right. */ stamp?: string; /** Out of five. */ hearts?: number; quiet?: boolean; buttons?: Button[]; /** Section heading. */ head?: boolean }
 export interface View {
   title: string;
   /** Right of the title: money, room left. */
@@ -76,10 +76,14 @@ export class Panel {
     for (const r of v.rows ?? []) {
       if (r.head) { rows.append(make('h3', '', r.title)); continue; }
       const row = make('div', 'row'), text = make('div', 'text'), name = make('b', '', r.title);
-      if (r.color) { const s = make('i'); s.style.background = r.color; row.append(s); }
+      row.classList.toggle('quiet', !!r.quiet);
+      if (r.face) row.append(r.face);
+      else if (r.color) { const s = make('i'); s.style.background = r.color; row.append(s); }
       text.append(name);
+      if (r.hearts !== undefined) { const h = make('div', 'hearts'); h.setAttribute('aria-label', `${r.hearts} of 5 towards the next step`); for (let i = 0; i < 5; i++) h.append(make('i', i < r.hearts ? 'on' : '')); name.append(h); }
       if (r.detail) text.append(make('span', '', r.detail));
       row.append(text);
+      if (r.stamp) row.append(make('em', 'stamp', r.stamp));
       for (const b of r.buttons ?? []) {
         const e = make('button', '', b.label);
         e.disabled = !!b.off;

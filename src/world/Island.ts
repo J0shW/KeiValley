@@ -1,6 +1,7 @@
 import { CircleGeometry, Group, Mesh, PlaneGeometry, SphereGeometry, Vector3 } from 'three';
 import type { Physics } from '../core/Physics';
 import * as build from './Buildings';
+import * as outer from './OuterBuildings';
 import * as village from './VillageBuildings';
 import { Grass } from './Grass';
 import { buildHarbour, createBoat, type Boat } from './Harbour';
@@ -46,7 +47,7 @@ export class Island {
     this.lamps = new Lamps(kit.lamps, new Vector3(tower.x, terrain.siteHeight(tower) + 10.35, tower.z), lights);
     this.group.add(this.grass.mesh, this.rain.group, this.lamps.group);
 
-    for (const [x, z, ry, style] of [[50, 152.2, Math.PI / 2, 0], [63, 152.4, Math.PI / 2 + 0.05, 1], [79.5, 163, 0.04, 2], [101, 152.5, -Math.PI / 2, 1], [-20, 246, 0.8, 0], [170, 215, 2.4, 2]]) {
+    for (const [x, z, ry, style] of [[50, 152.2, Math.PI / 2, 0], [63, 152.4, Math.PI / 2 + 0.05, 1], [79.5, 163, 0.04, 2], [101, 152.5, -Math.PI / 2, 1], [-20, 246, 0.8, 0], [170, 215, 2.4, 2], [84, -354, 0.4, 1], [110, -362, -0.6, 2], [300, 96, 1.2, 0]]) {
       const group = createBoat(physics, style);
       group.position.set(x, 0, z);
       group.rotation.y = ry;
@@ -74,8 +75,22 @@ export class Island {
       restaurant: () => village.restaurant(kit),
       garden: () => village.garden(kit),
       pond: () => this.buildPool(kit),
+      tea: (s) => outer.teaRows(kit, s.w, s.d),
+      teahouse: () => outer.teahouse(kit),
+      boatyard: () => outer.boatyard(kit),
+      onsen: () => outer.onsen(kit),
+      observatory: () => outer.observatory(kit),
+      sawmill: () => outer.sawmill(kit),
+      school: () => outer.school(kit),
+      playground: () => outer.playground(kit),
+      whale: () => outer.whalePoint(kit),
     };
     for (const s of SITES) kit.at(s.x, this.terrain.siteHeight(s), s.z, s.rot, () => builders[s.kind]?.(s));
+
+    kit.at(98, -0.2, -358, 0.1, () => outer.seaGate(kit));
+    const spa = SITES.find((s) => s.kind === 'onsen')!, spring = new Mesh(new CircleGeometry(1, 40).rotateX(-Math.PI / 2).scale(3.3, 1, 2.7), paddyWaterMaterial());
+    spring.position.set(7.4, 0.34, -1.6).applyAxisAngle(new Vector3(0, 1, 0), spa.rot).add(new Vector3(spa.x, this.terrain.siteHeight(spa), spa.z));
+    this.group.add(spring);
 
     // Furrows and a scarecrow for the vegetable field
     const f = SITES.find((s) => s.kind === 'field')!, y = this.terrain.siteHeight(f);

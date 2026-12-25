@@ -258,8 +258,8 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
   const stoneMap = rockFace();
   const rocks = new Scatter([{ geo: paintGeo(rock, '#ffffff'), mat: new MeshStandardMaterial({ vertexColors: true, map: stoneMap, bumpMap: heightOf(stoneMap), bumpScale: 8, roughness: 1, envMapIntensity: 0.3 }), tinted: true }]);
   const stone = ['#c2b9aa', '#aaa196', '#cfc6b6'].map((h) => new Color(h));
-  for (let i = 0; i < 5200; i++) {
-    const x = (r() - 0.5) * 500, z = (r() - 0.5) * 490, d = terrain.coastAt(x, z);
+  for (let i = 0; i < 9800; i++) {
+    const x = 78 + (r() - 0.5) * 700, z = -84 + (r() - 0.5) * 680, d = terrain.coastAt(x, z);
     const cliffy = terrain.slopeAt(x, z);
     if (d < -9 || (d > 6 && cliffy < 0.75) || terrain.clearance(x, z) < 2.5 || Math.hypot(x - 70, z - 165) < 55) continue;
     if (d <= 6 && fbm(x * 0.03, z * 0.03, 2) < (cliffy > 0.35 ? -0.1 : 0.2)) continue;

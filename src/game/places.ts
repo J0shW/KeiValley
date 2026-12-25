@@ -1,6 +1,7 @@
 import type { VillagerId } from '../people/cast';
 
-export type PlaceId = 'home' | 'hall' | 'cafe' | 'shop' | 'garage' | 'restaurant' | 'market' | 'farm' | 'shrine' | 'lighthouse' | 'lookout' | 'beach' | 'haru' | 'northhouse' | 'easthouse';
+export type PlaceId = 'home' | 'hall' | 'cafe' | 'shop' | 'garage' | 'restaurant' | 'market' | 'farm' | 'shrine' | 'lighthouse' | 'lookout' | 'beach' | 'haru' | 'northhouse' | 'easthouse'
+  | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'whale' | 'quay';
 
 export interface Destination {
   name: string;
@@ -26,6 +27,14 @@ export const PLACE: Record<PlaceId, Destination> = {
   beach: { name: 'the West Beach bus stop', drop: { x: -198.4, z: 32.6, r: 3 }, who: 'ono' },
   haru: { name: "Haru's house", drop: { x: 90, z: 116, r: 2.6 }, who: 'haru' },
   northhouse: { name: 'the house on the lane', drop: { x: 70, z: 87, r: 2.6 } },
+  teahouse: { name: 'the tea hills', drop: { x: -50, z: -345, r: 2.8 }, pickup: [-42.4, -344.6], who: 'kiyo' },
+  boatyard: { name: 'the Kitaura boatyard', drop: { x: 105.4, z: -322.6, r: 2.8 }, pickup: [97.6, -323], who: 'nagi' },
+  onsen: { name: 'the hot spring inn', drop: { x: 184, z: -277, r: 2.8 }, pickup: [178.6, -276.6], who: 'setsu' },
+  observatory: { name: 'the observatory', drop: { x: 236.4, z: -184.4, r: 2.8 }, pickup: [246, -188.6], who: 'hoshino' },
+  sawmill: { name: 'the sawmill', drop: { x: 331, z: -224.6, r: 3 }, pickup: [336.6, -219.4], who: 'kanbe' },
+  school: { name: 'the school', drop: { x: 319.4, z: 9.6, r: 2.8 }, pickup: [321.4, 0.6], who: 'aoi' },
+  whale: { name: 'Whale Point', drop: { x: 287.6, z: -339.6, r: 3 } },
+  quay: { name: 'the quay by the pier', drop: { x: 72, z: 140, r: 5 } },
   easthouse: { name: 'the east house', drop: { x: 136, z: 120.6, r: 2.6 } },
 };
 export const apart = (a: PlaceId, b: PlaceId) => Math.hypot(PLACE[a].drop.x - PLACE[b].drop.x, PLACE[a].drop.z - PLACE[b].drop.z);

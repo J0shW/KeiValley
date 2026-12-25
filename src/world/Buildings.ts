@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, SphereGeometry, TorusGeometry } from 'three';
-import { bicycle, doorway, downpipe, eaves, gasBottles, gutter, letterbox, meter, openCrate, tapAndHose, waterButt, weeds, woodpile } from './Details';
+import { bicycle, doorway, downpipe, eaves, gasBottles, gutter, letterbox, meter, tapAndHose, waterButt, weeds, woodpile } from './Details';
 import type { Kit } from './Kit';
 import type { Site } from './layout';
 import { registerSign, type BuildMaterial } from './materials';
@@ -247,7 +247,7 @@ export function shop(kit: Kit) {
   });
   vendingMachine(kit, 2.6, 2.05, '#c8372d');
   vendingMachine(kit, 3.75, 2.05, '#eef0ee');
-  openCrate(kit, -4.6, 0, 1.75, 0.2); openCrate(kit, -4.58, 0.29, 1.77, 0.12, '#b08455'); bicycle(kit, 4.9, 3.5, 1.2, '#b8b4a2');
+  bicycle(kit, 4.9, 3.5, 1.2, '#b8b4a2');
   // Bench and a round red post box
   bench(kit, 0.5, 2.35, 0);
   kit.cyl('plain', '#c7392c', 0.21, 0.21, 1.15, -4.1, 0.66, 3.2, { solid: true });
@@ -284,12 +284,12 @@ export function coop(kit: Kit) {
   const s = registerSign('coop', signTexture('港漁業協同組合', { bg: '#2f5f7c', fg: '#f6f1e2', w: 1024, h: 128 }));
   kit.box('plain', '#24485e', 8.2, 1.05, 0.08, 0, h - 0.35, d / 2 + 0.14);
   signFace(kit, s, 8, 0.95, 0, h - 0.35, d / 2 + 0.19);
-  // Stacked fish boxes, ice bin, nets with floats
-  for (let i = 0; i < 9; i++) kit.box('plain', i % 4 === 1 ? '#6fb0c4' : '#eef1ee', 0.8, 0.26, 0.5, -4.6 + (i % 3) * 0.9, 0.14 + Math.floor(i / 3) * 0.28, -3.5, { ry: (i % 2) * 0.06 });
-  kit.solid(2.8, 0.85, 0.6, -3.7, 0.42, -3.5);
+  // Steel sorting table, ice bin, nets with floats
+  kit.box('metal', '#c3cac9', 2.9, 0.06, 0.95, -3.7, 0.86, -3.3); for (const x of [-5, -2.4]) for (const z of [-3.68, -2.92]) kit.cyl('metal', '#9aa3a2', 0.03, 0.03, 0.85, x, 0.42, z, { seg: 8 });
+  for (const s of [-1, 1]) kit.box('metal', '#c3cac9', 2.9, 0.09, 0.03, -3.7, 0.92, -3.3 + s * 0.46);
+  kit.solid(2.9, 0.9, 0.95, -3.7, 0.45, -3.3);
   kit.box('plain', '#e08a3c', 1.5, 0.8, 1.1, 3.9, 0.4, -3.3, { solid: true });
   netPile(kit, 0.6, -3, 1.1);
-  for (let i = 0; i < 4; i++) openCrate(kit, 2.2 + (i % 2) * 0.58, Math.floor(i / 2) * 0.29, -3.6, 0.05 * i, '#8fa6a4');
   for (const s of [-1, 1]) downpipe(kit, s * (w / 2 - 0.2), h - 0.1, d / 2 + 0.14, 0.4);
 }
 
@@ -333,7 +333,6 @@ export function farmhouse(kit: Kit) {
     pottedPlants(kit, 1.2, f + 1.6, 4);
   });
   woodpile(kit, -8.4, -2.4, Math.PI / 2, 12); bicycle(kit, 4.6, 3.6, 2.6, '#5c6e4a');
-  for (let i = 0; i < 3; i++) openCrate(kit, -8.2, i * 0.29, 0.4, 0.1 * i);
   // Well and drying persimmon rack
   kit.cyl('stone', '#aaa598', 0.7, 0.75, 0.8, 7.2, 0.4, 2.4, { solid: true, seg: 14 });
   kit.cyl('plain', '#20303a', 0.55, 0.55, 0.02, 7.2, 0.81, 2.4, { seg: 14 });

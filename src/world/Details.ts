@@ -111,15 +111,6 @@ export function bicycle(kit: Kit, x: number, z: number, ry: number, color = '#3e
   });
 }
 
-/** Slatted fruit crate, open topped. */
-export function openCrate(kit: Kit, x: number, y: number, z: number, ry = 0, color = '#c19a66') {
-  kit.at(x, y, z, ry, () => {
-    kit.box('planks', color, 0.5, 0.02, 0.34, 0, 0.02, 0);
-    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { kit.box('timber', color, 0.52, 0.072, 0.014, 0, 0.055 + i * 0.09, s * 0.17); kit.box('timber', color, 0.014, 0.072, 0.34, s * 0.255, 0.055 + i * 0.09, 0); }
-    for (const s of [-1, 1]) for (const t of [-1, 1]) kit.box('timber', color, 0.03, 0.28, 0.03, s * 0.235, 0.15, t * 0.15);
-  });
-}
-
 /** Split logs stacked under a scrap of corrugated tin. */
 export function woodpile(kit: Kit, x: number, z: number, ry: number, n = 9) {
   kit.at(x, 0, z, ry, () => {

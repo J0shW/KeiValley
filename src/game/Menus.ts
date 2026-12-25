@@ -3,13 +3,15 @@ import type { CargoItem } from '../cargo/Cargo';
 import { CHARACTER, TIERS } from '../people/bonds';
 import { CAST, type VillagerId } from '../people/cast';
 import type { Row, View } from '../ui/Panel';
+import { CHAPTERS, ENDING, QUESTS } from '../story/quests';
+import type { Task } from '../story/Story';
 import { Deliveries, NAMES } from './Deliveries';
 import { COSMETICS, HOME, UPGRADES, type Cosmetic, type Upgrade } from './garage';
 import { boxValue, count, cropIds, CROPS, GOODS, goodIds, isGood, yen, type CropId, type GoodId } from './goods';
 import { PLACE } from './places';
 import { State } from './State';
 
-type Tab = 'bag' | 'jobs' | 'people' | 'map' | 'help';
+type Tab = 'bag' | 'jobs' | 'story' | 'people' | 'map' | 'help';
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const SOLD_FROM = 16; // metres: near enough to carry in
 
@@ -33,9 +35,9 @@ export class Menus {
     const d = this.g.deliveries, kinds = { standing: 'Island business', parcel: 'Parcel', personal: 'Request' };
     const offers: Row[] = this.s.board.map((j) => {
       const tip = j.tip ? j.tip.by <= this.s.day ? `, plus ${yen(j.tip.yen)} if it's there today` : `, plus ${yen(j.tip.yen)} within ${j.tip.by - this.s.day} days` : '';
-      const from = j.from ? ` from ${PLACE[j.from].name}` : ', if you can find one';
+      const from = j.from ? ` from ${PLACE[j.from].name}` : ' that you\'ve grown, caught or picked, and boxed up'
       return {
-        title: j.title, detail: `${j.note}\n${cap(Deliveries.needs(j))}${from}, to ${PLACE[j.to].name}.\n${kinds[j.kind]}: ${yen(j.reward)}${tip}.`,
+        title: j.title, stamp: j.kind === 'personal' ? '願' : j.kind === 'parcel' ? '荷' : '商', detail: `${j.note}\n${cap(Deliveries.needs(j))}${from}, to ${PLACE[j.to].name}.\n${kinds[j.kind]}: ${yen(j.reward)}${tip}.`,
         buttons: [{ label: 'Take it', off: d.full, act: () => { d.accept(j.id); this.g.sound.paper(); } }],
       };
     });
@@ -64,7 +66,7 @@ export class Menus {
       if (n && takes(id)) rows.push({ title: cap(count(n, id)), detail: `${yen(GOODS[id].value)} each`, color: GOODS[id].color, buttons: [{ label: `Sell ${yen(n * GOODS[id].value)}`, act: () => { if (this.g.state.take(id, n)) this.earn(n * GOODS[id].value); } }] });
     }
     const boxes = this.g.cargo.items.filter((i) => {
-      if (i.spent || i.lent || i === this.g.cargo.held || !isGood(i.kind) || !takes(i.kind)) return false;
+      if (i.spent || i.job || i === this.g.cargo.held || !isGood(i.kind) || !takes(i.kind)) return false;
       const t = i.body.translation();
       return Math.hypot(t.x - at.x, t.z - at.z) < SOLD_FROM;
     });
@@ -156,7 +158,7 @@ export class Menus {
   open(tab: Tab = this.tab) { this.tab = tab; this.g.panel.show(this.notebook); }
 
   private notebook = (): View => {
-    const tabs = ([['bag', 'Bag'], ['jobs', 'Jobs'], ['people', 'People'], ['map', 'Map'], ['help', 'How to']] as [Tab, string][]).map(([id, label]) => ({ label, on: this.tab === id, go: () => { this.tab = id; } }));
+    const tabs = ([['bag', 'Bag'], ['jobs', 'Jobs'], ['story', 'Ledger'], ['people', 'People'], ['map', 'Map'], ['help', 'How to']] as [Tab, string][]).map(([id, label]) => ({ label, on: this.tab === id, go: () => { this.tab = id; } }));
     return { tabs, ...this[this.tab]() };
   };
 
@@ -170,16 +172,33 @@ export class Menus {
     return { title: 'Your bag', aside: `${State.total(s.bag)} of ${this.g.state.bagRoom} · ${this.purse}`, rows, empty: 'Nothing in it yet. The hedgerows are a good place to start.' };
   }
   private jobs(): View {
-    const fav = this.g.favours.tasks().map((t) => ({ title: t.title, detail: cap(t.detail) }));
-    return { title: 'In hand', aside: `Day ${this.s.day} · ${this.s.delivered} delivered`, rows: [...(fav.length ? [{ title: 'Favours', head: true }, ...fav] : []), ...this.inHand()], empty: 'Nothing on. Try the board outside the community hall, or talk to someone who looks like they want to ask you something.' };
+    const row = (t: Task): Row => ({ title: t.title, detail: cap(t.detail) + '.', buttons: [{ label: this.g.following(t) ? 'Following' : 'Follow', off: this.g.following(t), act: () => this.g.follow(t.title) }] });
+    const all = this.g.story.tasks(), now = all.filter((t) => !t.lead), later = all.filter((t) => t.lead);
+    return { title: 'In hand', aside: `Day ${this.s.day} · ${this.s.delivered} delivered`, rows: [...(now.length ? [{ title: 'From the ledger', head: true }, ...now.map(row)] : []), ...(later.length ? [{ title: 'Asking for you', head: true }, ...later.map(row)] : []), ...this.inHand()], empty: 'Nothing on. Try the board outside the community hall, or talk to someone who looks like they want to ask you something.' };
+  }
+  /** Grandpa's delivery ledger, which is also the story so far. */
+  private story(): View {
+    const { story } = this.g, rows: Row[] = [];
+    CHAPTERS.forEach((c, n) => {
+      if (n > story.chapter) return;
+      rows.push({ title: `${n + 1}. ${c.title}`, head: true });
+      for (const q of QUESTS.filter((q) => q.chapter === n)) {
+        const done = story.isDone(q.id), on = story.active().includes(q), open = story.offers().includes(q);
+        if (done) rows.push({ title: q.title, detail: q.entry, stamp: '済' });
+        else if (on) rows.push({ title: q.title, detail: `${story.tasks().find((t) => t.title === q.title)?.detail ?? ''}.` });
+        else if (open) rows.push({ title: q.title, detail: `Ask ${NAMES[q.from]}.`, quiet: true });
+      }
+    });
+    if (story.finished) rows.push({ title: 'The next page', head: true }, { title: ENDING.title, detail: ENDING.opening.slice(1).join('\n') });
+    return { title: 'The delivery ledger', aside: `${QUESTS.filter((q) => story.isDone(q.id)).length} of ${QUESTS.length}`, rows };
   }
   private people(): View {
     const met = CAST.filter((c) => this.s.bonds[c.id]);
     return {
       title: 'People', aside: `${met.length} of ${CAST.length} met`, empty: 'You have not met anyone yet. Haru is just next door.',
       rows: met.map((c) => {
-        const b = this.g.friends.bond(c.id), t = this.g.friends.tier(c.id), next = TIERS[t], known = [...CHARACTER[c.id].loves, ...CHARACTER[c.id].likes].slice(0, 1 + t * 2).map((l) => GOODS[l].many).join(', ');
-        return { title: c.name, color: c.look.top, detail: `${this.g.friends.tierName(c.id)}${next ? ` ${'●'.repeat(Math.floor(((b.points - (TIERS[t - 1] ?? 0)) / (next - (TIERS[t - 1] ?? 0))) * 5))}${'○'.repeat(5 - Math.floor(((b.points - (TIERS[t - 1] ?? 0)) / (next - (TIERS[t - 1] ?? 0))) * 5))}` : ''}\nLikes ${known}.${t >= 3 && CHARACTER[c.id].perk ? `\n${CHARACTER[c.id].perk}.` : ''}` };
+        const b = this.g.friends.bond(c.id), t = this.g.friends.tier(c.id), next = TIERS[t], from = TIERS[t - 1] ?? 0, known = [...CHARACTER[c.id].loves, ...CHARACTER[c.id].likes].slice(0, 1 + t * 2).map((l) => GOODS[l].many).join(', ');
+        return { title: c.name, face: this.g.portraits.of(c.id), hearts: next ? Math.floor(((b.points - from) / (next - from)) * 5) : 5, detail: `${this.g.friends.tierName(c.id)}. Likes ${known}.${t >= 3 && CHARACTER[c.id].perk ? `\n${CHARACTER[c.id].perk}.` : ''}` };
       }),
     };
   }
@@ -188,7 +207,7 @@ export class Menus {
     const touch = this.g.input.touch;
     return {
       title: 'How to', rows: [
-        { title: 'You have the only truck', detail: 'So people ask. Look for a bubble over someone\'s head, or read the board outside the community hall. Set the goods down inside the chalk ring and it\'s done.' },
+        { title: 'You have the only truck', detail: 'So people ask. A red mark over someone\'s head is part of the story, and a white one is a favour. Or read the board outside the community hall. Set the goods down inside the chalk ring and it\'s done. Goods are put out for you when you say yes.' },
         { title: 'Boxes', detail: 'Six tomatoes make a crate, three mackerel make a box. Box them up from your bag or the shelves at home, then load the truck.' },
         { title: 'The garden', detail: `Beds beside your house. Plant, water once a day, come back when it's ready.${touch ? '' : ' R switches seeds.'} Nothing dies if you forget.` },
         { title: 'Fishing', detail: 'Face the sea, or the pool up on the mountain road, and cast. When the float goes under, pull.' },

@@ -4,14 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>Kei Truck Island</title>
-    <meta name="claude:search" content="A cozy 3D driving and exploration game. Walk around a small stylised Japanese island, pick up crates and parcels, load them into a little white kei truck and drive coastal, mountain and farm roads. Third-person, bright summer countryside look. Plays with keyboard and mouse, or touch controls on a phone." />
+    <meta name="claude:search" content="A cozy 3D driving and exploration game. Inherit the only truck on a small Japanese island, finish your grandfather's last page of deliveries, make friends, and bring back the summer festival. Third-person, bright summer countryside look. Plays with keyboard and mouse, or touch controls on a phone." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛻</text></svg>" />
   </head>
   <body>
     <canvas id="game"></canvas>
+    <div id="pin"><i></i></div>
     <div id="place"></div>
     <div id="guide"></div>
-    <div id="speed"><b>0</b> km/h</div>
+    <div id="speed"></div>
+    <div id="coach" aria-live="polite"></div>
     <div id="prompt"><kbd>E</kbd><span id="prompt-text"></span></div>
     <div id="clock"></div>
     <div id="purse"></div>
@@ -21,7 +23,7 @@
     <div id="title">
       <div class="card">
         <p class="jp">軽トラの島</p>
-        <h1>Kei Truck Island</h1>
+        <h1>Kei Truck <span>Island</span></h1>
         <p id="loading">Waking up the island…</p>
       </div>
     </div>

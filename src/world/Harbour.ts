@@ -129,10 +129,9 @@ export function createBoat(physics: Physics, style: number): Group {
   for (const s of [-1, 1]) for (const z of [-2.4, 0.3]) { kit.geo('plain', '#262728', new TorusGeometry(0.2, 0.08, 8, 18).rotateY(Math.PI / 2), s * 1.24, 0.42, z); kit.cyl('plain', '#c9b98e', 0.012, 0.012, 0.35, s * 1.2, 0.72, z, { seg: 5 }); }
   const name = registerSign(`boat${style % 3}`, signTexture(['第三 潮丸', '第八 海燕', '若 波'][style % 3], { bg: c.cabin, fg: '#26313a', w: 512, h: 128, size: 82 }));
   for (const s of [-1, 1]) signFace(kit, name, 1.1, 0.27, s * 0.708, 1.2, -0.7, (s * Math.PI) / 2);
-  // Deck: hatch, rope, crates and a pile of net
+  // Deck: hatch, rope and a pile of net
   kit.box('planks', '#a98a62', 0.9, 0.16, 0.9, 0, 0.98, 1.4); for (const x of [-0.25, 0.25]) kit.box('metal', '#8f9693', 0.03, 0.03, 0.8, x, 1.07, 1.4);
   for (let i = 0; i < 5; i++) kit.geo('plain', '#c9b98e', new TorusGeometry(0.2 - i * 0.012, 0.022, 6, 20).rotateX(Math.PI / 2), 0.55, 0.88 + i * 0.036, 2.2);
-  kit.box('plain', '#5f93a8', 0.62, 0.26, 0.42, -0.5, 1.0, -2.5, { ry: 0.1 }); kit.box('plain', '#eef1ee', 0.62, 0.26, 0.42, -0.48, 1.27, -2.5, { ry: 0.04 });
   kit.geo('stone', '#4f8a80', new SphereGeometry(0.5, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.55, 0.8), 0.45, 0.84, -2.7);
   // Bow rail
   for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) kit.cyl('metal', '#d5d8d2', 0.014, 0.014, 0.5, s * (1 - i * 0.2), 1.05 + i * 0.1, 0.9 + i * 0.6, { seg: 7 }); kit.cyl('metal', '#d5d8d2', 0.014, 0.014, 2.0, s * 0.7, 1.45, 1.8, { seg: 7, rx: Math.PI / 2 - 0.165, ry: s * -0.32 }); }

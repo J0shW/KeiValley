@@ -4,6 +4,7 @@ export interface Choice { label: string; act?: () => void }
 export class Dialogue {
   private root = document.createElement('div');
   private who = document.createElement('b');
+  private face = document.createElement('div');
   private text = document.createElement('p');
   private more = document.createElement('span');
   private answers = document.createElement('div');
@@ -20,7 +21,8 @@ export class Dialogue {
   constructor(onTap: () => void) {
     this.root.id = 'dialogue';
     this.answers.className = 'answers';
-    this.root.append(this.who, this.text, this.answers, this.more);
+    this.face.className = 'face';
+    this.root.append(this.face, this.who, this.text, this.answers, this.more);
     this.root.setAttribute('aria-live', 'polite');
     document.body.append(this.root);
     this.root.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this.choosing) onTap(); });
@@ -32,8 +34,10 @@ export class Dialogue {
   private get choosing() { return this.choices.length > 0 && this.at === this.lines.length - 1; }
 
   /** Say some lines. `after` runs when they've been read; `choices` are offered with the last one. */
-  start(who: string, lines: string[], after?: () => void, choices: Choice[] = []) {
+  start(who: string, lines: string[], after?: () => void, choices: Choice[] = [], face?: HTMLElement) {
     this.who.textContent = who;
+    this.face.replaceChildren(...(face ? [face] : []));
+    this.root.classList.toggle('faced', !!face);
     this.lines = lines;
     this.after = after;
     this.choices = choices;

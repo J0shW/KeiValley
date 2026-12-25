@@ -38,6 +38,14 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   herb: { size: [0.5, 0.26, 0.38], mass: 5, label: 'basket of herbs' },
 };
 
+/** The way you'd say it: "a crate", "two boxes of fish". */
+export function howMany(kind: CargoKind, n: number) {
+  const { label } = CARGO[kind];
+  if (n === 1) return `${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}`;
+  const [head, ...rest] = label.split(' of '), more = /x$/.test(head) ? `${head}es` : `${head}s`;
+  return `${['', '', 'two', 'three', 'four'][n] ?? n} ${[more, ...rest].join(' of ')}`;
+}
+
 const mats = new Map<string, Material>();
 const lambert = (key: string, make: () => Texture | null, color = '#ffffff') => {
   let m = mats.get(key);

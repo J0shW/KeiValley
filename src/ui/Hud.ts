@@ -1,6 +1,8 @@
 import type { Action } from '../interaction/Interaction';
+import type { Task } from '../story/Story';
 
 export type Mode = 'walk' | 'carry' | 'drive';
+export type Slip = Task & { distance: number; bearing: number };
 
 const GUIDE: Record<Mode, [string, string][]> = {
   walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['B', 'Notebook'], ['J', 'Map']],
@@ -9,9 +11,16 @@ const GUIDE: Record<Mode, [string, string][]> = {
 };
 
 const el = (id: string) => document.getElementById(id)!;
-
 /** Long shaft, one head: only one way to read it. Swaps to a dot on arrival. */
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 20 11h-5.4v11.5H9.4V11H4z"/><circle cx="12" cy="12" r="5"/></svg>';
+/** Speedometer: 0 to 80 across 240 degrees. */
+const SWEEP = 240, TOP = 80;
+const DIAL = (() => {
+  const at = (v: number, r: number) => { const a = ((-SWEEP / 2 + (v / TOP) * SWEEP) * Math.PI) / 180; return [60 + Math.sin(a) * r, 60 - Math.cos(a) * r]; };
+  let marks = '';
+  for (let v = 0; v <= TOP; v += 5) { const [x0, y0] = at(v, 50), [x1, y1] = at(v, v % 20 ? 46 : 41); marks += `<path class="${v > 60 ? 'hot' : ''}" d="M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}"/>`; if (v % 20 === 0) { const [x, y] = at(v, 32); marks += `<text x="${x.toFixed(1)}" y="${(y + 3.4).toFixed(1)}">${v}</text>`; } }
+  return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56"/><g class="marks">${marks}</g><g class="needle"><path d="M58.4 66 60 15l1.6 51z"/></g><circle class="hub" cx="60" cy="60" r="5"/></svg>`;
+})();
 
 /** Thin DOM overlay. Only touches the page when something actually changes. */
 export class Hud {
@@ -19,21 +28,35 @@ export class Hud {
   private prompt = el('prompt');
   private promptText = el('prompt-text');
   private speed = el('speed');
+  private speedText = document.createElement('b');
+  private needle: SVGGElement;
   private place = el('place');
   private fader = el('fader');
   private tasks = el('tasks');
-  private note = el('toast');
+  private notes = el('toast');
   private clock = el('clock');
   private purse = el('purse');
+  private coach = el('coach');
+  private pin = el('pin');
   private tasksKey = '';
-  private toastTimer = 0;
+  private hint: string | null = null;
   private last = '';
   private mode: Mode | null = null;
   private placeTimer = 0;
+  private shownPlace = 0;
   private hidden = false;
+  private money = NaN;
 
   /** `saved` names the game waiting to be continued, if there is one. */
   constructor(saved: string | null, onStart: (fresh: boolean) => void) {
+    this.speed.innerHTML = DIAL;
+    const unit = document.createElement('span');
+    unit.textContent = 'km/h';
+    this.speed.append(this.speedText, unit);
+    this.needle = this.speed.querySelector('.needle')!;
+    this.speedText.textContent = '0';
+    this.clock.innerHTML = '<i></i><div><b></b><span></span></div>';
+
     const title = el('title');
     const start = (fresh = false) => {
       if (title.classList.contains('gone')) return;
@@ -42,14 +65,12 @@ export class Hud {
       onStart(fresh);
     };
     title.addEventListener('click', () => start());
-    if (saved) {
-      const again = document.createElement('button');
-      again.textContent = 'New game';
-      again.addEventListener('click', (e) => { e.stopPropagation(); start(true); });
-      el('loading').after(again);
-    }
+    const buttons = document.createElement('div');
+    buttons.className = 'choices';
+    const button = (text: string, fresh: boolean, main: boolean) => { const b = document.createElement('button'); b.textContent = text; b.className = main ? 'main' : ''; b.addEventListener('click', (e) => { e.stopPropagation(); start(fresh); }); buttons.append(b); };
+    if (saved) { button(`Carry on from ${saved}`, false, true); button('New game', true, false); } else button('Start', false, true);
+    el('loading').replaceWith(buttons);
     addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'Space') start(); });
-    el('loading').textContent = `${document.body.classList.contains('touch') ? 'Tap' : 'Click'} to ${saved ? `carry on from ${saved}` : 'start'}`;
     title.classList.add('ready');
   }
 
@@ -76,50 +97,93 @@ export class Hud {
   }
 
   setSpeed(metresPerSecond: number) {
-    const v = String(Math.round(Math.abs(metresPerSecond) * 3.6));
-    if (this.speed.firstElementChild!.textContent !== v) this.speed.firstElementChild!.textContent = v;
+    const v = Math.abs(metresPerSecond) * 3.6, text = String(Math.round(v));
+    if (this.speedText.textContent !== text) this.speedText.textContent = text;
+    this.needle.style.transform = `rotate(${(-SWEEP / 2 + (Math.min(v, TOP + 4) / TOP) * SWEEP).toFixed(1)}deg)`;
   }
 
-  /** Notes for favours in hand: what, for whom, how far and which way. */
-  setTasks(tasks: { title: string; detail: string; ready: boolean; distance: number; bearing: number }[], done: string) {
-    const key = tasks.map((t) => t.title + t.detail).join('|') + done;
+  /** What to try next. Words in [brackets] are drawn as keys. */
+  setHint(text: string | null) {
+    if (text === this.hint) return;
+    this.hint = text;
+    this.coach.classList.toggle('on', !!text);
+    if (!text) return;
+    this.coach.replaceChildren(...text.split(/(\[[^\]]+\])/).filter(Boolean).map((bit) => {
+      if (bit[0] !== '[') return document.createTextNode(bit);
+      const k = document.createElement('kbd');
+      k.textContent = bit.slice(1, -1);
+      return k;
+    }));
+    // Nudge the eye when the advice changes
+    this.coach.classList.remove('fresh'); void this.coach.offsetWidth; this.coach.classList.add('fresh');
+  }
+
+  /** Delivery slips: what, for whom, how far and which way. */
+  setTasks(tasks: Slip[]) {
+    const key = tasks.map((t) => t.title + t.detail + t.ready).join('|');
     if (key !== this.tasksKey) {
       this.tasksKey = key;
       this.tasks.replaceChildren(...tasks.map((t) => {
         const row = document.createElement('div'), arrow = document.createElement('i'), body = document.createElement('div'), title = document.createElement('b'), detail = document.createElement('span'), far = document.createElement('em');
         arrow.innerHTML = ARROW; title.textContent = t.title; detail.textContent = t.detail;
         row.classList.toggle('ready', t.ready);
+        row.classList.toggle('lead', !!t.lead);
         body.append(title, detail); row.append(arrow, body, far);
         return row;
       }));
     }
     tasks.forEach((t, i) => {
-      const row = this.tasks.children[i] as HTMLElement, far = row.lastElementChild!, text = t.distance < 6 ? 'here' : `${Math.round(t.distance / 5) * 5} m`;
-      (row.firstElementChild as HTMLElement).style.transform = `rotate(${t.bearing.toFixed(2)}rad)`;
-      row.classList.toggle('here', t.distance < 6);
+      const row = this.tasks.children[i] as HTMLElement, far = row.lastElementChild!, known = !Number.isNaN(t.distance), text = !known ? '' : t.distance < 6 ? 'here' : `${Math.round(t.distance / 5) * 5} m`;
+      if (known) (row.firstElementChild as HTMLElement).style.transform = `rotate(${t.bearing.toFixed(2)}rad)`;
+      row.classList.toggle('here', !known || t.distance < 6);
       if (far.textContent !== text) far.textContent = text;
     });
   }
 
-  setClock(text: string) { if (this.clock.textContent !== text) this.clock.textContent = text; }
+  /** A marker over the place you're heading for, in screen coordinates. Null when it's out of view. */
+  setPin(at: { x: number; y: number } | null) {
+    this.pin.classList.toggle('on', !!at);
+    if (at) this.pin.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+  }
 
-  setMoney(text: string) { if (this.purse.textContent !== text) this.purse.textContent = text; }
+  /** `night` runs 0 to 1. */
+  setClock(time: string, day: number, weather: string, night: number, rain: boolean) {
+    const [icon, words] = this.clock.children, t = words.children[0], d = words.children[1], text = `Day ${day} · ${weather}`;
+    if (t.textContent !== time) t.textContent = time;
+    if (d.textContent !== text) d.textContent = text;
+    const look = rain ? 'rain' : night > 0.5 ? 'moon' : 'sun';
+    if (icon.className !== look) icon.className = look;
+  }
 
-  toast(text: string) {
-    this.note.textContent = text;
-    this.note.classList.add('on');
-    clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.note.classList.remove('on'), 4200);
+  setMoney(yen: number, text: string) {
+    if (yen === this.money) return;
+    if (!Number.isNaN(this.money)) { const cls = yen > this.money ? 'up' : 'down'; this.purse.classList.remove('up', 'down'); void this.purse.offsetWidth; this.purse.classList.add(cls); }
+    this.money = yen;
+    this.purse.textContent = text;
+  }
+
+  /** News, newest at the bottom, a few at a time. */
+  toast(text: string, stamp = '') {
+    const p = document.createElement('p');
+    if (stamp) { const s = document.createElement('i'); s.textContent = stamp; p.append(s); }
+    p.append(text);
+    this.notes.append(p);
+    while (this.notes.children.length > 3) this.notes.firstElementChild!.remove();
+    requestAnimationFrame(() => p.classList.add('on'));
+    setTimeout(() => { p.classList.remove('on'); setTimeout(() => p.remove(), 400); }, 4200 + this.notes.children.length * 500);
   }
 
   announce(jp: string, name: string) {
-    this.place.innerHTML = `<b>${jp}</b><span>${name}</span>`;
+    this.place.replaceChildren(Object.assign(document.createElement('b'), { textContent: jp }), Object.assign(document.createElement('span'), { textContent: name }));
     this.place.classList.add('on');
+    this.shownPlace = performance.now();
     clearTimeout(this.placeTimer);
     this.placeTimer = window.setTimeout(() => this.place.classList.remove('on'), 3600);
   }
+  /** Something is already across the top of the screen. */
+  get announcing() { return performance.now() - this.shownPlace < 3600; }
 
-  /** Dip to white, run `between` while hidden, fade back. */
+  /** Dip to paper, run `between` while hidden, fade back. */
   fade(between: () => void) {
     this.fader.classList.add('on');
     setTimeout(() => { between(); this.fader.classList.remove('on'); }, 380);
