@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { shared } from './materials';
 
-export const HORIZON = new Color('#cfe3ea');
+export const HORIZON = new Color('#c3d3db');
 export const SUN_DIR = new Vector3(-0.52, 0.62, 0.42).normalize();
 const SHADOW_RANGE = 58;
 
@@ -20,7 +20,7 @@ const skyFragment = /* glsl */ `
   }
   float fbm(vec2 p) {
     float s = 0.0, a = 0.5;
-    for (int i = 0; i < 5; i++) { s += vnoise(p) * a; p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= 0.5; }
+    for (int i = 0; i < 6; i++) { s += vnoise(p) * a; p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= 0.5; }
     return s;
   }
   // Billowing summer cloud bank sitting on the horizon.
@@ -39,7 +39,7 @@ const skyFragment = /* glsl */ `
   void main() {
     vec3 d = normalize(vDir);
     float y = max(d.y, 0.0);
-    vec3 zenith = vec3(0.105, 0.33, 0.68), mid = vec3(0.32, 0.6, 0.86);
+    vec3 zenith = vec3(0.07, 0.215, 0.5), mid = vec3(0.25, 0.46, 0.71);
     vec3 col = mix(uHorizon, mid, smoothstep(0.0, 0.24, y));
     col = mix(col, zenith, smoothstep(0.16, 0.85, y));
     float sun = max(dot(d, uSun), 0.0);
@@ -50,13 +50,13 @@ const skyFragment = /* glsl */ `
     float c = fbm(q * 1.4);
     float cover = smoothstep(0.53, 0.74, c) * smoothstep(0.1, 0.34, y);
     float lit = clamp((c - fbm(q * 1.4 + uSun.xz * 0.12)) * 3.2 + 0.72, 0.0, 1.0);
-    col = mix(col, mix(vec3(0.73, 0.81, 0.91), vec3(1.0, 0.985, 0.95), lit), cover * 0.82);
+    col = mix(col, mix(vec3(0.60, 0.67, 0.76), vec3(1.0, 0.98, 0.95), lit), cover * 0.72);
 
     // Cumulonimbus along the horizon
     float az = atan(d.z, d.x);
     float b = wrappedBank(az, vec2(0.0), y);
     float shade = clamp((b - wrappedBank(az, vec2(-0.05, 0.05), y)) * 5.0 + 0.5, 0.0, 1.0);
-    vec3 cloud = mix(vec3(0.70, 0.80, 0.90), vec3(1.0, 0.985, 0.95), shade);
+    vec3 cloud = mix(vec3(0.58, 0.67, 0.77), vec3(1.0, 0.975, 0.94), shade);
     cloud = mix(uHorizon, cloud, smoothstep(0.0, 0.16, y));
     col = mix(col, cloud, smoothstep(0.0, 0.05, b) * 0.95);
 
@@ -67,7 +67,7 @@ const skyFragment = /* glsl */ `
       vec2 r = vec2(cos(a2 + fi * 1.9), sin(a2 + fi * 1.9));
       float land = smoothstep(0.42, 0.62, vnoise(r * (1.7 + fi * 0.5) + fi * 7.0));
       float ridge = (fbm(r * (6.0 + fi * 4.0) + fi * 11.0) * 0.17 + 0.012 - fi * 0.022) * land;
-      vec3 haze = mix(vec3(0.60, 0.75, 0.85), vec3(0.33, 0.53, 0.66), fi / 2.0);
+      vec3 haze = mix(vec3(0.55, 0.66, 0.74), vec3(0.30, 0.42, 0.50), fi / 2.0);
       haze = mix(uHorizon, haze, 0.45 + smoothstep(0.0, 0.07, y) * 0.4);
       col = mix(col, haze, smoothstep(0.0, 0.0022, ridge - d.y) * step(0.004, ridge));
     }
@@ -79,7 +79,7 @@ const skyFragment = /* glsl */ `
 /** Sky dome, sun, fog and a shadow camera that follows the player. */
 export class Sky {
   readonly group = new Group();
-  readonly sun = new DirectionalLight('#ffe9c4', 3.3);
+  readonly sun = new DirectionalLight('#ffe6c6', 4.4);
   private dome: Mesh;
 
   constructor(private scene: Scene) {
@@ -98,7 +98,7 @@ export class Sky {
     );
     this.dome.frustumCulled = false;
     this.dome.renderOrder = 10;
-    this.group.add(this.dome, new HemisphereLight('#c4e0f5', '#a49a68', 1.75), this.sun, this.sun.target);
+    this.group.add(this.dome, new HemisphereLight('#b9d0e6', '#7d7455', 1.75), this.sun, this.sun.target);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const c = this.sun.shadow.camera;

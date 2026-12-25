@@ -1,4 +1,4 @@
-import { NeutralToneMapping, PCFShadowMap, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, PCFShadowMap, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import { Sound } from './audio/Sound';
 import { CameraRig } from './camera/CameraRig';
 import { Cargo } from './cargo/Cargo';
@@ -7,7 +7,12 @@ import { Input } from './core/Input';
 import { damp } from './core/math';
 import { Physics } from './core/Physics';
 import { findAction, type Action } from './interaction/Interaction';
+import { CAST, type VillagerId } from './people/cast';
+import { Favours } from './people/Favours';
+import { createFestival } from './people/Festival';
+import { Villager } from './people/Villager';
 import { Player } from './player/Player';
+import { Dialogue } from './ui/Dialogue';
 import { Hud } from './ui/Hud';
 import { TouchControls } from './ui/TouchControls';
 import { HANDLING, Truck } from './vehicle/Truck';
@@ -54,6 +59,11 @@ export class Game {
   readonly rig: CameraRig;
   readonly hud: Hud;
   readonly touch: TouchControls;
+  readonly villagers = new Map<VillagerId, Villager>();
+  readonly favours: Favours;
+  readonly dialogue: Dialogue;
+  private festival = createFestival();
+  private speaker: Villager | null = null;
   readonly sound = new Sound();
   private dust = new Dust();
   driving = false;
@@ -77,8 +87,8 @@ export class Game {
     const r = (this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
     r.setPixelRatio(Math.min(devicePixelRatio, QUALITY[0].pixelRatio));
     r.setSize(innerWidth, innerHeight);
-    r.toneMapping = NeutralToneMapping;
-    r.toneMappingExposure = 0.95;
+    r.toneMapping = ACESFilmicToneMapping;
+    r.toneMappingExposure = 0.82;
     r.shadowMap.enabled = true;
     r.shadowMap.type = PCFShadowMap;
 
@@ -97,6 +107,17 @@ export class Game {
     this.cargo = new Cargo(this.physics, t, this.scene, this.truck, this.player);
     for (const [kind, x, z, ry, lift] of CARGO_SPAWNS) this.cargo.spawn(kind, x, z, ry, (lift ?? 0) + (z > QUAY.z0 && x > QUAY.x0 && x < QUAY.x1 ? QUAY.y - t.heightAt(x, z) : 0));
     this.scene.add(this.truck.model.group, this.player.model.group, this.dust.points);
+
+    // The quay slab sits above the terrain beneath it.
+    const floor = (x: number, z: number) => (x > QUAY.x0 && x < QUAY.x1 && z > QUAY.z0 && z < QUAY.z1 ? QUAY.y : t.heightAt(x, z));
+    for (const def of CAST) this.villagers.set(def.id, new Villager(def, this.physics, floor));
+    this.favours = new Favours(this.scene, this.cargo, this.truck, this.villagers, floor);
+    this.favours.onDone = (f) => {
+      this.hud.toast(`${f.title}: done  (${this.favours.finished} of ${this.favours.total})`);
+      if (f.id === 'festival') this.transition(() => this.holdFestival());
+    };
+    this.dialogue = new Dialogue(() => this.dialogue.next());
+    this.scene.add(this.festival);
 
     this.rig = new CameraRig(this.physics, t);
     this.rig.yaw = Math.PI * 0.68;
@@ -148,7 +169,8 @@ export class Game {
     shared.uTime.value = this.time;
     this.handleKeys();
 
-    const move = { x: this.input.moveX, y: this.input.moveY, yaw: this.rig.heading, sprint: this.input.sprint, jump: false };
+    const busy = this.dialogue.open;
+    const move = { x: busy ? 0 : this.input.moveX, y: busy ? 0 : this.input.moveY, yaw: this.rig.heading, sprint: this.input.sprint, jump: false };
     this.truck.input = { throttle: move.y, steer: -move.x, handbrake: this.input.held('Space') };
     this.physics.update(dt, (step) => {
       this.truck.step(step);
@@ -167,6 +189,7 @@ export class Game {
       truck: truckAt, truckYaw: this.truck.yaw, truckSpeed: this.truck.speed,
     }, this.input.takeLook(), this.input.takeWheel());
 
+    this.updateVillagers(dt);
     this.findInteraction();
     this.cargo.update(dt);
     this.rescue();
@@ -191,6 +214,10 @@ export class Game {
     if (i.hit('KeyM')) this.sound.toggleMute();
     this.sound.setHorn(this.driving && i.held('KeyH'));
     if (this.fading) return;
+    if (this.dialogue.open) {
+      if (i.hit('KeyE') || i.hit('Space') || i.hit('Enter')) this.dialogue.next();
+      return;
+    }
     if (i.hit('Space') && !this.driving) this.player.requestJump();
     if (i.hit('KeyR')) {
       if (this.cargo.held) this.cargo.rotateHeld();
@@ -204,6 +231,7 @@ export class Game {
       case 'enter': this.enterTruck(); break;
       case 'exit': this.exitTruck(); break;
       case 'pickUp': this.cargo.pickUp(a.item); this.sound.step(true); break;
+      case 'talk': this.talkTo(a.villager); break;
       case 'place': this.cargo.place(); break;
     }
     this.action = null;
@@ -212,12 +240,38 @@ export class Game {
   private findInteraction() {
     const eye = this.rig.camera.position, look = this.rig.look;
     this.cargo.updatePlacement(eye, look);
-    this.action = this.fading ? null : findAction(this.player, this.truck, this.cargo, this.driving, eye, look);
+    this.action = this.fading || this.dialogue.open ? null : findAction(this.player, this.truck, this.cargo, this.villagers.values(), this.driving, eye, look);
     this.cargo.highlight(this.action?.type === 'pickUp' ? this.action.item : null);
     const flipped = this.truck.stuck && (this.driving || this.player.position.distanceTo(this.truck.model.group.position) < 4);
     // "Get out" is in the guide; only nag about it when parked.
     const quiet = this.driving && !flipped && (Math.abs(this.truck.speed) > 0.3 || this.input.moveY !== 0);
     this.hud.setAction(quiet ? null : this.action, flipped && this.driving ? this.input.touch ? 'Turn the truck upright' : 'R  Turn the truck upright' : undefined);
+  }
+
+  private talkTo(v: Villager) {
+    this.speaker = v;
+    v.talking = true;
+    this.player.yaw = Math.atan2(v.position.x - this.player.position.x, v.position.z - this.player.position.z);
+    const { lines, after } = this.favours.talk(v.def.id, v);
+    this.dialogue.start(v.def.name, lines, after);
+  }
+
+  private updateVillagers(dt: number) {
+    if (this.speaker && !this.dialogue.open) { this.speaker.talking = false; this.speaker = null; }
+    const at = this.driving ? this.truck.model.group.position : this.player.position;
+    for (const v of this.villagers.values()) v.update(dt, at, this.truck.model.group.position, this.truck.speed);
+    this.favours.update(this.time, at);
+    this.hud.setTasks(this.favours.tasks().map((t) => {
+      const dx = t.x - at.x, dz = t.z - at.z;
+      return { ...t, distance: Math.hypot(dx, dz), bearing: this.rig.yaw - Math.atan2(dx, dz) };
+    }), String(this.favours.finished));
+  }
+
+  /** Lanterns up, everyone down to the quay. */
+  private holdFestival() {
+    this.festival.visible = true;
+    for (const v of this.villagers.values()) v.standAt(...v.def.festival);
+    this.hud.announce('夏祭り', 'The Harbour Festival');
   }
 
   private enterTruck() {
@@ -263,7 +317,7 @@ export class Game {
     this.seatBlend = Math.min(1, this.seatBlend + dt / 0.55);
     const k = this.seatBlend * this.seatBlend * (3 - 2 * this.seatBlend), g = this.truck.model.group, m = this.player.model;
     // Hips sit on the cushion: the model's origin is at its feet.
-    const seat = TRUCK.seat.clone(); seat.y -= 0.63; seat.z -= 0.06;
+    const seat = TRUCK.seat.clone(); seat.y -= 0.73; seat.z -= 0.06;
     seat.applyQuaternion(g.quaternion).add(g.position);
     m.group.position.lerpVectors(this.seatFrom.p, seat, k);
     m.group.position.y += Math.sin(k * Math.PI) * 0.18;

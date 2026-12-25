@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, Group, LineBasicMaterial, LineSegments, Mesh, MeshLambertMaterial, TorusGeometry, Vector3,
+  BufferAttribute, BufferGeometry, Color, Group, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, TorusGeometry, Vector3,
 } from 'three';
 import { signFace } from './Buildings';
 import type { Kit } from './Kit';
@@ -7,7 +7,7 @@ import { QUAY } from './layout';
 import { registerSign } from './materials';
 import type { Road } from './Road';
 import type { Terrain } from './Terrain';
-import { roadSurface, signTexture } from './textures';
+import { heightOf, roadSurface, signTexture } from './textures';
 
 const heading = (d: Vector3) => Math.atan2(d.x, d.z);
 
@@ -38,8 +38,9 @@ export function buildRoadMeshes(terrain: Terrain, parent: Group) {
     g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
     g.setIndex(idx);
     g.computeVertexNormals();
-    const mesh = new Mesh(g, new MeshLambertMaterial({
-      map: roadSurface(kind, width, centre), transparent: true, depthWrite: false,
+    const surface = roadSurface(kind, width, centre);
+    const mesh = new Mesh(g, new MeshStandardMaterial({
+      map: surface, bumpMap: heightOf(surface), bumpScale: kind === 'paved' ? 1.2 : 4, roughness: 0.95, envMapIntensity: 0.35, transparent: true, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 - (8 - order),
     }));
     mesh.receiveShadow = true;

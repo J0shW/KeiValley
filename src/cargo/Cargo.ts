@@ -75,6 +75,7 @@ export class Cargo {
     return item;
   }
 
+  terrainHeight(x: number, z: number) { return this.terrain.heightAt(x, z); }
   label(item: CargoItem) { return CARGO[item.kind].label; }
   get busy() { return !!this.tween; }
 

@@ -18,6 +18,10 @@ export class Hud {
   private speed = el('speed');
   private place = el('place');
   private fader = el('fader');
+  private tasks = el('tasks');
+  private note = el('toast');
+  private tasksKey = '';
+  private toastTimer = 0;
   private last = '';
   private mode: Mode | null = null;
   private placeTimer = 0;
@@ -62,6 +66,33 @@ export class Hud {
   setSpeed(metresPerSecond: number) {
     const v = String(Math.round(Math.abs(metresPerSecond) * 3.6));
     if (this.speed.firstElementChild!.textContent !== v) this.speed.firstElementChild!.textContent = v;
+  }
+
+  /** Notes for favours in hand: what, for whom, how far and which way. */
+  setTasks(tasks: { title: string; detail: string; ready: boolean; distance: number; bearing: number }[], done: string) {
+    const key = tasks.map((t) => t.title + t.detail).join('|') + done;
+    if (key !== this.tasksKey) {
+      this.tasksKey = key;
+      this.tasks.replaceChildren(...tasks.map((t) => {
+        const row = document.createElement('div'), arrow = document.createElement('i'), body = document.createElement('div'), title = document.createElement('b'), detail = document.createElement('span'), far = document.createElement('em');
+        arrow.textContent = '▲'; title.textContent = t.title; detail.textContent = t.detail;
+        row.classList.toggle('ready', t.ready);
+        body.append(title, detail); row.append(arrow, body, far);
+        return row;
+      }));
+    }
+    tasks.forEach((t, i) => {
+      const row = this.tasks.children[i] as HTMLElement, far = row.lastElementChild!, text = t.distance < 6 ? 'here' : `${Math.round(t.distance / 5) * 5} m`;
+      (row.firstElementChild as HTMLElement).style.transform = `rotate(${t.bearing.toFixed(2)}rad)`;
+      if (far.textContent !== text) far.textContent = text;
+    });
+  }
+
+  toast(text: string) {
+    this.note.textContent = text;
+    this.note.classList.add('on');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => this.note.classList.remove('on'), 4200);
   }
 
   announce(jp: string, name: string) {

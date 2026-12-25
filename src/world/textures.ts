@@ -18,6 +18,15 @@ export function canvasTexture(w: number, h: number, paint: Paint, opts: { data?:
   return t;
 }
 
+/** The same canvas read as a height map: pale is high, dark joints and gaps are low. */
+export function heightOf(t: CanvasTexture) {
+  const h = new CanvasTexture(t.image as HTMLCanvasElement);
+  h.wrapS = h.wrapT = RepeatWrapping;
+  h.repeat.copy(t.repeat);
+  h.anisotropy = 4;
+  return h;
+}
+
 const grey = (v: number, a = 1) => `rgba(${v | 0},${v | 0},${v | 0},${a})`;
 
 /** Multiply existing pixels by soft noise for a hand-painted feel. */
@@ -35,19 +44,55 @@ function mottle(g: CanvasRenderingContext2D, w: number, h: number, scale: number
   g.putImageData(img, 0, 0);
 }
 
-export const grassDetail = () => canvasTexture(512, 512, (g, w, h) => {
+/** Short turf with clover and bare flecks. */
+export const grassDetail = () => canvasTexture(1024, 1024, (g, w, h) => {
   const r = seeded(3);
-  g.fillStyle = grey(212); g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 5200; i++) {
-    const x = r() * w, y = r() * h, l = 6 + r() * 16, a = -Math.PI / 2 + (r() - 0.5) * 1.6;
-    g.strokeStyle = grey(r() < 0.5 ? 176 + r() * 25 : 232 + r() * 23, 0.35);
-    g.lineWidth = 1 + r() * 2.2;
-    for (const ox of [0, -w, w]) for (const oy of [0, -h, h]) {
-      if (x + ox < -20 || x + ox > w + 20 || y + oy < -20 || y + oy > h + 20) continue;
+  g.fillStyle = grey(150); g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26000; i++) {
+    const x = r() * w, y = r() * h, l = 5 + r() * 13, a = r() * Math.PI * 2, t = i / 26000;
+    g.strokeStyle = grey(95 + t * 105 + r() * 50, 0.55);
+    g.lineWidth = 0.8 + r() * 1.3;
+    for (const ox of x < 20 ? [0, w] : x > w - 20 ? [0, -w] : [0]) for (const oy of y < 20 ? [0, h] : y > h - 20 ? [0, -h] : [0]) {
       g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l); g.stroke();
     }
   }
+  mottle(g, w, h, 90, 0.3, 0.06);
 });
+
+/** Craggy, layered rock for slopes and boulders. */
+export const rockFace = () => canvasTexture(512, 512, (g, w, h) => {
+  const img = g.createImageData(w, h), d = img.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = x / w, v = y / h;
+    const f = (px: number, py: number) => {
+      const a = fbm(px / 85, py / 38, 5), ridge = 1 - Math.abs(fbm(px / 60 + 9, py / 46 + 4, 4)) * 2.4;
+      return a * 0.55 + ridge * 0.35;
+    };
+    const n = (f(x, y) * (1 - u) + f(x - w, y) * u) * (1 - v) + (f(x, y - h) * (1 - u) + f(x - w, y - h) * u) * v;
+    const t = clamp(120 + n * 165, 30, 250), i = (y * w + x) * 4;
+    d[i] = t; d[i + 1] = t; d[i + 2] = t; d[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+});
+
+/** Furrowed bark, vertical. */
+export const bark = () => canvasTexture(256, 512, (g, w, h) => {
+  const r = seeded(17);
+  g.fillStyle = grey(168); g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) {
+    const x = r() * w, y = r() * h, l = 24 + r() * 90;
+    g.strokeStyle = grey(r() < 0.55 ? 60 + r() * 40 : 205 + r() * 45, 0.4); g.lineWidth = 1 + r() * 3;
+    for (const oy of [0, -h]) { g.beginPath(); g.moveTo(x, y + oy); g.quadraticCurveTo(x + (r() - 0.5) * 14, y + oy + l / 2, x + (r() - 0.5) * 8, y + oy + l); g.stroke(); }
+  }
+  mottle(g, w, h, 40, 0.3, 0.08);
+}, { repeat: [2, 3] });
+
+/** Woven cloth. */
+export const cloth = () => canvasTexture(128, 128, (g, w, h) => {
+  const r = seeded(19);
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { g.fillStyle = grey(((x + y) / 2) % 2 ? 214 + r() * 26 : 236 + r() * 19); g.fillRect(x, y, 2, 2); }
+  mottle(g, w, h, 40, 0.12, 0.02);
+}, { repeat: [5, 5] });
 
 export const plaster = () => canvasTexture(256, 256, (g, w, h) => {
   g.fillStyle = grey(244); g.fillRect(0, 0, w, h);
@@ -163,13 +208,16 @@ export const crateWood = () => canvasTexture(256, 256, (g, w, h) => {
 
 /** Road surface, one texture repeat = 6 m along (v). Alpha frays the edges into the verge. */
 export function roadSurface(kind: 'paved' | 'gravel', width: number, centre = false) {
-  const W = 256, H = 512;
+  const W = 512, H = 1024;
   return canvasTexture(W, H, (g) => {
     const r = seeded(kind === 'paved' ? 41 : 43);
     const pxm = W / width;
     if (kind === 'paved') {
-      g.fillStyle = 'rgb(140,138,134)'; g.fillRect(0, 0, W, H);
-      mottle(g, W, H, 60, 0.13, 0.09);
+      g.fillStyle = 'rgb(118,117,115)'; g.fillRect(0, 0, W, H);
+      mottle(g, W, H, 60, 0.2, 0.3);
+      for (let i = 0; i < 5; i++) { // patched repairs
+        g.fillStyle = `rgba(52,52,54,${0.12 + r() * 0.14})`; g.fillRect(r() * W * 0.8, r() * H * 0.85, 26 + r() * 60, 26 + r() * 80);
+      }
       for (const x of [0.29, 0.71]) { // tyre-polished tracks
         const grd = g.createLinearGradient((x - 0.12) * W, 0, (x + 0.12) * W, 0);
         grd.addColorStop(0, 'rgba(60,60,64,0)'); grd.addColorStop(0.5, 'rgba(60,60,64,0.16)'); grd.addColorStop(1, 'rgba(60,60,64,0)');
@@ -182,16 +230,16 @@ export function roadSurface(kind: 'paved' | 'gravel', width: number, centre = fa
         g.stroke();
       }
       const line = (x: number, y0: number, y1: number) => {
-        g.fillStyle = 'rgba(246,243,232,0.86)'; g.fillRect(x - pxm * 0.06, y0, pxm * 0.12, y1 - y0);
-        for (let k = 0; k < 60; k++) { // worn paint
-          g.fillStyle = 'rgba(140,138,134,0.6)'; g.fillRect(x - pxm * 0.06 + r() * pxm * 0.12, y0 + r() * (y1 - y0), 2, 1 + r() * 4);
+        g.fillStyle = 'rgba(226,223,212,0.8)'; g.fillRect(x - pxm * 0.06, y0, pxm * 0.12, y1 - y0);
+        for (let k = 0; k < 150; k++) { // worn paint
+          g.fillStyle = 'rgba(118,117,115,0.75)'; g.fillRect(x - pxm * 0.06 + r() * pxm * 0.12, y0 + r() * (y1 - y0), 2, 1 + r() * 4);
         }
       };
       line(pxm * 0.34, 0, H); line(W - pxm * 0.34, 0, H);
       if (centre) line(W / 2, H * 0.1, H * 0.6);
     } else {
       g.fillStyle = 'rgb(196,178,142)'; g.fillRect(0, 0, W, H);
-      for (let i = 0; i < 5200; i++) {
+      for (let i = 0; i < 15000; i++) {
         const t = r(); g.fillStyle = `rgba(${150 + t * 90},${136 + t * 88},${108 + t * 86},0.55)`;
         g.beginPath(); g.ellipse(r() * W, r() * H, 1 + r() * 2.6, 0.8 + r() * 1.8, r() * 3, 0, 7); g.fill();
       }
@@ -216,24 +264,47 @@ export function roadSurface(kind: 'paved' | 'gravel', width: number, centre = fa
   });
 }
 
-/** Cluster of leaves on a transparent card. White-ish so instances can tint it. */
+/** Sprays of leaves on a transparent card. Near-white so instances can tint it. */
 export function leafCard(kind: 'round' | 'needle' | 'bamboo') {
-  return canvasTexture(256, 256, (g, w, h) => {
+  return canvasTexture(512, 512, (g, w, h) => {
     const r = seeded(kind === 'round' ? 51 : kind === 'needle' ? 53 : 57);
     g.clearRect(0, 0, w, h);
-    const count = kind === 'round' ? 170 : kind === 'needle' ? 330 : 90;
-    for (let i = 0; i < count; i++) {
-      const a = r() * Math.PI * 2, q = Math.sqrt(r()) * 0.4;
-      const x = w / 2 + Math.cos(a) * q * w, y = h / 2 + Math.sin(a) * q * h;
-      const t = 160 + (i / count) * 80 + r() * 15;
-      g.save(); g.translate(x, y); g.fillStyle = `rgb(${t},${t},${t * 0.94})`;
-      if (kind === 'round') { g.rotate(a + r()); g.beginPath(); g.ellipse(0, 0, 13 + r() * 6, 7 + r() * 3, 0, 0, 7); g.fill(); }
-      else if (kind === 'needle') { g.rotate(a + (r() - 0.5) * 0.9); g.beginPath(); g.moveTo(-13, -2.5); g.lineTo(18, 0); g.lineTo(-13, 2.5); g.fill(); }
-      else { g.rotate(Math.PI / 2 + (r() - 0.5) * 1.5); g.beginPath(); g.ellipse(0, 0, 25, 4.2, 0, 0, 7); g.fill(); }
+    const blade = (l: number, b: number, t: number) => { // pointed leaf with a paler midrib
+      const hue = r();
+      g.fillStyle = `rgb(${t * (0.9 + hue * 0.16)},${t},${t * (0.8 + r() * 0.12)})`;
+      g.beginPath(); g.moveTo(-l, 0); g.quadraticCurveTo(-l * 0.1, -b * 1.5, l, 0); g.quadraticCurveTo(-l * 0.1, b * 1.5, -l, 0); g.fill();
+      g.strokeStyle = `rgba(255,255,235,0.22)`; g.lineWidth = 1; g.beginPath(); g.moveTo(-l, 0); g.lineTo(l * 0.9, 0); g.stroke();
+    };
+    const sprays = kind === 'round' ? 62 : kind === 'needle' ? 74 : 40;
+    for (let i = 0; i < sprays; i++) {
+      const a = r() * Math.PI * 2, q = Math.sqrt(r()) * 0.39, t = 150 + (i / sprays) * 82;
+      g.save();
+      g.translate(w / 2 + Math.cos(a) * q * w, h / 2 + Math.sin(a) * q * h);
+      g.rotate(a + (r() - 0.5) * 1.6);
+      if (kind === 'round') {
+        for (let k = 0; k < 9; k++) { g.save(); g.translate(k * 6 - 24, 0); g.rotate((k % 2 ? 1 : -1) * (0.7 + r() * 0.5)); g.translate(11, 0); blade(11 + r() * 5, 4.6 + r() * 2, t + r() * 28); g.restore(); }
+      } else if (kind === 'needle') {
+        g.strokeStyle = `rgb(${t * 0.7},${t * 0.62},${t * 0.5})`; g.lineWidth = 2; g.beginPath(); g.moveTo(-34, 0); g.lineTo(34, 0); g.stroke();
+        for (let k = 0; k < 34; k++) { const n = t + r() * 32; g.strokeStyle = `rgb(${n * 0.92},${n},${n * 0.86})`; g.lineWidth = 2.1; const x = k * 2 - 34; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 10, (k % 2 ? 1 : -1) * (10 + r() * 7)); g.stroke(); }
+      } else for (let k = 0; k < 5; k++) { g.save(); g.rotate((k - 2) * 0.42 + r() * 0.2); g.translate(30, 0); blade(28 + r() * 8, 3.4, t + r() * 26); g.restore(); }
       g.restore();
     }
   });
 }
+
+/** A mophead of four-petalled florets. */
+export const floretCard = () => canvasTexture(256, 256, (g, w, h) => {
+  const r = seeded(61);
+  g.clearRect(0, 0, w, h);
+  for (let i = 0; i < 130; i++) {
+    const a = r() * 6.283, q = Math.sqrt(r()) * 0.4, t = 165 + (i / 130) * 80;
+    g.save(); g.translate(w / 2 + Math.cos(a) * q * w, h / 2 + Math.sin(a) * q * h); g.rotate(r() * 3);
+    g.fillStyle = `rgb(${t},${t},${t})`;
+    for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.beginPath(); g.ellipse(7, 0, 7.5, 6, 0, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(120,120,90,0.8)'; g.beginPath(); g.arc(0, 0, 2, 0, 7); g.fill();
+    g.restore();
+  }
+});
 
 /** Painted lettering board. */
 export function signTexture(text: string, o: { bg: string; fg: string; w?: number; h?: number; vertical?: boolean; border?: string; size?: number }) {

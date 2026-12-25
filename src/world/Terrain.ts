@@ -316,8 +316,8 @@ export class Terrain {
     const colors = new Float32Array(SIDE * SIDE * 3);
     const density = new Float32Array(SIDE * SIDE);
     const pal = (hex: string) => new Color(hex);
-    const meadow = pal('#7c9d50'), lush = pal('#5a8745'), dry = pal('#a5a865'), forest = pal('#4c6c39');
-    const sand = pal('#e6d3a0'), wetSand = pal('#b99f6c'), seabed = pal('#7d8a62'), rock = pal('#94897a'), rockDark = pal('#6d675e');
+    const meadow = pal('#7b8a4c'), lush = pal('#5c743c'), dry = pal('#9f985f'), forest = pal('#544f33');
+    const sand = pal('#d6c6a0'), wetSand = pal('#9c8a66'), seabed = pal('#7d8a62'), rock = pal('#99907f'), rockDark = pal('#7a7368');
     const verge = pal('#a3935f'), dirt = pal('#b09a70'), soil = pal('#7a5a3c'), gravel = pal('#b9ae98'), mud = pal('#5d4c34');
     const groves: { x: number; z: number; r: number }[] = HILLS.filter((k) => k.h > 10);
     const c = new Color();

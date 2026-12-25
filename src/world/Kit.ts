@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Physics, RAPIER } from '../core/Physics';
-import { buildMaterial, type BuildMaterial } from './materials';
+import { buildMaterial, mute, type BuildMaterial } from './materials';
 
 const CHUNK = 80;
 
@@ -35,6 +35,7 @@ export class Kit {
   private buckets = new Map<string, { mat: BuildMaterial; geos: BufferGeometry[] }>();
   private frame = new Matrix4();
   private col = new Color();
+  private parts = 0;
 
   constructor(private physics: Physics) {}
 
@@ -60,7 +61,7 @@ export class Kit {
     if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
     const n = g.attributes.position.count;
     if (!g.attributes.uv) g.setAttribute('uv', new BufferAttribute(new Float32Array(n * 2), 2));
-    this.col.set(color);
+    mute(this.col.set(color)).multiplyScalar(0.96 + ((this.parts++ * 37) % 17) / 200); // no two parts quite alike
     const c = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) this.col.toArray(c, i * 3);
     g.setAttribute('color', new BufferAttribute(c, 3));

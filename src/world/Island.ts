@@ -79,8 +79,8 @@ export class Island {
       // Grassy banks with a trodden top
       const T = 0.95, H = 1.3, top = p.level + 0.1;
       const bank = (bw: number, bd: number, x: number, z: number) => {
-        kit.box('plain', '#7d9a45', bw, H, bd, x, top - H / 2, z, { solid: true });
-        kit.box('plain', '#a8a05c', bw > bd ? bw : bw * 0.5, 0.03, bw > bd ? bd * 0.5 : bd, x, top + 0.01, z);
+        kit.box('turf', '#a3a85e', bw, H, bd, x, top - H / 2, z, { solid: true });
+        kit.box('turf', '#c9b884', bw > bd ? bw : bw * 0.5, 0.03, bw > bd ? bd * 0.5 : bd, x, top + 0.01, z);
       };
       bank(w + T * 2, T, cx, p.z0 - T / 2); bank(w + T * 2, T, cx, p.z1 + T / 2);
       bank(T, d, p.x0 - T / 2, cz); bank(T, d, p.x1 + T / 2, cz);

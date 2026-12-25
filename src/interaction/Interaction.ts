@@ -1,18 +1,20 @@
 import { Vector3 } from 'three';
 import type { Cargo, CargoItem } from '../cargo/Cargo';
 import type { Player } from '../player/Player';
+import type { Villager } from '../people/Villager';
 import type { Truck } from '../vehicle/Truck';
 
 export type Action =
   | { type: 'pickUp'; item: CargoItem; prompt: string }
   | { type: 'place'; valid: boolean; prompt: string }
   | { type: 'enter'; prompt: string }
+  | { type: 'talk'; villager: Villager; prompt: string }
   | { type: 'exit'; prompt: string };
 
 const MAX_EXIT_SPEED = 2.2;
 
 /** Works out the single thing E would do right now. */
-export function findAction(player: Player, truck: Truck, cargo: Cargo, driving: boolean, eye: Vector3, look: Vector3): Action | null {
+export function findAction(player: Player, truck: Truck, cargo: Cargo, villagers: Iterable<Villager>, driving: boolean, eye: Vector3, look: Vector3): Action | null {
   if (driving) return Math.abs(truck.speed) < MAX_EXIT_SPEED ? { type: 'exit', prompt: 'Get out' } : null;
   if (cargo.busy) return null;
   if (cargo.held) {
@@ -20,6 +22,16 @@ export function findAction(player: Player, truck: Truck, cargo: Cargo, driving: 
     if (!at) return null;
     return { type: 'place', valid: at.valid, prompt: !at.valid ? 'No room there' : at.onTruck ? 'Load onto truck' : 'Put down' };
   }
+
+  // Someone right in front of you comes before anything lying around.
+  const fwd = player.forward(), to = new Vector3();
+  let near: Villager | null = null, best = 2.3;
+  for (const v of villagers) {
+    to.copy(v.position).sub(player.position);
+    const dist = to.length();
+    if (dist < best && (dist < 0.9 || to.normalize().dot(fwd) > 0.35)) { best = dist; near = v; }
+  }
+  if (near) return { type: 'talk', villager: near, prompt: `Talk to ${near.def.name}` };
 
   const target = cargo.findTarget(eye, look);
   const local = truck.toLocal(player.position.clone().setY(player.position.y + 0.8));

@@ -5,7 +5,7 @@ import { seeded } from '../core/math';
 import { patch, shared, unflippedNormals, WIND } from './materials';
 import { HALF, type Terrain } from './Terrain';
 
-const COUNT = 42000;
+const COUNT = 60000;
 const PATCH = 76;
 
 /**
@@ -22,7 +22,7 @@ export class Grass {
     const g = new InstancedBufferGeometry();
     const pos: number[] = [], nor: number[] = [], tip: number[] = [];
     for (let b = 0; b < 5; b++) {
-      const a = (b / 5) * Math.PI * 2 + r(), lean = 0.06 + r() * 0.13, h = 0.15 + r() * 0.2, w = 0.015 + r() * 0.011;
+      const a = (b / 5) * Math.PI * 2 + r(), lean = 0.06 + r() * 0.13, h = 0.13 + r() * 0.2, w = 0.007 + r() * 0.006;
       const ox = Math.cos(a) * 0.1 * r(), oz = Math.sin(a) * 0.1 * r();
       const px = Math.cos(a + 1.57) * w, pz = Math.sin(a + 1.57) * w;
       const lx = Math.cos(a) * lean, lz = Math.sin(a) * lean;
@@ -62,9 +62,9 @@ export class Grass {
           vec3 transformed = vec3(position.x * ca - position.z * sa, position.y, position.x * sa + position.z * ca) * vec3(1.35, 1.0, 1.35) * grow;
           transformed += windSway(vec3(at.x, 0.0, at.y), aTip * aTip * 0.16 * grow);
           transformed += vec3(at.x, ground.r - 0.03, at.y);
-          vec3 tint = mix(texture2D(uTint, guv).rgb, vec3(0.2, 0.34, 0.09), 0.3);
-          vGrass = tint * mix(0.8, 1.36, aTip) * (0.88 + 0.24 * aSeed.w);
-          vGrass = mix(vGrass, vGrass * vec3(1.22, 1.08, 0.6), aTip * step(0.75, aSeed.w) * 0.7);`);
+          vec3 tint = mix(texture2D(uTint, guv).rgb, vec3(0.17, 0.23, 0.07), 0.3);
+          vGrass = tint * mix(0.52, 1.42, aTip) * (0.88 + 0.24 * aSeed.w);
+          vGrass = mix(vGrass, vGrass * vec3(1.45, 1.18, 0.75), aTip * step(0.68, aSeed.w) * 0.8);`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vGrass;')
         .replace('#include <color_fragment>', 'diffuseColor.rgb *= vGrass;')

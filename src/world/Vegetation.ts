@@ -1,13 +1,13 @@
 import {
-  BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, SphereGeometry, Vector3, type Material,
+  BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, SphereGeometry, Vector3, type Material,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Physics, RAPIER } from '../core/Physics';
 import { fbm, seeded, type Rng } from '../core/math';
 import { GROVES, PADDIES, SITES, type TreeKind } from './layout';
-import { foliageMaterial } from './materials';
+import { foliageMaterial, mute } from './materials';
 import type { Terrain } from './Terrain';
-import { leafCard } from './textures';
+import { bark as barkTexture, floretCard, heightOf, leafCard, rockFace } from './textures';
 
 const CHUNK = 64;
 
@@ -62,7 +62,7 @@ class CardBuilder {
       const n = new Vector3(d.x, d.y * 0.8 + 0.45, d.z).normalize();
       const face = d.clone().add(new Vector3(this.r() - 0.5, this.r() - 0.5, this.r() - 0.5).multiplyScalar(1.1));
       const hy = crown ? (p.y - crown.y) / crown.h : (y + 1) / 2;
-      this.card(p, size * (0.8 + this.r() * 0.45), face, n, 0.52 + 0.5 * Math.min(1, Math.max(0, hy)));
+      this.card(p, size * (0.8 + this.r() * 0.45), face, n, 0.38 + 0.62 * Math.min(1, Math.max(0, hy)));
     }
   }
   build() {
@@ -97,15 +97,16 @@ function limb(points: [number, number, number][], r0: number, r1: number, color:
 
 function treeModels() {
   const round = leafCard('round'), needle = leafCard('needle'), bambooLeaf = leafCard('bamboo');
-  const bark = new MeshLambertMaterial({ vertexColors: true });
+  const barkMap = barkTexture();
+  const bark = new MeshStandardMaterial({ vertexColors: true, map: barkMap, bumpMap: heightOf(barkMap), bumpScale: 6, roughness: 1, envMapIntensity: 0.3 });
   const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
   const broad = [101, 102].map((seed, k) => {
     const b = new CardBuilder(seeded(seed)), crown = { y: 1.9, h: 4.6 };
-    b.blob(v(0, 4.5, 0), 1.9, 1.7, 34, 1.75, crown);
-    b.blob(v(1.35, 3.6, 0.5), 1.35, 1.1, 20, 1.5, crown);
-    b.blob(v(-1.2, 3.5, 0.75 - k), 1.4, 1.15, 20, 1.5, crown);
-    b.blob(v(0.1, 3.4, -1.35 + k * 0.5), 1.3, 1.05, 18, 1.5, crown);
+    b.blob(v(0, 4.5, 0), 1.9, 1.7, 44, 1.6, crown);
+    b.blob(v(1.35, 3.6, 0.5), 1.4, 1.1, 26, 1.35, crown);
+    b.blob(v(-1.2, 3.5, 0.75 - k), 1.45, 1.15, 26, 1.35, crown);
+    b.blob(v(0.1, 3.4, -1.35 + k * 0.5), 1.35, 1.05, 24, 1.35, crown);
     if (k) b.blob(v(0.5, 5.7, 0.3), 1.1, 0.9, 13, 1.4, crown);
     const trunk = mergeGeometries([
       limb([[0, -0.4, 0], [0.08, 1.4, 0.05], [0, 2.6, 0], [0.1, 4, 0]], 0.25, 0.1, '#6d5644'),
@@ -151,10 +152,10 @@ function treeModels() {
 }
 
 const TINTS: Record<TreeKind, string[]> = {
-  broadleaf: ['#6b9a4a', '#588a44', '#7ea352', '#4c7b42', '#8ba95a'],
-  cedar: ['#4b7746', '#558249', '#426c42'],
-  pine: ['#54803f', '#4a7540'],
-  bamboo: ['#9fbe55', '#8bb14c', '#aec565'],
+  broadleaf: ['#77904a', '#64803f', '#869453', '#56703c', '#94985a'],
+  cedar: ['#4f6a42', '#5b7345', '#46603d'],
+  pine: ['#566f3c', '#4c653a'],
+  bamboo: ['#96a654', '#84984b', '#a5ac60'],
 };
 
 export function buildVegetation(terrain: Terrain, physics: Physics, parent: Group) {
@@ -166,7 +167,7 @@ export function buildVegetation(terrain: Terrain, physics: Physics, parent: Grou
   const plant = (kind: TreeKind, x: number, z: number, size = 1) => {
     const y = terrain.heightAt(x, z) - 0.05;
     const tint = new Color(TINTS[kind][Math.floor(r() * TINTS[kind].length)]);
-    tint.multiplyScalar(0.92 + r() * 0.2);
+    tint.multiplyScalar(1.15 + r() * 0.3);
     const s = size * (0.8 + r() * 0.5), ry = kind === 'pine' ? Math.atan2(-z, x) + (r() - 0.5) : r() * 6.28; // pines lean inland
     const scale = new Vector3(s, s * (0.9 + r() * 0.25), s);
     if (kind === 'broadleaf') models.broad[r() < 0.5 ? 0 : 1].add(x, y, z, scale, ry, tint);
@@ -206,14 +207,14 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
   const c = new CardBuilder(seeded(107));
   c.blob(new Vector3(0, 0.45, 0), 0.62, 0.45, 24, 0.7);
   const bush = new Scatter([{ geo: c.build(), mat: leaf, tinted: true }]);
-  const heads: BufferGeometry[] = [], hr = seeded(108);
+  const heads = new CardBuilder(seeded(111)), hr = seeded(108);
   for (let i = 0; i < 22; i++) {
     const a = i * 2.4, q = 0.12 + hr() * 0.54;
-    heads.push(new SphereGeometry(0.085 + hr() * 0.035, 7, 5).scale(1, 0.75, 1).translate(Math.cos(a) * q, 0.92 - q * q * 0.8, Math.sin(a) * q));
+    heads.blob(new Vector3(Math.cos(a) * q, 0.9 - q * q * 0.8, Math.sin(a) * q), 0.07 + hr() * 0.03, 0.06, 6, 0.19);
   }
-  const bloom = new Scatter([{ geo: paintGeo(mergeGeometries(heads)!, '#ffffff'), mat: foliageMaterial(null, 0.02), tinted: true }]);
-  const greens = ['#5b8f3a', '#6b9c40', '#4d8036'].map((h) => new Color(h));
-  const blooms = ['#7f9be0', '#a98be0', '#e39ac8', '#8fb6ec', '#d5dcf0'].map((h) => new Color(h));
+  const bloom = new Scatter([{ geo: heads.build(), mat: foliageMaterial(floretCard(), 0.02), tinted: true }]);
+  const greens = ['#5f7c3a', '#6e863f', '#4f6b34'].map((h) => new Color(h));
+  const blooms = ['#7f9be0', '#a98be0', '#e39ac8', '#8fb6ec', '#d5dcf0'].map((h) => mute(new Color(h), 0.3));
 
   for (const road of terrain.roads) {
     if (road.def.kind === 'steps') continue;
@@ -238,14 +239,15 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
   bloom.build(parent);
 
   // Boulders along the shore and on steep ground
-  const rock = new SphereGeometry(1, 9, 7), p = rock.attributes.position;
+  const rock = new SphereGeometry(1, 14, 10), p = rock.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + fbm(x * 1.7 + 5, y * 1.7 + z * 1.9, 3) * 0.55;
     p.setXYZ(i, x * k, y * k * 0.72, z * k);
   }
   rock.computeVertexNormals();
-  const rocks = new Scatter([{ geo: paintGeo(rock, '#ffffff'), mat: new MeshLambertMaterial({ vertexColors: true }), tinted: true }]);
-  const stone = ['#9a9183', '#857d72', '#a89f8e'].map((h) => new Color(h));
+  const stoneMap = rockFace();
+  const rocks = new Scatter([{ geo: paintGeo(rock, '#ffffff'), mat: new MeshStandardMaterial({ vertexColors: true, map: stoneMap, bumpMap: heightOf(stoneMap), bumpScale: 8, roughness: 1, envMapIntensity: 0.3 }), tinted: true }]);
+  const stone = ['#c2b9aa', '#aaa196', '#cfc6b6'].map((h) => new Color(h));
   for (let i = 0; i < 5200; i++) {
     const x = (r() - 0.5) * 500, z = (r() - 0.5) * 490, d = terrain.coastAt(x, z);
     const cliffy = terrain.slopeAt(x, z);
@@ -271,7 +273,7 @@ function buildCrops(terrain: Terrain, parent: Group, r: Rng) {
   tuft.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
   const rice = new Scatter([{ geo: tuft, mat: foliageMaterial(null, 0.14), tinted: true, shadow: false }]);
   PADDIES.forEach((p, k) => {
-    const base = new Color(['#8fc04a', '#7db645', '#a3c654', '#86bb48'][k % 4]);
+    const base = new Color(['#8ba04a', '#7a9443', '#9ba551', '#849c47'][k % 4]);
     for (let z = p.z0 + 0.7; z < p.z1 - 0.4; z += 0.72) for (let x = p.x0 + 0.6; x < p.x1 - 0.4; x += 0.56) {
       rice.add(x + (r() - 0.5) * 0.1, p.level - 0.2, z + (r() - 0.5) * 0.1, 0.9 + r() * 0.35, r() * 6.28, base.clone().multiplyScalar(0.9 + r() * 0.22));
     }
@@ -282,7 +284,7 @@ function buildCrops(terrain: Terrain, parent: Group, r: Rng) {
   const cab = new CardBuilder(seeded(110));
   cab.blob(new Vector3(0, 0.16, 0), 0.24, 0.17, 9, 0.36);
   const cabbage = new Scatter([{ geo: cab.build(), mat: foliageMaterial(leafCard('round'), 0.01), tinted: true }]);
-  const rowTint = ['#8fbf5c', '#5f9a44', '#a8c878', '#4e8a48'].map((h) => new Color(h));
+  const rowTint = ['#87a35c', '#5f8344', '#9fb078', '#4e7546'].map((h) => new Color(h));
   for (let row = 0; row < 12; row++) for (let i = 0; i < 40; i++) {
     const x = field.x - field.w / 2 + 1.4 + i * 0.8, z = field.z - field.d / 2 + 1.5 + row * 1.75;
     if (r() < 0.04) continue;
