@@ -1,0 +1,324 @@
+import {
+  BoxGeometry, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, Quaternion, Vector3, type Scene,
+} from 'three';
+import { clamp } from '../core/math';
+import { ALL, groups, Layer, Physics, RAPIER } from '../core/Physics';
+import type { Player } from '../player/Player';
+import type { Truck } from '../vehicle/Truck';
+import { TRUCK } from '../vehicle/TruckModel';
+import type { Terrain } from '../world/Terrain';
+import { CARGO, createCargoModel, type CargoKind } from './CrateModels';
+
+export interface CargoItem {
+  kind: CargoKind;
+  half: Vector3;
+  body: RAPIER.RigidBody;
+  model: Group;
+  home: Vector3;
+}
+
+interface Placement { p: Vector3; q: Quaternion; valid: boolean; onTruck: boolean }
+
+const UP = new Vector3(0, 1, 0);
+const REACH = 2.5;
+
+/**
+ * Real, physical packages. Loose cargo is an ordinary rigid body; a carried item leaves the
+ * simulation and rides in the player's arms until it is set down at the previewed spot.
+ */
+export class Cargo {
+  readonly items: CargoItem[] = [];
+  held: CargoItem | null = null;
+  placement: Placement | null = null;
+  /** Loudest knock this step, for audio. */
+  knock = 0;
+  private tween: { item: CargoItem; p0: Vector3; q0: Quaternion; p1: Vector3; q1: Quaternion; t: number; done: () => void } | null = null;
+  private pickT = 1;
+  private pickFrom = { p: new Vector3(), q: new Quaternion() };
+  private turn = 0; // quarter turns chosen with R
+  private ghost: LineSegments;
+  private ghostFill: Mesh;
+  private marker: LineSegments;
+  private speeds = new Map<CargoItem, number>();
+
+  constructor(private physics: Physics, private terrain: Terrain, private scene: Scene, private truck: Truck, private player: Player) {
+    const unit = new BoxGeometry(1, 1, 1), edges = new EdgesGeometry(unit);
+    this.ghost = new LineSegments(edges, new LineBasicMaterial({ color: '#fff6da', transparent: true, opacity: 0.95 }));
+    this.ghostFill = new Mesh(unit, new MeshBasicMaterial({ color: '#fff0c0', transparent: true, opacity: 0.22, depthWrite: false }));
+    this.marker = new LineSegments(edges, new LineBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.9 }));
+    for (const o of [this.ghost, this.ghostFill, this.marker]) { o.visible = false; scene.add(o); }
+  }
+
+  spawn(kind: CargoKind, x: number, z: number, ry = 0, lift = 0) {
+    const spec = CARGO[kind], half = new Vector3(...spec.size).multiplyScalar(0.5);
+    const y = this.terrain.heightAt(x, z) + half.y + 0.03 + lift;
+    const p = new Vector3(x, y, z);
+    const body = this.physics.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z)
+        .setRotation(new Quaternion().setFromAxisAngle(UP, ry)).setLinearDamping(0.05).setAngularDamping(0.4).setCcdEnabled(true));
+    const r = 0.012;
+    this.physics.world.createCollider(
+      RAPIER.ColliderDesc.roundCuboid(half.x - r, half.y - r, half.z - r, r).setMass(spec.mass)
+        .setFriction(0.85).setRestitution(0.04).setCollisionGroups(groups(Layer.Cargo, ALL)), body);
+    const item: CargoItem = { kind, half, body, model: createCargoModel(kind), home: p.clone() };
+    this.scene.add(item.model);
+    this.items.push(item);
+    this.physics.track(body, item.model);
+    return item;
+  }
+
+  label(item: CargoItem) { return CARGO[item.kind].label; }
+  get busy() { return !!this.tween; }
+
+  /** Items currently riding in the bed. */
+  loaded() {
+    const l = new Vector3();
+    return this.items.filter((i) => i !== this.held && i.body.isEnabled() && this.truck.inBed(this.truck.toLocal(new Vector3().copy(i.body.translation()), l), 0.05));
+  }
+
+  /** Best package to grab: whatever the camera points at, else the nearest one in front. */
+  findTarget(eye: Vector3, look: Vector3): { item: CargoItem; score: number } | null {
+    let best: { item: CargoItem; score: number } | null = null;
+    const c = new Vector3(), v = new Vector3(), fwd = this.player.forward();
+    for (const item of this.items) {
+      if (item === this.held || !item.body.isEnabled()) continue;
+      c.copy(item.body.translation());
+      v.copy(c).sub(this.player.position);
+      const dy = v.y; v.y = 0;
+      const dist = v.length();
+      if (dist > REACH || dy < -0.9 || dy > 2.1) continue;
+      const facing = v.normalize().dot(fwd);
+      if (facing < -0.3 && dist > 0.9) continue;
+      const along = c.clone().sub(eye).dot(look);
+      const off = eye.clone().addScaledVector(look, along).distanceTo(c);
+      const score = dist * 0.55 + off * 0.8 - facing * 0.4 - dy * 0.2;
+      if (!best || score < best.score) best = { item, score };
+    }
+    return best;
+  }
+
+  highlight(item: CargoItem | null) {
+    this.marker.visible = !!item;
+    if (!item) return;
+    this.marker.position.copy(item.model.position);
+    this.marker.quaternion.copy(item.model.quaternion);
+    this.marker.scale.copy(item.half).multiplyScalar(2).addScalar(0.03);
+  }
+
+  pickUp(item: CargoItem) {
+    this.held = item;
+    this.pickT = 0;
+    this.turn = 0;
+    this.pickFrom.p.copy(item.model.position);
+    this.pickFrom.q.copy(item.model.quaternion);
+    // Wake the neighbours so anything stacked on top settles.
+    for (const o of this.items) if (o !== item) o.body.wakeUp();
+    item.body.setEnabled(false);
+    this.player.carrying = true;
+  }
+
+  rotateHeld() { this.turn = (this.turn + 1) % 4; }
+
+  /** Set the held item down at the previewed spot. */
+  place() {
+    const item = this.held, at = this.placement;
+    if (!item || !at?.valid) return false;
+    this.held = null;
+    this.player.carrying = false;
+    this.settle(item, at.p, at.q);
+    return true;
+  }
+
+  private settle(item: CargoItem, p: Vector3, q: Quaternion) {
+    this.finishTween();
+    this.tween = {
+      item, p0: item.model.position.clone(), q0: item.model.quaternion.clone(), p1: p.clone(), q1: q.clone(), t: 0,
+      done: () => {
+        item.body.setTranslation(p, false);
+        item.body.setRotation(q, false);
+        item.body.setEnabled(true);
+        item.body.setLinvel({ x: 0, y: -0.2, z: 0 }, true);
+        item.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        this.physics.snap(item.body);
+        this.knock = Math.max(this.knock, 1.6);
+      },
+    };
+  }
+  private finishTween() {
+    const t = this.tween;
+    this.tween = null;
+    t?.done();
+  }
+
+  // ---- placement preview -------------------------------------------------------
+
+  /**
+   * Aim with the camera, then drop a copy of the box straight down to find where it would
+   * rest. Over the truck the box aligns to the bed and is kept inside its walls.
+   */
+  updatePlacement(eye: Vector3, look: Vector3) {
+    const item = this.held;
+    if (!item) { this.placement = null; return; }
+    const world = this.physics.world, feet = this.player.position, filter = groups(ALL, ALL & ~Layer.Player);
+    const body = this.player.body;
+
+    const hit = world.castRay(new RAPIER.Ray(eye, look), 14, true, undefined, filter, undefined, body);
+    const target = eye.clone().addScaledVector(look, hit ? hit.timeOfImpact : 14);
+    const flat = target.clone().sub(feet).setY(0);
+    const near = 0.42 + Math.max(item.half.x, item.half.z);
+    const ahead = new Vector3(Math.sin(this.player.yaw), 0, Math.cos(this.player.yaw));
+    // The camera looks past the player, so points behind them mean "right in front of me".
+    if (flat.lengthSq() < 0.01 || flat.clone().normalize().dot(new Vector3(look.x, 0, look.z).normalize()) < 0.1) flat.copy(ahead).multiplyScalar(near);
+    flat.setLength(clamp(flat.length(), near, REACH));
+    const p = feet.clone().add(flat);
+
+    const q = new Quaternion(), quarter = new Quaternion().setFromAxisAngle(UP, (this.turn * Math.PI) / 2);
+    const local = this.truck.toLocal(p.clone().setY(this.truck.body.translation().y + TRUCK.bed.floor + 0.2));
+    const onTruck = this.truck.upright > 0.85 && this.truck.inBed(local, 0.42) && local.z < TRUCK.bed.front + 0.15;
+    const down = new Vector3(0, -1, 0);
+    let start: Vector3, range: number;
+    if (onTruck) {
+      const b = TRUCK.bed, tq = this.truck.rotation(), sideways = this.turn % 2 === 1;
+      // Long side across the bed by default
+      const hx = (sideways ? item.half.z : item.half.x) + 0.012, hz = (sideways ? item.half.x : item.half.z) + 0.012;
+      local.x = clamp(local.x, -b.halfWidth + hx, b.halfWidth - hx);
+      local.z = clamp(local.z, b.rear + hz, b.front - hz);
+      this.nestle(item, local, hx, hz);
+      local.y = b.floor + 1.75;
+      q.copy(tq).multiply(quarter);
+      down.applyQuaternion(tq);
+      start = this.truck.toWorld(local);
+      range = 1.9;
+    } else {
+      q.setFromAxisAngle(UP, this.player.yaw).multiply(quarter);
+      start = p.clone().setY(feet.y + 1.9);
+      range = 3.4;
+    }
+
+    const shape = new RAPIER.Cuboid(item.half.x - 0.004, item.half.y, item.half.z - 0.004);
+    const drop = world.castShape(start, q, down, shape, 0, range, true, undefined, filter, undefined, body);
+    let valid = !!drop && drop.time_of_impact > 0.02;
+    const rest = start.addScaledVector(down, drop ? Math.max(0, drop.time_of_impact - 0.006) : range);
+    if (!onTruck && rest.y - item.half.y > feet.y + 1.3) valid = false;
+    if (rest.y < 0) valid = false;
+    this.placement = { p: rest, q, valid, onTruck };
+  }
+
+  /** Gently line up with neighbouring boxes so tidy rows are easy to build. */
+  private nestle(item: CargoItem, local: Vector3, hx: number, hz: number) {
+    const SNAP = 0.09, c = new Vector3(), iq = this.truck.rotation().invert(), f = new Vector3();
+    let dx = SNAP, dz = SNAP, sx = local.x, sz = local.z;
+    const b = TRUCK.bed;
+    const tryX = (v: number) => { if (Math.abs(v) <= b.halfWidth - hx + 0.001 && Math.abs(v - local.x) < dx) { dx = Math.abs(v - local.x); sx = v; } };
+    const tryZ = (v: number) => { if (v >= b.rear + hz - 0.001 && v <= b.front - hz + 0.001 && Math.abs(v - local.z) < dz) { dz = Math.abs(v - local.z); sz = v; } };
+    tryX(-b.halfWidth + hx); tryX(b.halfWidth - hx); tryZ(b.rear + hz); tryZ(b.front - hz);
+    for (const o of this.items) {
+      if (o === item || !o.body.isEnabled()) continue;
+      this.truck.toLocal(c.copy(o.body.translation()), c);
+      if (!this.truck.inBed(c)) continue;
+      f.set(1, 0, 0).applyQuaternion(new Quaternion().copy(o.body.rotation())).applyQuaternion(iq);
+      const ax = Math.abs(f.x), az = Math.abs(f.z);
+      if (Math.max(ax, az) < 0.97) continue; // only boxes sitting square to the bed
+      const ox = (ax > az ? o.half.x : o.half.z) + 0.006, oz = (ax > az ? o.half.z : o.half.x) + 0.006;
+      if (Math.abs(c.z - local.z) < oz + hz) { tryX(c.x + ox + hx); tryX(c.x - ox - hx); }
+      if (Math.abs(c.x - local.x) < ox + hx) { tryZ(c.z + oz + hz); tryZ(c.z - oz - hz); }
+      tryX(c.x); tryZ(c.z);
+    }
+    local.x = sx; local.z = sz;
+  }
+
+  // ---- simulation ----------------------------------------------------------------
+
+  step(dt: number) {
+    const l = new Vector3(), c = new Vector3(), v = new Vector3();
+    const truckBody = this.truck.body, tv = new Vector3().copy(truckBody.linvel()), tw = new Vector3().copy(truckBody.angvel());
+    const com = new Vector3().copy(truckBody.worldCom()), up = UP.clone().applyQuaternion(this.truck.rotation());
+    for (const item of this.items) {
+      const b = item.body;
+      if (!b.isEnabled()) continue;
+      c.copy(b.translation());
+      v.copy(b.linvel());
+
+      // Sudden changes of speed are knocks.
+      const s = v.length(), last = this.speeds.get(item) ?? 0;
+      if (Math.abs(s - last) > 0.9) this.knock = Math.max(this.knock, Math.abs(s - last));
+      this.speeds.set(item, s);
+
+      if (up.y > 0.7 && this.truck.inBed(this.truck.toLocal(c, l), 0.02)) {
+        // Cargo rides the bed by friction alone; this soft damping stands in for a rope over
+        // the load, so it shuffles and settles rather than skating around.
+        const carrier = tw.clone().cross(c.clone().sub(com)).add(tv);
+        const rel = carrier.sub(v), lift = rel.dot(up);
+        rel.addScaledVector(up, -lift).multiplyScalar(0.16).addScaledVector(up, lift * (lift < 0 ? 0.12 : 0));
+        b.setLinvel(v.add(rel), true);
+        const w = new Vector3().copy(b.angvel());
+        b.setAngvel(w.lerp(tw, 0.14), true);
+      } else if (c.y - item.half.y < 0 && this.terrain.heightAt(c.x, c.z) < 0) {
+        // Everything floats, bobbing back towards the shore.
+        const depth = clamp((-c.y + item.half.y * 0.5) / (item.half.y * 2), 0, 1);
+        if (depth > 0) {
+          b.applyImpulse({ x: 0, y: b.mass() * 9.81 * 1.9 * depth * dt, z: 0 }, true);
+          const shore = new Vector3(-c.x, 0, -c.z).normalize().multiplyScalar(0.5);
+          b.setLinvel(v.lerp(shore, 0.03), true);
+          b.setAngvel(new Vector3().copy(b.angvel()).multiplyScalar(0.95), true);
+        }
+      }
+      if (c.y < -12 || Math.hypot(c.x, c.z) > 330) {
+        b.setTranslation(item.home.clone().setY(item.home.y + 0.3), true);
+        b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        this.physics.snap(b);
+      }
+    }
+  }
+
+  /** Move the load along when the truck is teleported. */
+  carryAcross(teleport: () => void) {
+    const load = this.loaded().map((item) => ({
+      item, p: this.truck.toLocal(new Vector3().copy(item.body.translation())),
+      q: this.truck.rotation().invert().multiply(new Quaternion().copy(item.body.rotation())),
+    }));
+    teleport();
+    for (const { item, p, q } of load) {
+      item.body.setTranslation(this.truck.toWorld(p).addScaledVector(UP, 0.02), true);
+      item.body.setRotation(this.truck.rotation().multiply(q), true);
+      item.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      item.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      this.physics.snap(item.body);
+    }
+  }
+
+  update(dt: number) {
+    if (this.tween) {
+      const t = this.tween;
+      t.t = Math.min(1, t.t + dt / 0.2);
+      const k = t.t * t.t * (3 - 2 * t.t);
+      t.item.model.position.lerpVectors(t.p0, t.p1, k);
+      t.item.model.position.y += Math.sin(k * Math.PI) * 0.12;
+      t.item.model.quaternion.slerpQuaternions(t.q0, t.q1, k);
+      if (t.t >= 1) this.finishTween();
+    }
+    const item = this.held;
+    if (item) {
+      this.pickT = Math.min(1, this.pickT + dt / 0.26);
+      const k = 1 - (1 - this.pickT) ** 3;
+      const p = this.player.position, f = this.player.forward();
+      const sway = Math.sin(performance.now() * 0.009) * 0.008 * Math.min(1, this.player.speed);
+      // Long items are carried crosswise against the chest.
+      const goal = new Vector3(p.x, p.y + 0.86 + item.half.y * 0.75 + sway, p.z).addScaledVector(f, 0.27 + Math.min(item.half.x, item.half.z));
+      const gq = new Quaternion().setFromAxisAngle(UP, this.player.yaw + (item.half.z > item.half.x ? Math.PI / 2 : 0));
+      item.model.position.lerpVectors(this.pickFrom.p, goal, k);
+      item.model.position.y += Math.sin(k * Math.PI) * 0.15;
+      item.model.quaternion.slerpQuaternions(this.pickFrom.q, gq, k);
+    }
+    const show = !!item && !!this.placement && this.pickT > 0.5;
+    this.ghost.visible = this.ghostFill.visible = show;
+    if (show) {
+      const { p, q, valid } = this.placement!;
+      for (const o of [this.ghost, this.ghostFill]) {
+        o.position.copy(p); o.quaternion.copy(q); o.scale.copy(item!.half).multiplyScalar(2);
+      }
+      (this.ghost.material as LineBasicMaterial).color.set(valid ? '#fff6da' : '#e2583e');
+      (this.ghostFill.material as MeshBasicMaterial).color.set(valid ? '#fff0c0' : '#e2583e');
+    }
+  }
+}

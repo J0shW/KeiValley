@@ -1,0 +1,185 @@
+import {
+  BufferAttribute, BufferGeometry, Color, Group, LineBasicMaterial, LineSegments, Mesh, MeshLambertMaterial, TorusGeometry, Vector3,
+} from 'three';
+import { signFace } from './Buildings';
+import type { Kit } from './Kit';
+import { QUAY } from './layout';
+import { registerSign } from './materials';
+import type { Road } from './Road';
+import type { Terrain } from './Terrain';
+import { roadSurface, signTexture } from './textures';
+
+const heading = (d: Vector3) => Math.atan2(d.x, d.z);
+
+/** Road ribbons draped over the terrain. */
+export function buildRoadMeshes(terrain: Terrain, parent: Group) {
+  terrain.roads.forEach((road, order) => {
+    if (road.def.kind === 'steps') return;
+    const { kind, width, centre, closed } = road.def;
+    const across = 6, n = road.count, rows = closed ? n + 1 : n;
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], v = new Vector3();
+    // Earlier (more important) roads sit a hair higher so they cover the ends of side roads.
+    const lift = 0.06 - order * 0.005 + (kind === 'paved' ? 0.012 : 0);
+    const vScale = Math.round(road.length / 6) / rows;
+    for (let i = 0; i < rows; i++) for (let k = 0; k <= across; k++) {
+      road.side(i, (k / across - 0.5) * width, v);
+      // Slight camber sheds rain and catches the light.
+      const camber = kind === 'paved' ? 0.03 * (1 - Math.abs(k / across - 0.5) * 2) : 0;
+      pos.push(v.x, terrain.heightAt(v.x, v.z) + lift + camber, v.z);
+      nor.push(0, 1, 0); uv.push(k / across, i * vScale);
+      if (i < rows - 1 && k < across) {
+        const a = i * (across + 1) + k, b = a + across + 1;
+        idx.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+    g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const mesh = new Mesh(g, new MeshLambertMaterial({
+      map: roadSurface(kind, width, centre), transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 - (8 - order),
+    }));
+    mesh.receiveShadow = true;
+    mesh.renderOrder = -10 - order; // side roads first
+    parent.add(mesh);
+  });
+}
+
+interface Wire { a: Vector3; b: Vector3; sag: number }
+
+function utilityPole(kit: Kit, x: number, y: number, z: number, ry: number, transformer: boolean, wires: Vector3[]) {
+  kit.at(x, y, z, ry, () => {
+    kit.cyl('concrete', '#bdb7aa', 0.11, 0.17, 8.6, 0, 4.1, 0, { seg: 9, thin: true });
+    kit.box('plain', '#7d8480', 1.9, 0.1, 0.1, 0, 7.9, 0.12);
+    kit.box('plain', '#7d8480', 1.3, 0.09, 0.09, 0, 6.9, 0.12);
+    for (const k of [-0.85, 0, 0.85]) kit.cyl('plain', '#f1efe6', 0.05, 0.06, 0.2, k, 8.05, 0.12, { seg: 7 });
+    if (transformer) {
+      kit.cyl('metal', '#a9b0ac', 0.27, 0.27, 0.8, 0.42, 6.1, 0, { seg: 12 });
+      kit.box('plain', '#7d8480', 0.9, 0.07, 0.3, 0.3, 5.66, 0);
+    }
+    for (let i = 0; i < 4; i++) kit.box('metal', '#8f9693', 0.3, 0.03, 0.03, 0, 2.6 + i * 0.7, 0, { ry: i % 2 ? 0.6 : -0.6 });
+    // Yellow and black collision sleeve
+    for (let i = 0; i < 5; i++) kit.cyl('plain', i % 2 ? '#2f2d2a' : '#e9b93a', 0.178, 0.182, 0.24, 0, 0.55 + i * 0.24, 0, { seg: 9 });
+    for (const k of [-0.85, 0, 0.85]) wires.push(kit.toWorld(k, 8.15, 0.12));
+    wires.push(kit.toWorld(-0.5, 6.95, 0.12));
+  });
+}
+
+export function buildPowerLines(kit: Kit, terrain: Terrain, parent: Group) {
+  const wires: Wire[] = [];
+  const run = (road: Road, from: number, to: number, side: number, gap: number) => {
+    let last: Vector3[] | null = null, count = 0;
+    for (let i = from; i <= to; i += gap) {
+      // Nudge along the road until the spot is clear of junctions and plots.
+      let at: Vector3 | null = null, s = i;
+      for (let k = 0; k < 10 && !at; k++) {
+        s = i + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 2;
+        const p = road.side(s, side * (road.half + 1.1));
+        if (terrain.roadClearance(p.x, p.z) > 0.7 && !(p.z > QUAY.z0 - 1 && p.x > QUAY.x0)) at = p;
+      }
+      if (!at) { last = null; continue; }
+      const tops: Vector3[] = [];
+      utilityPole(kit, at.x, terrain.heightAt(at.x, at.z), at.z, heading(road.dir(s)), count++ % 3 === 1, tops);
+      if (last) tops.forEach((t, k) => wires.push({ a: last![k], b: t, sag: 0.55 + k * 0.07 }));
+      last = tops;
+    }
+  };
+  const coast = terrain.road('coast');
+  run(coast, 0, coast.count - 20, -1, 31);
+  run(terrain.road('mountain'), 20, 178, 1, 29);
+  run(terrain.road('farm'), 26, terrain.road('farm').count - 18, -1, 33);
+
+  const pts: number[] = [], a = new Vector3(), b = new Vector3();
+  for (const w of wires) for (let i = 0; i < 12; i++) {
+    const t0 = i / 12, t1 = (i + 1) / 12;
+    a.lerpVectors(w.a, w.b, t0).y -= w.sag * 4 * t0 * (1 - t0);
+    b.lerpVectors(w.a, w.b, t1).y -= w.sag * 4 * t1 * (1 - t1);
+    pts.push(...a.toArray(), ...b.toArray());
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pts), 3));
+  parent.add(new LineSegments(g, new LineBasicMaterial({ color: new Color('#2c3238'), transparent: true, opacity: 0.75 })));
+}
+
+/** White guard rails wherever the verge drops away. */
+export function buildGuardRails(kit: Kit, terrain: Terrain) {
+  for (const road of terrain.roads) {
+    if (road.def.kind === 'steps' || road.def.id === 'paddy' || road.def.id === 'farm') continue;
+    for (const side of [-1, 1]) {
+      const want: boolean[] = [];
+      for (let i = 0; i < road.count; i++) {
+        const near = road.side(i, side * (road.half + 7)), y = road.at(i).y;
+        const post = road.side(i, side * (road.half + 0.75));
+        want.push(y - terrain.heightAt(near.x, near.z) > 1.7 && terrain.roadClearance(post.x, post.z) > 0.55);
+      }
+      const seg = 3;
+      for (let i = 0; i + seg < road.count; i += seg) {
+        // Extend each stretch a little so rails never appear as lone stubs.
+        let hits = 0;
+        for (let k = -6; k <= 9; k++) hits += want[(i + k + road.count) % road.count] ? 1 : 0;
+        const p = road.side(i, side * (road.half + 0.7)), q = road.side(i + seg, side * (road.half + 0.7));
+        if (hits < 9 || terrain.roadClearance(p.x, p.z) < 0.5 || terrain.roadClearance(q.x, q.z) < 0.5) continue;
+        if (p.z > QUAY.z0 - 2 && p.x > QUAY.x0 - 2 && p.x < QUAY.x1 + 2) continue;
+        p.y = terrain.heightAt(p.x, p.z); q.y = terrain.heightAt(q.x, q.z);
+        const d = q.clone().sub(p), len = d.length(), m = p.clone().add(q).multiplyScalar(0.5);
+        const ry = heading(d), rx = -Math.asin(d.y / len);
+        const gravel = road.def.kind === 'gravel';
+        kit.at(m.x, m.y, m.z, ry, () => {
+          if (gravel) {
+            kit.cyl('plain', '#8a6a4c', 0.07, 0.08, 0.9, 0, 0.4, -len / 2, { seg: 7 });
+            for (const y of [0.45, 0.74]) kit.box('plain', '#a07c58', 0.06, 0.09, len, 0, y, 0, { rx });
+          } else {
+            kit.cyl('metal', '#d8dad4', 0.06, 0.06, 0.85, 0, 0.36, -len / 2, { seg: 8 });
+            kit.box('metal', '#f3f2ea', 0.05, 0.13, len + 0.05, 0, 0.7, 0, { rx });
+            kit.box('metal', '#f3f2ea', 0.05, 0.13, len + 0.05, 0, 0.53, 0, { rx });
+            kit.box('metal', '#c9cbc4', 0.03, 0.09, len + 0.05, 0, 0.615, 0, { rx });
+          }
+          kit.solid(0.16, 1.1, len, 0, 0.45, 0, { rx });
+        });
+      }
+    }
+  }
+}
+
+/** Orange convex mirrors and road signs at the junctions. */
+export function buildSigns(kit: Kit, terrain: Terrain) {
+  const place = (roadId: string, i: number, side: number, off: number, faceBack: boolean, fn: () => void) => {
+    const road = terrain.road(roadId);
+    const p = road.side(i < 0 ? road.count + i : i, side * (road.half + off));
+    const dir = heading(road.dir(i < 0 ? road.count + i : i)) + (faceBack ? Math.PI : 0);
+    if (terrain.roadClearance(p.x, p.z) > 0.25) kit.at(p.x, terrain.heightAt(p.x, p.z), p.z, dir, fn);
+  };
+  const mirror = () => {
+    kit.cyl('plain', '#ee8a2c', 0.05, 0.05, 2.7, 0, 1.3, 0, { seg: 8, thin: true });
+    kit.geo('plain', '#ee8a2c', new TorusGeometry(0.42, 0.05, 8, 26), 0, 2.75, 0.1);
+    kit.cyl('glass', '#dfeaec', 0.41, 0.41, 0.05, 0, 2.75, 0.08, { rx: Math.PI / 2, seg: 26 });
+    kit.box('plain', '#ee8a2c', 0.8, 0.04, 0.24, 0, 3.24, 0.12);
+  };
+  const limit = registerSign('limit', signTexture('30', { bg: '#f7f5ee', fg: '#2f4f9c', w: 256, h: 256, size: 150 }));
+  const speed = () => {
+    kit.cyl('metal', '#d3d6d1', 0.035, 0.035, 2.5, 0, 1.25, 0, { seg: 7, thin: true });
+    kit.cyl('plain', '#c93a2e', 0.32, 0.32, 0.03, 0, 2.4, 0.03, { rx: Math.PI / 2, seg: 26 });
+    signFace(kit, limit, 0.37, 0.37, 0, 2.4, 0.055);
+  };
+  const guide = (key: string, text: string) => () => {
+    const m = registerSign(key, signTexture(text, { bg: '#2d6a8c', fg: '#f7f5ee', w: 640, h: 160 }));
+    kit.cyl('metal', '#d3d6d1', 0.04, 0.04, 2.3, 0, 1.1, 0, { seg: 7, thin: true });
+    kit.box('plain', '#2d6a8c', 1.7, 0.45, 0.04, 0, 2.2, 0.03);
+    signFace(kit, m, 1.62, 0.4, 0, 2.2, 0.055);
+  };
+  place('mountain', 9, 1, 0.8, false, mirror);
+  place('mountain', 14, -1, 0.7, false, guide('g1', '↑ 潮見山・杉峠'));
+  place('mountain', 128, 1, 0.9, false, mirror);
+  place('mountain', 205, -1, 0.9, false, mirror);
+  place('mountain', -12, 1, 0.8, true, mirror);
+  place('farm', 10, 1, 0.8, false, mirror);
+  place('paddy', 8, 1, 0.8, false, mirror);
+  place('cape', 9, -1, 0.7, true, guide('g2', '↑ 潮見灯台'));
+  place('summit', 8, 1, 0.7, true, guide('g3', '↑ 展望台'));
+  place('coast', 88, -1, 0.8, true, speed);
+  place('coast', 420, 1, 0.8, false, speed);
+  place('coast', 900, -1, 0.8, true, speed);
+}

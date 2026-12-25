@@ -1,0 +1,146 @@
+import { Group, Mesh, PlaneGeometry, Vector3 } from 'three';
+import type { Physics } from '../core/Physics';
+import * as build from './Buildings';
+import { Grass } from './Grass';
+import { buildHarbour, createBoat, type Boat } from './Harbour';
+import { Kit } from './Kit';
+import { PADDIES, SITES, type SiteKind } from './layout';
+import { buildGuardRails, buildPowerLines, buildRoadMeshes, buildSigns } from './Roadside';
+import { Terrain } from './Terrain';
+import { buildVegetation } from './Vegetation';
+import { createSea, paddyWaterMaterial } from './Water';
+
+/** Assembles the whole island and animates the few things on it that move. */
+export class Island {
+  readonly group = new Group();
+  readonly terrain: Terrain;
+  private grass: Grass;
+  private boats: Boat[] = [];
+
+  constructor(physics: Physics) {
+    const terrain = (this.terrain = new Terrain(physics));
+    this.group.add(terrain.group, createSea(terrain.dataTexture));
+    buildRoadMeshes(terrain, this.group);
+
+    const kit = new Kit(physics);
+    this.buildSites(kit);
+    this.buildPaddies(kit);
+    this.buildSteps(kit);
+    buildHarbour(kit);
+    buildPowerLines(kit, terrain, this.group);
+    buildGuardRails(kit, terrain);
+    buildSigns(kit, terrain);
+    this.roadsideShelters(kit);
+    kit.build(this.group);
+
+    buildVegetation(terrain, physics, this.group);
+    this.grass = new Grass(terrain);
+    this.group.add(this.grass.mesh);
+
+    for (const [x, z, ry, style] of [[50, 152.2, Math.PI / 2, 0], [63, 152.4, Math.PI / 2 + 0.05, 1], [79.5, 163, 0.04, 2], [101, 152.5, -Math.PI / 2, 1], [-20, 246, 0.8, 0], [170, 215, 2.4, 2]]) {
+      const group = createBoat(physics, style);
+      group.position.set(x, 0, z);
+      group.rotation.y = ry;
+      this.group.add(group);
+      this.boats.push({ group, y: 0.05, phase: x });
+    }
+  }
+
+  private buildSites(kit: Kit) {
+    const builders: Partial<Record<SiteKind, (site: (typeof SITES)[number]) => void>> = {
+      home: (s) => build.house(kit, s, 0),
+      house: (s) => build.house(kit, s),
+      shop: () => build.shop(kit),
+      coop: () => build.coop(kit),
+      farmhouse: () => build.farmhouse(kit),
+      barn: () => build.barn(kit),
+      greenhouse: () => build.greenhouse(kit),
+      lighthouse: () => build.lighthouse(kit),
+      shrine: () => build.shrine(kit),
+      lookout: () => build.lookout(kit),
+      shed: () => build.shed(kit),
+    };
+    for (const s of SITES) kit.at(s.x, this.terrain.siteHeight(s), s.z, s.rot, () => builders[s.kind]?.(s));
+
+    // Furrows and a scarecrow for the vegetable field
+    const f = SITES.find((s) => s.kind === 'field')!, y = this.terrain.siteHeight(f);
+    for (let row = 0; row < 12; row++) kit.box('plain', '#7b5a3d', f.w - 1.6, 0.2, 0.75, f.x, y + 0.02, f.z - f.d / 2 + 1.5 + row * 1.75);
+    kit.at(f.x + 6, y, f.z + 2.4, 0.4, () => scarecrow(kit));
+    kit.at(PADDIES[8].x1 + 0.4, PADDIES[8].level + 0.1, PADDIES[8].z0 + 6, -0.9, () => scarecrow(kit));
+  }
+
+  private buildPaddies(kit: Kit) {
+    const water = paddyWaterMaterial();
+    for (const p of PADDIES) {
+      const w = p.x1 - p.x0, d = p.z1 - p.z0, cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2;
+      const plane = new Mesh(new PlaneGeometry(w + 0.2, d + 0.2).rotateX(-Math.PI / 2), water);
+      plane.position.set(cx, p.level - 0.14, cz);
+      this.group.add(plane);
+      // Grassy banks with a trodden top
+      const T = 0.95, H = 1.3, top = p.level + 0.1;
+      const bank = (bw: number, bd: number, x: number, z: number) => {
+        kit.box('plain', '#7d9a45', bw, H, bd, x, top - H / 2, z, { solid: true });
+        kit.box('plain', '#a8a05c', bw > bd ? bw : bw * 0.5, 0.03, bw > bd ? bd * 0.5 : bd, x, top + 0.01, z);
+      };
+      bank(w + T * 2, T, cx, p.z0 - T / 2); bank(w + T * 2, T, cx, p.z1 + T / 2);
+      bank(T, d, p.x0 - T / 2, cz); bank(T, d, p.x1 + T / 2, cz);
+    }
+  }
+
+  private buildSteps(kit: Kit) {
+    const road = this.terrain.road('shrineSteps');
+    const rise = 0.17, total = road.at(road.count - 1).y - road.at(0).y, n = Math.max(1, Math.round(total / rise));
+    const p = new Vector3(), q = new Vector3();
+    for (let i = 0; i < n; i++) {
+      const s = (i / n) * (road.count - 1), k = Math.floor(s);
+      p.lerpVectors(road.at(k), road.at(k + 1), s - k);
+      q.copy(road.dir(k));
+      const run = road.length / n;
+      kit.at(p.x, p.y, p.z, Math.atan2(q.x, q.z), () => {
+        kit.box('concrete', i % 2 ? '#bcb6a8' : '#c8c2b3', road.def.width, 0.5, run + 0.12, 0, -0.18, run / 2);
+        if (i % 3 === 0) for (const side of [-1, 1]) kit.box('stone', '#a29d90', 0.3, 0.55, run * 3 + 0.1, side * 1.35, -0.02, run * 1.5);
+      });
+    }
+    kit.at(road.at(3).x, road.at(3).y, road.at(3).z, Math.atan2(road.dir(3).x, road.dir(3).z), () => build.torii(kit, 1.15));
+  }
+
+  private roadsideShelters(kit: Kit) {
+    const coast = this.terrain.road('coast');
+    const beside = (x: number, z: number, off: number, side: number, fn: () => void) => {
+      const { i } = coast.nearest(x, z), p = coast.side(i, side * (coast.half + off)), d = coast.dir(i);
+      // Face back towards the road.
+      kit.at(p.x, this.terrain.heightAt(p.x, p.z), p.z, Math.atan2(d.z * side, -d.x * side), fn);
+    };
+    beside(-205, 18, 2.1, 1, () => build.busStop(kit));
+    beside(20, -206, 2.4, 1, () => build.bench(kit, 0, 0, Math.PI));
+    beside(192, 0, 2.6, 1, () => build.bench(kit, 0, 0, Math.PI));
+    // Roadside jizo with little red bibs
+    beside(-20, 141, 2.4, 1, () => {
+      for (let i = 0; i < 3; i++) kit.at((i - 1) * 0.55, 0, 0, 0, () => {
+        kit.box('stone', '#a5a196', 0.46, 0.2, 0.4, 0, 0.1, 0);
+        kit.cyl('plain', '#b3afa4', 0.12, 0.19, 0.5, 0, 0.44, 0, { seg: 10 });
+        kit.cyl('plain', '#b3afa4', 0.13, 0.12, 0.22, 0, 0.8, 0, { seg: 10 });
+        kit.cyl('plain', '#cf4434', 0.15, 0.22, 0.2, 0, 0.62, 0.01, { seg: 10 });
+        kit.cyl('plain', '#cf4434', 0.1, 0.15, 0.1, 0, 0.95, 0, { seg: 10 });
+      });
+    });
+  }
+
+  update(time: number, focus: Vector3) {
+    this.grass.update(focus);
+    for (const b of this.boats) {
+      b.group.position.y = b.y + Math.sin(time * 0.9 + b.phase) * 0.08;
+      b.group.rotation.z = Math.sin(time * 0.75 + b.phase * 2) * 0.035;
+      b.group.rotation.x = Math.sin(time * 0.6 + b.phase) * 0.02;
+    }
+  }
+}
+
+function scarecrow(kit: Kit) {
+  kit.box('plain', '#8a6a48', 0.08, 2, 0.08, 0, 1, 0, { thin: true });
+  kit.box('plain', '#8a6a48', 1.7, 0.07, 0.07, 0, 1.35, 0);
+  kit.box('plain', '#5a7fa8', 0.55, 0.7, 0.26, 0, 1.2, 0);
+  for (const s of [-1, 1]) kit.box('plain', '#5a7fa8', 0.55, 0.2, 0.2, s * 0.5, 1.38, 0);
+  kit.cyl('plain', '#f0e6cf', 0.16, 0.15, 0.32, 0, 1.76, 0, { seg: 12 });
+  kit.cyl('plain', '#d9bb6c', 0.04, 0.42, 0.24, 0, 1.98, 0, { seg: 14 });
+}

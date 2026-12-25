@@ -1,0 +1,135 @@
+import { Vector3 } from 'three';
+import { angleDelta, damp, lerp } from '../core/math';
+import { ALL, groups, Layer, Physics, RAPIER } from '../core/Physics';
+import type { Terrain } from '../world/Terrain';
+import { CharacterModel } from './CharacterModel';
+
+const RADIUS = 0.26, HALF_HEIGHT = 0.52, FOOT = RADIUS + HALF_HEIGHT;
+const WALK = 3.1, SPRINT = 5.9, GRAVITY = 15, JUMP = 5.4;
+
+export interface WalkInput { x: number; y: number; yaw: number; sprint: boolean; jump: boolean }
+
+/** Kinematic capsule: camera-relative walking, jumping and stepping over kerbs. */
+export class Player {
+  readonly model = new CharacterModel();
+  readonly body: RAPIER.RigidBody;
+  /** Feet position, interpolated for rendering. */
+  readonly position = new Vector3();
+  yaw = 0;
+  carrying = false;
+  grounded = true;
+  landed = 0;
+  private active = true;
+  private collider: RAPIER.Collider;
+  private controller: RAPIER.KinematicCharacterController;
+  private velocity = new Vector3();
+  private fall = 0;
+  private coyote = 0;
+  private jumpBuffer = 0;
+  private p0 = new Vector3();
+  private p1 = new Vector3();
+  private lastDry = new Vector3();
+
+  constructor(private physics: Physics, private terrain: Terrain, spawn: Vector3, yaw: number) {
+    this.yaw = yaw;
+    this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, spawn.y + FOOT, spawn.z));
+    this.collider = physics.world.createCollider(
+      RAPIER.ColliderDesc.capsule(HALF_HEIGHT, RADIUS).setFriction(0).setCollisionGroups(groups(Layer.Player, ALL)), this.body);
+    const c = (this.controller = physics.world.createCharacterController(0.02));
+    c.enableAutostep(0.36, 0.12, false);
+    c.enableSnapToGround(0.35);
+    c.setMaxSlopeClimbAngle((52 * Math.PI) / 180);
+    c.setMinSlopeSlideAngle((58 * Math.PI) / 180);
+    c.setApplyImpulsesToDynamicBodies(true);
+    c.setCharacterMass(35);
+    this.teleport(spawn, yaw);
+  }
+
+  get speed() { return Math.hypot(this.velocity.x, this.velocity.z); }
+  forward(out = new Vector3()) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
+
+  /** Switch the capsule off while driving. */
+  setActive(on: boolean) {
+    this.active = on;
+    this.body.setEnabled(on);
+    this.velocity.set(0, 0, 0);
+    this.fall = 0;
+  }
+
+  teleport(feet: Vector3, yaw = this.yaw) {
+    this.p0.copy(feet); this.p1.copy(feet); this.position.copy(feet); this.lastDry.copy(feet);
+    this.yaw = yaw;
+    this.body.setTranslation({ x: feet.x, y: feet.y + FOOT, z: feet.z }, true);
+    this.velocity.set(0, 0, 0);
+    this.fall = 0;
+  }
+
+  /** Would the capsule fit here? Used when climbing out of the truck. */
+  fits(feet: Vector3) {
+    const shape = new RAPIER.Capsule(HALF_HEIGHT - 0.04, RADIUS - 0.02);
+    return !this.physics.world.intersectionWithShape(
+      { x: feet.x, y: feet.y + FOOT + 0.08, z: feet.z }, { x: 0, y: 0, z: 0, w: 1 }, shape, undefined, groups(ALL, ALL & ~Layer.Player));
+  }
+
+  requestJump() { this.jumpBuffer = 0.12; }
+
+  step(dt: number, input: WalkInput) {
+    if (!this.active) return;
+    const len = Math.hypot(input.x, input.y);
+    const top = (input.sprint ? SPRINT : WALK) * (this.carrying ? 0.78 : 1);
+    let wx = 0, wz = 0;
+    if (len > 0) {
+      const f = input.y / len, r = input.x / len, s = Math.sin(input.yaw), c = Math.cos(input.yaw);
+      wx = (s * f - c * r) * top; wz = (c * f + s * r) * top;
+      this.yaw += angleDelta(this.yaw, Math.atan2(wx, wz)) * damp(13, dt);
+    }
+    const rate = damp(this.grounded ? (len ? 11 : 14) : 3.5, dt);
+    this.velocity.x = lerp(this.velocity.x, wx, rate);
+    this.velocity.z = lerp(this.velocity.z, wz, rate);
+
+    this.coyote = this.grounded ? 0.1 : this.coyote - dt;
+    this.jumpBuffer -= dt;
+    if (this.jumpBuffer > 0 && this.coyote > 0) {
+      this.fall = JUMP * (this.carrying ? 0.82 : 1);
+      this.coyote = this.jumpBuffer = 0;
+      this.grounded = false;
+    }
+    this.fall = this.grounded && this.fall <= 0 ? -2 : this.fall - GRAVITY * dt;
+
+    const wade = this.p1.y < -0.25 ? 0.55 : 1;
+    this.controller.computeColliderMovement(
+      this.collider, { x: this.velocity.x * dt * wade, y: this.fall * dt, z: this.velocity.z * dt * wade },
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, groups(Layer.Player, ALL));
+    const m = this.controller.computedMovement();
+    const was = this.grounded;
+    this.grounded = this.controller.computedGrounded();
+    if (this.grounded && !was && this.fall < -3) this.landed = -this.fall;
+    if (this.fall > 0 && m.y < this.fall * dt * 0.3) this.fall = 0; // bumped head
+    // Bleed off speed into walls so the walk cycle doesn't run on the spot
+    this.velocity.x = lerp(this.velocity.x, m.x / dt / wade, 0.3);
+    this.velocity.z = lerp(this.velocity.z, m.z / dt / wade, 0.3);
+
+    const next = this.p1.clone().add(m);
+    // The sea is a soft boundary: wade to the chest, no further.
+    if (next.y < -1.05 && this.terrain.heightAt(next.x, next.z) < this.terrain.heightAt(this.p1.x, this.p1.z)) {
+      next.x = this.p1.x; next.z = this.p1.z;
+    }
+    if (this.grounded && next.y > 0.4 && this.terrain.heightAt(next.x, next.z) > 0) this.lastDry.copy(next);
+    this.p0.copy(this.p1);
+    this.p1.copy(next);
+    this.body.setNextKinematicTranslation({ x: next.x, y: next.y + FOOT, z: next.z });
+  }
+
+  /** Fell off the pier into deep water. */
+  get sunk() { return this.active && this.p1.y < -1.5; }
+  washAshore() { this.teleport(this.lastDry.clone().setY(this.lastDry.y + 0.1)); }
+
+  /** `alpha` is how far we are between physics steps. */
+  update(dt: number, alpha: number) {
+    if (!this.active) return;
+    this.position.lerpVectors(this.p0, this.p1, alpha);
+    this.model.group.position.copy(this.position);
+    this.model.group.rotation.set(0, this.yaw, 0);
+    this.model.update(dt, { speed: this.speed, grounded: this.grounded, rising: this.fall, carrying: this.carrying, seated: false, steer: 0 });
+  }
+}

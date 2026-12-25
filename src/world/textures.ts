@@ -1,0 +1,251 @@
+import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
+import { clamp, fbm, noise, seeded } from '../core/math';
+
+/** Painted-on-canvas textures. Swap any of these for image files when real art arrives. */
+type Paint = (g: CanvasRenderingContext2D, w: number, h: number) => void;
+
+export const JP_FONT = '"Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", "IPAGothic", sans-serif';
+
+export function canvasTexture(w: number, h: number, paint: Paint, opts: { data?: boolean; repeat?: [number, number] } = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  paint(canvas.getContext('2d', { willReadFrequently: true })!, w, h);
+  const t = new CanvasTexture(canvas);
+  if (!opts.data) t.colorSpace = SRGBColorSpace;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  if (opts.repeat) t.repeat.set(...opts.repeat);
+  t.anisotropy = 8;
+  return t;
+}
+
+const grey = (v: number, a = 1) => `rgba(${v | 0},${v | 0},${v | 0},${a})`;
+
+/** Multiply existing pixels by soft noise for a hand-painted feel. */
+function mottle(g: CanvasRenderingContext2D, w: number, h: number, scale: number, amount: number, fine = 0) {
+  const img = g.getImageData(0, 0, w, h), d = img.data;
+  const rnd = seeded(7);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    // Blend two offsets so the pattern tiles horizontally and vertically.
+    const u = x / w, v = y / h;
+    const n = (fbm(x / scale, y / scale, 3) * (1 - u) + fbm((x - w) / scale, y / scale, 3) * u) * (1 - v)
+      + (fbm(x / scale, (y - h) / scale, 3) * (1 - u) + fbm((x - w) / scale, (y - h) / scale, 3) * u) * v;
+    const k = 1 + n * amount + (rnd() - 0.5) * fine, i = (y * w + x) * 4;
+    d[i] = clamp(d[i] * k, 0, 255); d[i + 1] = clamp(d[i + 1] * k, 0, 255); d[i + 2] = clamp(d[i + 2] * k, 0, 255);
+  }
+  g.putImageData(img, 0, 0);
+}
+
+export const grassDetail = () => canvasTexture(512, 512, (g, w, h) => {
+  const r = seeded(3);
+  g.fillStyle = grey(212); g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 5200; i++) {
+    const x = r() * w, y = r() * h, l = 6 + r() * 16, a = -Math.PI / 2 + (r() - 0.5) * 1.6;
+    g.strokeStyle = grey(r() < 0.5 ? 176 + r() * 25 : 232 + r() * 23, 0.35);
+    g.lineWidth = 1 + r() * 2.2;
+    for (const ox of [0, -w, w]) for (const oy of [0, -h, h]) {
+      if (x + ox < -20 || x + ox > w + 20 || y + oy < -20 || y + oy > h + 20) continue;
+      g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l); g.stroke();
+    }
+  }
+});
+
+export const plaster = () => canvasTexture(256, 256, (g, w, h) => {
+  g.fillStyle = grey(244); g.fillRect(0, 0, w, h);
+  mottle(g, w, h, 60, 0.12, 0.03);
+}, { repeat: [0.3, 0.3] });
+
+/** Vertical boards, 8 per tile. */
+export const planks = () => canvasTexture(256, 256, (g, w, h) => {
+  const r = seeded(5);
+  for (let i = 0; i < 8; i++) {
+    g.fillStyle = grey(195 + r() * 55); g.fillRect(i * 32, 0, 32, h);
+    for (let k = 0; k < 14; k++) {
+      g.fillStyle = grey(r() < 0.5 ? 150 : 255, 0.12); g.fillRect(i * 32 + r() * 30, 0, 1 + r() * 2, h);
+    }
+    g.fillStyle = grey(70, 0.8); g.fillRect(i * 32, 0, 2, h);
+    g.fillStyle = grey(255, 0.25); g.fillRect(i * 32 + 2, 0, 1.5, h);
+  }
+  mottle(g, w, h, 40, 0.18, 0.04);
+}, { repeat: [0.62, 0.62] });
+
+/** Layered reed thatch. */
+export const thatch = () => canvasTexture(256, 256, (g, w, h) => {
+  const r = seeded(13);
+  g.fillStyle = grey(196); g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 3800; i++) {
+    g.fillStyle = grey(r() < 0.45 ? 120 : 245, 0.16 + r() * 0.16);
+    const x = r() * w, y = r() * h, l = 14 + r() * 40;
+    g.fillRect(x, y, 1 + r(), l); g.fillRect(x, y - h, 1 + r(), l);
+  }
+  for (let i = 0; i < 4; i++) { g.fillStyle = grey(70, 0.16); g.fillRect(0, i * 64, w, 7); }
+  mottle(g, w, h, 50, 0.22, 0.05);
+}, { repeat: [0.5, 0.5] });
+
+/** Kawara roof tiles: columns along the slope, courses across it. */
+function kawara(g: CanvasRenderingContext2D, w: number, h: number, colour: boolean) {
+  const r = seeded(11), cols = 8, rows = 8, cw = w / cols, rh = h / rows;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const tone = colour ? 205 + r() * 45 : 200;
+    const grad = g.createLinearGradient(x * cw, 0, (x + 1) * cw, 0);
+    // A sangawara tile is an S curve: raised roll on one side, shallow pan on the other.
+    grad.addColorStop(0, grey(tone * 0.45)); grad.addColorStop(0.14, grey(tone * 0.95));
+    grad.addColorStop(0.26, grey(tone)); grad.addColorStop(0.42, grey(tone * 0.7));
+    grad.addColorStop(0.7, grey(tone * 0.66)); grad.addColorStop(1, grey(tone * 0.86));
+    g.fillStyle = grad; g.fillRect(x * cw, y * rh, cw + 1, rh);
+    const lip = g.createLinearGradient(0, y * rh, 0, (y + 1) * rh);
+    lip.addColorStop(0, grey(0, 0.42)); lip.addColorStop(0.16, grey(0, 0.08)); lip.addColorStop(0.86, grey(255, 0.05)); lip.addColorStop(1, grey(255, 0.28));
+    g.fillStyle = lip; g.fillRect(x * cw, y * rh, cw + 1, rh);
+  }
+  if (colour) mottle(g, w, h, 50, 0.2, 0.03);
+}
+export const roofTiles = () => canvasTexture(512, 512, (g, w, h) => kawara(g, w, h, true), { repeat: [0.46, 0.46] });
+export const roofBump = () => canvasTexture(512, 512, (g, w, h) => kawara(g, w, h, false), { data: true, repeat: [0.46, 0.46] });
+
+export const corrugated = () => canvasTexture(256, 256, (g, w, h) => {
+  for (let x = 0; x < w; x++) {
+    g.fillStyle = grey(200 + Math.sin((x / w) * Math.PI * 2 * 10) * 38); g.fillRect(x, 0, 1, h);
+  }
+  const r = seeded(9);
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = `rgba(140,82,44,${0.04 + r() * 0.12})`;
+    const x = r() * w; g.fillRect(x, r() * h, 2 + r() * 9, 20 + r() * 90);
+  }
+  mottle(g, w, h, 60, 0.15, 0.03);
+}, { repeat: [0.8, 0.8] });
+
+export const concrete = () => canvasTexture(512, 512, (g, w, h) => {
+  g.fillStyle = grey(226); g.fillRect(0, 0, w, h);
+  mottle(g, w, h, 70, 0.22, 0.07);
+  const r = seeded(21);
+  for (let i = 0; i < 26; i++) { // damp streaks
+    g.fillStyle = grey(90, 0.05); const x = r() * w; g.fillRect(x, 0, 3 + r() * 16, h * (0.3 + r() * 0.7));
+  }
+  g.fillStyle = grey(120, 0.55); g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h);
+}, { repeat: [0.25, 0.25] });
+
+export const blockWall = () => canvasTexture(256, 256, (g, w, h) => {
+  const r = seeded(23);
+  for (let y = 0; y < 4; y++) for (let x = -1; x < 3; x++) {
+    g.fillStyle = grey(208 + r() * 34);
+    g.fillRect(x * 128 + (y % 2) * 64, y * 64, 128, 64);
+    g.strokeStyle = grey(140, 0.8); g.lineWidth = 3;
+    g.strokeRect(x * 128 + (y % 2) * 64, y * 64, 128, 64);
+  }
+  mottle(g, w, h, 50, 0.2, 0.06);
+}, { repeat: [1.25, 1.25] });
+
+export const stoneWall = () => canvasTexture(256, 256, (g, w, h) => {
+  const r = seeded(29);
+  g.fillStyle = grey(150); g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 190; i++) {
+    const x = r() * w, y = r() * h, s = 11 + r() * 17, t = 190 + r() * 55;
+    for (const ox of [0, -w, w]) for (const oy of [0, -h, h]) {
+      g.beginPath(); g.ellipse(x + ox, y + oy, s, s * 0.7, i, 0, 7);
+      g.fillStyle = grey(t); g.fill(); g.strokeStyle = grey(138); g.lineWidth = 2; g.stroke();
+    }
+  }
+  mottle(g, w, h, 40, 0.2, 0.05);
+}, { repeat: [0.5, 0.5] });
+
+export const crateWood = () => canvasTexture(256, 256, (g, w, h) => {
+  const r = seeded(31);
+  for (let i = 0; i < 4; i++) {
+    g.fillStyle = grey(216 + r() * 36); g.fillRect(0, i * 64, w, 64);
+    for (let k = 0; k < 16; k++) {
+      g.strokeStyle = grey(130, 0.16); g.lineWidth = 1 + r() * 1.5;
+      const y = i * 64 + r() * 62; g.beginPath(); g.moveTo(0, y);
+      g.bezierCurveTo(w * 0.3, y + (r() - 0.5) * 12, w * 0.7, y + (r() - 0.5) * 12, w, y); g.stroke();
+    }
+    g.fillStyle = grey(66, 0.85); g.fillRect(0, i * 64, w, 4);
+  }
+  mottle(g, w, h, 40, 0.14, 0.04);
+});
+
+/** Road surface, one texture repeat = 6 m along (v). Alpha frays the edges into the verge. */
+export function roadSurface(kind: 'paved' | 'gravel', width: number, centre = false) {
+  const W = 256, H = 512;
+  return canvasTexture(W, H, (g) => {
+    const r = seeded(kind === 'paved' ? 41 : 43);
+    const pxm = W / width;
+    if (kind === 'paved') {
+      g.fillStyle = 'rgb(140,138,134)'; g.fillRect(0, 0, W, H);
+      mottle(g, W, H, 60, 0.13, 0.09);
+      for (const x of [0.29, 0.71]) { // tyre-polished tracks
+        const grd = g.createLinearGradient((x - 0.12) * W, 0, (x + 0.12) * W, 0);
+        grd.addColorStop(0, 'rgba(60,60,64,0)'); grd.addColorStop(0.5, 'rgba(60,60,64,0.16)'); grd.addColorStop(1, 'rgba(60,60,64,0)');
+        g.fillStyle = grd; g.fillRect(0, 0, W, H);
+      }
+      g.strokeStyle = 'rgba(66,64,62,0.45)'; g.lineWidth = 1.4;
+      for (let i = 0; i < 5; i++) {
+        let x = r() * W, y = r() * H; g.beginPath(); g.moveTo(x, y);
+        for (let k = 0; k < 8; k++) { x += (r() - 0.5) * 34; y += (r() - 0.3) * 24; g.lineTo(x, y); }
+        g.stroke();
+      }
+      const line = (x: number, y0: number, y1: number) => {
+        g.fillStyle = 'rgba(246,243,232,0.86)'; g.fillRect(x - pxm * 0.06, y0, pxm * 0.12, y1 - y0);
+        for (let k = 0; k < 60; k++) { // worn paint
+          g.fillStyle = 'rgba(140,138,134,0.6)'; g.fillRect(x - pxm * 0.06 + r() * pxm * 0.12, y0 + r() * (y1 - y0), 2, 1 + r() * 4);
+        }
+      };
+      line(pxm * 0.34, 0, H); line(W - pxm * 0.34, 0, H);
+      if (centre) line(W / 2, H * 0.1, H * 0.6);
+    } else {
+      g.fillStyle = 'rgb(196,178,142)'; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 5200; i++) {
+        const t = r(); g.fillStyle = `rgba(${150 + t * 90},${136 + t * 88},${108 + t * 86},0.55)`;
+        g.beginPath(); g.ellipse(r() * W, r() * H, 1 + r() * 2.6, 0.8 + r() * 1.8, r() * 3, 0, 7); g.fill();
+      }
+      for (const x of [0.27, 0.73]) {
+        const grd = g.createLinearGradient((x - 0.14) * W, 0, (x + 0.14) * W, 0);
+        grd.addColorStop(0, 'rgba(120,98,66,0)'); grd.addColorStop(0.5, 'rgba(120,98,66,0.35)'); grd.addColorStop(1, 'rgba(120,98,66,0)');
+        g.fillStyle = grd; g.fillRect(0, 0, W, H);
+      }
+      for (let i = 0; i < 900; i++) { // grass strip between the ruts
+        const x = W / 2 + (r() + r() - 1) * W * 0.13;
+        g.fillStyle = `rgba(${96 + r() * 45},${128 + r() * 40},${58 + r() * 20},0.6)`; g.fillRect(x, r() * H, 2, 5 + r() * 8);
+      }
+    }
+    const img = g.getImageData(0, 0, W, H), d = img.data;
+    const fray = kind === 'paved' ? 0.03 : 0.1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const e = Math.min(x, W - 1 - x) / W, side = x < W / 2 ? 0 : 50;
+      const v = y / H, wob = noise(v * 14 + side, 3) * (1 - v) + noise((v - 1) * 14 + side, 3) * v + noise(x * 0.3, y * 0.3) * 0.5;
+      d[(y * W + x) * 4 + 3] = 255 * clamp((e - fray * (0.5 + wob * 0.5)) * (kind === 'paved' ? 60 : 14), 0, 1);
+    }
+    g.putImageData(img, 0, 0);
+  });
+}
+
+/** Cluster of leaves on a transparent card. White-ish so instances can tint it. */
+export function leafCard(kind: 'round' | 'needle' | 'bamboo') {
+  return canvasTexture(256, 256, (g, w, h) => {
+    const r = seeded(kind === 'round' ? 51 : kind === 'needle' ? 53 : 57);
+    g.clearRect(0, 0, w, h);
+    const count = kind === 'round' ? 170 : kind === 'needle' ? 330 : 90;
+    for (let i = 0; i < count; i++) {
+      const a = r() * Math.PI * 2, q = Math.sqrt(r()) * 0.4;
+      const x = w / 2 + Math.cos(a) * q * w, y = h / 2 + Math.sin(a) * q * h;
+      const t = 160 + (i / count) * 80 + r() * 15;
+      g.save(); g.translate(x, y); g.fillStyle = `rgb(${t},${t},${t * 0.94})`;
+      if (kind === 'round') { g.rotate(a + r()); g.beginPath(); g.ellipse(0, 0, 13 + r() * 6, 7 + r() * 3, 0, 0, 7); g.fill(); }
+      else if (kind === 'needle') { g.rotate(a + (r() - 0.5) * 0.9); g.beginPath(); g.moveTo(-13, -2.5); g.lineTo(18, 0); g.lineTo(-13, 2.5); g.fill(); }
+      else { g.rotate(Math.PI / 2 + (r() - 0.5) * 1.5); g.beginPath(); g.ellipse(0, 0, 25, 4.2, 0, 0, 7); g.fill(); }
+      g.restore();
+    }
+  });
+}
+
+/** Painted lettering board. */
+export function signTexture(text: string, o: { bg: string; fg: string; w?: number; h?: number; vertical?: boolean; border?: string; size?: number }) {
+  const w = o.w ?? 512, h = o.h ?? 128;
+  return canvasTexture(w, h, (g) => {
+    g.fillStyle = o.bg; g.fillRect(0, 0, w, h);
+    if (o.border) { g.strokeStyle = o.border; g.lineWidth = Math.min(w, h) * 0.07; g.strokeRect(0, 0, w, h); }
+    g.fillStyle = o.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const chars = [...text];
+    const size = o.size ?? (o.vertical ? Math.min(w * 0.74, (h * 0.88) / chars.length) : Math.min(h * 0.66, (w * 0.9) / chars.length));
+    g.font = `bold ${size}px ${JP_FONT}`;
+    if (o.vertical) chars.forEach((c, i) => g.fillText(c, w / 2, h / 2 + (i - (chars.length - 1) / 2) * size * 1.08));
+    else g.fillText(text, w / 2, h / 2 + size * 0.04);
+  });
+}

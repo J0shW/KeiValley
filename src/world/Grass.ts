@@ -1,0 +1,79 @@
+import {
+  BufferAttribute, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshLambertMaterial, Vector2, type Vector3,
+} from 'three';
+import { seeded } from '../core/math';
+import { patch, shared, unflippedNormals, WIND } from './materials';
+import { HALF, type Terrain } from './Terrain';
+
+const COUNT = 42000;
+const PATCH = 76;
+
+/**
+ * A square patch of tufts that follows the camera. Each tuft wraps around the patch in the
+ * vertex shader and looks up its height, colour and density from the terrain textures,
+ * so the whole island is grassy for a single draw call.
+ */
+export class Grass {
+  readonly mesh: Mesh;
+  private centre = { value: new Vector2() };
+
+  constructor(terrain: Terrain) {
+    const r = seeded(77);
+    const g = new InstancedBufferGeometry();
+    const pos: number[] = [], nor: number[] = [], tip: number[] = [];
+    for (let b = 0; b < 7; b++) {
+      const a = (b / 7) * Math.PI * 2 + r(), lean = 0.06 + r() * 0.13, h = 0.15 + r() * 0.2, w = 0.015 + r() * 0.011;
+      const ox = Math.cos(a) * 0.1 * r(), oz = Math.sin(a) * 0.1 * r();
+      const px = Math.cos(a + 1.57) * w, pz = Math.sin(a + 1.57) * w;
+      const lx = Math.cos(a) * lean, lz = Math.sin(a) * lean;
+      const quad = [
+        [ox - px, 0, oz - pz, 0], [ox + px, 0, oz + pz, 0], [ox + px * 0.7 + lx * 0.4, h * 0.6, oz + pz * 0.7 + lz * 0.4, 0.6],
+        [ox - px, 0, oz - pz, 0], [ox + px * 0.7 + lx * 0.4, h * 0.6, oz + pz * 0.7 + lz * 0.4, 0.6], [ox - px * 0.7 + lx * 0.4, h * 0.6, oz - pz * 0.7 + lz * 0.4, 0.6],
+        [ox - px * 0.7 + lx * 0.4, h * 0.6, oz - pz * 0.7 + lz * 0.4, 0.6], [ox + px * 0.7 + lx * 0.4, h * 0.6, oz + pz * 0.7 + lz * 0.4, 0.6], [ox + lx, h, oz + lz, 1],
+      ];
+      for (const v of quad) { pos.push(v[0], v[1], v[2]); tip.push(v[3]); nor.push(0, 1, 0); }
+    }
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+    g.setAttribute('aTip', new BufferAttribute(new Float32Array(tip), 1));
+    const seed = new Float32Array(COUNT * 4);
+    for (let i = 0; i < COUNT; i++) seed.set([r() * PATCH, r() * PATCH, r(), r()], i * 4);
+    g.setAttribute('aSeed', new InstancedBufferAttribute(seed, 4));
+    g.instanceCount = COUNT;
+
+    const m = patch(new MeshLambertMaterial({ side: DoubleSide }), 'grass', (s) => {
+      s.uniforms.uTime = shared.uTime;
+      s.uniforms.uCentre = this.centre;
+      s.uniforms.uData = { value: terrain.dataTexture };
+      s.uniforms.uTint = { value: terrain.colorTexture };
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', `#include <common>
+          ${WIND}
+          attribute float aTip; attribute vec4 aSeed;
+          uniform vec2 uCentre; uniform sampler2D uData; uniform sampler2D uTint;
+          varying vec3 vGrass;`)
+        .replace('#include <begin_vertex>', `
+          vec2 at = uCentre + mod(aSeed.xy - uCentre + ${PATCH / 2}.0, ${PATCH}.0) - ${PATCH / 2}.0;
+          vec2 guv = ((at + ${HALF}.0) / 2.0 + 0.5) / ${HALF + 1}.0;
+          vec4 ground = texture2D(uData, guv);
+          float edge = 1.0 - smoothstep(${PATCH * 0.36}, ${PATCH * 0.49}, distance(at, uCentre));
+          float grow = step(aSeed.z * 0.95 + 0.04, ground.g) * edge * (0.65 + aSeed.w * 0.75);
+          float ca = cos(aSeed.z * 40.0), sa = sin(aSeed.z * 40.0);
+          vec3 transformed = vec3(position.x * ca - position.z * sa, position.y, position.x * sa + position.z * ca) * vec3(1.35, 1.0, 1.35) * grow;
+          transformed += windSway(vec3(at.x, 0.0, at.y), aTip * aTip * 0.16 * grow);
+          transformed += vec3(at.x, ground.r - 0.03, at.y);
+          vec3 tint = mix(texture2D(uTint, guv).rgb, vec3(0.2, 0.34, 0.09), 0.3);
+          vGrass = tint * mix(0.8, 1.36, aTip) * (0.88 + 0.24 * aSeed.w);
+          vGrass = mix(vGrass, vGrass * vec3(1.22, 1.08, 0.6), aTip * step(0.75, aSeed.w) * 0.7);`);
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vGrass;')
+        .replace('#include <color_fragment>', 'diffuseColor.rgb *= vGrass;')
+        .replace('#include <normal_fragment_begin>', unflippedNormals);
+    });
+    this.mesh = new Mesh(g, m);
+    this.mesh.frustumCulled = false;
+    this.mesh.receiveShadow = true;
+  }
+
+  update(focus: Vector3) { this.centre.value.set(focus.x, focus.z); }
+}

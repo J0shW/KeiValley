@@ -1,0 +1,279 @@
+import { Quaternion, Vector3 } from 'three';
+import { clamp, damp, lerp } from '../core/math';
+import { ALL, groups, Layer, Physics, RAPIER, SOLID } from '../core/Physics';
+import type { Surface, Terrain } from '../world/Terrain';
+import { TRUCK, TruckModel } from './TruckModel';
+
+/** Everything you'd want to tweak about how it drives. */
+export const HANDLING = {
+  mass: 740,
+  centreOfMass: 0.42,
+  maxSpeed: 17.5,        // m/s, about 63 km/h
+  reverseSpeed: 5.5,
+  acceleration: 5.4,     // m/s² at a standstill, fading towards maxSpeed
+  braking: 9.5,
+  coast: 0.75,
+  steerLow: 0.62,        // radians of lock when crawling
+  steerHigh: 0.115,      // and flat out
+  steerRate: 5.5,
+  suspension: { rest: 0.34, top: 0.55, travel: 0.13, stiffness: 21000, damping: 1750 },
+  /** Grip coefficient, rolling drag and roughness for each surface. */
+  surfaces: {
+    paved: { grip: 1.12, drag: 0, rough: 0 },
+    gravel: { grip: 0.86, drag: 0.25, rough: 0.012 },
+    grass: { grip: 0.78, drag: 1.1, rough: 0.02 },
+    sand: { grip: 0.7, drag: 1.9, rough: 0.012 },
+    mud: { grip: 0.62, drag: 2.6, rough: 0.016 },
+  } satisfies Record<Surface, { grip: number; drag: number; rough: number }>,
+};
+
+export interface DriveInput { throttle: number; steer: number; handbrake: boolean }
+const IDLE: DriveInput = { throttle: 0, steer: 0, handbrake: true };
+
+interface Wheel {
+  front: boolean; hard: Vector3; length: number; compression: number; spin: number;
+  grounded: boolean; surface: Surface; contact: Vector3; slip: number;
+}
+
+/**
+ * Ray-cast vehicle: four springs hold up a rigid chassis, and tyre forces are applied as
+ * impulses at each contact patch. Cargo rides on the bed as ordinary physics bodies, so its
+ * weight shows up in the suspension for free.
+ */
+export class Truck {
+  readonly model = new TruckModel();
+  readonly body: RAPIER.RigidBody;
+  readonly wheels: Wheel[];
+  input: DriveInput = IDLE;
+  occupied = false;
+  /** Forward speed in m/s (negative when reversing). */
+  speed = 0;
+  steer = 0;
+  braking = false;
+  /** Vertical jolt from landing or hitting something, for audio and camera. */
+  impact = 0;
+  private anchor: Vector3 | null = null;
+  private lastSafe = { p: new Vector3(), yaw: 0 };
+  private safeTimer = 0;
+  private lastVelocity = new Vector3();
+
+  // Scratch
+  private q = new Quaternion();
+  private pos = new Vector3();
+  private vel = new Vector3();
+  private ang = new Vector3();
+  private com = new Vector3();
+
+  constructor(private physics: Physics, private terrain: Terrain, spawn: Vector3, yaw: number) {
+    const { mass, centreOfMass } = HANDLING;
+    // Box inertia for the real footprint, a little extra in yaw for calm steering.
+    const inertia = { x: (mass * (3.2 ** 2 + 1.1 ** 2)) / 12, y: (mass * (3.2 ** 2 + 1.45 ** 2)) / 12 * 1.1, z: (mass * (1.45 ** 2 + 1.1 ** 2)) / 12 * 1.35 };
+    this.body = physics.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(spawn.x, spawn.y, spawn.z)
+        .setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw))
+        .setAdditionalMassProperties(mass, { x: 0, y: centreOfMass, z: 0.08 }, inertia, { x: 0, y: 0, z: 0, w: 1 })
+        .setAngularDamping(0.35).setCanSleep(false).setCcdEnabled(true),
+    );
+    this.colliders();
+    const { top, rest } = HANDLING.suspension;
+    this.wheels = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, f]) => ({
+      front: f > 0, hard: new Vector3(x * TRUCK.track, top, f > 0 ? TRUCK.frontAxle : TRUCK.rearAxle),
+      length: rest, compression: 0, spin: 0, grounded: true, surface: 'paved', contact: new Vector3(), slip: 0,
+    }));
+    this.lastSafe = { p: spawn.clone(), yaw };
+    physics.track(this.body, this.model.group);
+  }
+
+  private colliders() {
+    const { bed } = TRUCK, mid = (bed.front + bed.rear) / 2, len = (bed.front - bed.rear) / 2;
+    const add = (hx: number, hy: number, hz: number, x: number, y: number, z: number, friction: number, round = 0) => {
+      const d = round
+        ? RAPIER.ColliderDesc.roundCuboid(hx - round, hy - round, hz - round, round)
+        : RAPIER.ColliderDesc.cuboid(hx, hy, hz);
+      this.physics.world.createCollider(
+        d.setTranslation(x, y, z).setDensity(0).setFriction(friction).setRestitution(0.05)
+          .setCollisionGroups(groups(Layer.Truck, ALL)), this.body);
+    };
+    const wall = 0.03, gate = bed.gate / 2;
+    add(0.72, 0.36, 0.62, 0, 0.7, 1.04, 0.15, 0.06);          // cab
+    add(0.62, 0.34, 0.36, 0, 1.4, 0.8, 0.15, 0.05);           // roof
+    add(0.68, 0.07, 1.0, 0, bed.floor - 0.1, mid, 0.2);       // under-bed frame
+    add(bed.halfWidth + 0.04, 0.03, len + 0.03, 0, bed.floor - 0.03, mid, 1); // bed floor
+    for (const k of [1, -1]) add(wall, gate, len, k * (bed.halfWidth + wall), bed.floor + gate, mid, 0.35);
+    add(bed.halfWidth, gate, wall, 0, bed.floor + gate, bed.rear - wall, 0.35);
+    add(bed.halfWidth, 0.52, wall, 0, bed.floor + 0.52, bed.front + wall, 0.35);
+  }
+
+  // ---- queries ---------------------------------------------------------------
+
+  toWorld(local: Vector3, out = new Vector3()) {
+    return out.copy(local).applyQuaternion(this.q.copy(this.body.rotation())).add(this.pos.copy(this.body.translation()));
+  }
+  toLocal(world: Vector3, out = new Vector3()) {
+    return out.copy(world).sub(this.pos.copy(this.body.translation())).applyQuaternion(this.q.copy(this.body.rotation()).invert());
+  }
+  rotation(out = new Quaternion()) { return out.copy(this.body.rotation()); }
+  get yaw() {
+    const f = new Vector3(0, 0, 1).applyQuaternion(this.q.copy(this.body.rotation()));
+    return Math.atan2(f.x, f.z);
+  }
+  get upright() { return new Vector3(0, 1, 0).applyQuaternion(this.q.copy(this.body.rotation())).y; }
+  /** Is a truck-local point within the cargo bed's walls (at any stacking height)? */
+  inBed(local: Vector3, margin = 0) {
+    const b = TRUCK.bed;
+    return Math.abs(local.x) < b.halfWidth + margin && local.z < b.front + margin && local.z > b.rear - margin && local.y > b.floor - 0.1 && local.y < b.floor + 2.2;
+  }
+
+  private velocityAt(p: Vector3, out: Vector3) {
+    return out.copy(p).sub(this.com).cross(this.ang).negate().add(this.vel);
+  }
+
+  // ---- simulation --------------------------------------------------------------
+
+  step(dt: number) {
+    const H = HANDLING, S = H.suspension, b = this.body;
+    const q = this.q.copy(b.rotation()).clone(), pos = this.pos.copy(b.translation()).clone();
+    this.vel.copy(b.linvel()); this.ang.copy(b.angvel()); this.com.copy(b.worldCom());
+    const up = new Vector3(0, 1, 0).applyQuaternion(q), fwd = new Vector3(0, 0, 1).applyQuaternion(q);
+    this.speed = this.vel.dot(fwd);
+
+    const jolt = this.vel.distanceTo(this.lastVelocity);
+    this.impact = Math.max(this.impact * 0.9, jolt > 0.7 ? jolt : 0);
+    this.lastVelocity.copy(this.vel);
+
+    const input = this.occupied ? this.input : IDLE;
+    const abs = Math.abs(this.speed);
+    const lock = lerp(H.steerLow, H.steerHigh, Math.pow(clamp(abs / H.maxSpeed, 0, 1), 0.6));
+    // The wheel returns to centre faster than it winds on.
+    const target = input.steer * lock;
+    this.steer = lerp(this.steer, target, damp(Math.abs(target) < Math.abs(this.steer) ? H.steerRate * 1.5 : H.steerRate, dt));
+
+    // Decide between driving, braking and reversing from one axis.
+    let accel = 0, brake = 0;
+    if (input.throttle > 0) {
+      if (this.speed < -0.4) brake = H.braking;
+      else accel = H.acceleration * Math.max(0, 1 - (Math.max(0, this.speed) / H.maxSpeed) ** 2);
+    } else if (input.throttle < 0) {
+      if (this.speed > 0.6) brake = H.braking;
+      else accel = -H.acceleration * 0.8 * Math.max(0, 1 - Math.abs(this.speed) / H.reverseSpeed);
+    }
+    this.braking = brake > 0 || (this.occupied && input.handbrake);
+
+    const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: -up.x, y: -up.y, z: -up.z });
+    const reach = S.rest + S.travel * 0.4 + TRUCK.wheelRadius;
+    let grounded = 0;
+    const v = new Vector3(), n = new Vector3(), dir = new Vector3(), side = new Vector3(), J = new Vector3();
+    const loads: number[] = [];
+
+    // Pass 1: springs
+    for (const w of this.wheels) {
+      const top = w.hard.clone().applyQuaternion(q).add(pos);
+      ray.origin = top;
+      const hit = this.physics.world.castRayAndGetNormal(ray, reach, true, undefined, groups(0xffff, SOLID), undefined, b);
+      w.grounded = !!hit && hit.normal.y > 0.3;
+      if (!hit || !w.grounded) {
+        w.length = lerp(w.length, S.rest + S.travel * 0.4, damp(12, dt)); w.compression = 0; loads.push(0); continue;
+      }
+      grounded++;
+      w.contact.copy(ray.pointAt(hit.timeOfImpact));
+      w.surface = this.terrain.surfaceAt(w.contact.x, w.contact.z);
+      if (w.contact.y > this.terrain.heightAt(w.contact.x, w.contact.z) + 0.3) w.surface = 'paved'; // piers and decks
+      const rough = H.surfaces[w.surface].rough * Math.min(1, abs / 5);
+      const bump = rough * (Math.sin(w.contact.x * 5.1 + w.hard.x * 3) + Math.sin(w.contact.z * 6.3)) * 0.5;
+      const length = hit.timeOfImpact - TRUCK.wheelRadius - bump;
+      const compression = clamp(S.rest - length, -0.05, S.travel + 0.12);
+      w.length = clamp(length, S.rest - S.travel - 0.04, S.rest + S.travel * 0.4);
+      this.velocityAt(top, v);
+      let force = S.stiffness * Math.max(0, compression) - S.damping * v.dot(up);
+      if (compression > S.travel) force += (compression - S.travel) * S.stiffness * 5; // bump stop
+      force = clamp(force, 0, H.mass * 9.81 * 1.6);
+      w.compression = compression;
+      loads.push(force);
+      b.applyImpulseAtPoint(J.copy(up).multiplyScalar(force * dt), top, true);
+    }
+
+    // Pass 2: tyres
+    this.vel.copy(b.linvel()); this.ang.copy(b.angvel());
+    const share = H.mass / 4;
+    this.wheels.forEach((w, i) => {
+      const steer = w.front ? this.steer : 0;
+      w.spin += (this.speed / TRUCK.wheelRadius) * dt * (this.occupied && input.handbrake && !w.front ? 0.15 : 1);
+      if (!w.grounded) return;
+      const surf = H.surfaces[w.surface];
+      n.copy(up);
+      dir.set(Math.sin(steer), 0, Math.cos(steer)).applyQuaternion(q);
+      side.crossVectors(n, dir).normalize();
+      const at = w.contact.clone();
+      this.velocityAt(at, v);
+      // Work slightly above the ground so cornering leans the body without tripping it.
+      at.addScaledVector(up, 0.2);
+      const lateral = v.dot(side), along = v.dot(dir);
+      const locked = !this.occupied || (input.handbrake && !w.front);
+      let sideJ = -lateral * share * (w.front ? 0.82 : 0.9) * (locked && this.occupied ? 0.45 : 1);
+      let driveJ = accel * share * dt;
+      const drag = (H.coast * (accel ? 0.2 : 1) + surf.drag * Math.min(1, abs / 6)) + (brake || (locked ? H.braking * (this.occupied ? 0.75 : 1) : 0));
+      driveJ -= clamp(along, -drag * dt, drag * dt) * share;
+      // Friction circle, with a floor on load so light rear wheels don't let go on bumps
+      const limit = surf.grip * Math.max(loads[i], share * 5) * dt;
+      const total = Math.hypot(sideJ, driveJ);
+      w.slip = total > limit ? Math.min(1, (total - limit) / limit) * Math.min(1, Math.abs(lateral) / 2) : 0;
+      if (total > limit) { sideJ *= limit / total; driveJ *= limit / total; }
+      b.applyImpulseAtPoint(J.copy(side).multiplyScalar(sideJ).addScaledVector(dir, driveJ), at, true);
+    });
+
+    this.holdWhenParked(input, grounded, dt, up);
+    this.rememberSafeSpot(grounded, dt);
+  }
+
+  /** Parked trucks must not creep downhill: pin them with a soft positional anchor. */
+  private holdWhenParked(input: DriveInput, grounded: number, dt: number, up: Vector3) {
+    const b = this.body, still = grounded >= 3 && this.vel.length() < 0.45 && input.throttle === 0 && up.y > 0.8;
+    if (!still) { this.anchor = null; return; }
+    const p = new Vector3().copy(b.translation());
+    if (!this.anchor) this.anchor = p.clone();
+    const pull = this.anchor.clone().sub(p).setY(0).clampLength(0, 0.1).multiplyScalar(6);
+    // Cancel this step's downhill slide as well as existing drift.
+    const g = new Vector3(0, -9.81, 0), slide = g.addScaledVector(up, 9.81 * up.y).multiplyScalar(dt);
+    const lv = b.linvel();
+    const want = new Vector3(pull.x - lv.x - slide.x, 0, pull.z - lv.z - slide.z).clampLength(0, 0.25);
+    b.applyImpulse(want.multiplyScalar(HANDLING.mass), true);
+    const av = b.angvel();
+    b.setAngvel({ x: av.x, y: av.y * 0.7, z: av.z }, true);
+  }
+
+  private rememberSafeSpot(grounded: number, dt: number) {
+    this.safeTimer -= dt;
+    if (this.safeTimer > 0 || grounded < 4 || this.upright < 0.94) return;
+    const p = this.body.translation();
+    if (p.y < 1 || this.terrain.roadClearance(p.x, p.z) > 0) return;
+    this.safeTimer = 0.5;
+    this.lastSafe.p.copy(p);
+    this.lastSafe.yaw = this.yaw;
+  }
+
+  get submerged() { return this.body.translation().y < -0.75; }
+  get stuck() { return this.upright < 0.35; }
+
+  /** Put the truck back on its wheels: in place, or on the last road it used. */
+  recover(toRoad: boolean) {
+    const b = this.body, p = toRoad ? this.lastSafe.p.clone() : new Vector3().copy(b.translation());
+    const yaw = toRoad ? this.lastSafe.yaw : this.yaw;
+    p.y = Math.max(p.y, this.terrain.heightAt(p.x, p.z)) + 0.35;
+    b.setTranslation(p, true);
+    b.setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw), true);
+    b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this.anchor = null;
+    this.steer = 0;
+    this.physics.snap(b);
+  }
+
+  /** Per-frame visuals. */
+  update(dt: number) {
+    this.wheels.forEach((w, i) => this.model.setWheel(i, w.hard.y - w.length, w.front ? this.steer : 0, w.spin));
+    this.model.setSteering(this.steer * 5);
+    this.model.setLights(this.occupied && this.braking, this.occupied && this.speed < -0.2 && this.input.throttle < 0);
+    this.model.update(dt);
+  }
+}
