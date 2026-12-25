@@ -95,6 +95,7 @@ export class Island {
       const s = (i / n) * (road.count - 1), k = Math.floor(s);
       p.lerpVectors(road.at(k), road.at(k + 1), s - k);
       q.copy(road.dir(k));
+      p.y = Math.max(p.y, this.terrain.heightAt(p.x, p.z)) + 0.07;
       const run = road.length / n;
       kit.at(p.x, p.y, p.z, Math.atan2(q.x, q.z), () => {
         kit.box('concrete', i % 2 ? '#bcb6a8' : '#c8c2b3', road.def.width, 0.5, run + 0.12, 0, -0.18, run / 2);

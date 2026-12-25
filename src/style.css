@@ -9,7 +9,7 @@ canvas { display: block; width: 100vw; height: 100vh; outline: none; }
 
 kbd {
   display: inline-block; min-width: 1.9em; padding: 0.12em 0.5em; border-radius: 5px; text-align: center;
-  font: 700 0.86em/1.5 inherit; font-family: inherit; color: var(--ink); background: var(--cream); box-shadow: 0 2px 0 #cbbf9d;
+  font-family: inherit; font-weight: 700; font-size: 0.86em; line-height: 1.5; color: var(--ink); background: var(--cream); box-shadow: 0 2px 0 #cbbf9d;
 }
 #guide, #speed, #prompt, #place { position: fixed; pointer-events: none; opacity: 0; transition: opacity 0.35s, transform 0.35s; text-shadow: 0 1px 4px #1d2d2ab0; }
 kbd { text-shadow: none; }
