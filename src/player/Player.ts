@@ -111,8 +111,10 @@ export class Player {
 
     const next = this.p1.clone().add(m);
     // The sea is a soft boundary: wade to the chest, no further.
-    if (next.y < -1.05 && this.terrain.heightAt(next.x, next.z) < this.terrain.heightAt(this.p1.x, this.p1.z)) {
-      next.x = this.p1.x; next.z = this.p1.z;
+    if (was && next.y < -1.05 && this.terrain.heightAt(next.x, next.z) < this.terrain.heightAt(this.p1.x, this.p1.z)) {
+      next.copy(this.p1);
+      this.fall = 0;
+      this.grounded = true;
     }
     if (this.grounded && next.y > 0.4 && this.terrain.heightAt(next.x, next.z) > 0) this.lastDry.copy(next);
     this.p0.copy(this.p1);

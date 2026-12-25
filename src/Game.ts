@@ -17,6 +17,14 @@ import { PLACES, QUAY } from './world/layout';
 import { shared } from './world/materials';
 import { Sky } from './world/Sky';
 
+/** Best first; the game steps down this list when frames run long. */
+const QUALITY = [
+  { pixelRatio: 1.75, grass: 1 },
+  { pixelRatio: 1.25, grass: 0.8 },
+  { pixelRatio: 1, grass: 0.55 },
+  { pixelRatio: 0.75, grass: 0.35 },
+];
+
 const TRUCK_SPAWN = { x: 72.4, z: 109.5, yaw: 0 };
 const PLAYER_SPAWN = { x: 69.2, z: 113.6, yaw: 0.9 };
 
@@ -56,10 +64,13 @@ export class Game {
   private where = '';
   private puff = 0;
   private footfalls = 0;
+  private frames = 0;
+  private frameTime = 0;
+  private quality = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     const r = (this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
-    r.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    r.setPixelRatio(Math.min(devicePixelRatio, QUALITY[0].pixelRatio));
     r.setSize(innerWidth, innerHeight);
     r.toneMapping = NeutralToneMapping;
     r.toneMappingExposure = 0.95;
@@ -93,7 +104,22 @@ export class Game {
       this.last = now;
       this.update(dt);
       this.renderer.render(this.scene, this.rig.camera);
+      this.adaptQuality(dt);
     });
+  }
+
+  /** Step resolution and grass down if the machine can't hold a smooth frame rate. */
+  private adaptQuality(dt: number) {
+    if (dt >= 0.1 || document.hidden) return; // tab switches and loading hitches don't count
+    this.frames++;
+    this.frameTime += dt;
+    if (this.frameTime < 2.5) return;
+    const average = this.frameTime / this.frames;
+    this.frames = this.frameTime = 0;
+    if (average < 1 / 45 || this.quality >= QUALITY.length - 1) return;
+    const q = QUALITY[++this.quality];
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, q.pixelRatio));
+    this.island.setDetail(q.grass);
   }
 
   update(dt: number) {
@@ -115,7 +141,7 @@ export class Game {
 
     const truckAt = this.truck.model.group.position;
     this.rig.update(dt, {
-      driving: this.driving,
+      driving: this.driving, aiming: !!this.cargo.held,
       walker: this.driving ? truckAt : this.player.position,
       truck: truckAt, truckYaw: this.truck.yaw, truckSpeed: this.truck.speed,
     }, this.input.takeLook(), this.input.takeWheel());

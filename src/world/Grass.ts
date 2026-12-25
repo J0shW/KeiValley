@@ -21,8 +21,8 @@ export class Grass {
     const r = seeded(77);
     const g = new InstancedBufferGeometry();
     const pos: number[] = [], nor: number[] = [], tip: number[] = [];
-    for (let b = 0; b < 7; b++) {
-      const a = (b / 7) * Math.PI * 2 + r(), lean = 0.06 + r() * 0.13, h = 0.15 + r() * 0.2, w = 0.015 + r() * 0.011;
+    for (let b = 0; b < 5; b++) {
+      const a = (b / 5) * Math.PI * 2 + r(), lean = 0.06 + r() * 0.13, h = 0.15 + r() * 0.2, w = 0.015 + r() * 0.011;
       const ox = Math.cos(a) * 0.1 * r(), oz = Math.sin(a) * 0.1 * r();
       const px = Math.cos(a + 1.57) * w, pz = Math.sin(a + 1.57) * w;
       const lx = Math.cos(a) * lean, lz = Math.sin(a) * lean;
@@ -74,6 +74,9 @@ export class Grass {
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
   }
+
+  /** Fraction of tufts to draw, for slower machines. */
+  setDensity(k: number) { (this.mesh.geometry as InstancedBufferGeometry).instanceCount = Math.round(COUNT * k); }
 
   update(focus: Vector3) { this.centre.value.set(focus.x, focus.z); }
 }

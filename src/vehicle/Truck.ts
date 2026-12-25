@@ -11,7 +11,7 @@ export const HANDLING = {
   maxSpeed: 17.5,        // m/s, about 63 km/h
   reverseSpeed: 5.5,
   acceleration: 5.4,     // m/s² at a standstill, fading towards maxSpeed
-  braking: 9.5,
+  braking: 8.2,
   coast: 0.75,
   steerLow: 0.62,        // radians of lock when crawling
   steerHigh: 0.115,      // and flat out

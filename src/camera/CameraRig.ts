@@ -6,6 +6,8 @@ import type { Terrain } from '../world/Terrain';
 export interface CameraSubject {
   /** 0 on foot, 1 driving. The rig eases between the two itself. */
   driving: boolean;
+  /** Carrying something: look over the shoulder so the drop spot isn't hidden. */
+  aiming: boolean;
   walker: Vector3;
   truck: Vector3;
   truckYaw: number;
@@ -34,6 +36,7 @@ export class CameraRig {
   private offset = 0;
   private smoothSpeed = 0;
   private shake = 0;
+  private shoulder = 0;
   private ready = false;
 
   constructor(private physics: Physics, private terrain: Terrain) {}
@@ -72,6 +75,10 @@ export class CameraRig {
 
     const speedK = m * clamp(Math.abs(this.smoothSpeed) / 17, 0, 1);
     const goal = s.walker.clone().setY(s.walker.y + WALK.height).lerp(s.truck.clone().setY(s.truck.y + DRIVE.height), m);
+    this.shoulder = lerp(this.shoulder, s.aiming && !s.driving ? 1 : 0, damp(5, dt));
+    goal.x -= Math.cos(this.yaw) * this.shoulder * 0.62;
+    goal.z += Math.sin(this.yaw) * this.shoulder * 0.62;
+    goal.y += this.shoulder * 0.28;
     if (!this.ready) { this.focus.copy(goal); this.ready = true; }
     // Horizontal follow is tight; vertical is soft so kerbs and suspension don't jiggle the view.
     this.focus.x = lerp(this.focus.x, goal.x, damp(lerp(22, 30, m), dt));
@@ -91,7 +98,9 @@ export class CameraRig {
     const t = performance.now() * 0.04;
     cam.position.y += Math.sin(t) * this.shake * 0.05;
     cam.position.x += Math.sin(t * 1.3) * this.shake * 0.03;
-    cam.lookAt(this.focus.x, this.focus.y + m * 0.25, this.focus.z);
+    // Toe in from the shoulder so the view centre crosses the player's path about 1.8 m ahead.
+    const toe = this.shoulder * 0.62 * (this.dist / (this.dist + 1.8));
+    cam.lookAt(this.focus.x + Math.cos(this.yaw) * toe, this.focus.y + m * 0.25, this.focus.z - Math.sin(this.yaw) * toe);
     const fov = lerp(WALK.fov, DRIVE.fov, m) + speedK * 9;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }

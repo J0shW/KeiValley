@@ -20,6 +20,7 @@ export interface CargoItem {
 interface Placement { p: Vector3; q: Quaternion; valid: boolean; onTruck: boolean }
 
 const UP = new Vector3(0, 1, 0);
+const AXES = [new Vector3(1, 0, 0), UP, new Vector3(0, 0, 1)];
 const REACH = 2.5;
 
 /**
@@ -174,7 +175,7 @@ export class Cargo {
 
     const q = new Quaternion(), quarter = new Quaternion().setFromAxisAngle(UP, (this.turn * Math.PI) / 2);
     const local = this.truck.toLocal(p.clone().setY(this.truck.body.translation().y + TRUCK.bed.floor + 0.2));
-    const onTruck = this.truck.upright > 0.85 && this.truck.inBed(local, 0.42) && local.z < TRUCK.bed.front + 0.15;
+    const onTruck = this.truck.upright > 0.85 && this.truck.inBed(local, 0.45);
     const down = new Vector3(0, -1, 0);
     let start: Vector3, range: number;
     if (onTruck) {
@@ -249,17 +250,23 @@ export class Cargo {
         // the load, so it shuffles and settles rather than skating around.
         const carrier = tw.clone().cross(c.clone().sub(com)).add(tv);
         const rel = carrier.sub(v), lift = rel.dot(up);
-        rel.addScaledVector(up, -lift).multiplyScalar(0.16).addScaledVector(up, lift * (lift < 0 ? 0.12 : 0));
+        rel.addScaledVector(up, -lift).multiplyScalar(0.3).addScaledVector(up, lift * (lift < 0 ? 0.12 : 0));
         b.setLinvel(v.add(rel), true);
-        const w = new Vector3().copy(b.angvel());
-        b.setAngvel(w.lerp(tw, 0.14), true);
+        const w = new Vector3().copy(b.angvel()), q = new Quaternion().copy(b.rotation());
+        // Boxes sitting square also resist tipping; anything knocked well over is on its own.
+        const tilt = new Vector3();
+        for (const axis of AXES) {
+          const a = axis.clone().applyQuaternion(q), d = a.dot(up);
+          if (Math.abs(d) > 0.9) tilt.crossVectors(a.multiplyScalar(Math.sign(d)), up).multiplyScalar(9);
+        }
+        b.setAngvel(w.lerp(tilt.add(tw), 0.26), true);
       } else if (c.y - item.half.y < 0 && this.terrain.heightAt(c.x, c.z) < 0) {
         // Everything floats, bobbing back towards the shore.
         const depth = clamp((-c.y + item.half.y * 0.5) / (item.half.y * 2), 0, 1);
         if (depth > 0) {
           b.applyImpulse({ x: 0, y: b.mass() * 9.81 * 1.9 * depth * dt, z: 0 }, true);
           const shore = new Vector3(-c.x, 0, -c.z).normalize().multiplyScalar(0.5);
-          b.setLinvel(v.lerp(shore, 0.03), true);
+          b.setLinvel(v.copy(b.linvel()).lerp(shore, 0.03), true);
           b.setAngvel(new Vector3().copy(b.angvel()).multiplyScalar(0.95), true);
         }
       }

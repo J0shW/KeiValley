@@ -126,6 +126,8 @@ export class Island {
     });
   }
 
+  setDetail(k: number) { this.grass.setDensity(k); }
+
   update(time: number, focus: Vector3) {
     this.grass.update(focus);
     for (const b of this.boats) {

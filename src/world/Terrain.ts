@@ -353,6 +353,8 @@ export class Terrain {
       }
       if (this.paddy[i] < 1) { c.lerp(mud, smoothstep(1, 0, this.paddy[i])); grass *= smoothstep(0, 1, this.paddy[i]); }
 
+      if (x > QUAY.x0 - 1 && x < QUAY.x1 + 1 && z > QUAY.z0 - 1) grass = 0;
+
       c.toArray(colors, i * 3);
       density[i] = grass * (h > 0.8 ? 1 : 0) * lerp(1, 0.55, wood);
     });
