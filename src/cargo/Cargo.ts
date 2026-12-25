@@ -22,6 +22,10 @@ interface Placement { p: Vector3; q: Quaternion; valid: boolean; onTruck: boolea
 const UP = new Vector3(0, 1, 0);
 const AXES = [new Vector3(1, 0, 0), UP, new Vector3(0, 0, 1)];
 const REACH = 2.5;
+/** Speed change per second (m/s²) the load follows without sliding. Crashes far exceed it. */
+const BED_GRIP = 11;
+/** How far (m) a loaded item can be pushed before it slips to a new resting spot. */
+const SEAT_SLACK = 0.04;
 
 /**
  * Real, physical packages. Loose cargo is an ordinary rigid body; a carried item leaves the
@@ -41,6 +45,9 @@ export class Cargo {
   private ghostFill: Mesh;
   private marker: LineSegments;
   private speeds = new Map<CargoItem, number>();
+  private lastTruckVel = new Vector3();
+  /** Where each loaded item is sitting, in truck space. */
+  private seats = new Map<CargoItem, Vector3>();
 
   constructor(private physics: Physics, private terrain: Terrain, private scene: Scene, private truck: Truck, private player: Player) {
     const unit = new BoxGeometry(1, 1, 1), edges = new EdgesGeometry(unit);
@@ -108,6 +115,7 @@ export class Cargo {
 
   pickUp(item: CargoItem) {
     this.held = item;
+    this.seats.delete(item);
     this.pickT = 0;
     this.turn = 0;
     this.pickFrom.p.copy(item.model.position);
@@ -138,6 +146,7 @@ export class Cargo {
         item.body.setTranslation(p, false);
         item.body.setRotation(q, false);
         item.body.setEnabled(true);
+        this.seats.delete(item);
         item.body.setLinvel({ x: 0, y: -0.2, z: 0 }, true);
         item.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
         this.physics.snap(item.body);
@@ -234,6 +243,13 @@ export class Cargo {
     const l = new Vector3(), c = new Vector3(), v = new Vector3();
     const truckBody = this.truck.body, tv = new Vector3().copy(truckBody.linvel()), tw = new Vector3().copy(truckBody.angvel());
     const com = new Vector3().copy(truckBody.worldCom()), up = UP.clone().applyQuaternion(this.truck.rotation());
+    // Expect the truck to keep speeding up or slowing as it just did, or the load would always
+    // lag a hair behind and creep off the back over a long drive.
+    const surge = tv.clone().sub(this.lastTruckVel), grip = BED_GRIP * dt;
+    this.lastTruckVel.copy(tv);
+    if (surge.length() > grip) surge.set(0, 0, 0);
+    // Likewise hold against the pull of gravity along a sloping bed.
+    surge.addScaledVector(UP, 9.81 * dt);
     for (const item of this.items) {
       const b = item.body;
       if (!b.isEnabled()) continue;
@@ -250,7 +266,16 @@ export class Cargo {
         // the load, so it shuffles and settles rather than skating around.
         const carrier = tw.clone().cross(c.clone().sub(com)).add(tv);
         const rel = carrier.sub(v), lift = rel.dot(up);
-        rel.addScaledVector(up, -lift).multiplyScalar(0.3).addScaledVector(up, lift * (lift < 0 ? 0.12 : 0));
+        rel.addScaledVector(up, -lift);
+        const slip = rel.length();
+        if (slip > grip) rel.multiplyScalar(Math.max(grip / slip, 0.3));
+        // Static friction: pull back to the resting spot, or drag the spot along once pushed too far.
+        const seat = this.seats.get(item) ?? l.clone();
+        this.seats.set(item, seat);
+        const pull = seat.clone().sub(l).setY(0), off = pull.length();
+        if (off > SEAT_SLACK) { pull.multiplyScalar(SEAT_SLACK / off); seat.copy(l).add(pull); }
+        rel.addScaledVector(pull.applyQuaternion(this.truck.rotation()), 3);
+        rel.add(surge).addScaledVector(up, -surge.dot(up) + lift * (lift < 0 ? 0.12 : 0));
         b.setLinvel(v.add(rel), true);
         const w = new Vector3().copy(b.angvel()), q = new Quaternion().copy(b.rotation());
         // Boxes sitting square also resist tipping; anything knocked well over is on its own.
@@ -260,7 +285,8 @@ export class Cargo {
           if (Math.abs(d) > 0.9) tilt.crossVectors(a.multiplyScalar(Math.sign(d)), up).multiplyScalar(9);
         }
         b.setAngvel(w.lerp(tilt.add(tw), 0.26), true);
-      } else if (c.y - item.half.y < 0 && this.terrain.heightAt(c.x, c.z) < 0) {
+      } else this.seats.delete(item);
+      if (c.y - item.half.y < 0 && this.terrain.heightAt(c.x, c.z) < 0) {
         // Everything floats, bobbing back towards the shore.
         const depth = clamp((-c.y + item.half.y * 0.5) / (item.half.y * 2), 0, 1);
         if (depth > 0) {
@@ -286,6 +312,7 @@ export class Cargo {
     }));
     teleport();
     for (const { item, p, q } of load) {
+      this.seats.delete(item);
       item.body.setTranslation(this.truck.toWorld(p).addScaledVector(UP, 0.02), true);
       item.body.setRotation(this.truck.rotation().multiply(q), true);
       item.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
