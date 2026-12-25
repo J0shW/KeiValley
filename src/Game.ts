@@ -586,7 +586,10 @@ export class Game {
         this.bubbles.say(v, CALLS[(this.state.s.day + this.called.size) % CALLS.length]);
       }
     }
-    // Sculpt whoever is nearest, a garment a frame
+    // Anyone near enough to see gets a body at once, the rest a garment a frame; then the nearest are done finely
+    let blank: Villager | null = null;
+    for (const v of this.villagers.values()) if (!v.model.sketched) { if (v.position.distanceTo(at) < 70) v.model.sketch(true); else blank ??= v; }
+    blank?.model.sketch();
     if (!this.player.model.finished) this.player.model.refine();
     else { let next: Villager | null = null, best = 60; for (const v of this.villagers.values()) { const d = v.model.finished ? 99 : v.position.distanceTo(at); if (d < best) { best = d; next = v; } } next?.model.refine(); }
     this.bubbles.update(dt, this.time, this.rig.camera, at, (id) => (this.story.needs(id) || this.deliveries.readyFor(id) ? 'ready' : this.story.offering(id) ? 'story' : this.wants(id) ? 'offer' : null));

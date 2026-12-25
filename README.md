@@ -21,7 +21,7 @@ npm run build    # type-check and build to dist/
 | Space | Jump | Handbrake |
 | Shift | Run | |
 | R | Turn the box you're carrying, switch seeds | Reset the truck |
-| B, J | Notebook (bag, jobs, people), map | Same |
+| B, J | Notebook (bag, jobs, ledger, people), map | Same |
 | Q | | Radio |
 | H | | Horn |
 | T | Skip to morning, noon, evening or night | Same |
@@ -35,15 +35,17 @@ box will rest. Over the truck it squares up to the bed and snaps beside other bo
 
 ## A day on the island
 
+- **The story** runs to four chapters and 22 quests, from two crates of mikan to the harbour festival. The
+  slip in the top corner says what to do and points the way. Goods for a quest or a job are put out when you
+  accept it, and only then. The first chapter teaches you each part of the game as you need it.
 - **Deliveries** are the point of everything else. Take notes from the board outside the community hall,
   or stop for anyone with a speech bubble. Load the truck, set the goods down inside the chalk ring at
   the other end, and you're paid. Nothing is ever late or lost; some jobs pay extra if you're quick.
 - **Growing, fishing and gathering** make cargo. Beds are beside the house, fish are off the quay, beach,
   rocks and mountain pool, and the hedgerows have the rest. Box things up in the notebook or at the shed.
-- **People** remember a daily chat, a present they like and a job done. Friends share stories, leave you
+- **People** keep their own hours, walk the roads, stop to chat and step out of the way of the truck. They remember a daily chat, a present they like and a job done. Friends share stories, leave you
   presents and lend a hand.
 - **Money** goes on seeds and rods at the shop, upgrades and decorations at Daigo Motors, and the house.
-- **Seven favours**, starting with Haru next door, lead to the harbour festival.
 - **Sleep** at your front door to start the next day. The game saves itself in the browser.
 
 ## Time and weather
@@ -65,19 +67,25 @@ clock to skip ahead.
 | `src/vehicle/TruckModel.ts` | The truck's look and shared dimensions (`TRUCK`), modelled on a 1992 Sambar |
 | `src/vehicle/wear.ts` | Rust, scratches, dents and dust on the truck |
 | `src/people/cast.ts` | **Who lives here**: looks, places, small talk |
-| `src/people/favours-list.ts` | **The favours**: goods, places and dialogue, all as data |
-| `src/people/bonds.ts` | **Friendship**: tastes, daily routines, stories, presents |
+| `src/people/days.ts`, `Paths.ts`, `Villager.ts` | **Where everyone goes and when**, route finding, and how they behave on the way |
+| `src/story/quests.ts` | **The story**: chapters, quests, goods, places and dialogue, all as data |
+| `src/story/Story.ts`, `Coach.ts` | Runs the quests; gives the first-chapter hints |
+| `src/people/bonds.ts` | **Friendship**: tastes, stories, presents |
 | `src/game/State.ts` | Everything that is saved, in one plain object |
 | `src/game/Deliveries.ts` | **The delivery board**: job templates, pay, drop-offs |
 | `src/game/goods.ts`, `garage.ts` | **Prices, crops, upgrades and decorations**, all as data |
 | `src/game/Garden.ts`, `Fishing.ts`, `Gathering.ts` | The three ways of finding cargo |
 | `src/game/Menus.ts` | What each counter and notebook page says; `src/ui/Panel.ts` draws them |
-| `src/player/` | Character controller, and the procedurally animated model |
+| `src/player/figure.ts` | **What people look like**: faces, hair, hats and clothes, sculpted from soft shapes |
+| `src/player/` | The rest of a person: sculpting tools, skeleton, animation, and the character controller |
 | `src/cargo/` | Package types and sizes, carrying, placement preview, bed stability |
 | `src/interaction/` | Decides the one thing E does right now |
 | `src/camera/` | One orbit camera that blends between walking and driving |
-| `src/ui/` | Prompts and guide, and the on-screen touch controls |
-| `src/Game.ts` | Wires the systems together; spawn points for cargo |
+| `src/ui/`, `src/style.css` | Delivery slips, speech, letters, portraits, map, and the touch controls |
+| `src/Game.ts` | Wires the systems together; where you and the truck start |
+
+The lettering is Zen Maru Gothic (SIL Open Font License, `src/fonts/OFL.txt`), cut down to the characters
+the game uses. New Japanese text may need the subset making again.
 
 To bring in real art, replace the insides of `TruckModel`, `CharacterModel` or `createCargoModel`
 with a loaded glTF. The rest of the game only uses their small public methods.

@@ -32,6 +32,7 @@ export class Portraits {
     const n = CAST.findIndex((c) => c.id === id), { look } = CAST[n], c = document.createElement('canvas');
     c.width = c.height = SIZE;
     const model = this.villagers.get(id)!.model, { group } = model, home = group.parent, was = { visible: group.visible, p: group.position.clone(), ry: group.rotation.y }, tall = (look.height ?? 1) * (look.child ? 0.72 : 1), r = this.renderer;
+    model.sketch(true);
     model.pose(true);
     this.scene.background = new Color(BACKS[n % BACKS.length]);
     this.scene.add(group);

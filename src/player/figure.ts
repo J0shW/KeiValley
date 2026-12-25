@@ -335,8 +335,3 @@ export function* figureSteps(L: Look, coarse = 1): Generator<void, BufferGeometr
   g.setIndex(idx);
   return g;
 }
-/** The same, all at once. */
-export function figure(L: Look, coarse = 1) {
-  const work = figureSteps(L, coarse);
-  for (;;) { const r = work.next(); if (r.done) return r.value; }
-}

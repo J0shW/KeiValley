@@ -1,6 +1,6 @@
 import { Bone as Joint, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SphereGeometry, type BufferGeometry, type Material } from 'three';
 import { clamp, damp, lerp } from '../core/math';
-import { ARM_OUT, BONES, figure, figureSteps, HIP, PARENT, REST, type Bone, type Look } from './figure';
+import { ARM_OUT, BONES, figureSteps, HIP, PARENT, REST, type Bone, type Look } from './figure';
 import { personMaterial } from './skin';
 
 export type { Look } from './figure';
@@ -20,7 +20,7 @@ export interface Pose {
 export type Doing = 'idle' | 'wave' | 'sweep' | 'dig' | 'lookOut' | 'stretch' | 'write' | 'drink' | 'sit' | 'cheer';
 
 /** How far away the finer mesh is worth drawing. */
-const CLOSE = 11;
+const CLOSE = 9;
 
 /**
  * A person: one smooth sculpted mesh on a skeleton, animated procedurally. Origin at the feet,
@@ -33,7 +33,7 @@ export class CharacterModel {
   private making: Generator<void, BufferGeometry> | null = null;
   private mesh: (g: BufferGeometry) => SkinnedMesh;
   private distance = 0;
-  private plain: SkinnedMesh;
+  private plain: SkinnedMesh | null = null;
   private arms: { upper: Joint; lower: Joint; hand: Joint; side: number }[];
   private legs: { upper: Joint; lower: Joint; foot: Joint; side: number }[];
   private phase = 0;
@@ -53,6 +53,7 @@ export class CharacterModel {
   /** Stepped on each footfall, for audio. */
   footfalls = 0;
 
+  /** Comes with a skeleton but no body yet: `sketch` and `refine` make that. */
   constructor(private look: Look = {}) {
     const size = (look.height ?? 1) * (look.child ? 0.72 : 1);
     for (const b of BONES) {
@@ -81,7 +82,6 @@ export class CharacterModel {
       this.group.add(m);
       return m;
     };
-    this.plain = this.mesh(figure(look, 2));
     this.group.scale.setScalar(size);
     const B = this.bones;
     if (look.child) B.head.scale.setScalar(1.28);
@@ -111,26 +111,37 @@ export class CharacterModel {
     if (what) this.bones.handR.add(what);
   }
 
-  /** Pick the mesh to suit the distance. */
   /** Empty hands and no umbrella, for having their likeness taken. */
   pose(sitting: boolean) { for (const o of [this.brolly, this.prop]) if (o) { if (sitting) { o.userData.was = o.visible; o.visible = false; } else o.visible = o.userData.was; } }
+  /** Pick the mesh to suit the distance. */
   detail(distance: number) {
     this.distance = distance;
     if (this.fine) this.fine.visible = distance < CLOSE;
-    this.plain.visible = !this.fine?.visible;
+    if (this.plain) this.plain.visible = !this.fine?.visible;
+  }
+  get sketched() { return !!this.plain; }
+  /** Work on the simple mesh that does for a distance: a moment's worth, or the whole of it. */
+  sketch(whole = false) {
+    while (!this.plain) {
+      const step = (this.making ??= figureSteps(this.look, 2)).next();
+      if (step.done) { this.making = null; this.plain = this.mesh(step.value); this.shadows = this.shaded; this.detail(this.distance); }
+      if (!whole) return;
+    }
   }
   get finished() { return !!this.fine; }
   /** Work on the finer mesh for a moment. Called a little each frame, so nothing ever stalls. */
   refine() {
     if (this.fine) return;
+    if (!this.plain) this.sketch(true);
     const step = (this.making ??= figureSteps(this.look)).next();
     if (!step.done) return;
     this.making = null;
     this.fine = this.mesh(step.value);
-    this.fine.castShadow = this.plain.castShadow;
+    this.shadows = this.shaded;
     this.detail(this.distance);
   }
-  set shadows(on: boolean) { this.plain.castShadow = on; if (this.fine) this.fine.castShadow = on; }
+  private shaded = true;
+  set shadows(on: boolean) { this.shaded = on; for (const m of [this.plain, this.fine]) if (m) m.castShadow = on; }
 
   update(dt: number, p: Pose) {
     this.time += dt;
