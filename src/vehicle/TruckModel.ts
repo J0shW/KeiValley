@@ -21,6 +21,8 @@ export const TRUCK = {
   track: 0.605,
   frontAxle: 0.985,
   rearAxle: -0.9,
+  /** Solid part of the cab above the bed, for physics. */
+  cab: { halfWidth: 0.68, bottom: 0.34, roof: 1.72, front: 1.6 },
   bed: { floor: 0.66, halfWidth: 0.66, front: 0.36, rear: -1.6, gate: 0.3 },
   seat: new Vector3(-0.32, 0.66, 0.78),
   door: new Vector3(-0.72, 0.8, 0.9),

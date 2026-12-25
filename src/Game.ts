@@ -180,7 +180,7 @@ export class Game {
       this.truck.step(step);
       this.cargo.step(step);
       this.player.step(step, move);
-    });
+    }, () => this.cargo.contain());
 
     this.player.update(dt, this.physics.alpha);
     this.truck.update(dt);

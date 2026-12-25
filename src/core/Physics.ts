@@ -66,12 +66,14 @@ export class Physics {
     return hit ? hit.timeOfImpact : null;
   }
 
-  update(dt: number, onStep: (dt: number) => void) {
+  /** `before` applies forces ahead of each step; `after` may correct poses before they are drawn. */
+  update(dt: number, before: (dt: number) => void, after: () => void) {
     this.accumulator = Math.min(this.accumulator + dt, Physics.STEP * 5);
     while (this.accumulator >= Physics.STEP) {
       this.accumulator -= Physics.STEP;
-      onStep(Physics.STEP);
+      before(Physics.STEP);
       this.world.step();
+      after();
       for (const t of this.tracked.values()) {
         t.p0.copy(t.p1); t.q0.copy(t.q1);
         t.p1.copy(t.body.translation());

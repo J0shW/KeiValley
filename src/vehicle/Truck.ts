@@ -99,12 +99,15 @@ export class Truck {
     };
     const wall = 0.03, gate = bed.gate / 2;
     add(0.7, 0.36, 0.63, 0, 0.7, 1.04, 0.15, 0.06);          // cab
-    add(0.63, 0.35, 0.36, 0, 1.4, 0.78, 0.15, 0.05);           // roof
+    // Upper cab, solid right back to the bed: with a hollow cab, a load thrown forward in a
+    // crash could punch through the panel behind the seats and stay there.
+    const { roof } = TRUCK.cab, profile = [[0.6, bed.front], [0.6, 1.5], [1.1, 1.5], [roof, 1.1], [roof, bed.front]];
+    const hull = RAPIER.ColliderDesc.convexHull(new Float32Array([-1, 1].flatMap((k) => profile.flatMap(([y, z]) => [k * (y > 1.2 ? 0.62 : 0.67), y, z]))))!;
+    this.physics.world.createCollider(hull.setDensity(0).setFriction(0.15).setRestitution(0.05).setCollisionGroups(groups(Layer.Truck, ALL)), this.body);
     add(0.66, 0.07, 0.98, 0, bed.floor - 0.1, mid, 0.2);       // under-bed frame
     add(bed.halfWidth + 0.04, 0.03, len + 0.03, 0, bed.floor - 0.03, mid, 1); // bed floor
     for (const k of [1, -1]) add(wall, gate, len, k * (bed.halfWidth + wall), bed.floor + gate, mid, 0.35);
     add(bed.halfWidth, gate, wall, 0, bed.floor + gate, bed.rear - wall, 0.35);
-    add(bed.halfWidth, 0.52, wall, 0, bed.floor + 0.52, bed.front + wall, 0.35);
   }
 
   // ---- queries ---------------------------------------------------------------

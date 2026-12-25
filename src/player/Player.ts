@@ -6,6 +6,8 @@ import { CharacterModel } from './CharacterModel';
 
 const RADIUS = 0.26, HALF_HEIGHT = 0.52, FOOT = RADIUS + HALF_HEIGHT;
 const WALK = 3.1, SPRINT = 5.9, GRAVITY = 15, JUMP = 5.4;
+/** How hard you can shove a loose box, in newtons. */
+const PUSH = 260;
 
 export interface WalkInput { x: number; y: number; yaw: number; sprint: boolean; jump: boolean }
 
@@ -34,14 +36,15 @@ export class Player {
     this.yaw = yaw;
     this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, spawn.y + FOOT, spawn.z));
     this.collider = physics.world.createCollider(
-      RAPIER.ColliderDesc.capsule(HALF_HEIGHT, RADIUS).setFriction(0).setCollisionGroups(groups(Layer.Player, ALL)), this.body);
+      RAPIER.ColliderDesc.capsule(HALF_HEIGHT, RADIUS).setFriction(0).setCollisionGroups(groups(Layer.Player, ALL))
+        // A kinematic body shoves with unlimited force, so contacts with the truck exert none:
+        // the character controller already stops the player at its sides.
+        .setSolverGroups(groups(Layer.Player, ALL & ~Layer.Truck)), this.body);
     const c = (this.controller = physics.world.createCharacterController(0.02));
     c.enableAutostep(0.36, 0.12, false);
     c.enableSnapToGround(0.35);
     c.setMaxSlopeClimbAngle((52 * Math.PI) / 180);
     c.setMinSlopeSlideAngle((58 * Math.PI) / 180);
-    c.setApplyImpulsesToDynamicBodies(true);
-    c.setCharacterMass(35);
     this.teleport(spawn, yaw);
   }
 
@@ -94,7 +97,7 @@ export class Player {
       this.coyote = this.jumpBuffer = 0;
       this.grounded = false;
     }
-    this.fall = this.grounded && this.fall <= 0 ? -2 : this.fall - GRAVITY * dt;
+    this.fall = this.grounded && this.fall <= 0 ? 0 : this.fall - GRAVITY * dt;
 
     const wade = this.p1.y < -0.25 ? 0.55 : 1;
     this.controller.computeColliderMovement(
@@ -105,9 +108,15 @@ export class Player {
     this.grounded = this.controller.computedGrounded();
     if (this.grounded && !was && this.fall < -3) this.landed = -this.fall;
     if (this.fall > 0 && m.y < this.fall * dt * 0.3) this.fall = 0; // bumped head
-    // Bleed off speed into walls so the walk cycle doesn't run on the spot
-    this.velocity.x = lerp(this.velocity.x, m.x / dt / wade, 0.3);
-    this.velocity.z = lerp(this.velocity.z, m.z / dt / wade, 0.3);
+    this.pushBoxes(dt);
+    if (len === 0 && this.grounded && this.speed < 0.08) {
+      // Standing still means exactly that, whatever the slope
+      this.velocity.x = this.velocity.z = m.x = m.z = 0;
+    } else if (Math.hypot(m.x, m.z) < this.speed * dt * wade * 0.8) {
+      // Bleed off speed into walls so the walk cycle doesn't run on the spot
+      this.velocity.x = lerp(this.velocity.x, m.x / dt / wade, 0.3);
+      this.velocity.z = lerp(this.velocity.z, m.z / dt / wade, 0.3);
+    }
 
     const next = this.p1.clone().add(m);
     // The sea is a soft boundary: wade to the chest, no further.
@@ -120,6 +129,21 @@ export class Player {
     this.p0.copy(this.p1);
     this.p1.copy(next);
     this.body.setNextKinematicTranslation({ x: next.x, y: next.y + FOOT, z: next.z });
+  }
+
+  /** Lean on loose packages, with a person's strength rather than a bulldozer's. */
+  private pushBoxes(dt: number) {
+    const speed = this.speed;
+    if (speed < 0.2) return;
+    const dx = this.velocity.x / speed, dz = this.velocity.z / speed;
+    for (let i = 0; i < this.controller.numComputedCollisions(); i++) {
+      const hit = this.controller.computedCollision(i), body = hit?.collider?.parent();
+      if (!hit || !body?.isDynamic() || !((hit.collider!.collisionGroups() >>> 16) & Layer.Cargo)) continue;
+      if (Math.abs(hit.normal1.y) > 0.6 || hit.normal1.x * dx + hit.normal1.z * dz > -0.3) continue; // underfoot, or a glancing touch
+      const v = body.linvel(), short = speed * 0.8 - (v.x * dx + v.z * dz);
+      const j = Math.min(PUSH * dt, body.mass() * Math.max(0, short));
+      body.applyImpulse({ x: dx * j, y: 0, z: dz * j }, true);
+    }
   }
 
   /** Fell off the pier into deep water. */

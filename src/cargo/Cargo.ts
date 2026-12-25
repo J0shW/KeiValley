@@ -305,6 +305,48 @@ export class Cargo {
     }
   }
 
+  /**
+   * Run after each physics step: nothing may end up inside the cab. A hard crash can drive a
+   * heavy load some way into the panel before the solver catches up, so anything that got in
+   * is put back where it came from, before it is ever drawn.
+   */
+  contain() {
+    const { bed, cab } = TRUCK, l = new Vector3(), iq = this.truck.rotation().invert(), q = new Quaternion(), a = new Vector3(), e = new Vector3();
+    const at = this.truck.body.translation();
+    for (const item of this.items) {
+      const b = item.body, p = b.translation();
+      if (!b.isEnabled() || Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z) > 3.5) continue;
+      this.truck.toLocal(l.copy(p), l);
+      q.copy(b.rotation()).premultiply(iq);
+      e.set(0, 0, 0);
+      AXES.forEach((axis, i) => {
+        a.copy(axis).applyQuaternion(q).multiplyScalar(item.half.getComponent(i));
+        e.x += Math.abs(a.x); e.y += Math.abs(a.y); e.z += Math.abs(a.z);
+      });
+      const riding = this.seats.has(item);
+      const over = cab.roof - (l.y - e.y), back = l.z + e.z - bed.front;
+      if (over <= 0 || back <= 0.005 || l.y + e.y < cab.bottom) continue;
+      const push = new Vector3();
+      if (riding) {
+        // From the bed: back into it, unless it was all but clear of the roof anyway
+        if (Math.abs(l.x) - e.x > cab.halfWidth) continue;
+        if (over < 0.12 && over < back) push.y = over; else push.z = -back;
+      } else {
+        // From outside: out through the nearest face
+        const side = cab.halfWidth - Math.abs(l.x), front = cab.front - l.z, top = cab.roof - l.y;
+        if (side <= 0 || front <= 0 || top <= 0 || l.z < bed.front) continue;
+        if (top < side && top < front) push.y = top + e.y;
+        else if (side < front) push.x = Math.sign(l.x || 1) * (side + e.x);
+        else push.z = front + e.z;
+      }
+      b.setTranslation(this.truck.toWorld(l.add(push)), true);
+      // Lose only the speed that was carrying it further in
+      const n = push.normalize().applyQuaternion(this.truck.rotation());
+      const v = new Vector3().copy(b.linvel()), inward = v.clone().sub(a.copy(this.truck.body.linvel())).dot(n);
+      if (inward < 0) b.setLinvel(v.addScaledVector(n, -inward), true);
+    }
+  }
+
   /** Move the load along when the truck is teleported. */
   carryAcross(teleport: () => void) {
     const load = this.loaded().map((item) => ({
