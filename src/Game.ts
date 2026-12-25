@@ -197,6 +197,7 @@ export class Game {
     this.gathering.onPick = () => this.sound.rustle();
     this.fishing.onSplash = (big) => this.sound.splash(big);
     this.panel.onClose = () => { this.input.lockPointer(); };
+    this.dialogue.onAnswered = () => { if (!this.panel.open && !this.dialogue.open) this.input.lockPointer(); };
     this.placeSpots();
 
     this.rig = new CameraRig(this.physics, t);

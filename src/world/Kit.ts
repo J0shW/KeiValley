@@ -27,6 +27,52 @@ export function metreBox(w: number, h: number, d: number) {
   return g;
 }
 
+/** Which way each of a box's 24 corners faces: axis, then the two axes across it. */
+const AXES = [[0, 2, 1], [1, 0, 2], [2, 0, 1]];
+
+/**
+ * The same box with its edges planed off. It has no more corners than a plain one: the bevels are
+ * strips joining neighbouring faces, so light rolls over the edge as it does on the truck.
+ */
+export function bevelBox(w: number, h: number, d: number, b: number) {
+  const half = [w / 2, h / 2, d / 2], pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
+  const at = (axis: number, s: number, su: number, sv: number) => axis * 8 + (s > 0 ? 4 : 0) + (su > 0 ? 2 : 0) + (sv > 0 ? 1 : 0);
+  for (const [n, u, v] of AXES) for (const s of [-1, 1]) for (const su of [-1, 1]) for (const sv of [-1, 1]) {
+    const p = [0, 0, 0], q = [0, 0, 0];
+    p[n] = s * half[n]; p[u] = su * (half[u] - b); p[v] = sv * (half[v] - b); q[n] = s;
+    pos.push(...p); nor.push(...q);
+    // Same directions as three's own box, so textures lie the way they always did
+    const du = n === 1 ? p[u] : n === 0 ? -s * p[u] : s * p[u], dv = n === 1 ? -s * p[v] : p[v];
+    uv.push(half[u] + du, half[v] + dv);
+  }
+  const tri = (a: number, c: number, e: number) => {
+    const P = (i: number) => pos.slice(i * 3, i * 3 + 3), [A, B, C] = [P(a), P(c), P(e)], x = B.map((k, i) => k - A[i]), y = C.map((k, i) => k - A[i]);
+    const out = (x[1] * y[2] - x[2] * y[1]) * (A[0] + B[0] + C[0]) + (x[2] * y[0] - x[0] * y[2]) * (A[1] + B[1] + C[1]) + (x[0] * y[1] - x[1] * y[0]) * (A[2] + B[2] + C[2]);
+    if (out > 0) idx.push(a, c, e); else idx.push(a, e, c);
+  };
+  // A corner of the box (one sign per axis) as seen by one of its three faces
+  const corner = (n: number, s: number[]) => at(n, s[n], s[AXES[n][1]], s[AXES[n][2]]);
+  for (let n = 0; n < 3; n++) for (const s of [-1, 1]) {
+    const [a, c, e, f] = [at(n, s, -1, -1), at(n, s, 1, -1), at(n, s, 1, 1), at(n, s, -1, 1)];
+    tri(a, c, e); tri(a, e, f);
+    const m = (n + 1) % 3, k = (n + 2) % 3;
+    for (const t of [-1, 1]) {
+      const lo = [0, 0, 0], hi = [0, 0, 0];
+      lo[n] = hi[n] = s; lo[m] = hi[m] = t; lo[k] = -1; hi[k] = 1;
+      tri(corner(n, lo), corner(n, hi), corner(m, hi)); tri(corner(n, lo), corner(m, hi), corner(m, lo));
+    }
+  }
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) tri(corner(0, [x, y, z]), corner(1, [x, y, z]), corner(2, [x, y, z]));
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  g.setIndex(idx);
+  return g;
+}
+
+const BEVELLED = new Set<BuildMaterial>(['plain', 'timber', 'planks', 'plaster', 'concrete', 'block', 'stone', 'metal']);
+
 /**
  * Builds static scenery out of simple parts. Parts are positioned relative to a nestable
  * local frame, then merged per material and map chunk so hundreds of details cost few draw calls.
@@ -34,6 +80,9 @@ export function metreBox(w: number, h: number, d: number) {
 export class Kit {
   private buckets = new Map<string, { mat: BuildMaterial; geos: BufferGeometry[] }>();
   private frame = new Matrix4();
+  private depth = 0;
+  /** Ground level of the plot being built, so dirt knows where to splash. */
+  private floor = -1e3;
   private col = new Color();
   private parts = 0;
   /** Places that shine after dark. */
@@ -43,10 +92,12 @@ export class Kit {
 
   /** Run `fn` with the local origin moved to x,y,z and turned by ry. */
   at(x: number, y: number, z: number, ry: number, fn: () => void) {
-    const saved = this.frame.clone();
+    const saved = this.frame.clone(), floor = this.floor;
+    if (!this.depth++) this.floor = y;
     this.frame.multiply(new Matrix4().makeRotationY(ry).setPosition(x, y, z));
     fn();
     this.frame.copy(saved);
+    this.floor = floor; this.depth--;
   }
 
   lamp(x: number, y: number, z: number, power = 1) { this.lamps.push({ at: this.toWorld(x, y, z), power }); }
@@ -69,7 +120,8 @@ export class Kit {
     const c = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) this.col.toArray(c, i * 3);
     g.setAttribute('color', new BufferAttribute(c, 3));
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
+    g.setAttribute('aBase', new BufferAttribute(new Float32Array(n).fill(this.floor), 1));
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color', 'aBase'].includes(k)) g.deleteAttribute(k);
     const key = `${mat}|${Math.floor(m.elements[12] / CHUNK)}|${Math.floor(m.elements[14] / CHUNK)}`;
     let b = this.buckets.get(key);
     if (!b) this.buckets.set(key, (b = { mat, geos: [] }));
@@ -77,12 +129,20 @@ export class Kit {
   }
 
   box(mat: BuildMaterial, color: string, w: number, h: number, d: number, x: number, y: number, z: number, p: Place = {}) {
-    this.geo(mat, color, metreBox(w, h, d), x, y, z, p);
+    const least = Math.min(w, h, d), most = Math.max(w, h, d);
+    const g = BEVELLED.has(mat) && least > 0.028 ? bevelBox(w, h, d, Math.min(least * 0.2, 0.004 + most * 0.012, 0.03)) : metreBox(w, h, d);
+    if (mat === 'timber') { // grain runs along the longest side
+      const uv = g.attributes.uv as BufferAttribute, pos = g.attributes.position, long = most === w ? 0 : most === h ? 1 : 2, off = (this.parts * 0.37) % 7;
+      for (let i = 0; i < uv.count; i++) { const v = [pos.getX(i), pos.getY(i), pos.getZ(i)], l = v[long]; v[long] = 0; uv.setXY(i, v[0] + v[1] + v[2] + off, l + off * 3); }
+    }
+    this.geo(mat, color, g, x, y, z, p);
     if (p.solid || p.thin) this.solid(w, h, d, x, y, z, p);
   }
 
   cyl(mat: BuildMaterial, color: string, top: number, bottom: number, h: number, x: number, y: number, z: number, p: Place & { seg?: number } = {}) {
-    this.geo(mat, color, new CylinderGeometry(top, bottom, h, p.seg ?? 12), x, y, z, p);
+    const g = new CylinderGeometry(top, bottom, h, p.seg ?? (Math.max(top, bottom) > 0.12 ? 18 : 10)), uv = g.attributes.uv as BufferAttribute, side = ((p.seg ?? (Math.max(top, bottom) > 0.12 ? 18 : 10)) + 1) * 2, around = Math.PI * 2 * Math.max(top, bottom);
+    for (let i = 0; i < side; i++) uv.setXY(i, uv.getX(i) * around, uv.getY(i) * h); // metres here too
+    this.geo(mat, color, g, x, y, z, p);
     if (p.solid || p.thin) this.collide(RAPIER.ColliderDesc.cylinder(h / 2, Math.max(top, bottom)), x, y, z, p);
   }
 

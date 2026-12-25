@@ -79,7 +79,7 @@ export class Island {
 
     // Furrows and a scarecrow for the vegetable field
     const f = SITES.find((s) => s.kind === 'field')!, y = this.terrain.siteHeight(f);
-    for (let row = 0; row < 12; row++) kit.box('plain', '#7b5a3d', f.w - 1.6, 0.2, 0.75, f.x, y + 0.02, f.z - f.d / 2 + 1.5 + row * 1.75);
+    for (let row = 0; row < 12; row++) kit.box('timber', '#7b5a3d', f.w - 1.6, 0.2, 0.75, f.x, y + 0.02, f.z - f.d / 2 + 1.5 + row * 1.75);
     kit.at(f.x + 6, y, f.z + 2.4, 0.4, () => scarecrow(kit));
     kit.at(PADDIES[8].x1 + 0.4, PADDIES[8].level + 0.1, PADDIES[8].z0 + 6, -0.9, () => scarecrow(kit));
   }
@@ -177,8 +177,8 @@ export class Island {
 }
 
 function scarecrow(kit: Kit) {
-  kit.box('plain', '#8a6a48', 0.08, 2, 0.08, 0, 1, 0, { thin: true });
-  kit.box('plain', '#8a6a48', 1.7, 0.07, 0.07, 0, 1.35, 0);
+  kit.box('timber', '#8a6a48', 0.08, 2, 0.08, 0, 1, 0, { thin: true });
+  kit.box('timber', '#8a6a48', 1.7, 0.07, 0.07, 0, 1.35, 0);
   kit.box('plain', '#5a7fa8', 0.55, 0.7, 0.26, 0, 1.2, 0);
   for (const s of [-1, 1]) kit.box('plain', '#5a7fa8', 0.55, 0.2, 0.2, s * 0.5, 1.38, 0);
   kit.cyl('plain', '#f0e6cf', 0.16, 0.15, 0.32, 0, 1.76, 0, { seg: 12 });

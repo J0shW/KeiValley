@@ -1,9 +1,11 @@
 import { CylinderGeometry, Group, SphereGeometry, TorusGeometry } from 'three';
 import type { Physics } from '../core/Physics';
 import { seeded } from '../core/math';
-import { netPile } from './Buildings';
+import { netPile, signFace } from './Buildings';
 import { Kit, metreBox } from './Kit';
 import { PIER, QUAY } from './layout';
+import { registerSign } from './materials';
+import { signTexture } from './textures';
 
 /** Four stubby legs: the wave breakers found on every Japanese shoreline. */
 function tetrapod(kit: Kit, x: number, y: number, z: number, s: number, ry: number, rx: number) {
@@ -65,9 +67,9 @@ export function buildHarbour(kit: Kit) {
     for (let i = 0; i < 6; i++) kit.cyl('plain', ['#d8703a', '#e9e4d4', '#4a86a0'][i % 3], 0.3, 0.26, 0.55, 88 + (i % 3) * 0.75, 0.28, 146 + Math.floor(i / 3) * 0.7, { seg: 12, thin: true });
     // Squid drying racks
     for (let k = 0; k < 2; k++) kit.at(103 + k * 3.6, 0, 139, 0.1, () => {
-      for (const x of [-1.4, 1.4]) { kit.box('plain', '#8a6a4c', 0.07, 1.8, 0.07, x, 0.9, 0); kit.box('plain', '#8a6a4c', 0.07, 0.07, 1, x, 0.04, 0); }
+      for (const x of [-1.4, 1.4]) { kit.box('timber', '#8a6a4c', 0.07, 1.8, 0.07, x, 0.9, 0); kit.box('timber', '#8a6a4c', 0.07, 0.07, 1, x, 0.04, 0); }
       for (const h of [1.1, 1.7]) {
-        kit.box('plain', '#8a6a4c', 3, 0.04, 0.04, 0, h, 0);
+        kit.box('timber', '#8a6a4c', 3, 0.04, 0.04, 0, h, 0);
         for (let i = 0; i < 9; i++) kit.box('plain', '#f0d9b8', 0.2, 0.38, 0.02, -1.2 + i * 0.3, h - 0.23, 0, { rz: ((i * 37) % 5) * 0.03 - 0.06 });
       }
       kit.solid(3, 1.8, 0.3, 0, 0.9, 0);
@@ -115,6 +117,25 @@ export function createBoat(physics: Physics, style: number): Group {
   }
   kit.cyl('metal', '#8f9693', 0.02, 0.02, 5, 0, 2.86, -0.5, { rx: Math.PI / 2, seg: 5 });
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) kit.geo('plain', '#e8743b', new SphereGeometry(0.17, 8, 7), s * 1.2, 0.45, -2.2 + i * 1.8);
+  // Wheelhouse fittings: window surrounds, a door, a radar and a lamp
+  for (const s of [-1, 1]) { kit.box('plain', c.trim, 1.3, 0.05, 0.04, 0, 1.8 + s * 0.3, 0.29); kit.box('plain', c.trim, 0.05, 0.62, 0.04, s * 0.63, 1.8, 0.29); for (const t of [-1, 1]) kit.box('plain', c.trim, 0.04, 0.045, 1.3, s * 0.73, 1.8 + t * 0.27, -0.7); }
+  kit.box('plain', c.trim, 0.045, 0.6, 0.04, 0, 1.8, 0.3);
+  kit.box('planks', '#9a7450', 0.62, 1.2, 0.04, 0.2, 1.42, -1.67); kit.cyl('metal', '#b49a58', 0.02, 0.02, 0.05, -0.02, 1.42, -1.7, { rx: Math.PI / 2 });
+  kit.cyl('plain', '#eceae2', 0.24, 0.26, 0.14, 0.35, 2.52, -0.2, { seg: 20 }); kit.cyl('metal', '#c9ccc6', 0.04, 0.05, 0.12, 0.35, 2.4, -0.2);
+  kit.cyl('metal', '#c9ccc6', 0.1, 0.07, 0.16, -0.4, 2.45, 0.3, { rx: Math.PI / 2, seg: 14 }); kit.cyl('glow', '#fff4d6', 0.09, 0.09, 0.012, -0.4, 2.45, 0.385, { rx: Math.PI / 2, seg: 14 });
+  kit.cyl('metal', '#59605f', 0.05, 0.05, 0.9, 0.5, 2.7, -1.4, { seg: 10 });
+  // Lifebuoy, old tyres over the side, and the boat's name
+  for (let i = 0; i < 8; i++) kit.geo('plain', i % 2 ? '#e8743b' : '#f4f1e8', new TorusGeometry(0.2, 0.05, 8, 5, Math.PI / 4).rotateZ((i * Math.PI) / 4), -0.42, 1.35, -1.7);
+  for (const s of [-1, 1]) for (const z of [-2.4, 0.3]) { kit.geo('plain', '#262728', new TorusGeometry(0.2, 0.08, 8, 18).rotateY(Math.PI / 2), s * 1.24, 0.42, z); kit.cyl('plain', '#c9b98e', 0.012, 0.012, 0.35, s * 1.2, 0.72, z, { seg: 5 }); }
+  const name = registerSign(`boat${style % 3}`, signTexture(['第三 潮丸', '第八 海燕', '若 波'][style % 3], { bg: c.cabin, fg: '#26313a', w: 512, h: 128, size: 82 }));
+  for (const s of [-1, 1]) signFace(kit, name, 1.1, 0.27, s * 0.708, 1.2, -0.7, (s * Math.PI) / 2);
+  // Deck: hatch, rope, crates and a pile of net
+  kit.box('planks', '#a98a62', 0.9, 0.16, 0.9, 0, 0.98, 1.4); for (const x of [-0.25, 0.25]) kit.box('metal', '#8f9693', 0.03, 0.03, 0.8, x, 1.07, 1.4);
+  for (let i = 0; i < 5; i++) kit.geo('plain', '#c9b98e', new TorusGeometry(0.2 - i * 0.012, 0.022, 6, 20).rotateX(Math.PI / 2), 0.55, 0.88 + i * 0.036, 2.2);
+  kit.box('plain', '#5f93a8', 0.62, 0.26, 0.42, -0.5, 1.0, -2.5, { ry: 0.1 }); kit.box('plain', '#eef1ee', 0.62, 0.26, 0.42, -0.48, 1.27, -2.5, { ry: 0.04 });
+  kit.geo('stone', '#4f8a80', new SphereGeometry(0.5, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.55, 0.8), 0.45, 0.84, -2.7);
+  // Bow rail
+  for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) kit.cyl('metal', '#d5d8d2', 0.014, 0.014, 0.5, s * (1 - i * 0.2), 1.05 + i * 0.1, 0.9 + i * 0.6, { seg: 7 }); kit.cyl('metal', '#d5d8d2', 0.014, 0.014, 2.0, s * 0.7, 1.45, 1.8, { seg: 7, rx: Math.PI / 2 - 0.165, ry: s * -0.32 }); }
   kit.build(group);
   return group;
 }

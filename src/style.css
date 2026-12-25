@@ -160,3 +160,4 @@ body.alt #touch .swap { visibility: visible; }
   #panel .text { flex-basis: calc(100% - 30px); }
 }
 @media (max-height: 420px) { #place { top: 14px; width: 50vw; } }
+@media (max-width: 560px) { .touch #place { top: calc(var(--t) + 118px); } }

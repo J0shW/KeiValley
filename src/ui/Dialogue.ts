@@ -14,6 +14,9 @@ export class Dialogue {
   private pick = 0;
   private since = 0;
 
+  /** Called once an answer has been given, when the mouse is free to go back to looking around. */
+  onAnswered?: () => void;
+
   constructor(onTap: () => void) {
     this.root.id = 'dialogue';
     this.answers.className = 'answers';
@@ -21,6 +24,8 @@ export class Dialogue {
     this.root.setAttribute('aria-live', 'polite');
     document.body.append(this.root);
     this.root.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this.choosing) onTap(); });
+    // With the mouse captured, a click anywhere moves things along
+    document.addEventListener('pointerdown', () => { if (document.pointerLockElement && this.open && !this.choosing) onTap(); });
   }
 
   get open() { return this.lines.length > 0; }
@@ -49,6 +54,7 @@ export class Dialogue {
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.pick = i; this.next(); });
       return b;
     }));
+    if (this.choosing) document.exitPointerLock?.();
     this.since = performance.now();
   }
 
@@ -75,5 +81,6 @@ export class Dialogue {
     document.body.classList.remove('talking');
     after?.();
     chosen?.act?.();
+    if (chosen) this.onAnswered?.();
   }
 }

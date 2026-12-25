@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { bicycle, doorway, downpipe, eaves, gasBottles, gutter, letterbox, meter, openCrate, tapAndHose, waterButt, weeds, woodpile } from './Details';
 import type { Kit } from './Kit';
 import type { Site } from './layout';
 import { registerSign, type BuildMaterial } from './materials';
@@ -22,11 +23,16 @@ export function gable(kit: Kit, o: RoofOptions) {
     const slab = (z0: number, y0: number, z1: number, y1: number) => {
       const len = Math.hypot(z1 - z0, y1 - y0) + 0.06, a = Math.atan2(y0 - y1, z1 - z0);
       kit.box(mat, o.tile, w, 0.13, len, 0, o.y + (y0 + y1) / 2 + 0.1, (s * (z0 + z1)) / 2, { rx: s * a });
-      kit.box('plain', FRAME, w - 0.16, 0.07, len, 0, o.y + (y0 + y1) / 2, (s * (z0 + z1)) / 2, { rx: s * a });
+      kit.box('timber', FRAME, w - 0.16, 0.07, len, 0, o.y + (y0 + y1) / 2, (s * (z0 + z1)) / 2, { rx: s * a });
     };
     slab(0, o.rise, midZ, midY);
     slab(midZ, midY, eaveZ, eaveY);
-    if (mat === 'tiles') kit.cyl('plain', '#8b8f92', 0.05, 0.05, w - 0.1, 0, o.y + eaveY - 0.02, s * (eaveZ + 0.05), { rz: Math.PI / 2, seg: 6 });
+    if (mat !== 'thatch') eaves(kit, w, o.y + eaveY + 0.03, eaveZ, s, mat === 'tiles', o.tile, FRAME);
+    if (mat === 'tiles') for (const e of [1, -1]) for (const [z0, y0, z1, y1] of [[0, o.rise, midZ, midY], [midZ, midY, eaveZ, eaveY]]) { // barge boards and verge tiles
+      const len = Math.hypot(z1 - z0, y1 - y0) + 0.05, a = Math.atan2(y0 - y1, z1 - z0);
+      kit.box('timber', FRAME, 0.05, 0.2, len, e * (w / 2 - 0.03), o.y + (y0 + y1) / 2 - 0.03, (s * (z0 + z1)) / 2, { rx: s * a });
+      kit.cyl('tiles', o.tile, 0.075, 0.075, len, e * (w / 2 - 0.05), o.y + (y0 + y1) / 2 + 0.19, (s * (z0 + z1)) / 2, { rx: s * a + Math.PI / 2, seg: 9 });
+    }
   }
   if (mat === 'tiles') {
     kit.box('tiles', o.tile, w + 0.04, 0.3, 0.3, 0, o.y + o.rise + 0.24, 0);
@@ -46,8 +52,8 @@ export function gable(kit: Kit, o: RoofOptions) {
     g.setIndex([0, 1, 2, 0, 2, 4, 4, 2, 3]);
     g.computeVertexNormals();
     kit.geo(o.wall ?? 'plaster', o.wallColor ?? CREAM, g);
-    kit.box('plain', FRAME, 0.08, 0.14, o.d, x + s * 0.02, o.y + 0.02, 0);
-    kit.box('plain', FRAME, 0.08, o.rise * 0.9, 0.14, x + s * 0.02, o.y + o.rise * 0.45, 0);
+    kit.box('timber', FRAME, 0.08, 0.14, o.d, x + s * 0.02, o.y + 0.02, 0);
+    kit.box('timber', FRAME, 0.08, o.rise * 0.9, 0.14, x + s * 0.02, o.y + o.rise * 0.45, 0);
   }
 }
 
@@ -55,7 +61,8 @@ export function gable(kit: Kit, o: RoofOptions) {
 export function pent(kit: Kit, w: number, y: number, z: number, depth: number, tile: string, mat: BuildMaterial = 'tiles') {
   const drop = depth * 0.36, len = Math.hypot(depth, drop), a = Math.atan2(drop, depth);
   kit.box(mat, tile, w, 0.12, len, 0, y - drop / 2, z + depth / 2, { rx: a });
-  kit.box('plain', FRAME, w - 0.1, 0.06, len - 0.05, 0, y - drop / 2 - 0.09, z + depth / 2, { rx: a });
+  kit.box('timber', FRAME, w - 0.1, 0.06, len - 0.05, 0, y - drop / 2 - 0.09, z + depth / 2, { rx: a });
+  if (mat === 'tiles') eaves(kit, w, y - drop + 0.02, z + depth, 1, true, tile, FRAME); else gutter(kit, w, y - drop, z + depth + 0.08);
 }
 
 /** Sliding window/door: frame, glass and glazing bars. */
@@ -64,11 +71,13 @@ export function sash(kit: Kit, w: number, h: number, x: number, y: number, z: nu
     const f = o.frame ?? FRAME, panes = o.panes ?? 2;
     kit.box(o.shoji ? 'glow' : 'glass', o.shoji ? PAPER : '#5d7f8c', w, h, 0.05, 0, 0, 0.02);
     if (o.shoji && w > 2) kit.lamp(0, 0, 0.9, 0.5);
-    kit.box('plain', f, w + 0.14, 0.09, 0.13, 0, h / 2, 0.03);
-    kit.box('plain', f, w + 0.2, 0.09, 0.18, 0, -h / 2, 0.05);
-    for (let i = 0; i <= panes; i++) kit.box('plain', f, 0.07, h, 0.11, -w / 2 + (w * i) / panes, 0, 0.035);
-    if (o.shoji) for (let i = 1; i < 4; i++) kit.box('plain', f, w, 0.025, 0.07, 0, -h / 2 + (h * i) / 4, 0.025);
-    else kit.box('plain', f, w, 0.035, 0.07, 0, -h * 0.08, 0.025);
+    kit.box('timber', f, w + 0.14, 0.09, 0.13, 0, h / 2, 0.03);
+    kit.box('timber', f, w + 0.2, 0.09, 0.18, 0, -h / 2, 0.05);
+    kit.box('metal', '#9aa19e', w, 0.018, 0.045, 0, -h / 2 + 0.05, 0.075);
+    for (let i = 1; i < panes; i++) kit.box('metal', '#3a3d3c', 0.022, 0.11, 0.012, -w / 2 + (w * i) / panes + 0.055, -0.02 * h, 0.052);
+    for (let i = 0; i <= panes; i++) kit.box('timber', f, 0.07, h, 0.11, -w / 2 + (w * i) / panes, 0, 0.035);
+    if (o.shoji) for (let i = 1; i < 4; i++) kit.box('timber', f, w, 0.025, 0.07, 0, -h / 2 + (h * i) / 4, 0.025);
+    else kit.box('timber', f, w, 0.035, 0.07, 0, -h * 0.08, 0.025);
   });
 }
 
@@ -79,11 +88,11 @@ export function body(kit: Kit, w: number, h: number, d: number, y: number, o: { 
   if (b > 0) kit.box('planks', o.board ?? WOOD, w + 0.08, b, d + 0.08, 0, y + b / 2, 0);
   const nx = Math.round(w / 1.9), nz = Math.round(d / 1.9);
   for (const s of [1, -1]) {
-    for (let i = 0; i <= nx; i++) kit.box('plain', FRAME, 0.13, h, 0.1, -w / 2 + (w * i) / nx, y + h / 2, (s * d) / 2 + s * 0.03);
-    for (let i = 0; i <= nz; i++) kit.box('plain', FRAME, 0.1, h, 0.13, (s * w) / 2 + s * 0.03, y + h / 2, -d / 2 + (d * i) / nz);
+    for (let i = 0; i <= nx; i++) kit.box('timber', FRAME, 0.13, h, 0.1, -w / 2 + (w * i) / nx, y + h / 2, (s * d) / 2 + s * 0.03);
+    for (let i = 0; i <= nz; i++) kit.box('timber', FRAME, 0.1, h, 0.13, (s * w) / 2 + s * 0.03, y + h / 2, -d / 2 + (d * i) / nz);
   }
-  kit.box('plain', FRAME, w + 0.14, 0.12, d + 0.14, 0, y + b, 0);
-  kit.box('plain', FRAME, w + 0.14, 0.16, d + 0.14, 0, y + h - 0.08, 0);
+  kit.box('timber', FRAME, w + 0.14, 0.12, d + 0.14, 0, y + b, 0);
+  kit.box('timber', FRAME, w + 0.14, 0.16, d + 0.14, 0, y + h - 0.08, 0);
 }
 
 function airConditioner(kit: Kit, x: number, z: number, ry: number) {
@@ -131,14 +140,22 @@ export function house(kit: Kit, site: Site, styleIndex = site.style ?? 0) {
     const ew = s.w - 3.4, ex = -s.w / 2 + ew / 2 + 0.3;
     sash(kit, ew, 1.95, ex, base + 1.05, front, { panes: 4, shoji: true });
     kit.box('planks', '#a97d55', ew + 0.4, 0.1, 1, ex, base - 0.03, front + 0.5, { solid: true });
-    for (let i = 0; i < 4; i++) kit.box('plain', FRAME, 0.11, base, 0.11, ex - ew / 2 + (ew * i) / 3, base / 2 - 0.05, front + 0.9);
+    for (let i = 0; i < 4; i++) kit.box('timber', FRAME, 0.11, base, 0.11, ex - ew / 2 + (ew * i) / 3, base / 2 - 0.05, front + 0.9);
     kit.box('stone', '#a8a49a', 0.9, 0.22, 0.45, ex, 0.1, front + 1.3);
 
     // Side and back windows
     for (const side of [1, -1]) for (const z of [-1.5, 1.4]) sash(kit, 1.4, 1, side * (s.w / 2 + 0.05), base + 1.7, z, { ry: (side * Math.PI) / 2 });
     for (const x of [-2.2, 1.6]) sash(kit, 1.5, 0.9, x, base + 1.75, -s.d / 2 - 0.05, { ry: Math.PI });
     airConditioner(kit, -s.w / 2 - 0.1, -1.2, -Math.PI / 2);
-    for (const k of [0, 1]) kit.cyl('metal', '#b9bdb8', 0.17, 0.17, 1.15, s.w / 2 + 0.32, 0.6, -2.2 + k * 0.42, { seg: 12, solid: true }); // propane
+    // The working side of the house
+    kit.at(s.w / 2 + 0.05, 0, 0, Math.PI / 2, () => { gasBottles(kit, 2.1); meter(kit, 0.35, 1.75); tapAndHose(kit, -1.5); });
+    kit.at(0, 0, front, 0, () => { doorway(kit, doorX + 1.05); letterbox(kit, doorX - 1.15, 1.5); });
+    if (s.floors === 1) for (const x of [-1, 1]) downpipe(kit, x * (s.w / 2 - 0.05), base + 2.45, front + 0.02, 0.85);
+    waterButt(kit, -s.w / 2 + 0.2, front + 0.42);
+    if (styleIndex % 3 !== 1) bicycle(kit, doorX + 0.1, front + 2.5, 0.35 + styleIndex, ['#3e6f7e', '#8c3b34', '#5c6e4a'][styleIndex % 3]);
+    else woodpile(kit, -s.w / 2 - 0.4, 1.4, Math.PI / 2);
+    weeds(kit, -s.w / 2, s.w / 2, -s.d / 2 - 0.2, styleIndex); weeds(kit, -s.w / 2, -s.w / 2 + 1.2, front + 0.22, styleIndex + 3);
+    for (const x of [-0.12, 0.12]) kit.geo('plain', '#6d5540', new SphereGeometry(0.06, 8, 5).scale(0.75, 0.4, 1.9), doorX + x + 0.3, 0.25, front + 0.35); // shoes left on the step
 
     if (s.floors === 2) {
       const w2 = s.w - 1.6, d2 = s.d - 1.5, y2 = base + h1;
@@ -173,6 +190,7 @@ export function house(kit: Kit, site: Site, styleIndex = site.style ?? 0) {
   };
   wall(0, -hd, hw * 2, 0);
   wall(-hw, -hd * 0.3, hd * 1.4, Math.PI / 2);
+  weeds(kit, -hw, hw, -hd + 0.14, styleIndex + 7);
   if (styleIndex % 2 === 0) wall(hw, -hd * 0.3, hd * 1.4, Math.PI / 2);
   if (styleIndex !== 1) laundry(kit, -hw + 2.6, hd - 1.8);
 }
@@ -229,6 +247,7 @@ export function shop(kit: Kit) {
   });
   vendingMachine(kit, 2.6, 2.05, '#c8372d');
   vendingMachine(kit, 3.75, 2.05, '#eef0ee');
+  openCrate(kit, -4.6, 0, 1.75, 0.2); openCrate(kit, -4.58, 0.29, 1.77, 0.12, '#b08455'); bicycle(kit, 4.9, 3.5, 1.2, '#b8b4a2');
   // Bench and a round red post box
   bench(kit, 0.5, 2.35, 0);
   kit.cyl('plain', '#c7392c', 0.21, 0.21, 1.15, -4.1, 0.66, 3.2, { solid: true });
@@ -270,6 +289,8 @@ export function coop(kit: Kit) {
   kit.solid(2.8, 0.85, 0.6, -3.7, 0.42, -3.5);
   kit.box('plain', '#e08a3c', 1.5, 0.8, 1.1, 3.9, 0.4, -3.3, { solid: true });
   netPile(kit, 0.6, -3, 1.1);
+  for (let i = 0; i < 4; i++) openCrate(kit, 2.2 + (i % 2) * 0.58, Math.floor(i / 2) * 0.29, -3.6, 0.05 * i, '#8fa6a4');
+  for (const s of [-1, 1]) downpipe(kit, s * (w / 2 - 0.2), h - 0.1, d / 2 + 0.14, 0.4);
 }
 
 export function netPile(kit: Kit, x: number, z: number, r: number) {
@@ -290,7 +311,7 @@ export function farmhouse(kit: Kit) {
     sash(kit, 6.4, 2, -2.2, base + 1.05, f, { panes: 6, shoji: true });
     sash(kit, 2, 2.1, 4, base + 1.06, f, { panes: 2 });
     kit.box('planks', '#9b714c', 7, 0.1, 1.15, -2.2, base - 0.03, f + 0.55, { solid: true });
-    for (let i = 0; i < 5; i++) kit.box('plain', DARK, 0.13, h + base, 0.13, -5.6 + i * 1.7, (h + base) / 2, f + 1.05);
+    for (let i = 0; i < 5; i++) kit.box('timber', DARK, 0.13, h + base, 0.13, -5.6 + i * 1.7, (h + base) / 2, f + 1.05);
     for (const s of [1, -1]) sash(kit, 1.5, 1, s * (w / 2 + 0.05), base + 1.7, 0.6, { ry: (s * Math.PI) / 2 });
     // Thatch: thick, steep, softened by a tiled skirt beneath
     for (const [ry, len, off] of [[0, w + 2.6, d / 2 - 0.5], [Math.PI, w + 2.6, d / 2 - 0.5], [Math.PI / 2, d + 2.6, w / 2 - 0.5], [-Math.PI / 2, d + 2.6, w / 2 - 0.5]])
@@ -308,13 +329,15 @@ export function farmhouse(kit: Kit) {
       kit.geo('planks', '#6b5138', g);
     }
     kit.box('thatch', '#7f6a48', w + 1.1, 0.4, 0.95, 0, y + rise + 0.32, 0);
-    for (let i = 0; i < 6; i++) for (const s of [1, -1]) kit.cyl('plain', '#5a4630', 0.07, 0.07, 1.5, -4.6 + i * 1.84, y + rise + 0.35, s * 0.32, { rx: s * 0.75, seg: 6 });
+    for (let i = 0; i < 6; i++) for (const s of [1, -1]) kit.cyl('timber', '#5a4630', 0.07, 0.07, 1.5, -4.6 + i * 1.84, y + rise + 0.35, s * 0.32, { rx: s * 0.75, seg: 6 });
     pottedPlants(kit, 1.2, f + 1.6, 4);
   });
+  woodpile(kit, -8.4, -2.4, Math.PI / 2, 12); bicycle(kit, 4.6, 3.6, 2.6, '#5c6e4a');
+  for (let i = 0; i < 3; i++) openCrate(kit, -8.2, i * 0.29, 0.4, 0.1 * i);
   // Well and drying persimmon rack
   kit.cyl('stone', '#aaa598', 0.7, 0.75, 0.8, 7.2, 0.4, 2.4, { solid: true, seg: 14 });
   kit.cyl('plain', '#20303a', 0.55, 0.55, 0.02, 7.2, 0.81, 2.4, { seg: 14 });
-  for (const s of [-1, 1]) kit.box('plain', WOOD, 0.12, 2.2, 0.12, 7.2 + s * 0.8, 1.1, 2.4);
+  for (const s of [-1, 1]) kit.box('timber', WOOD, 0.12, 2.2, 0.12, 7.2 + s * 0.8, 1.1, 2.4);
   gableMini(kit, 7.2, 2.2, 2.4, 2.1, 1.5);
 }
 
@@ -327,11 +350,11 @@ export function barn(kit: Kit) {
   kit.at(0, 0, -1.4, 0, () => {
     kit.box('corrugated', '#b98f72', w, h, 0.1, 0, h / 2, -d / 2, { solid: true });
     for (const s of [-1, 1]) kit.box('planks', '#7d5b42', 0.12, h, d, (s * w) / 2, h / 2, 0, { solid: true });
-    for (const x of [-w / 2, 0, w / 2]) kit.box('plain', DARK, 0.18, h, 0.18, x, h / 2, d / 2, { solid: true });
+    for (const x of [-w / 2, 0, w / 2]) kit.box('timber', DARK, 0.18, h, 0.18, x, h / 2, d / 2, { solid: true });
     gable(kit, { w, d, y: h, rise: 1.5, over: 0.7, tile: '#a9583f', mat: 'corrugated', wall: 'planks', wallColor: '#7d5b42' });
     for (let i = 0; i < 6; i++) kit.cyl('plain', '#d9b964', 0.45, 0.45, 0.9, -3 + (i % 3) * 0.95, 0.46 + Math.floor(i / 3) * 0.8, -2.1, { rx: Math.PI / 2, seg: 14 }); // straw bales
     kit.solid(2.9, 1.6, 0.9, -2, 0.8, -2.1);
-    for (let i = 0; i < 4; i++) kit.cyl('plain', '#8a6a48', 0.025, 0.025, 1.7, 2 + i * 0.35, 0.9, -2.8, { rx: 0.12, seg: 5 });
+    for (let i = 0; i < 4; i++) kit.cyl('timber', '#8a6a48', 0.025, 0.025, 1.7, 2 + i * 0.35, 0.9, -2.8, { rx: 0.12, seg: 5 });
   });
 }
 
@@ -414,7 +437,7 @@ export function shrine(kit: Kit) {
       kit.box('plain', '#b8442f', 4.4, 0.16, 0.16, 0, 2.7, 1.7);
       sash(kit, 2.2, 1.8, 0, 1.35, 1.03, { panes: 4, shoji: true, frame: '#5b3626' });
       gable(kit, { w: 4.4, d: 5, y: 2.75, rise: 2.1, over: 0.9, tile: '#5d7d74', wall: 'planks', wallColor: '#7c4a33' });
-      for (const s of [-1, 1]) for (const r of [-1, 1]) kit.box('plain', '#5b3626', 0.1, 1.5, 0.12, s * 2.75, 5.5, r * 0.42, { rx: r * 0.65 }); // chigi
+      for (const s of [-1, 1]) for (const r of [-1, 1]) kit.box('timber', '#5b3626', 0.1, 1.5, 0.12, s * 2.75, 5.5, r * 0.42, { rx: r * 0.65 }); // chigi
       // Shimenawa rope with paper streamers
       kit.cyl('plain', '#d8c07c', 0.09, 0.09, 3.4, 0, 2.42, 1.86, { rz: Math.PI / 2, seg: 8 });
       for (const x of [-1.1, -0.35, 0.35, 1.1]) for (let i = 0; i < 3; i++) kit.box('plain', '#fbfaf4', 0.13, 0.16, 0.02, x + (i % 2) * 0.07, 2.25 - i * 0.14, 1.88);
@@ -431,7 +454,7 @@ export function shrine(kit: Kit) {
 export function lookout(kit: Kit) {
   kit.at(-4.4, 0, -1.8, 0, () => {
     kit.box('planks', '#a37a55', 4.6, 0.16, 4, 0, 0.12, 0, { solid: true });
-    for (const x of [-1.9, 1.9]) for (const z of [-1.6, 1.6]) kit.box('plain', WOOD, 0.16, 2.6, 0.16, x, 1.4, z, { thin: true });
+    for (const x of [-1.9, 1.9]) for (const z of [-1.6, 1.6]) kit.box('timber', WOOD, 0.16, 2.6, 0.16, x, 1.4, z, { thin: true });
     for (let i = 0; i < 4; i++) { // pyramid roof, one slope per side
       kit.at(0, 0, 0, (i * Math.PI) / 2, () => {
         const g = new BufferGeometry();
@@ -439,23 +462,23 @@ export function lookout(kit: Kit) {
         g.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 5.6, 0, 2.8, 3.2]), 2));
         g.computeVertexNormals();
         kit.geo('planks', '#7a5a44', g);
-        kit.box('plain', WOOD, 5.6, 0.12, 0.1, 0, 2.58, 2.76);
+        kit.box('timber', WOOD, 5.6, 0.12, 0.1, 0, 2.58, 2.76);
       });
     }
     kit.box('planks', '#b08a62', 2.6, 0.08, 0.5, 0, 0.62, -1.2);
     kit.solid(2.6, 0.5, 0.5, 0, 0.4, -1.2);
-    for (const x of [-1.1, 1.1]) kit.box('plain', WOOD, 0.1, 0.45, 0.45, x, 0.4, -1.2);
+    for (const x of [-1.1, 1.1]) kit.box('timber', WOOD, 0.1, 0.45, 0.45, x, 0.4, -1.2);
   });
   const s = registerSign('lookout', signTexture('潮見山 展望台', { bg: '#7a5a3c', fg: '#f7efd9', w: 512, h: 110 }));
   kit.at(-4.6, 0, 4.6, 0.35, () => {
-    for (const x of [-1, 1]) kit.box('plain', WOOD, 0.12, 1.7, 0.12, x, 0.85, 0, { thin: true });
+    for (const x of [-1, 1]) kit.box('timber', WOOD, 0.12, 1.7, 0.12, x, 0.85, 0, { thin: true });
     kit.box('planks', '#7a5a3c', 2.4, 0.56, 0.08, 0, 1.4, 0);
     signFace(kit, s, 2.3, 0.5, 0, 1.4, 0.05);
   });
   // Rail along the drop, with coin binoculars
   const front = 6.9;
-  for (let i = 0; i < 8; i++) kit.box('plain', '#8a6a4c', 0.12, 1, 0.12, -7 + i * 2, 0.5, front);
-  for (const y of [0.55, 0.95]) kit.box('plain', '#8a6a4c', 14.1, 0.1, 0.08, 0, y, front);
+  for (let i = 0; i < 8; i++) kit.box('timber', '#8a6a4c', 0.12, 1, 0.12, -7 + i * 2, 0.5, front);
+  for (const y of [0.55, 0.95]) kit.box('timber', '#8a6a4c', 14.1, 0.1, 0.08, 0, y, front);
   kit.solid(14, 1.1, 0.15, 0, 0.55, front);
   kit.cyl('metal', '#5f93a8', 0.07, 0.1, 1.2, 0, 0.6, front - 0.8, { thin: true });
   kit.box('metal', '#5f93a8', 0.3, 0.24, 0.45, 0, 1.3, front - 0.8);
@@ -466,7 +489,7 @@ export function busStop(kit: Kit) {
   kit.box('planks', '#8a6a50', 3.4, 2.2, 0.1, 0, 1.1, -0.9, { solid: true });
   for (const s of [-1, 1]) {
     kit.box('planks', '#8a6a50', 0.1, 1, 1.7, s * 1.7, 0.5, -0.1, { solid: true });
-    kit.box('plain', DARK, 0.12, 2.35, 0.12, s * 1.7, 1.17, 0.75);
+    kit.box('timber', DARK, 0.12, 2.35, 0.12, s * 1.7, 1.17, 0.75);
   }
   kit.box('corrugated', '#5f8f9b', 4, 0.07, 2.4, 0, 2.38, -0.05, { rx: 0.1, solid: true });
   kit.box('planks', '#b08a62', 3, 0.07, 0.45, 0, 0.46, -0.6);

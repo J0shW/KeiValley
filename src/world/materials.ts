@@ -2,6 +2,7 @@ import {
   Color, DoubleSide, Material, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Texture, Vector3,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
+import { aged, noiseTexture, windowGlass, type Surface } from './ageing';
 import * as tex from './textures';
 
 /** Uniforms shared by every animated shader. Weather sets all but the time. */
@@ -53,13 +54,13 @@ export function mute(c: Color, amount = 0.24) {
 export const terrainMaterial = () => once('terrain', () => {
   const m = new MeshLambertMaterial({ vertexColors: true, map: tex.grassDetail() });
   return patch(m, 'terrain', (s) => {
-    s.uniforms.uRock = { value: tex.rockFace() };
+    s.uniforms.uRock = { value: tex.rockFace() }; s.uniforms.uNoise = { value: noiseTexture() };
     s.uniforms.uWet = shared.uWet;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGround; varying vec3 vUpish;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position; vUpish = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vGround; varying vec3 vUpish; uniform sampler2D uRock; uniform float uWet;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vGround; varying vec3 vUpish; uniform sampler2D uRock, uNoise; uniform float uWet; float gLift = 0.0;\n${NOISE}`)
       .replace('#include <map_fragment>', `
         // Turf at two rotated scales hides the tiling; a third, broad one breaks up large areas.
         float near = exp(-length(vViewPosition) * 0.022);
@@ -73,11 +74,27 @@ export const terrainMaterial = () => once('terrain', () => {
         float crag = texture2D(uRock, vGround.zy * 0.13).g * w.x + texture2D(uRock, vGround.xy * 0.13).g * w.z;
         diffuseColor.rgb *= mix(0.36 + turf * 1.02, 0.28 + crag * 1.25, steep) * (0.8 + broad * 0.36);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.0, 0.78), (1.0 - steep) * smoothstep(0.52, 0.8, broad) * 0.7);
-        diffuseColor.rgb *= 1.0 - uWet * 0.36;`);
+        // Bare earth: clods, fine gravel and the odd darker damp patch
+        float soil = smoothstep(0.015, 0.07, vColor.r - vColor.g) * (1.0 - steep);
+        vec4 e1 = texture2D(uNoise, vGround.xz * 0.9), e2 = texture2D(uNoise, vGround.xz * 3.7 + 0.4), e3 = texture2D(uNoise, vGround.xz * 0.12);
+        float grit = smoothstep(0.56, 0.66, texture2D(uNoise, vGround.xz * 1.9 + 0.7).a) * smoothstep(0.42, 0.62, e1.r), clod = e1.g * 0.6 + e2.g * 0.4;
+        vec3 earth = diffuseColor.rgb * (0.66 + clod * 0.62) * (0.86 + e3.r * 0.26);
+        earth = mix(earth, earth * vec3(0.72, 0.70, 0.68), smoothstep(0.55, 0.72, e3.g) * 0.5);
+        earth = mix(earth, mix(vec3(0.30, 0.28, 0.25), vec3(0.47, 0.45, 0.41), e2.r), grit * 0.75 * near);
+        earth *= 1.0 - e1.b * smoothstep(0.55, 0.7, e3.r) * 0.25 * near;
+        diffuseColor.rgb = mix(diffuseColor.rgb, earth, soil);
+        gLift = mix(turf * 0.030, clod * 0.026 + grit * 0.004, soil) * near * (1.0 - steep) + steep * crag * 0.12 * near;
+        diffuseColor.rgb *= 1.0 - uWet * 0.36;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
+          float det = dot(dx, r1);
+          normal = normalize(abs(det) * normal - sign(det) * (dFdx(gLift) * r1 + dFdy(gLift) * r2));
+        }`);
   });
 });
 
-type SurfaceName = 'plain' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'block' | 'stone' | 'glass' | 'glow' | 'metal' | 'thatch' | 'turf';
+type SurfaceName = 'plain' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'block' | 'stone' | 'glass' | 'glow' | 'metal' | 'thatch' | 'turf';
 export type BuildMaterial = SurfaceName | `sign:${string}`;
 
 const signs = new Map<string, Texture>();
@@ -87,46 +104,26 @@ export function registerSign(name: string, texture: Texture): BuildMaterial {
   return `sign:${name}`;
 }
 
-/** Rain streaks, sun-bleaching and grime, in world space so neighbouring parts never match. */
-function weathered<T extends Material>(m: T, key: string, amount: number) {
-  return patch(m, `weathered${key}${amount}`, (s) => {
-    s.uniforms.uWet = shared.uWet;
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position;');
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; uniform float uWet;\n${NOISE}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        float side = vPlace.x + vPlace.z;
-        float patchy = gNoise(vec2(side, vPlace.y) * 0.7 + 3.0) * 0.6 + gNoise(vec2(vPlace.x - vPlace.z, vPlace.y) * 2.9) * 0.4;
-        float streak = gNoise(vec2(side * 5.0, vPlace.y * 0.45));
-        float grime = smoothstep(0.42, 0.95, patchy * 0.6 + streak * 0.45);
-        diffuseColor.rgb *= 1.0 + (patchy - 0.5) * ${(amount * 0.5).toFixed(3)};
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.58, 0.5), grime * ${amount.toFixed(3)});
-        diffuseColor.rgb *= 1.0 - uWet * (0.18 + patchy * 0.22);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= 1.0 - uWet * 0.45;');
-  });
-}
-
 /** Materials used by the static scenery. All of them multiply by vertex colour. */
 export const buildMaterial = (name: BuildMaterial): Material => once(`build:${name}`, () => {
-  if (name.startsWith('sign:')) return weathered(new MeshLambertMaterial({ vertexColors: true, map: signs.get(name.slice(5))! }), 'sign', 0.4);
-  const rough = (map: ReturnType<typeof tex.plaster>, bumpScale: number, grime: number, roughness = 0.92) =>
-    weathered(new MeshStandardMaterial({ vertexColors: true, map, bumpMap: tex.heightOf(map), bumpScale, roughness, envMapIntensity: 0.4 }), name, grime);
+  if (name.startsWith('sign:')) return aged(new MeshStandardMaterial({ vertexColors: true, map: signs.get(name.slice(5))!, roughness: 0.75, envMapIntensity: 0.4 }), 'sign');
+  const rough = (kind: Surface, map: ReturnType<typeof tex.plaster>, bumpScale: number, roughness = 0.92) =>
+    aged(new MeshStandardMaterial({ vertexColors: true, map, bumpMap: tex.heightOf(map), bumpScale, roughness, envMapIntensity: 0.4 }), kind);
   switch (name) {
-    case 'plaster': return rough(tex.plaster(), 0.8, 0.62);
-    case 'turf': { const m = tex.grassDetail(); m.repeat.set(0.4, 0.4); return rough(m, 5, 0.3, 1); }
-    case 'thatch': return rough(tex.thatch(), 5, 0.5, 1);
-    case 'planks': return rough(tex.planks(), 3, 0.5);
-    case 'tiles': return weathered(new MeshStandardMaterial({ vertexColors: true, map: tex.roofTiles(), bumpMap: tex.roofBump(), bumpScale: 3.4, roughness: 0.55, envMapIntensity: 0.6 }), 'tiles', 0.5);
-    case 'corrugated': return rough(tex.corrugated(), 3, 0.6, 0.6);
-    case 'concrete': return rough(tex.concrete(), 1.2, 0.55);
-    case 'block': return rough(tex.blockWall(), 2.5, 0.7);
-    case 'stone': return rough(tex.stoneWall(), 5, 0.6);
-    case 'glass': return new MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.4, envMapIntensity: 1.3 });
-    case 'metal': return weathered(new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.5 }), 'metal', 0.45);
+    case 'plaster': return rough('plaster', tex.plaster(), 0.8);
+    case 'turf': { const m = tex.grassDetail(); m.repeat.set(0.4, 0.4); return rough('turf', m, 5, 1); }
+    case 'thatch': return rough('thatch', tex.thatch(), 5, 1);
+    case 'planks': return rough('planks', tex.planks(), 3);
+    case 'tiles': return aged(new MeshStandardMaterial({ vertexColors: true, map: tex.roofTiles(), bumpMap: tex.roofBump(), bumpScale: 3.4, roughness: 0.55, envMapIntensity: 0.6 }), 'tiles');
+    case 'corrugated': return rough('corrugated', tex.corrugated(), 3, 0.6);
+    case 'concrete': return rough('concrete', tex.concrete(), 1.2);
+    case 'block': return rough('block', tex.blockWall(), 2.5);
+    case 'stone': return rough('stone', tex.stoneWall(), 5);
+    case 'glass': return windowGlass(new MeshStandardMaterial({ vertexColors: true, roughness: 0.05, envMapIntensity: 1.5 }));
+    case 'metal': return aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45, envMapIntensity: 0.8 }), 'metal');
     case 'glow': return new MeshLambertMaterial({ vertexColors: true, emissive: new Color('#ffbe72'), emissiveIntensity: 0.12 });
-    default: return weathered(new MeshStandardMaterial({ vertexColors: true, roughness: 0.86, envMapIntensity: 0.4 }), 'plain', 0.4);
+    case 'timber': return aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.35 }), 'timber');
+    default: return aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.6 }), 'plain');
   }
 });
 

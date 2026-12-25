@@ -58,6 +58,8 @@ clock to skip ahead.
 |---|---|
 | `src/world/layout.ts` | **The map**: coast, hills, roads, paddies, buildings, groves, place names |
 | `src/world/` | Turns that layout into terrain, roads, buildings, plants, sea and sky |
+| `src/world/ageing.ts` | Rust, flaking plaster, moss and worn edges on every building, and the rooms behind the windows |
+| `src/world/Details.ts` | Gutters, meters, gas bottles, bicycles: the small things around a house |
 | `src/world/Weather.ts` | **Clock and weather**: what each kind does, what follows what, light through the day |
 | `src/vehicle/Truck.ts` | Driving physics. `HANDLING` at the top holds every tuning value |
 | `src/vehicle/TruckModel.ts` | The truck's look and shared dimensions (`TRUCK`), modelled on a 1992 Sambar |

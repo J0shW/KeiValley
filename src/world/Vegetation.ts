@@ -272,8 +272,8 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
 /** Rice, vegetable rows and the sunflower field. */
 function buildCrops(terrain: Terrain, parent: Group, r: Rng) {
   const pos: number[] = [], nor: number[] = [], col: number[] = [], br = seeded(109);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * 6.283 + br(), h = 0.48 + br() * 0.2, l = 0.14 + br() * 0.12, px = Math.cos(a + 1.57) * 0.022, pz = Math.sin(a + 1.57) * 0.022, x = Math.cos(a), z = Math.sin(a);
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * 6.283 + br(), h = 0.4 + br() * 0.3, l = 0.1 + br() * 0.17, px = Math.cos(a + 1.57) * 0.0085, pz = Math.sin(a + 1.57) * 0.0085, x = Math.cos(a), z = Math.sin(a);
     const pts = [[x * 0.04 - px, 0, z * 0.04 - pz, 0.55], [x * 0.04 + px, 0, z * 0.04 + pz, 0.55], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * 0.04 - px, 0, z * 0.04 - pz, 0.55], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * l * 0.5 - px, h * 0.65, z * l * 0.5 - pz, 0.95], [x * l * 0.5 - px, h * 0.65, z * l * 0.5 - pz, 0.95], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * l * 1.25, h, z * l * 1.25, 1.15]];
     for (const p of pts) { pos.push(p[0], p[1], p[2]); nor.push(0, 1, 0); col.push(p[3], p[3], p[3] * 0.9); }
   }

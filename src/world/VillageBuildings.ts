@@ -1,5 +1,6 @@
 import { SphereGeometry, TorusGeometry } from 'three';
 import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, WOOD } from './Buildings';
+import { bicycle, doorway, downpipe, gasBottles, letterbox, meter, openCrate, tapAndHose, weeds, woodpile } from './Details';
 import type { Kit } from './Kit';
 import { registerSign } from './materials';
 import { signTexture } from './textures';
@@ -9,7 +10,7 @@ export const BOARD_AT = { x: -3.4, z: 5.4 };
 
 function noren(kit: Kit, name: string, text: string, color: string, w: number, x: number, y: number, z: number) {
   const m = registerSign(name, signTexture(text, { bg: color, fg: '#f6f0e0', w: 512, h: 160 }));
-  kit.cyl('plain', '#8a6a48', 0.02, 0.02, w + 0.3, x, y + 0.27, z, { rz: Math.PI / 2, seg: 6 });
+  kit.cyl('timber', '#8a6a48', 0.02, 0.02, w + 0.3, x, y + 0.27, z, { rz: Math.PI / 2, seg: 6 });
   signFace(kit, m, w, 0.52, x, y, z);
   signFace(kit, m, w, 0.52, x, y, z - 0.01, Math.PI);
 }
@@ -34,14 +35,16 @@ export function hall(kit: Kit) {
     gable(kit, { w, d, y: base + h, rise: 2.1, over: 1, tile: TILE.teal, wallColor: '#efe8d6' });
     // Porch with its own little gable
     kit.box('concrete', '#beb6a7', 4.4, 0.3, 2.2, 0, 0.12, f + 1.1, { solid: true });
-    for (const x of [-1.9, 1.9]) kit.box('plain', WOOD, 0.18, 2.7, 0.18, x, 1.6, f + 1.9, { thin: true });
-    kit.box('plain', WOOD, 4.2, 0.2, 0.2, 0, 2.86, f + 1.9);
+    for (const x of [-1.9, 1.9]) kit.box('timber', WOOD, 0.18, 2.7, 0.18, x, 1.6, f + 1.9, { thin: true });
+    kit.box('timber', WOOD, 4.2, 0.2, 0.2, 0, 2.86, f + 1.9);
     pent(kit, 4.7, base + 2.95, d / 2 - 0.1, 2.5, TILE.teal);
     const s = registerSign('hall', signTexture('港村公民館', { bg: '#6b4a34', fg: '#f6eeda', w: 512, h: 110 }));
     kit.box('planks', '#5a3d2b', 2.9, 0.62, 0.08, 0, 2.62, f + 2.5);
     signFace(kit, s, 2.75, 0.52, 0, 2.62, f + 2.55);
     lantern(kit, -1.5, 2.35, f + 1.6); lantern(kit, 1.5, 2.35, f + 1.6);
   });
+  bicycle(kit, 5.6, 4.6, 0.15, '#8c3b34'); bicycle(kit, 5.5, 5.3, 0.1);
+  kit.at(0, 0, 1.8, 0, () => { doorway(kit, 1.75); letterbox(kit, -1.7, 1.5); weeds(kit, -5.4, -2.3, 0.3, 4); weeds(kit, 2.6, 5.4, 0.3, 9); for (const s of [-1, 1]) downpipe(kit, s * 5.45, 2.75, 0.02, 0.85); });
   noticeBoard(kit, BOARD_AT.x, BOARD_AT.z);
   bench(kit, 4.5, 3.1, 0);
   // Loudspeaker pole: chimes at five o'clock on every island like this one
@@ -51,7 +54,7 @@ export function hall(kit: Kit) {
 
 function noticeBoard(kit: Kit, x: number, z: number) {
   kit.at(x, 0, z, 0, () => {
-    for (const s of [-1.35, 1.35]) kit.box('plain', WOOD, 0.13, 2.15, 0.13, s, 1.07, 0, { thin: true });
+    for (const s of [-1.35, 1.35]) kit.box('timber', WOOD, 0.13, 2.15, 0.13, s, 1.07, 0, { thin: true });
     kit.box('planks', '#7a5a3e', 2.7, 1.3, 0.07, 0, 1.35, 0);
     kit.box('plain', '#b08a5c', 2.5, 1.12, 0.03, 0, 1.35, 0.04);
     kit.solid(2.7, 1.5, 0.14, 0, 1.2, 0);
@@ -102,12 +105,15 @@ export function cafe(kit: Kit) {
       kit.cyl('plain', '#7fa0a0', 0.03, 0.035, 0.11, -0.06, 0.79, -0.1, { seg: 8 });
     });
     pottedPlants(kit, 3, f + 1.9, 3);
+    kit.at(w / 2 + 0.05, 0, 0, Math.PI / 2, () => { gasBottles(kit, 2.3); meter(kit, 0, 1.7); });
+    kit.at(0, 0, f, 0, () => { for (const s of [-1, 1]) downpipe(kit, s * (w / 2 - 0.05), 2.7, 0.02, 0.8); });
+    openCrate(kit, 3.8, 0.32, f + 0.5, 0.3); bicycle(kit, 5.6, f + 1.4, 1.75, '#c9b68a'); woodpile(kit, -w / 2 - 0.45, 0.2, Math.PI / 2, 8);
     for (let i = 0; i < 6; i++) lantern(kit, -3.9 + i * 1.56, 2.42 - Math.sin((i / 5) * Math.PI) * 0.1, f + 1.5, 0.09, '#ffe6b4');
   });
   // Chalkboard on the path
   kit.at(3.6, 0, 5.4, -0.3, () => {
     const m = registerSign('menu', signTexture('本日のケーキ', { bg: '#2f3b36', fg: '#f3efe0', w: 256, h: 320, vertical: true, size: 44 }));
-    for (const s of [1, -1]) { kit.box('plain', '#8a6a48', 0.6, 0.95, 0.03, 0, 0.46, s * 0.16, { rx: s * -0.3 }); }
+    for (const s of [1, -1]) { kit.box('timber', '#8a6a48', 0.6, 0.95, 0.03, 0, 0.46, s * 0.16, { rx: s * -0.3 }); }
     kit.at(0, 0.47, 0.19, 0, () => signFace(kit, m, 0.5, 0.72, 0, 0, 0));
   });
 }
@@ -132,6 +138,8 @@ export function restaurant(kit: Kit) {
     kit.box('plain', '#dfe6e4', 1.36, 0.05, 0.6, -2.9, 1.12, f + 0.5);
     for (let i = 0; i < 4; i++) kit.box('plain', i % 2 ? '#c9a13a' : '#b8432e', 0.44, 0.3, 0.34, 2.6 + (i % 2) * 0.5, 0.16 + Math.floor(i / 2) * 0.31, f + 0.42, { ry: i * 0.05 });
     kit.solid(1, 0.62, 0.36, 2.85, 0.31, f + 0.42);
+    kit.at(-w / 2 - 0.05, 0, 0, -Math.PI / 2, () => { gasBottles(kit, -1.9); meter(kit, 1.8, 1.7); tapAndHose(kit, 2.3); });
+    openCrate(kit, 4, 0, f + 1.1, 0.4, '#8fa6a4'); openCrate(kit, 4.02, 0.29, f + 1.08, 0.5, '#8fa6a4');
     // Glass floats in a net on the wall
     for (let i = 0; i < 5; i++) kit.geo('glass', i % 2 ? '#6fa89a' : '#5f93a8', new SphereGeometry(0.13, 10, 8), 4.1 + (i % 2) * 0.12, 1.2 + i * 0.22, f + 0.12);
   });
@@ -155,13 +163,13 @@ export function garage(kit: Kit) {
     kit.box('metal', '#6a3a2c', 5.6, 0.8, 0.1, -1.4, h + 0.3, d / 2 + 0.7); signFace(kit, s, 5.4, 0.66, -1.4, h + 0.3, d / 2 + 0.76);
     // Workbench with tools on a pegboard
     kit.box('planks', '#8a6a48', 3.6, 0.08, 0.7, -2.2, 0.92, -d / 2 + 0.5, { solid: true });
-    for (const x of [-3.8, -0.6]) kit.box('plain', WOOD, 0.1, 0.9, 0.6, x, 0.46, -d / 2 + 0.5);
+    for (const x of [-3.8, -0.6]) kit.box('timber', WOOD, 0.1, 0.9, 0.6, x, 0.46, -d / 2 + 0.5);
     kit.box('plain', '#b49a72', 3.4, 1.1, 0.03, -2.2, 1.75, -d / 2 + 0.08);
     for (let i = 0; i < 9; i++) kit.box('metal', i % 3 ? '#aab0b0' : '#b8432e', 0.05, 0.3 + (i % 4) * 0.08, 0.03, -3.6 + i * 0.35, 1.75 + (i % 2) * 0.12, -d / 2 + 0.12, { rz: ((i * 7) % 5) * 0.04 - 0.08 });
     kit.box('metal', '#b03a2c', 0.8, 0.95, 0.5, 0.6, 0.5, -d / 2 + 0.5, { solid: true });
     for (let i = 0; i < 4; i++) kit.box('metal', '#d6d6d0', 0.4, 0.03, 0.03, 0.6, 0.2 + i * 0.22, -d / 2 + 0.77);
     // An outboard motor on a stand, and an engine waiting for its boat
-    kit.box('plain', '#3d6f8f', 0.4, 0.5, 0.55, 3.2, 1.35, -1.6); kit.box('metal', '#c9ccc8', 0.16, 1, 0.24, 3.2, 0.7, -1.6); kit.box('plain', WOOD, 0.9, 0.08, 0.6, 3.2, 1.06, -1.7); kit.solid(0.8, 1.5, 0.6, 3.2, 0.75, -1.6);
+    kit.box('plain', '#3d6f8f', 0.4, 0.5, 0.55, 3.2, 1.35, -1.6); kit.box('metal', '#c9ccc8', 0.16, 1, 0.24, 3.2, 0.7, -1.6); kit.box('timber', WOOD, 0.9, 0.08, 0.6, 3.2, 1.06, -1.7); kit.solid(0.8, 1.5, 0.6, 3.2, 0.75, -1.6);
     kit.lamp(-1.6, h - 0.6, 0.5, 0.9);
     kit.box('glow', '#fff6e0', 1.3, 0.07, 0.14, -1.6, h - 0.4, 0.4);
   });

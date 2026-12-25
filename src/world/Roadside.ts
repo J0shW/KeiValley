@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { signFace } from './Buildings';
 import type { Kit } from './Kit';
-import { QUAY } from './layout';
+import { QUAY, SITES } from './layout';
 import { registerSign, roadMaterial } from './materials';
 import type { Road } from './Road';
 import type { Terrain } from './Terrain';
@@ -75,6 +75,10 @@ function utilityPole(kit: Kit, x: number, y: number, z: number, ry: number, tran
   });
 }
 
+/** Nobody puts a pole in front of a shop window. */
+const FRONTS = SITES.filter((s) => ['home', 'shop', 'cafe', 'hall', 'garage'].includes(s.kind));
+const inTheWay = (x: number, z: number) => FRONTS.some((s) => Math.abs(x - s.x) < s.w / 2 - 1.2 && z > s.z && z < s.z + 24);
+
 export function buildPowerLines(kit: Kit, terrain: Terrain, parent: Group) {
   const wires: Wire[] = [];
   const run = (road: Road, from: number, to: number, side: number, gap: number) => {
@@ -82,10 +86,10 @@ export function buildPowerLines(kit: Kit, terrain: Terrain, parent: Group) {
     for (let i = from; i <= to; i += gap) {
       // Nudge along the road until the spot is clear of junctions and plots.
       let at: Vector3 | null = null, s = i;
-      for (let k = 0; k < 10 && !at; k++) {
+      for (let k = 0; k < 16 && !at; k++) {
         s = i + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 2;
         const p = road.side(s, side * (road.half + 1.1));
-        if (terrain.roadClearance(p.x, p.z) > 0.7 && !(p.z > QUAY.z0 - 1 && p.x > QUAY.x0)) at = p;
+        if (terrain.roadClearance(p.x, p.z) > 0.7 && !inTheWay(p.x, p.z) && !(p.z > QUAY.z0 - 1 && p.x > QUAY.x0)) at = p;
       }
       if (!at) { last = null; continue; }
       const tops: Vector3[] = [];
@@ -138,7 +142,7 @@ export function buildGuardRails(kit: Kit, terrain: Terrain) {
         const gravel = road.def.kind === 'gravel';
         kit.at(m.x, m.y, m.z, ry, () => {
           if (gravel) {
-            kit.cyl('plain', '#8a6a4c', 0.07, 0.08, 0.9, 0, 0.4, -len / 2, { seg: 7 });
+            kit.cyl('timber', '#8a6a4c', 0.07, 0.08, 0.9, 0, 0.4, -len / 2, { seg: 7 });
             for (const y of [0.45, 0.74]) kit.box('plain', '#a07c58', 0.06, 0.09, len, 0, y, 0, { rx });
           } else {
             kit.cyl('metal', '#d8dad4', 0.06, 0.06, 0.85, 0, 0.36, -len / 2, { seg: 8 });

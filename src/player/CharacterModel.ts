@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { mergeByMaterial } from '../core/merge';
 import { cloth, heightOf } from '../world/textures';
+import { lifelike } from './skin';
 
 export interface Pose {
   speed: number; grounded: boolean; rising: number; carrying: boolean; seated: boolean; steer: number;
@@ -80,6 +81,18 @@ function drape(girth: number, y0: number, y1: number, a0: number, a1: number, ha
   return g;
 }
 
+/** Lathe with folds that deepen towards the hem. `wrap` is how far round it goes from the front, in radians each way. */
+function skirt(pts: number[][], sx: number, sz: number, wrap = Math.PI) {
+  const curve = pts.flatMap((p, i) => (i ? [0.34, 0.67, 1].map((t) => [lerp(pts[i - 1][0], p[0], t), lerp(pts[i - 1][1], p[1], t)]) : [p]));
+  const g = new LatheGeometry(curve.map(([x, y]) => new Vector2(x, y)), 54, -wrap, wrap * 2), p = g.attributes.position, low = pts[0][1], high = pts[pts.length - 1][1];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), a = Math.atan2(x, z), t = (high - p.getY(i)) / (high - low), k = 1 + t * t * (Math.sin(a * 9 + 0.6) * 0.045 + Math.sin(a * 5 + 2) * 0.035);
+    p.setXYZ(i, x * k * sx, p.getY(i), z * k * sz);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 /**
  * A person, about seven heads tall, built from simple forms and animated procedurally from a
  * handful of joints. Origin at the feet, facing +z. Used for the player and the villagers.
@@ -107,10 +120,12 @@ export class CharacterModel {
   constructor(private look: Look = {}) {
     weave ??= cloth();
     const L = look, height = heightOf(weave);
-    const mat = (color: string, o: { fabric?: boolean; rough?: number } = {}) =>
-      new MeshStandardMaterial({ color, roughness: o.rough ?? 0.92, envMapIntensity: 0.4, side: DoubleSide, ...(o.fabric ? { map: weave, bumpMap: height, bumpScale: 1.2 } : {}) });
-    const skin = mat(L.skin ?? '#d6a27c', { rough: 0.62 }), shirt = mat(L.top ?? '#e6e0d0', { fabric: true }), trousers = mat(L.bottoms ?? '#3d4f68', { fabric: true });
-    const boots = mat(L.shoes ?? '#2f3d36', { rough: 0.45 }), hair = mat(L.hair ?? '#251c18', { rough: 0.55 }), dark = mat('#1b1512', { rough: 0.25 });
+    const mat = (color: string, o: { fabric?: boolean; rough?: number; kind?: 'skin' | 'hair' } = {}) => {
+      const m = new MeshStandardMaterial({ color, roughness: o.rough ?? 0.92, envMapIntensity: 0.4, side: DoubleSide, ...(o.fabric ? { map: weave, bumpMap: height, bumpScale: 1.2 } : {}) });
+      return o.fabric ? lifelike(m, 'cloth') : o.kind ? lifelike(m, o.kind) : m;
+    };
+    const skin = mat(L.skin ?? '#d6a27c', { rough: 0.62, kind: 'skin' }), shirt = mat(L.top ?? '#e6e0d0', { fabric: true }), trousers = mat(L.bottoms ?? '#3d4f68', { fabric: true });
+    const boots = mat(L.shoes ?? '#2f3d36', { rough: 0.45 }), hair = mat(L.hair ?? '#251c18', { rough: 0.55, kind: 'hair' }), dark = mat('#1b1512', { rough: 0.25 });
     const white = mat('#e9e4da', { rough: 0.3 }), lips = mat('#a9675a', { rough: 0.6 }), accent = mat(L.accent ?? '#a8402f', { fabric: true });
     const outfit = L.outfit ?? 'overalls', girth = L.girth ?? 1;
     const add = (g: BufferGeometry, m: Material, p: Group, x = 0, y = 0, z = 0) => {
@@ -143,9 +158,13 @@ export class CharacterModel {
     } else if (outfit === 'apron') {
 add(drape(girth, 0.02, 0.32, 0, 0, 0.72, 0.011), accent, this.torso);
       for (const s of [-1, 1]) add(drape(girth, 0.3, 0.45, s * 0.5, s * 0.95, 0.09, 0.011), accent, this.torso);
-      add(lathe([[0.166, -0.34], [0.166, -0.1], [0.158, 0.06], [0.152, 0.12]], 1.1 * girth, 0.86 * girth), accent, this.root);
+      // The apron wraps the front and leaves the trousers showing behind
+      add(skirt([[0.19, -0.42], [0.178, -0.22], [0.166, -0.02], [0.156, 0.12]], 1.1 * girth, 0.88 * girth, 2.05), accent, this.root);
+      add(new CylinderGeometry(0.158, 0.159, 0.022, 30, 1, true).scale(1.1 * girth, 1, 0.8 * girth), accent, this.root, 0, 0.115, 0);
+      for (const s of [-1, 1]) add(new CapsuleGeometry(0.008, 0.15, 3, 8).scale(1, 1, 0.5), accent, this.root, s * 0.03, 0.02, -0.132 * girth).rotation.z = s * 0.22;
+      add(new RoundedBoxGeometry(0.13, 0.1, 0.012, 3, 0.005), accent, this.root, 0, -0.04, 0.153 * girth).rotation.x = -0.05;
     } else if (outfit === 'robe') {
-      add(lathe([[0.25, -0.72], [0.215, -0.4], [0.17, -0.05], [0.155, 0.13]], 1.06 * girth, 0.84 * girth), trousers, this.root);
+      add(skirt([[0.25, -0.72], [0.215, -0.4], [0.17, -0.05], [0.155, 0.13]], 1.06 * girth, 0.84 * girth), trousers, this.root);
       add(new CylinderGeometry(0.16, 0.162, 0.06, 24, 1, true).scale(1.08 * girth, 1, 0.75 * girth), accent, this.torso, 0, 0.05, 0);
       for (const s of [-1, 1]) add(drape(girth, 0.07, 0.445, s * -0.12, s * 0.75, 0.13, 0.012), white, this.torso);
     } else {
@@ -159,6 +178,8 @@ add(drape(girth, 0.02, 0.32, 0, 0, 0.72, 0.011), accent, this.torso);
       add(new TorusGeometry(0.072, 0.021, 10, 24).rotateX(Math.PI / 2).scale(1.15, 1.1, 1), t, this.torso, 0, 0.462, 0.006);
       add(drape(girth, 0.27, 0.445, 0.33, 0.4, 0.2, 0.02), t, this.torso);
     }
+
+    add(new TorusGeometry(0.06, 0.009, 8, 22).rotateX(Math.PI / 2).scale(1.05, 1, 0.95), shirt, this.torso, 0, 0.464, -0.004); // collar
 
     // Head
     this.torso.add(this.head);
@@ -187,7 +208,7 @@ add(drape(girth, 0.02, 0.32, 0, 0, 0.72, 0.011), accent, this.torso);
     add(headShape((x, y, z) => (style === 'none' ? Math.min(y - line(x, z), 0.38 - y, 0.35 - z) : y - line(x, z)), style === 'none' ? 0.03 : 0.085), hair, face);
     if (style === 'bob') add(headShape((x, y, z) => Math.min(0.34 - z, y + 0.8, Math.abs(x) - 0.42 + Math.max(0, -z) * 3 + Math.max(0, y + 0.25) * 3), 0.14).scale(1.02, 1.08, 1), hair, face, 0, 0, -0.004);
     if (style === 'bun') add(new SphereGeometry(0.04, 16, 12), hair, face, 0, 0.055, -0.118);
-    if (L.beard) add(headShape((x, y, z) => Math.min(-0.38 - y + Math.abs(x) * 0.35, z + 0.05, Math.hypot(x / 0.3, (y + 0.52) / 0.09) - 1), 0.13), mat(L.beard, { rough: 1 }), face);
+    if (L.beard) add(headShape((x, y, z) => Math.min(-0.38 - y + Math.abs(x) * 0.35, z + 0.05, Math.hypot(x / 0.3, (y + 0.52) / 0.09) - 1), 0.13), mat(L.beard, { rough: 1, kind: 'hair' }), face);
 
     const hatKind = L.hat ?? 'straw', hat = new Group();
     hat.position.set(0, 0.052, -0.008);
@@ -227,13 +248,17 @@ add(drape(girth, 0.02, 0.32, 0, 0, 0.72, 0.011), accent, this.torso);
       lower.position.y = -0.255;
       add(new SphereGeometry(0.052, 16, 12).scale(1, 0.95, 1), shirt, upper, 0, -0.012, 0);
       add(new CylinderGeometry(0.051, 0.043, long ? 0.26 : 0.17, 16), shirt, upper, 0, long ? -0.13 : -0.09, 0);
-      if (!long) add(new CylinderGeometry(0.036, 0.032, 0.13, 14), skin, upper, 0, -0.2, 0);
+      if (!long) { // rolled up, past the elbow of an ordinary day
+        add(new CylinderGeometry(0.036, 0.032, 0.13, 14), skin, upper, 0, -0.2, 0);
+        add(new TorusGeometry(0.0405, 0.0065, 7, 20).rotateX(Math.PI / 2), shirt, upper, 0, -0.17, 0); add(new TorusGeometry(0.0415, 0.0065, 7, 20).rotateX(Math.PI / 2), shirt, upper, 0, -0.159, 0);
+      } else add(new TorusGeometry(outfit === 'robe' ? 0.074 : 0.034, 0.0055, 7, 20).rotateX(Math.PI / 2), shirt, lower, 0, -0.214, 0);
       add(new SphereGeometry(long ? 0.044 : 0.033, 12, 10), long ? shirt : skin, lower);
       add(new CylinderGeometry(long ? 0.044 : 0.034, long ? (outfit === 'robe' ? 0.075 : 0.034) : 0.023, 0.22, 14), long ? shirt : skin, lower, 0, -0.11, 0);
       // Mitten of palm, fingers and thumb
       add(new RoundedBoxGeometry(0.028, 0.085, 0.066, 3, 0.013), skin, lower, 0, -0.258, 0.004);
       add(new RoundedBoxGeometry(0.022, 0.07, 0.058, 3, 0.01), skin, lower, s * -0.006, -0.322, 0.008).rotation.z = s * -0.18;
       add(new CapsuleGeometry(0.0095, 0.04, 4, 8), skin, lower, s * -0.008, -0.262, 0.045).rotation.x = -0.45;
+      if (s < 0 && outfit !== 'robe') { add(new TorusGeometry(0.026, 0.0045, 6, 18).rotateX(Math.PI / 2), dark, lower, 0, -0.196, 0); add(new CylinderGeometry(0.014, 0.014, 0.008, 16).rotateZ(Math.PI / 2), white, lower, s * 0.029, -0.196, 0); } // watch
       upper.add(lower); this.torso.add(upper);
       this.arms.push({ upper, lower, side: s });
     }
@@ -245,6 +270,7 @@ add(drape(girth, 0.02, 0.32, 0, 0, 0.72, 0.011), accent, this.torso);
       add(new SphereGeometry(0.06, 14, 10), trousers, lower);
       const boot = L.boots !== false;
       add(new CylinderGeometry(0.059, boot ? 0.05 : 0.053, boot ? 0.16 : 0.37, 16), trousers, lower, 0, boot ? -0.07 : -0.18, 0);
+      if (!boot) { add(new TorusGeometry(0.0535, 0.005, 6, 20).rotateX(Math.PI / 2), trousers, lower, 0, -0.362, 0); for (let i = 0; i < 3; i++) add(new CapsuleGeometry(0.0028, 0.036, 3, 6).rotateZ(Math.PI / 2), white, lower, 0, -SHIN + 0.026 - i * 0.008, 0.07 + i * 0.016); } // turn-ups and laces
       if (boot) { add(new CylinderGeometry(0.061, 0.05, 0.27, 16), boots, lower, 0, -0.24, 0); add(new TorusGeometry(0.06, 0.005, 6, 20).rotateX(Math.PI / 2), boots, lower, 0, -0.108, 0); }
       add(new SphereGeometry(0.048, 16, 10).scale(1, 0.95, 1.1), boots, lower, 0, -SHIN + 0.002, 0.002);
       add(new SphereGeometry(0.05, 18, 12).scale(0.9, 0.86, 1.7), boots, lower, 0, -SHIN - 0.015, 0.055);
