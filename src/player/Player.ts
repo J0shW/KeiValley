@@ -76,7 +76,7 @@ export class Player {
   step(dt: number, input: WalkInput) {
     if (!this.active) return;
     const len = Math.hypot(input.x, input.y);
-    const top = (input.sprint ? SPRINT : WALK) * (this.carrying ? 0.78 : 1);
+    const top = (input.sprint ? SPRINT : WALK) * (this.carrying ? 0.78 : 1) * Math.min(1, len); // a half-pushed stick strolls
     let wx = 0, wz = 0;
     if (len > 0) {
       const f = input.y / len, r = input.x / len, s = Math.sin(input.yaw), c = Math.cos(input.yaw);

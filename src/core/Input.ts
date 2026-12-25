@@ -1,4 +1,4 @@
-/** Keyboard + mouse state. Presses are edge-triggered and cleared once per frame. */
+/** Keyboard, mouse and on-screen control state. Presses are edge-triggered and cleared once per frame. */
 export class Input {
   private down = new Set<string>();
   private pressed = new Set<string>();
@@ -6,6 +6,9 @@ export class Input {
   private lookY = 0;
   private wheelDelta = 0;
   private dragging = false;
+  private stick = { x: 0, y: 0, run: false };
+  /** Being played with fingers; set by TouchControls. */
+  touch = false;
 
   constructor(private element: HTMLElement) {
     addEventListener('keydown', (e) => {
@@ -18,13 +21,14 @@ export class Input {
     addEventListener('blur', () => this.down.clear());
 
     // Pointer lock when available, click-drag as a fallback.
-    element.addEventListener('pointerdown', () => {
+    element.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return;
       this.dragging = true;
       this.lockPointer();
     });
     addEventListener('pointerup', () => (this.dragging = false));
     addEventListener('pointermove', (e) => {
-      if (!this.locked && !this.dragging) return;
+      if (e.pointerType === 'touch' || (!this.locked && !this.dragging)) return;
       // Some browsers emit a huge bogus delta right after locking.
       if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
       this.lookX += e.movementX;
@@ -39,7 +43,7 @@ export class Input {
   get locked() { return document.pointerLockElement === this.element; }
 
   lockPointer() {
-    if (this.locked) return;
+    if (this.locked || this.touch) return;
     try {
       const p = this.element.requestPointerLock() as unknown as Promise<void> | undefined;
       p?.catch?.(() => {});
@@ -49,9 +53,18 @@ export class Input {
   held(...codes: string[]) { return codes.some((c) => this.down.has(c)); }
   hit(code: string) { return this.pressed.has(code); }
 
+  // ---- fed by the on-screen controls ----
+  press(code: string) { this.pressed.add(code); this.down.add(code); }
+  release(code: string) { this.down.delete(code); }
+  tap(code: string) { this.pressed.add(code); }
+  addLook(x: number, y: number) { this.lookX += x; this.lookY += y; }
+  setStick(x: number, y: number, run: boolean) { this.stick = { x, y, run }; }
+
+  get sprint() { return this.stick.run || this.held('ShiftLeft', 'ShiftRight'); }
+
   /** +x is right, +y is forward. */
-  get moveX() { return (this.held('KeyD', 'ArrowRight') ? 1 : 0) - (this.held('KeyA', 'ArrowLeft') ? 1 : 0); }
-  get moveY() { return (this.held('KeyW', 'ArrowUp') ? 1 : 0) - (this.held('KeyS', 'ArrowDown') ? 1 : 0); }
+  get moveX() { return (this.held('KeyD', 'ArrowRight') ? 1 : 0) - (this.held('KeyA', 'ArrowLeft') ? 1 : 0) + this.stick.x; }
+  get moveY() { return (this.held('KeyW', 'ArrowUp') ? 1 : 0) - (this.held('KeyS', 'ArrowDown') ? 1 : 0) + this.stick.y; }
 
   takeLook() {
     const r = { x: this.lookX, y: this.lookY };

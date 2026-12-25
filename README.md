@@ -22,6 +22,10 @@ npm run build    # type-check and build to dist/
 | R | Turn the box you're carrying | Reset the truck |
 | H | | Horn |
 
+On a phone or tablet, touch controls appear instead: the left thumb moves or steers (push the stick
+to its edge to run), dragging elsewhere looks around, and the buttons on the right change with what
+you're doing. Tap the prompt to pick up, set down, get in or get out.
+
 Tab hides the guide and M mutes. While carrying, aim with the mouse: the outline shows where the
 box will rest. Over the truck it squares up to the bed and snaps beside other boxes.
 
@@ -37,6 +41,7 @@ box will rest. Over the truck it squares up to the bed and snaps beside other bo
 | `src/cargo/` | Package types and sizes, carrying, placement preview, bed stability |
 | `src/interaction/` | Decides the one thing E does right now |
 | `src/camera/` | One orbit camera that blends between walking and driving |
+| `src/ui/` | Prompts and guide, and the on-screen touch controls |
 | `src/Game.ts` | Wires the systems together; spawn points for cargo |
 
 To bring in real art, replace the insides of `TruckModel`, `CharacterModel` or `createCargoModel`

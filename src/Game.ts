@@ -9,6 +9,7 @@ import { Physics } from './core/Physics';
 import { findAction, type Action } from './interaction/Interaction';
 import { Player } from './player/Player';
 import { Hud } from './ui/Hud';
+import { TouchControls } from './ui/TouchControls';
 import { HANDLING, Truck } from './vehicle/Truck';
 import { TRUCK } from './vehicle/TruckModel';
 import { Dust } from './world/Dust';
@@ -52,6 +53,7 @@ export class Game {
   readonly cargo: Cargo;
   readonly rig: CameraRig;
   readonly hud: Hud;
+  readonly touch: TouchControls;
   readonly sound = new Sound();
   private dust = new Dust();
   driving = false;
@@ -67,6 +69,9 @@ export class Game {
   private frames = 0;
   private frameTime = 0;
   private quality = 0;
+  private slowRun = 0;
+  private before = 0;
+  private settled = false;
 
   constructor(canvas: HTMLCanvasElement) {
     const r = (this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
@@ -78,9 +83,12 @@ export class Game {
     r.shadowMap.type = PCFShadowMap;
 
     this.input = new Input(canvas);
+    this.touch = new TouchControls(this.input, canvas, document.getElementById('prompt')!);
+    if (this.input.touch) this.setQuality(1); // phones start a step down
     this.sky = new Sky(this.scene);
     this.sky.bakeEnvironment(r);
     this.island = new Island(this.physics);
+    this.island.setDetail(QUALITY[this.quality].grass);
     this.scene.add(this.island.group);
 
     const t = this.island.terrain, ground = (x: number, z: number) => new Vector3(x, t.heightAt(x, z) + 0.05, z);
@@ -110,16 +118,29 @@ export class Game {
 
   /** Step resolution and grass down if the machine can't hold a smooth frame rate. */
   private adaptQuality(dt: number) {
-    if (dt >= 0.1 || document.hidden) return; // tab switches and loading hitches don't count
+    // One long frame is a tab switch or a loading hitch; several in a row is a slow machine.
+    this.slowRun = dt >= 0.1 ? this.slowRun + 1 : 0;
+    if (document.hidden || this.settled || (dt >= 0.1 && this.slowRun < 4)) return;
     this.frames++;
     this.frameTime += dt;
     if (this.frameTime < 2.5) return;
     const average = this.frameTime / this.frames;
     this.frames = this.frameTime = 0;
-    if (average < 1 / 45 || this.quality >= QUALITY.length - 1) return;
-    const q = QUALITY[++this.quality];
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, q.pixelRatio));
-    this.island.setDetail(q.grass);
+    if (this.before && average > this.before * 0.93) {
+      // That bought nothing: the frame rate is capped (battery saver, say). Keep the nicer look.
+      this.settled = true;
+      this.setQuality(this.quality - 1);
+      return;
+    }
+    if (average < 1 / 45 || this.quality >= QUALITY.length - 1) { this.before = 0; return; }
+    this.before = average;
+    this.setQuality(this.quality + 1);
+  }
+
+  private setQuality(level: number) {
+    this.quality = level;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[level].pixelRatio));
+    this.island?.setDetail(QUALITY[level].grass);
   }
 
   update(dt: number) {
@@ -127,7 +148,7 @@ export class Game {
     shared.uTime.value = this.time;
     this.handleKeys();
 
-    const move = { x: this.input.moveX, y: this.input.moveY, yaw: this.rig.heading, sprint: this.input.held('ShiftLeft', 'ShiftRight'), jump: false };
+    const move = { x: this.input.moveX, y: this.input.moveY, yaw: this.rig.heading, sprint: this.input.sprint, jump: false };
     this.truck.input = { throttle: move.y, steer: -move.x, handbrake: this.input.held('Space') };
     this.physics.update(dt, (step) => {
       this.truck.step(step);
@@ -155,7 +176,9 @@ export class Game {
     this.sky.update(focus.clone().addScaledVector(this.rig.look.setY(0).normalize(), 20), this.rig.camera);
     this.island.update(this.time, this.rig.camera.position.clone().addScaledVector(this.rig.look, 18));
     this.announcePlaces(focus);
-    this.hud.setMode(this.driving ? 'drive' : this.cargo.held ? 'carry' : 'walk');
+    const mode = this.driving ? 'drive' : this.cargo.held ? 'carry' : 'walk';
+    this.hud.setMode(mode);
+    this.touch.setMode(mode);
     if (this.driving) this.hud.setSpeed(this.truck.speed);
     this.input.endFrame();
   }
@@ -194,7 +217,7 @@ export class Game {
     const flipped = this.truck.stuck && (this.driving || this.player.position.distanceTo(this.truck.model.group.position) < 4);
     // "Get out" is in the guide; only nag about it when parked.
     const quiet = this.driving && !flipped && (Math.abs(this.truck.speed) > 0.3 || this.input.moveY !== 0);
-    this.hud.setAction(quiet ? null : this.action, flipped && this.driving ? 'R  Turn the truck upright' : undefined);
+    this.hud.setAction(quiet ? null : this.action, flipped && this.driving ? this.input.touch ? 'Turn the truck upright' : 'R  Turn the truck upright' : undefined);
   }
 
   private enterTruck() {

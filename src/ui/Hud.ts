@@ -1,6 +1,6 @@
 import type { Action } from '../interaction/Interaction';
 
-type Mode = 'walk' | 'carry' | 'drive';
+export type Mode = 'walk' | 'carry' | 'drive';
 
 const GUIDE: Record<Mode, [string, string][]> = {
   walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact']],
@@ -33,7 +33,7 @@ export class Hud {
     };
     title.addEventListener('click', start);
     addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'Space') start(); });
-    el('loading').textContent = 'Click to start';
+    el('loading').textContent = document.body.classList.contains('touch') ? 'Tap to start' : 'Click to start';
     title.classList.add('ready');
   }
 
