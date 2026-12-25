@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { angleDelta, damp } from '../core/math';
 import { ALL, groups, Layer, Physics, RAPIER } from '../core/Physics';
 import { CharacterModel } from '../player/CharacterModel';
+import { CHARACTER } from './bonds';
 import type { VillagerDef } from './cast';
 
 const HALF = 0.52, RADIUS = 0.24, STROLL = 0.95;
@@ -12,6 +13,9 @@ export class Villager {
   readonly position = new Vector3();
   talking = false;
   raining = false;
+  /** Asleep indoors: nobody to see or bump into. */
+  indoors = false;
+  private spot = 'day';
   private body: RAPIER.RigidBody;
   private yaw: number;
   private restYaw: number;
@@ -26,12 +30,38 @@ export class Villager {
     this.yaw = this.restYaw = def.yaw;
     this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
     physics.world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(groups(Layer.Thin, ALL)), this.body);
-    this.standAt(def.x, def.z, def.yaw);
-    if (def.stroll) this.route = [this.position.clone(), new Vector3(def.stroll[0], 0, def.stroll[1])];
+    this.workday();
   }
 
-  /** Settle somewhere new for good. */
-  standAt(x: number, z: number, yaw: number) {
+  /** Minding the shop, so to speak. */
+  get atWork() { return this.spot === 'day' && !this.indoors; }
+
+  /** Their usual spot. */
+  private workday() {
+    const { x, z, yaw, stroll } = this.def;
+    this.standAt(x, z, yaw);
+    if (stroll) this.route = [this.position.clone(), new Vector3(stroll[0], 0, stroll[1])];
+  }
+
+  /** Where they ought to be by now. They only move house, so to speak, when you aren't there to see it. */
+  follow(hour: number, player: Vector3, wanted: boolean, instantly = false) {
+    const c = CHARACTER[this.def.id], within = (a: number, b: number) => (a < b ? hour >= a && hour < b : hour >= a || hour < b);
+    const i = wanted ? -1 : c.hours.findIndex((h) => within(h.from, h.to)), asleep = !wanted && !!c.bed && within(...c.bed);
+    const spot = asleep ? 'bed' : i < 0 ? 'day' : `h${i}`;
+    if (spot === this.spot || this.talking) return;
+    const h = c.hours[i], to = h ?? this.def, near = (x: number, z: number) => Math.hypot(x - player.x, z - player.z) < 38;
+    if (!instantly && ((!this.indoors && near(this.position.x, this.position.z)) || (!asleep && near(to.x, to.z)))) return;
+    this.spot = spot;
+    this.indoors = asleep;
+    this.body.setEnabled(!asleep);
+    if (h) this.standAt(h.x, h.z, h.yaw); else this.workday();
+  }
+
+  /** Leave the timetable for a special occasion. */
+  gather(x: number, z: number, yaw: number) { this.spot = 'away'; this.indoors = false; this.body.setEnabled(true); this.standAt(x, z, yaw); }
+
+  /** Settle somewhere new. */
+  private standAt(x: number, z: number, yaw: number) {
     this.route = [];
     this.position.set(x, this.ground(x, z), z);
     this.yaw = this.restYaw = yaw;
@@ -47,8 +77,8 @@ export class Villager {
 
   update(dt: number, player: Vector3, truck: Vector3, truckSpeed: number) {
     const away = this.position.distanceTo(player);
-    this.model.group.visible = away < 110;
-    if (away > 110) return;
+    this.model.group.visible = away < 110 && !this.indoors;
+    if (!this.model.group.visible) return;
     if (this.shadows !== away < 45) {
       this.shadows = away < 45;
       this.model.group.traverse((o) => (o.castShadow = this.shadows));

@@ -47,6 +47,8 @@ export class Physics {
     this.snap(body);
   }
 
+  untrack(body: RAPIER.RigidBody) { this.tracked.delete(body.handle); }
+
   /** Call after teleporting a body, so it doesn't smear across the map for a frame. */
   snap(body: RAPIER.RigidBody) {
     const t = this.tracked.get(body.handle);

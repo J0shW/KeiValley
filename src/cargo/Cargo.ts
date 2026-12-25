@@ -15,6 +15,10 @@ export interface CargoItem {
   body: RAPIER.RigidBody;
   model: Group;
   home: Vector3;
+  /** Handed over: nobody's to pick up, and gone once you've left. */
+  spent?: boolean;
+  /** Somebody else's, so not yours to sell. */
+  lent?: boolean;
 }
 
 interface Placement { p: Vector3; q: Quaternion; valid: boolean; onTruck: boolean }
@@ -47,6 +51,8 @@ export class Cargo {
   private speeds = new Map<CargoItem, number>();
   private lastTruckVel = new Vector3();
   /** Where each loaded item is sitting, in truck space. */
+  /** A cargo net holds the load to the bed. */
+  netted = false;
   private seats = new Map<CargoItem, Vector3>();
 
   constructor(private physics: Physics, private terrain: Terrain, private scene: Scene, private truck: Truck, private player: Player) {
@@ -58,12 +64,14 @@ export class Cargo {
   }
 
   spawn(kind: CargoKind, x: number, z: number, ry = 0, lift = 0) {
+    return this.create(kind, new Vector3(x, this.terrain.heightAt(x, z) + CARGO[kind].size[1] / 2 + 0.03 + lift, z), new Quaternion().setFromAxisAngle(UP, ry));
+  }
+
+  create(kind: CargoKind, p: Vector3, q: Quaternion) {
     const spec = CARGO[kind], half = new Vector3(...spec.size).multiplyScalar(0.5);
-    const y = this.terrain.heightAt(x, z) + half.y + 0.03 + lift;
-    const p = new Vector3(x, y, z);
     const body = this.physics.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z)
-        .setRotation(new Quaternion().setFromAxisAngle(UP, ry)).setLinearDamping(0.05).setAngularDamping(0.4).setCcdEnabled(true));
+        .setRotation(q).setLinearDamping(0.05).setAngularDamping(0.4).setCcdEnabled(true));
     const r = 0.012;
     this.physics.world.createCollider(
       RAPIER.ColliderDesc.roundCuboid(half.x - r, half.y - r, half.z - r, r).setMass(spec.mass)
@@ -73,6 +81,32 @@ export class Cargo {
     this.items.push(item);
     this.physics.track(body, item.model);
     return item;
+  }
+
+  remove(item: CargoItem) {
+    if (this.tween?.item === item) this.tween = null;
+    if (this.held === item) { this.held = null; this.player.carrying = false; }
+    this.items.splice(this.items.indexOf(item), 1);
+    this.seats.delete(item);
+    this.speeds.delete(item);
+    this.scene.remove(item.model);
+    this.physics.untrack(item.body);
+    this.physics.world.removeRigidBody(item.body);
+  }
+  /** Handed over. It stays where it is until nobody is looking. */
+  retire(item: CargoItem) { item.spent = true; }
+  tidy(eye: Vector3) {
+    for (const i of this.items.filter((i) => i.spent && i !== this.held)) {
+      const t = i.body.translation();
+      if (Math.hypot(t.x - eye.x, t.z - eye.z) > 24) this.remove(i);
+    }
+  }
+  /** Appears in the player's arms, just packed. */
+  hand(kind: CargoKind) {
+    const at = this.player.position.clone().add(new Vector3(0, 0.5, 0)).addScaledVector(this.player.forward(), 0.5);
+    const item = this.create(kind, at, new Quaternion().setFromAxisAngle(UP, this.player.yaw));
+    item.home.copy(this.player.position);
+    this.pickUp(item);
   }
 
   terrainHeight(x: number, z: number) { return this.terrain.heightAt(x, z); }
@@ -90,7 +124,7 @@ export class Cargo {
     let best: { item: CargoItem; score: number } | null = null;
     const c = new Vector3(), v = new Vector3(), fwd = this.player.forward();
     for (const item of this.items) {
-      if (item === this.held || !item.body.isEnabled()) continue;
+      if (item === this.held || item.spent || !item.body.isEnabled()) continue;
       c.copy(item.body.translation());
       v.copy(c).sub(this.player.position);
       const dy = v.y; v.y = 0;
@@ -269,14 +303,14 @@ export class Cargo {
         const rel = carrier.sub(v), lift = rel.dot(up);
         rel.addScaledVector(up, -lift);
         const slip = rel.length();
-        if (slip > grip) rel.multiplyScalar(Math.max(grip / slip, 0.3));
+        if (slip > grip) rel.multiplyScalar(Math.max(grip / slip, this.netted ? 0.8 : 0.3));
         // Static friction: pull back to the resting spot, or drag the spot along once pushed too far.
         const seat = this.seats.get(item) ?? l.clone();
         this.seats.set(item, seat);
         const pull = seat.clone().sub(l).setY(0), off = pull.length();
         if (off > SEAT_SLACK) { pull.multiplyScalar(SEAT_SLACK / off); seat.copy(l).add(pull); }
         rel.addScaledVector(pull.applyQuaternion(this.truck.rotation()), 3);
-        rel.add(surge).addScaledVector(up, -surge.dot(up) + lift * (lift < 0 ? 0.12 : 0));
+        rel.add(surge).addScaledVector(up, -surge.dot(up) + lift * (this.netted ? 0.5 : lift < 0 ? 0.12 : 0));
         b.setLinvel(v.add(rel), true);
         const w = new Vector3().copy(b.angvel()), q = new Quaternion().copy(b.rotation());
         // Boxes sitting square also resist tipping; anything knocked well over is on its own.

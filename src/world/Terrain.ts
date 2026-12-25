@@ -288,7 +288,7 @@ export class Terrain {
   }
 
   private plotHeight(site: Site, base: Float32Array) {
-    if (site.kind === 'coop') return QUAY.y;
+    if (site.kind === 'coop' || site.kind === 'restaurant') return QUAY.y;
     if (site.kind === 'shrine') { const r = this.road('shrineSteps'); return r.at(r.count - 1).y; }
     if (site.kind === 'lookout') { const r = this.road('summit'); return r.at(r.count - 1).y; }
     if (site.kind === 'lighthouse') { const r = this.road('cape'); return r.at(r.count - 1).y; }
@@ -349,6 +349,7 @@ export class Terrain {
       if (site && pd < 1.5) {
         const t = smoothstep(1.2, -0.8, pd + n2 * 0.7);
         const g = site.ground === 'soil' ? soil : site.ground === 'gravel' ? gravel : dirt;
+        if (site.kind === 'pond') { const w = smoothstep(1.25, 1, Math.hypot((x - site.x) / 5.7, (z - site.z) / 3.95)); c.lerp(mud, w); grass *= 1 - w; }
         if (site.ground !== 'grass') { c.lerp(g, t); grass *= 1 - t; }
       }
       if (this.paddy[i] < 1) { c.lerp(mud, smoothstep(1, 0, this.paddy[i])); grass *= smoothstep(0, 1, this.paddy[i]); }

@@ -1,29 +1,38 @@
+export interface Choice { label: string; act?: () => void }
+
 /** Speech panel. One line at a time; the game decides when to advance. */
 export class Dialogue {
   private root = document.createElement('div');
   private who = document.createElement('b');
   private text = document.createElement('p');
   private more = document.createElement('span');
+  private answers = document.createElement('div');
   private lines: string[] = [];
   private at = 0;
   private after?: () => void;
+  private choices: Choice[] = [];
+  private pick = 0;
   private since = 0;
 
   constructor(onTap: () => void) {
     this.root.id = 'dialogue';
-    this.root.append(this.who, this.text, this.more);
+    this.answers.className = 'answers';
+    this.root.append(this.who, this.text, this.answers, this.more);
     this.root.setAttribute('aria-live', 'polite');
     document.body.append(this.root);
-    this.root.addEventListener('pointerdown', (e) => { e.preventDefault(); onTap(); });
+    this.root.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this.choosing) onTap(); });
   }
 
   get open() { return this.lines.length > 0; }
+  private get choosing() { return this.choices.length > 0 && this.at === this.lines.length - 1; }
 
-  start(who: string, lines: string[], after?: () => void) {
+  /** Say some lines. `after` runs when they've been read; `choices` are offered with the last one. */
+  start(who: string, lines: string[], after?: () => void, choices: Choice[] = []) {
     this.who.textContent = who;
     this.lines = lines;
     this.after = after;
-    this.at = 0;
+    this.choices = choices;
+    this.at = this.pick = 0;
     this.show();
     this.root.classList.add('on');
     document.body.classList.add('talking');
@@ -32,7 +41,22 @@ export class Dialogue {
   private show() {
     this.text.textContent = this.lines[this.at];
     this.more.textContent = this.at < this.lines.length - 1 ? 'Next' : 'Close';
+    this.more.style.display = this.choosing ? 'none' : '';
+    this.answers.replaceChildren(...(this.choosing ? this.choices : []).map((c, i) => {
+      const b = document.createElement('button');
+      b.textContent = c.label;
+      b.classList.toggle('focus', i === this.pick);
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.pick = i; this.next(); });
+      return b;
+    }));
     this.since = performance.now();
+  }
+
+  /** Move between the answers on offer. */
+  move(step: number) {
+    if (!this.choosing || !step) return;
+    this.pick = (this.pick + step + this.choices.length) % this.choices.length;
+    [...this.answers.children].forEach((b, i) => b.classList.toggle('focus', i === this.pick));
   }
 
   /** Next line, or close. Ignores a double press landing on a line nobody has read. */
@@ -43,11 +67,13 @@ export class Dialogue {
   }
 
   private close() {
-    const { after } = this;
+    const { after } = this, chosen = this.choices[this.pick];
     this.lines = [];
+    this.choices = [];
     this.after = undefined;
     this.root.classList.remove('on');
     document.body.classList.remove('talking');
     after?.();
+    chosen?.act?.();
   }
 }

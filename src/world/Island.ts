@@ -1,6 +1,7 @@
-import { Group, Mesh, PlaneGeometry, Vector3 } from 'three';
+import { CircleGeometry, Group, Mesh, PlaneGeometry, SphereGeometry, Vector3 } from 'three';
 import type { Physics } from '../core/Physics';
 import * as build from './Buildings';
+import * as village from './VillageBuildings';
 import { Grass } from './Grass';
 import { buildHarbour, createBoat, type Boat } from './Harbour';
 import { Kit } from './Kit';
@@ -56,7 +57,7 @@ export class Island {
 
   private buildSites(kit: Kit) {
     const builders: Partial<Record<SiteKind, (site: (typeof SITES)[number]) => void>> = {
-      home: (s) => build.house(kit, s, 0),
+      home: (s) => { build.house(kit, s, 0); kit.at(3.4, 0, -2.8, 0, () => village.storeShed(kit)); },
       house: (s) => build.house(kit, s),
       shop: () => build.shop(kit),
       coop: () => build.coop(kit),
@@ -67,6 +68,12 @@ export class Island {
       shrine: () => build.shrine(kit),
       lookout: () => build.lookout(kit),
       shed: () => build.shed(kit),
+      hall: () => village.hall(kit),
+      cafe: () => village.cafe(kit),
+      garage: () => village.garage(kit),
+      restaurant: () => village.restaurant(kit),
+      garden: () => village.garden(kit),
+      pond: () => this.buildPool(kit),
     };
     for (const s of SITES) kit.at(s.x, this.terrain.siteHeight(s), s.z, s.rot, () => builders[s.kind]?.(s));
 
@@ -75,6 +82,25 @@ export class Island {
     for (let row = 0; row < 12; row++) kit.box('plain', '#7b5a3d', f.w - 1.6, 0.2, 0.75, f.x, y + 0.02, f.z - f.d / 2 + 1.5 + row * 1.75);
     kit.at(f.x + 6, y, f.z + 2.4, 0.4, () => scarecrow(kit));
     kit.at(PADDIES[8].x1 + 0.4, PADDIES[8].level + 0.1, PADDIES[8].z0 + 6, -0.9, () => scarecrow(kit));
+  }
+
+  /** A pool on the mountain stream, with a little fall at the back. */
+  private buildPool(kit: Kit) {
+    const s = SITES.find((q) => q.kind === 'pond')!, y = this.terrain.siteHeight(s);
+    const water = new Mesh(new CircleGeometry(1, 48).rotateX(-Math.PI / 2).scale(5.7, 1, 3.95), paddyWaterMaterial());
+    water.position.set(s.x, y + 0.06, s.z);
+    this.group.add(water);
+    kit.cyl('plain', '#3d4a3c', 1, 1, 0.02, 0, 0, 0, { seg: 4 });
+    const stone = (x: number, h: number, z: number, r: number, i: number, solid = false) => {
+      const g = new SphereGeometry(1, 12, 8), p = g.attributes.position;
+      for (let k = 0; k < p.count; k++) { const a = p.getX(k), b = p.getY(k), c = p.getZ(k), n = 1 + Math.sin(a * 5 + i) * Math.cos(c * 4 + i * 2) * 0.13 + Math.sin(b * 7 + i * 3) * 0.05; p.setXYZ(k, a * n * r, b * n * r * 0.72, c * n * r); }
+      g.computeVertexNormals();
+      kit.geo('stone', ['#9c998c', '#87877c', '#aaa595', '#7d8272'][i % 4], g, x, h, z, { ry: i * 1.3 });
+      if (solid) kit.solid(r * 1.5, r * 1.1, r * 1.5, x, h, z);
+    };
+    for (let i = 0; i < 30; i++) { const a = (i / 30) * 6.283, back = Math.sin(a) < -0.45; stone(Math.cos(a) * 5.75, 0.06, Math.sin(a) * 4, 0.36 + ((i * 7) % 5) * 0.07 + (back ? 0.35 : 0), i, back); }
+    for (let i = 0; i < 9; i++) stone(-1.9 + (i % 4) * 1.25, 0.5 + Math.floor(i / 4) * 0.62, -4.7 - Math.floor(i / 4) * 0.45, 0.85 - (i % 3) * 0.1, i + 40, true);
+    for (let i = 0; i < 3; i++) kit.box('glass', '#cfe2e4', 0.5 - i * 0.05, 0.75, 0.05, -0.1 + i * 0.05, 0.42 + i * 0.55, -3.82 - i * 0.34, { rx: -0.25 });
   }
 
   private buildPaddies(kit: Kit) {

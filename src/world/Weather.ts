@@ -72,6 +72,11 @@ export class Weather {
     const m = Math.floor(this.hour * 6) * 10;
     return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')} · ${NAMES[this.kind]}`;
   }
+  /** What a new day looks like. */
+  dawn() {
+    const r = Math.random();
+    this.set(r < 0.42 ? 'fair' : r < 0.66 ? 'cloudy' : r < 0.78 ? 'overcast' : r < 0.93 ? 'rain' : 'mist', true, 150);
+  }
 
   set(kind: WeatherKind, instantly = false, hold = 0) {
     this.kind = kind;

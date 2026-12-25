@@ -1,3 +1,4 @@
+import { Music } from './Music';
 import { clamp, damp, lerp } from '../core/math';
 
 /** Everything you hear is synthesised: no audio files to load. M toggles mute. */
@@ -14,6 +15,7 @@ export class Sound {
   private wind!: { gain: GainNode; filter: BiquadFilterNode };
   private rpm = 0;
   private muted = false;
+  private music: Music | null = null;
   private horn: GainNode | null = null;
 
   start() {
@@ -62,6 +64,7 @@ export class Sound {
     this.insects = { filter: cic.filter, trem };
     this.rain = loop('lowpass', 5000, 0.2);
     this.wind = loop('bandpass', 380, 0.9);
+    this.music = new Music(ctx, this.master);
   }
 
   toggleMute() {
@@ -69,8 +72,9 @@ export class Sound {
     if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.55, this.ctx.currentTime, 0.05);
   }
 
-  update(dt: number, s: { driving: boolean; speed: number; throttle: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number }) {
+  update(dt: number, s: { driving: boolean; speed: number; throttle: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; station: number }) {
     if (!this.ctx) return;
+    this.music?.update(dt, s.station, s.driving);
     const t = this.ctx.currentTime, v = Math.abs(s.speed);
     // Four imaginary gears
     const gear = v < 4 ? v / 4 : v < 8 ? 0.45 + (v - 4) / 7.3 : v < 12.5 ? 0.5 + (v - 8) / 9 : 0.55 + (v - 12.5) / 11;
@@ -102,6 +106,23 @@ export class Sound {
     src.connect(f).connect(g).connect(this.master);
     src.start(t, Math.random() * 2, length + 0.05);
   }
+  private chirp(from: number, to: number, length: number, volume: number, delay = 0) {
+    if (!this.ctx) return;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = this.ctx.currentTime + delay;
+    o.type = 'triangle'; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length);
+    g.gain.setValueAtTime(0.0008, t); g.gain.exponentialRampToValueAtTime(volume, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0008, t + length);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + length + 0.05);
+  }
+  coin() { this.chirp(1320, 1318, 0.16, 0.1); this.chirp(1760, 1757, 0.34, 0.1, 0.075); }
+  /** Something finished, and somebody pleased about it. */
+  done() { [523, 659, 784, 1047].forEach((f, i) => this.chirp(f, f * 0.999, 0.5, 0.09, i * 0.09)); }
+  paper() { this.burst(3800, 0.1, 0.12, 'highpass'); }
+  rustle() { this.burst(2400, 0.16, 0.14, 'bandpass'); setTimeout(() => this.burst(3000, 0.12, 0.09, 'bandpass'), 90); }
+  dig() { this.burst(520, 0.16, 0.2); setTimeout(() => this.burst(700, 0.1, 0.12), 150); }
+  pour() { this.burst(1700, 0.7, 0.13, 'bandpass'); }
+  splash(big: boolean) { this.burst(big ? 1300 : 2100, big ? 0.5 : 0.22, big ? 0.24 : 0.12, 'bandpass'); }
+  /** Two small birds, heard now and then. */
+  birds() { const f = 2300 + Math.random() * 900; for (let i = 0; i < 3 + Math.random() * 3; i++) this.chirp(f * (1 + Math.random() * 0.2), f * (0.8 + Math.random() * 0.5), 0.09, 0.022, i * 0.13); }
   step(soft: boolean) { this.burst(soft ? 420 : 900, 0.09, soft ? 0.13 : 0.1); }
   thud(strength: number) {
     this.burst(260, 0.16, clamp(strength * 0.14, 0.05, 0.5));

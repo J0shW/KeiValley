@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh,
-  MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Path, Quaternion, Shape, SpotLight, TorusGeometry, Vector2, Vector3, type Material,
+  MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Path, Quaternion, Shape, SphereGeometry, SpotLight, TorusGeometry, Vector2, Vector3, type Material,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
@@ -78,6 +78,11 @@ export class TruckModel {
   private paint = wear(new MeshPhysicalMaterial({ color: '#eceae2', roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3, vertexColors: true, side: DoubleSide }), { rust: 0.13, scratches: 1, dust: 0.8, bodywork: true });
   private plastic = wear(new MeshStandardMaterial({ color: '#5d6268', roughness: 0.82, vertexColors: true, side: DoubleSide }), { rust: -1, scratches: 0.5, dust: 0.22 });
   private worn = new Set<Material>();
+  private extras = new Group();
+  private cat: Group | null = null;
+  private dressed = '';
+  /** Extra beam strength once the roof lamps are on. */
+  private spots = false;
   private black = new MeshLambertMaterial({ color: '#2b2c2e' });
   private shade = new MeshLambertMaterial({ color: '#8d8b84' });
   private rubber = new MeshLambertMaterial({ color: '#242425' });
@@ -103,7 +108,7 @@ export class TruckModel {
     mergeByMaterial(this.group);
     this.headlight.position.set(0, 0.78, 1.72);
     this.headlight.target.position.set(0, -0.35, 11);
-    this.group.add(this.headlight, this.headlight.target);
+    this.group.add(this.headlight, this.headlight.target, this.extras);
   }
 
   // ---- animation handles ----------------------------------------------------
@@ -117,7 +122,8 @@ export class TruckModel {
   setSteering(angle: number) { this.steeringWheel.rotation.z = angle; }
   setLights(brake: boolean, reverse: boolean, beams: boolean) {
     this.beams = lerp(this.beams, beams ? 1 : 0, 0.2);
-    this.headlight.intensity = this.beams * 75;
+    this.headlight.intensity = this.beams * (this.spots ? 190 : 75);
+    this.headlight.angle = this.spots ? 0.95 : 0.7;
     this.lamp.emissiveIntensity = 0.06 + this.beams * 2.4;
     this.brakeMat.emissiveIntensity = brake ? 2.2 : 0.12 + this.beams * 0.5;
     this.reverseMat.emissiveIntensity = reverse ? 1.3 : 0;
@@ -132,6 +138,80 @@ export class TruckModel {
   update(dt: number) {
     this.doorOpen = Math.max(0, this.doorOpen - dt * 1.6);
     this.driverDoor.rotation.y = -Math.sin(Math.min(1, this.doorOpen) * Math.PI) * 0.95;
+    if (this.cat) this.cat.rotation.x = -0.35 + Math.sin(performance.now() * 0.005) * 0.4;
+  }
+
+  /** Fit upgrades and decorations. Everything added here lives in its own group and can come off again. */
+  dress(fitted: string[], worn: string[], paint: string) {
+    const key = [...fitted, '|', ...worn, paint].join();
+    if (key === this.dressed) return;
+    this.dressed = key;
+    this.extras.traverse((o) => (o as Mesh).geometry?.dispose());
+    this.extras.clear();
+    this.cat = null;
+    this.paint.color.set(paint);
+    this.paint.userData.care.value = worn.includes('bodywork') ? 1 : 0;
+    this.seat.color.set(worn.includes('covers') ? '#8a4b3a' : '#4c4e52');
+    this.spots = fitted.includes('spots');
+    const { bed } = TRUCK, g = this.extras, mid = (bed.front + bed.rear) / 2, len = bed.front - bed.rear, hw = bed.halfWidth;
+    const add = (geo: BufferGeometry, mat: Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => this.add(geo, mat, x, y, z, rx, ry, rz, g);
+    if (fitted.includes('boards')) { // timber side boards in steel stakes
+      const wood = new MeshStandardMaterial({ color: '#a77f55', roughness: 0.85 }), top = bed.floor + bed.gate;
+      for (const h of [0.075, 0.215]) {
+        for (const k of [1, -1]) add(this.rounded(0.022, 0.125, len, 0.005), wood, k * (hw + 0.012), top + h, mid);
+        add(this.rounded(hw * 2, 0.125, 0.022, 0.005), wood, 0, top + h, bed.rear - 0.012);
+      }
+      for (const z of [bed.front - 0.12, mid, bed.rear + 0.1]) for (const k of [1, -1]) add(this.rounded(0.018, 0.42, 0.05, 0.004), this.steel, k * (hw + 0.033), top + 0.08, z);
+      for (const x of [-0.45, 0.45]) add(this.rounded(0.05, 0.42, 0.018, 0.004), this.steel, x, top + 0.08, bed.rear - 0.033);
+    }
+    if (fitted.includes('net')) { // rolled and hooked over the headboard
+      const cord = new MeshLambertMaterial({ color: '#3f6a58' });
+      add(new CylinderGeometry(0.055, 0.055, 1.16, 12).rotateZ(Math.PI / 2), cord, 0, 1.18, bed.front - 0.035);
+      for (const x of [-0.4, 0, 0.4]) add(new TorusGeometry(0.06, 0.009, 6, 14).rotateY(Math.PI / 2), this.black, x, 1.18, bed.front - 0.035);
+    }
+    if (this.spots) {
+      add(this.rounded(0.96, 0.03, 0.03, 0.01), this.black, 0, ROOF + 0.12, 0.98);
+      for (const x of [-0.36, -0.12, 0.12, 0.36]) {
+        add(new CylinderGeometry(0.068, 0.05, 0.07, 20), this.black, x, ROOF + 0.17, 1, Math.PI / 2);
+        add(new CylinderGeometry(0.057, 0.057, 0.012, 20), this.lamp, x, ROOF + 0.17, 1.037, Math.PI / 2);
+      }
+    }
+    if (worn.includes('rack')) {
+      for (const k of [1, -1]) { add(this.rounded(0.025, 0.025, 0.56, 0.008), this.steel, k * 0.5, ROOF + 0.15, 0.68); for (const z of [0.44, 0.92]) add(this.rounded(0.022, 0.12, 0.022, 0.006), this.steel, k * 0.5, ROOF + 0.09, z); }
+      for (let i = 0; i < 5; i++) add(this.rounded(1, 0.014, 0.02, 0.005), this.steel, 0, ROOF + 0.15, 0.43 + i * 0.125);
+      add(new TorusGeometry(0.17, 0.055, 9, 22).rotateX(Math.PI / 2), this.rubber, -0.22, ROOF + 0.2, 0.68);
+      add(new CylinderGeometry(0.062, 0.062, 0.5, 12), new MeshLambertMaterial({ color: '#5a7a8c' }), 0.3, ROOF + 0.22, 0.68, Math.PI / 2);
+      for (const z of [0.55, 0.8]) add(new TorusGeometry(0.065, 0.008, 5, 14), this.black, 0.3, ROOF + 0.22, z);
+    }
+    if (worn.includes('covers')) {
+      const weave = new MeshLambertMaterial({ color: '#d9c08a' });
+      for (const x of [-0.32, 0.32]) for (let i = 0; i < 4; i++) add(this.rounded(0.44, 0.02, 0.012, 0.004), weave, x, 0.85 + i * 0.09, 0.565 - i * 0.009, -0.1);
+    }
+    if (worn.includes('mirrors')) for (const k of [1, -1]) add(this.rounded(0.142, 0.212, 0.058, 0.03), this.chrome, k * (halfWidth(1.1) + 0.1), 1.17, 1.309, 0, k * -0.2);
+    if (worn.includes('lucky-cat')) {
+      const white = new MeshStandardMaterial({ color: '#f6f1e4', roughness: 0.35 }), red = new MeshStandardMaterial({ color: '#c33b2b', roughness: 0.4 }), x = 0.2, y = 1.1, z = 1.36;
+      add(new CylinderGeometry(0.026, 0.036, 0.07, 14), white, x, y + 0.035, z); add(new SphereGeometry(0.032, 14, 10), white, x, y + 0.088, z);
+      for (const k of [1, -1]) add(new CylinderGeometry(0.001, 0.011, 0.02, 4), white, x + k * 0.018, y + 0.12, z);
+      add(new TorusGeometry(0.025, 0.005, 6, 14).rotateX(Math.PI / 2), red, x, y + 0.066, z);
+      const arm = (this.cat = new Group());
+      arm.position.set(x + 0.034, y + 0.06, z - 0.01);
+      g.add(arm);
+      arm.add(new Mesh(new CylinderGeometry(0.008, 0.01, 0.05, 8).translate(0, 0.025, 0), white));
+    }
+    if (worn.includes('bed-lanterns')) {
+      const paper = new MeshStandardMaterial({ color: '#e8734f', emissive: '#ff8a4a', emissiveIntensity: 0.55, roughness: 0.8 });
+      for (let i = 0; i < 5; i++) {
+        const x = -0.5 + i * 0.25, y = 1.62 - Math.sin((i / 4) * Math.PI) * 0.06;
+        add(new SphereGeometry(0.052, 12, 9).scale(1, 1.2, 1), paper, x, y, bed.front - 0.045);
+        for (const k of [1, -1]) add(new CylinderGeometry(0.026, 0.026, 0.012, 10), this.black, x, y + k * 0.062, bed.front - 0.045);
+      }
+    }
+    const art = worn.includes('sticker-wave') ? 'wave' : worn.includes('sticker-sakura') ? 'sakura' : null;
+    if (art) for (const k of [1, -1]) {
+      const m = new MeshLambertMaterial({ map: sideArt(art), transparent: true, polygonOffset: true, polygonOffsetFactor: -3 }), x = k * (hw + 0.0235), y0 = bed.floor + 0.045, y1 = y0 + 0.2;
+      this.quad(m, ([[0.92, y0], [-0.92, y0], [-0.92, y1], [0.92, y1]] as const).map(([z, y]): V3 => [x, y, mid + z * k]), g);
+    }
+    g.traverse((o) => { o.castShadow = true; });
   }
 
   // ---- parts ----------------------------------------------------------------
@@ -495,6 +575,27 @@ export class TruckModel {
     this.wheels.push({ steer, spin, y: R });
   }
 }
+
+/** Painted down the side of the bed. */
+const sideArt = (kind: 'wave' | 'sakura') => canvasTexture(1024, 112, (g) => {
+  g.clearRect(0, 0, 1024, 112);
+  if (kind === 'wave') {
+    for (const [y, w, c] of [[70, 20, '#2f6f93'], [92, 9, '#7fb0c4']] as const) {
+      g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath();
+      for (let x = 20; x <= 1004; x += 6) { const v = y - Math.abs(Math.sin(x * 0.0123)) * 38; if (x === 20) g.moveTo(x, v); else g.lineTo(x, v); }
+      g.stroke();
+    }
+  } else {
+    g.strokeStyle = '#7a5a48'; g.lineWidth = 6; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(20, 92); g.bezierCurveTo(320, 60, 520, 104, 1000, 30); g.stroke();
+    for (let i = 0; i < 34; i++) {
+      const x = 40 + ((i * 197) % 950), y = 22 + ((i * 53) % 74), r = 8 + (i % 4) * 3, open = i % 3;
+      g.fillStyle = ['#f0a9bb', '#f7cdd6', '#e88fa6'][i % 3];
+      for (let k = 0; k < (open ? 5 : 1); k++) { const a = k * 1.2566 + i; g.beginPath(); g.ellipse(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7, r * 0.62, r * 0.42, a, 0, 7); g.fill(); }
+      if (open) { g.fillStyle = '#e4b24a'; g.beginPath(); g.arc(x, y, r * 0.2, 0, 7); g.fill(); }
+    }
+  }
+});
 
 const doorDecal = () => {
   return canvasTexture(384, 128, (g) => {

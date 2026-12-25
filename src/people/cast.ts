@@ -1,6 +1,7 @@
 import type { Look } from '../player/CharacterModel';
 
-export type VillagerId = 'haru' | 'hayashi' | 'genzo' | 'tomoe' | 'priest' | 'keeper' | 'mika' | 'ono';
+export type VillagerId = 'haru' | 'hayashi' | 'genzo' | 'tomoe' | 'priest' | 'keeper' | 'mika' | 'ono'
+  | 'sachiko' | 'umeda' | 'daigo' | 'riku';
 
 export interface VillagerDef {
   id: VillagerId;
@@ -28,7 +29,7 @@ export const CAST: VillagerDef[] = [
     chat: [
       'That truck has been running since before my knees gave out. Now it runs better than I do.',
       'If the swallows fly low, bring the washing in. They were low this morning.',
-      'You drive just like your grandfather. Slower on the corners, though. Good.',
+      'One truck on the whole island, and it lives next door to me. I have always been lucky with neighbours.',
     ],
   },
   {
@@ -39,7 +40,7 @@ export const CAST: VillagerDef[] = [
     chat: [
       'The ferry brings bread on Tuesdays. By Wednesday it is all gone, and it is always Haru.',
       'Mind the vending machine. It gives you hot coffee whatever you press.',
-      'I like it when you park outside. Makes the shop look busy.',
+      'Before you came, I moved the stock up from the quay by wheelbarrow. We do not talk about that spring.',
     ],
   },
   {
@@ -49,7 +50,7 @@ export const CAST: VillagerDef[] = [
     night: 'Squid boats are out. See their lights? Like a second village.',
     chat: [
       'Wind is coming round to the south. Good for squid, bad for hats.',
-      'My boat is older than you are. We have an understanding.',
+      'I have the boats. You have the truck. Between us, that is the whole transport department.',
       'Drive off my pier again and I will charge you mooring.',
     ],
   },
@@ -61,7 +62,7 @@ export const CAST: VillagerDef[] = [
     chat: [
       'Everyone photographs the paddies in June. Nobody comes to help weed them in June.',
       'You can hear the rice grow at night. Or it is frogs. Probably frogs.',
-      'The gravel road wants to be driven gently. So do the crates.',
+      'I hear your engine coming from the other side of the paddies. Everyone does. Everyone starts thinking of favours.',
     ],
   },
   {
@@ -71,7 +72,7 @@ export const CAST: VillagerDef[] = [
     night: 'Mind the steps in the dark. The lanterns do what they can.',
     chat: [
       'One hundred and some steps. I have counted them often, and never got the same number.',
-      'The big cedar was here before the shrine. We are its guests, really.',
+      'One truck, one road, one of you. I include all three in the morning prayers.',
       'Bow, clap twice, bow again. Or just enjoy the shade. That counts too.',
     ],
   },
@@ -83,7 +84,7 @@ export const CAST: VillagerDef[] = [
     chat: [
       'They automated the light in 1988. I come anyway. Somebody should say good evening to it.',
       'On a clear day you can see the mainland. On a very clear day you can ignore it.',
-      'Thirty-one ships last night. I wave to all of them.',
+      'Thirty-one ships last night, and one truck. The truck is the only one that waved back.',
     ],
   },
   {
@@ -93,7 +94,7 @@ export const CAST: VillagerDef[] = [
     night: 'I have six blues for this and none of them are right.',
     chat: [
       'I came for one weekend to paint the harbour. That was in April.',
-      'Look, from here the whole village fits behind my thumb.',
+      'From up here I can always find you. There is only one thing on the island that moves.',
       'The light changes every ten minutes. My sandwiches do not last that long.',
     ],
   },
@@ -104,8 +105,52 @@ export const CAST: VillagerDef[] = [
     night: 'Last bus went. First bus is not long, if you are patient.',
     chat: [
       'The bus comes twice a day. I have never needed to be anywhere, but I like to see it arrive.',
-      'Best beach on the island. Worst place to turn a truck around.',
+      'There is the bus, and there is you. The bus will not carry my chairs.',
       'Shells go on the left pocket, sea glass on the right. Otherwise it is chaos.',
+    ],
+  },
+  {
+    id: 'sachiko', name: 'Sachiko', x: 24.4, z: 115.2, yaw: 0.15, festival: [76.5, 141.8, -2.7],
+    look: { umbrella: '#4f7a6c', height: 0.98, hair: '#4a3226', hairStyle: 'bun', hat: 'none', skin: '#ddb08e', top: '#c98f6a', sleeves: 'short', bottoms: '#4a4440', outfit: 'apron', accent: '#3f5a4c', towel: null, boots: false, shoes: '#5a4030', hands: 'hips' },
+    rain: 'Rain means everyone stays for a second cup. I am not complaining.',
+    night: 'Kitchen is closed. The kettle never is.',
+    chat: [
+      'I only have six tables. Somehow Genzo manages to sit at two of them.',
+      'The trick to good coffee is telling people it is good coffee.',
+      'When your grandfather stopped driving, we ate a lot of whatever grew within walking distance. Welcome back, truck.',
+    ],
+  },
+  {
+    id: 'umeda', name: 'Chef Umeda', x: 93.4, z: 142, yaw: 0.1, festival: [66.5, 142.8, 2.2],
+    look: { umbrella: '#e8e2d2', height: 1.04, girth: 1.14, hair: '#3a3430', hairStyle: 'none', hat: 'none', skin: '#cb9874', top: '#ecebe4', sleeves: 'long', bottoms: '#3b4148', outfit: 'apron', accent: '#26415c', towel: '#d9e2e6', boots: false, shoes: '#2a2a2c', hands: 'behind' },
+    rain: 'Squid like this weather. So do I, but for different reasons. Mostly squid.',
+    night: 'Last orders was an hour ago. For you, soup.',
+    chat: [
+      'People ask for the recipe. The recipe is: be nice to the fisherman.',
+      'If it swam this morning, it is on the menu. If not, it is in the soup.',
+      'Everyone says the view is the best thing here. I try not to take it personally.',
+    ],
+  },
+  {
+    id: 'daigo', name: 'Daigo', x: 127.6, z: 118.6, yaw: -0.35, festival: [84.5, 140.4, -1.3],
+    look: { umbrella: '#59606a', height: 1.04, girth: 1.06, hair: '#211c1a', hat: 'cap', hatColor: '#7d3b2c', skin: '#c58f69', top: '#4c5a66', sleeves: 'short', bottoms: '#4c5a66', outfit: 'overalls', accent: '#3d4a55', towel: '#b9b4a6', shoes: '#2d2a28', hands: 'hips' },
+    rain: 'Hear that rattle on the roof? That is a loose sheet. I will fix it when it stops raining. It never comes up when it is dry.',
+    night: 'I do my best welding at night. The neighbours do their best complaining.',
+    chat: [
+      'Boats, trucks, one washing machine. If it hums, I will look at it.',
+      'It is the only truck on the island, so officially I am the island\'s truck expert. Unofficially too.',
+      'Rust is just the sea trying to get its metal back.',
+    ],
+  },
+  {
+    id: 'riku', name: 'Riku', x: 1.6, z: 118.6, yaw: 0, festival: [68.4, 145, 2.8],
+    look: { umbrella: '#3f8fb0', height: 0.99, girth: 0.95, hair: '#1f1a18', hairStyle: 'bob', hat: 'none', skin: '#dbae8a', top: '#e7e5dc', sleeves: 'short', bottoms: '#39495c', outfit: 'trousers', towel: null, boots: false, shoes: '#d8d4c8', glasses: true, hands: 'loose' },
+    rain: 'I have moved the board under the roof. It was already under the roof. I moved it further.',
+    night: 'I am technically off duty. I am always technically off duty.',
+    chat: [
+      'I put up a board that said "Can anyone move this?" Everyone knew who anyone was. There is only one truck.',
+      'I run the hall, the post, the lost property and the brass band. We need a trumpet.',
+      'Lost property this week: one sandal, one kite, and a very polite crab.',
     ],
   },
 ];

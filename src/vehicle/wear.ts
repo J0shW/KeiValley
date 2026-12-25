@@ -8,14 +8,15 @@ import { patch, shared } from '../world/materials';
  */
 export function wear<T extends Material>(m: T, o: { rust: number; scratches: number; dust: number; bodywork?: boolean }) {
   const f = (n: number) => n.toFixed(3);
+  const care = (m.userData.care = { value: 0 }); // 1 once somebody has cut the rust out
   return patch(m, `wear${o.rust}-${o.scratches}-${o.dust}-${!!o.bodywork}`, (s) => {
-    s.uniforms.uWet = shared.uWet;
+    s.uniforms.uWet = shared.uWet; s.uniforms.uCare = care;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vOn;')
       .replace('#include <color_vertex>', 'vOn = color;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vOn; uniform float uWet;
+        varying vec3 vOn; uniform float uWet, uCare;
         float wHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
         float wNoise(vec3 p) {
           vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -44,12 +45,12 @@ export function wear<T extends Material>(m: T, o: { rust: number; scratches: num
         vec3 at = vOn;
         float n1 = wNoise(at * 9.0), n2 = wNoise(at * 27.0 + 7.0), n3 = wNoise(at * 85.0), n = n1 * 0.5 + n2 * 0.32 + n3 * 0.18;
         float exposed = ${o.bodywork ? 'wExposed(at)' : '0.45'};
-        float eaten = exposed * 0.42 + n + ${f(o.rust - 1)};
+        float eaten = exposed * 0.42 + n + ${f(o.rust - 1)} - uCare * 0.5;
         wRust = smoothstep(0.0, 0.035, eaten);
         float stain = smoothstep(-0.1, 0.02, eaten);
         // Rust carried down by rain from whatever is above
         vec3 up = at + vec3(0.0, 0.07, 0.0);
-        float run = smoothstep(-0.02, 0.08, ${o.bodywork ? 'wExposed(up)' : '0.3'} * 0.42 + wNoise(up * 9.0) * 0.6 + 0.2 + ${f(o.rust - 1)}) * smoothstep(0.5, 0.85, wNoise(vec3((at.x + at.z) * 75.0, at.y * 3.0, 3.0)));
+        float run = smoothstep(-0.02, 0.08, ${o.bodywork ? 'wExposed(up)' : '0.3'} * 0.42 + wNoise(up * 9.0) * 0.6 + 0.2 + ${f(o.rust - 1)} - uCare * 0.5) * smoothstep(0.5, 0.85, wNoise(vec3((at.x + at.z) * 75.0, at.y * 3.0, 3.0)));
         // Chalky, uneven old paint
         float broad = wNoise(at * 3.1 + 20.0);
         diffuseColor.rgb *= mix(vec3(0.93, 0.915, 0.87), vec3(1.0), broad) * (0.94 + n2 * 0.09);
@@ -62,10 +63,10 @@ export function wear<T extends Material>(m: T, o: { rust: number; scratches: num
           float width = max(0.02, fwidth(line) * 0.8);
           sc = max(sc, (1.0 - smoothstep(width * 0.4, width, abs(line - 0.5))) * smoothstep(0.62, 0.74, wNoise(at * vec3(3.4, 8.0, 3.4) + k * 31.0)));
         }
-        sc *= ${f(o.scratches)};
+        sc *= ${f(o.scratches)} * (1.0 - uCare * 0.8);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.31, 0.28), sc * 0.5);
         // Stone chips
-        float chip = smoothstep(0.83, 0.87, n3) * smoothstep(0.52, 0.66, wNoise(at * 6.0 + 40.0)) * ${f(o.scratches)};
+        float chip = smoothstep(0.83, 0.87, n3) * smoothstep(0.52, 0.66, wNoise(at * 6.0 + 40.0)) * ${f(o.scratches)} * (1.0 - uCare);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.12, 0.07), chip * 0.8);
         // Road dust, thicker low down
         float dirt = (1.0 - smoothstep(0.3, 0.95, at.y)) * (0.35 + broad * 0.65) * ${f(o.dust)};

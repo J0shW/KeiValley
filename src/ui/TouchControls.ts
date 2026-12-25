@@ -8,9 +8,9 @@ const LOOK_GAIN = 2.1;
 
 /** [key it stands in for, label, style] */
 const BUTTONS: Record<Mode, [string, string, string][]> = {
-  walk: [['Space', 'Jump', 'a']],
+  walk: [['Space', 'Jump', 'a'], ['KeyR', 'Switch seed', 'b swap'], ['KeyB', 'Bag', 'top1']],
   carry: [['Space', 'Jump', 'a'], ['KeyR', 'Turn box', 'b']],
-  drive: [['KeyW', 'Go', 'gas'], ['KeyS', 'Brake', 'brake'], ['Space', 'Hand-brake', 'c'], ['KeyH', 'Horn', 'top1'], ['KeyR', 'Reset', 'top2']],
+  drive: [['KeyW', 'Go', 'gas'], ['KeyS', 'Brake', 'brake'], ['Space', 'Hand-brake', 'c'], ['KeyH', 'Horn', 'top1'], ['KeyR', 'Reset', 'top2'], ['KeyQ', 'Radio', 'top3']],
 };
 
 /**

@@ -202,6 +202,16 @@ export function buildVegetation(terrain: Terrain, physics: Physics, parent: Grou
   buildCrops(terrain, parent, r);
 }
 
+/** Low fruit trees, planted wherever they're asked for. */
+export function smallTree(parent: Group, at: Matrix4[]) {
+  const c = new CardBuilder(seeded(131));
+  for (const [x, y, z, s] of [[0, 1.75, 0, 0.62], [0.42, 1.45, 0.1, 0.45], [-0.36, 1.5, 0.26, 0.46], [0.02, 1.42, -0.42, 0.45]]) c.blob(new Vector3(x, y, z), s, s * 0.8, 30, 0.52);
+  const trunk = paintGeo(new CylinderGeometry(0.05, 0.09, 1.5, 8).translate(0, 0.72, 0), '#7a6650');
+  const leaves = new InstancedMesh(c.build(), foliageMaterial(leafCard('round'), 0.02), at.length), trunks = new InstancedMesh(trunk, new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), at.length);
+  at.forEach((m, i) => { leaves.setMatrixAt(i, m); trunks.setMatrixAt(i, m); leaves.setColorAt(i, new Color('#6d8a45').multiplyScalar(1 + (i % 3) * 0.08)); });
+  for (const m of [leaves, trunks]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; parent.add(m); }
+}
+
 /** Hydrangeas, roadside bushes and boulders. */
 function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
   const c = new CardBuilder(seeded(107));

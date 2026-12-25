@@ -1,0 +1,51 @@
+import { HANDLING } from '../vehicle/Truck';
+
+export interface Upgrade { id: string; name: string; note: string; cost: number }
+/** Things that change how the truck works. */
+export const UPGRADES: Upgrade[] = [
+  { id: 'tyres', name: 'Mud and gravel tyres', note: 'Far more grip off the tarmac, and in the wet', cost: 2400 },
+  { id: 'springs', name: 'New springs', note: 'Soaks up rough roads. The load stays calmer', cost: 2800 },
+  { id: 'net', name: 'Cargo net', note: 'Holds the load down through corners and bumps', cost: 1600 },
+  { id: 'boards', name: 'Tall side boards', note: 'Doubles the height of the bed, so you can stack', cost: 3600 },
+  { id: 'brakes', name: 'Fresh brakes', note: 'Stops a good deal shorter', cost: 1800 },
+  { id: 'engine', name: 'Engine rebuild', note: 'Pulls harder uphill and runs a little faster', cost: 5200 },
+  { id: 'spots', name: 'Roof lamps', note: 'Lights up the whole road at night', cost: 2000 },
+  { id: 'bag', name: 'Canvas satchel', note: 'Your bag holds twice as much', cost: 1500 },
+];
+
+export type Slot = 'paint' | 'side' | 'extra';
+export interface Cosmetic { id: string; name: string; note: string; slot: Slot; color?: string; cost?: number; from?: string }
+export const COSMETICS: Cosmetic[] = [
+  { id: 'paint-white', name: 'Farm white', note: 'The original', slot: 'paint', color: '#eceae2', cost: 300 },
+  { id: 'paint-sky', name: 'Harbour blue', note: 'Paint', slot: 'paint', color: '#7fa9bf', cost: 900 },
+  { id: 'paint-moss', name: 'Moss green', note: 'Paint', slot: 'paint', color: '#7c8f62', cost: 900 },
+  { id: 'paint-cream', name: 'Café cream', note: 'Paint', slot: 'paint', color: '#e8d6a8', cost: 900 },
+  { id: 'paint-brick', name: 'Shrine red', note: 'Paint', slot: 'paint', color: '#b2503d', cost: 1100 },
+  { id: 'bodywork', name: 'Body repair', note: 'Cuts out the rust. Take it off again if you miss it', slot: 'extra', cost: 2600 },
+  { id: 'rack', name: 'Roof rack', note: 'With a spare tyre and a rolled tarp', slot: 'extra', cost: 1400 },
+  { id: 'covers', name: 'Woven seat covers', note: 'Warm in winter, less so in July', slot: 'extra', cost: 700 },
+  { id: 'lucky-cat', name: 'Lucky cat', note: 'Waves from the dashboard', slot: 'extra', from: 'Haru' },
+  { id: 'mirrors', name: 'Chrome mirrors', note: 'Off a nicer truck, on the mainland', slot: 'extra', from: 'Daigo' },
+  { id: 'bed-lanterns', name: 'Festival lanterns', note: 'Strung across the guard frame', slot: 'extra', from: 'Father Asahi' },
+  { id: 'sticker-wave', name: 'Wave stripe', note: 'Leftover boat paint', slot: 'side', from: 'Genzo' },
+  { id: 'sticker-sakura', name: 'Cherry blossoms', note: 'Painted by hand', slot: 'side', from: 'Mika' },
+];
+
+export const HOME: Upgrade[] = [
+  { id: 'shelves', name: 'Storage shelves', note: 'Room for 120 more at home', cost: 1200 },
+  { id: 'beds', name: 'Four more garden beds', note: 'The far end of the plot, dug over', cost: 1500 },
+  { id: 'furniture', name: 'Garden table and parasol', note: 'Somewhere to sit and look at the truck', cost: 1100 },
+  { id: 'sprinkler', name: 'Garden sprinkler', note: 'Waters every bed, every morning', cost: 2800 },
+  { id: 'greenhouse', name: 'Greenhouse cover', note: 'Everything is ready a day sooner', cost: 4500 },
+];
+
+const stock = structuredClone(HANDLING);
+/** Rebuild the handling from stock plus whatever has been fitted. */
+export function tune(fitted: string[]) {
+  const has = (id: string) => fitted.includes(id), H = structuredClone(stock);
+  if (has('tyres')) for (const k of ['gravel', 'grass', 'sand', 'mud'] as const) { H.surfaces[k].grip += 0.17; H.surfaces[k].drag *= 0.6; }
+  if (has('springs')) { for (const s of Object.values(H.surfaces)) s.rough *= 0.4; H.suspension.damping *= 1.2; }
+  if (has('brakes')) H.braking *= 1.28;
+  if (has('engine')) { H.acceleration *= 1.22; H.maxSpeed *= 1.12; }
+  Object.assign(HANDLING, H);
+}

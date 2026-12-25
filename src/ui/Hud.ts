@@ -3,9 +3,9 @@ import type { Action } from '../interaction/Interaction';
 export type Mode = 'walk' | 'carry' | 'drive';
 
 const GUIDE: Record<Mode, [string, string][]> = {
-  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['T', 'Skip ahead'], ['N', 'Weather']],
+  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['B', 'Notebook'], ['J', 'Map']],
   carry: [['Mouse', 'Aim'], ['E', 'Set down'], ['R', 'Turn box'], ['WASD', 'Walk']],
-  drive: [['W S', 'Go / brake'], ['A D', 'Steer'], ['Space', 'Handbrake'], ['H', 'Horn'], ['R', 'Reset truck'], ['E', 'Get out']],
+  drive: [['W S', 'Go / brake'], ['A D', 'Steer'], ['Space', 'Handbrake'], ['H', 'Horn'], ['Q', 'Radio'], ['R', 'Reset truck'], ['E', 'Get out']],
 };
 
 const el = (id: string) => document.getElementById(id)!;
@@ -21,6 +21,7 @@ export class Hud {
   private tasks = el('tasks');
   private note = el('toast');
   private clock = el('clock');
+  private purse = el('purse');
   private tasksKey = '';
   private toastTimer = 0;
   private last = '';
@@ -28,17 +29,24 @@ export class Hud {
   private placeTimer = 0;
   private hidden = false;
 
-  constructor(onStart: () => void) {
+  /** `saved` names the game waiting to be continued, if there is one. */
+  constructor(saved: string | null, onStart: (fresh: boolean) => void) {
     const title = el('title');
-    const start = () => {
+    const start = (fresh = false) => {
       if (title.classList.contains('gone')) return;
       title.classList.add('gone');
       document.body.classList.add('playing');
-      onStart();
+      onStart(fresh);
     };
-    title.addEventListener('click', start);
+    title.addEventListener('click', () => start());
+    if (saved) {
+      const again = document.createElement('button');
+      again.textContent = 'New game';
+      again.addEventListener('click', (e) => { e.stopPropagation(); start(true); });
+      el('loading').after(again);
+    }
     addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'Space') start(); });
-    el('loading').textContent = document.body.classList.contains('touch') ? 'Tap to start' : 'Click to start';
+    el('loading').textContent = `${document.body.classList.contains('touch') ? 'Tap' : 'Click'} to ${saved ? `carry on from ${saved}` : 'start'}`;
     title.classList.add('ready');
   }
 
@@ -90,6 +98,8 @@ export class Hud {
   }
 
   setClock(text: string) { if (this.clock.textContent !== text) this.clock.textContent = text; }
+
+  setMoney(text: string) { if (this.purse.textContent !== text) this.purse.textContent = text; }
 
   toast(text: string) {
     this.note.textContent = text;

@@ -97,7 +97,7 @@ export const PIER = { x: 74, z0: 149, z1: 186, width: 4.4 };
 
 export type SiteKind =
   | 'home' | 'house' | 'shop' | 'coop' | 'farmhouse' | 'barn' | 'greenhouse' | 'field' | 'sunflowers'
-  | 'lighthouse' | 'shrine' | 'lookout' | 'shed';
+  | 'lighthouse' | 'shrine' | 'lookout' | 'shed' | 'hall' | 'cafe' | 'garage' | 'restaurant' | 'garden' | 'pond';
 
 /** A flattened plot. `rot` turns the front (+z) of whatever stands on it. */
 export interface Site {
@@ -113,12 +113,15 @@ export const SITES: Site[] = [
   { kind: 'home', x: 66, z: 107, w: 20, d: 15, rot: S, ground: 'dirt' },
   { kind: 'house', x: 90, z: 108, w: 14, d: 13, rot: S, style: 1, ground: 'dirt' },
   { kind: 'shop', x: 106, z: 114, w: 9, d: 9, rot: S + 0.06, ground: 'dirt' },
-  { kind: 'house', x: 28, z: 108, w: 15, d: 13, rot: S, style: 2, ground: 'dirt' },
-  { kind: 'house', x: 6, z: 111, w: 14, d: 13, rot: S - 0.08, style: 3, ground: 'dirt' },
+  { kind: 'garden', x: 79.6, z: 107, w: 5.8, d: 13, rot: S, ground: 'soil' },
+  { kind: 'cafe', x: 28, z: 108, w: 15, d: 13, rot: S, ground: 'dirt' },
+  { kind: 'hall', x: 6, z: 111, w: 15, d: 13, rot: S - 0.08, ground: 'gravel' },
+  { kind: 'garage', x: 124.4, z: 112, w: 10, d: 12, rot: S, ground: 'gravel' },
   { kind: 'house', x: 36, z: 89, w: 13, d: 12, rot: E, style: 4, ground: 'dirt' },
   { kind: 'house', x: 70, z: 80, w: 14, d: 12, rot: S, style: 2, ground: 'dirt' },
   { kind: 'house', x: 92, z: 80, w: 13, d: 12, rot: S + 0.12, style: 5, ground: 'dirt' },
-  { kind: 'house', x: 136, z: 113, w: 14, d: 12, rot: S - 0.15, style: 1, ground: 'dirt' },
+  { kind: 'house', x: 137.5, z: 113, w: 14, d: 12, rot: S - 0.15, style: 1, ground: 'dirt' },
+  { kind: 'restaurant', x: 95.6, z: 136.2, w: 10, d: 8, rot: S, ground: 'dirt' },
   { kind: 'coop', x: 32, z: 140, w: 14, d: 14, rot: E, ground: 'dirt' },
   { kind: 'farmhouse', x: -58, z: 30, w: 20, d: 17, rot: S, ground: 'dirt' },
   { kind: 'barn', x: -38, z: 32, w: 12, d: 12, rot: S, ground: 'dirt' },
@@ -129,6 +132,7 @@ export const SITES: Site[] = [
   { kind: 'lighthouse', x: -99, z: 216, w: 13, d: 13, rot: N, ground: 'gravel' },
   { kind: 'shrine', x: 138, z: 62, w: 21, d: 19, rot: Math.atan2(-8, 10), ground: 'gravel' },
   { kind: 'lookout', x: 54, z: -75, w: 17, d: 15, rot: S, ground: 'gravel' },
+  { kind: 'pond', x: -25, z: -13, w: 15, d: 11, rot: S, ground: 'grass' },
   { kind: 'shed', x: -167, z: 70, w: 7, d: 6, rot: W, ground: 'dirt' },
 ];
 
@@ -190,5 +194,6 @@ export const PLACES = [
   { x: 136, z: 64, r: 15, name: 'Hilltop Shrine', jp: '丘の神社' },
   { x: -204, z: 34, r: 32, name: 'West Beach', jp: '西浜' },
   { x: -30, z: -78, r: 24, name: 'Cedar Pass', jp: '杉峠' },
+  { x: -25, z: -13, r: 15, name: 'Kawasemi Pool', jp: '翡翠の淵' },
   { x: 40, z: -205, r: 46, name: 'North Cliffs', jp: '北の崖' },
 ];

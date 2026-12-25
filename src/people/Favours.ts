@@ -1,7 +1,6 @@
-import {
-  BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, Sprite, SpriteMaterial, Vector3, type Scene,
-} from 'three';
-import type { Cargo, CargoItem } from '../cargo/Cargo';
+import { CanvasTexture, Group, Mesh, Sprite, SpriteMaterial, Vector3, type Scene } from 'three';
+import { chalkRing, setDown } from '../game/drops';
+import type { Cargo } from '../cargo/Cargo';
 import { CARGO, type CargoKind } from '../cargo/CrateModels';
 import type { Truck } from '../vehicle/Truck';
 import { canvasTexture } from '../world/textures';
@@ -9,7 +8,7 @@ import { FAVOURS, type Favour } from './favours-list';
 import type { Villager } from './Villager';
 import type { VillagerId } from './cast';
 
-type State = 'new' | 'active' | 'done';
+export type Progress = 'new' | 'active' | 'done';
 export interface Task { title: string; detail: string; ready: boolean; x: number; z: number }
 
 /**
@@ -17,14 +16,10 @@ export interface Task { title: string; detail: string; ready: boolean; x: number
  * things are physically sitting in the right place and you tell the person waiting for them.
  */
 export class Favours {
-  private state = new Map<string, State>(FAVOURS.map((f) => [f.id, 'new']));
-  private spent = new Set<CargoItem>();
+  private state = new Map<string, Progress>(FAVOURS.map((f) => [f.id, 'new']));
   private rings = new Map<string, Mesh>();
   private bubbles = new Map<VillagerId, Sprite>();
-  private chatAt = new Map<VillagerId, number>();
   private icons = { offer: bubble('…'), ready: bubble('✓') };
-  /** What there is to remark on outside. */
-  mood: 'rain' | 'night' | null = null;
   /** Fired when a favour is finished. */
   onDone: (f: Favour) => void = () => {};
 
@@ -41,6 +36,29 @@ export class Favours {
     scene.add(layer);
   }
 
+  /** Finished and waiting for this person to hear about it. */
+  waitingOn(id: VillagerId) { return !!this.activeFor(id); }
+  /** Someone would like to ask about a delivery. */
+  alsoAsks: (id: VillagerId) => boolean = () => false;
+  /** Someone has a delivery waiting for them, as well as any favours. */
+  alsoReady: (id: VillagerId) => boolean = () => false;
+
+  get progress() { return Object.fromEntries(this.state); }
+  /** Pick up where a save left off. */
+  restore(saved: Record<string, Progress>) {
+    for (const ring of this.rings.values()) this.scene.remove(ring);
+    this.rings.clear();
+    for (const f of FAVOURS) {
+      this.state.set(f.id, saved[f.id] ?? 'new');
+      if (saved[f.id] === 'active') this.mark(f);
+    }
+  }
+  private mark(f: Favour) {
+    const ring = chalkRing(f.drop, this.ground);
+    this.rings.set(f.id, ring);
+    this.scene.add(ring);
+  }
+
   get finished() { return [...this.state.values()].filter((s) => s === 'done').length; }
   get total() { return FAVOURS.length; }
 
@@ -52,11 +70,7 @@ export class Favours {
 
   /** Things of this kind set down inside the drop area. */
   private arrived(f: Favour, kind: CargoKind) {
-    return this.cargo.items.filter((i) => {
-      if (i.kind !== kind || i === this.cargo.held || !i.body.isEnabled() || this.spent.has(i)) return false;
-      const t = i.body.translation();
-      return Math.hypot(t.x - f.drop.x, t.z - f.drop.z) < f.drop.r && !this.truck.inBed(this.truck.toLocal(new Vector3().copy(t)), 0.1);
-    });
+    return setDown(this.cargo, this.truck, f.drop, (k) => k === kind);
   }
   private missing(f: Favour) {
     return (Object.entries(f.need) as [CargoKind, number][])
@@ -64,31 +78,26 @@ export class Favours {
   }
 
   /** What this person has to say, and what happens once they've said it. */
-  talk(id: VillagerId, villager: Villager): { lines: string[]; after?: () => void } {
+  talk(id: VillagerId): { lines: string[]; after?: () => void; idle?: boolean } | null {
     const ready = this.activeFor(id);
     if (ready) return { lines: ready.thanks, after: () => this.finish(ready) };
     const offer = this.offerFrom(id);
     if (offer) return { lines: offer.offer, after: () => this.accept(offer) };
     const pending = this.activeFrom(id);
-    if (pending) { this.supply(pending); return { lines: [pending.remind] }; }
-    const n = this.chatAt.get(id) ?? 0;
-    this.chatAt.set(id, n + 1);
-    if (this.mood && n % 2 === 0) return { lines: [villager.def[this.mood]] };
-    return { lines: [villager.def.chat[(this.mood ? n >> 1 : n) % villager.def.chat.length]] };
+    if (pending) { this.supply(pending); return { lines: [pending.remind], idle: true }; }
+    return null;
   }
 
   private accept(f: Favour) {
     if (this.state.get(f.id) !== 'new') return;
     this.state.set(f.id, 'active');
     this.supply(f);
-    const ring = this.chalkRing(f);
-    this.rings.set(f.id, ring);
-    this.scene.add(ring);
+    this.mark(f);
   }
 
   private finish(f: Favour) {
     if (this.state.get(f.id) !== 'active') return;
-    for (const [kind, n] of Object.entries(f.need) as [CargoKind, number][]) this.arrived(f, kind).slice(0, n).forEach((i) => this.spent.add(i));
+    for (const [kind, n] of Object.entries(f.need) as [CargoKind, number][]) this.arrived(f, kind).slice(0, n).forEach((i) => this.cargo.retire(i));
     this.state.set(f.id, 'done');
     this.scene.remove(this.rings.get(f.id)!);
     this.rings.delete(f.id);
@@ -99,7 +108,7 @@ export class Favours {
   private supply(f: Favour) {
     for (const { kind, n } of this.missing(f)) {
       const handy = this.cargo.items.filter((i) => {
-        if (i.kind !== kind || this.spent.has(i)) return false;
+        if (i.kind !== kind || i.spent) return false;
         if (i === this.cargo.held) return true;
         const t = i.body.translation();
         return Math.hypot(t.x - f.pickup[0], t.z - f.pickup[1]) < 14 || this.truck.inBed(this.truck.toLocal(new Vector3().copy(t)), 0.1);
@@ -107,7 +116,7 @@ export class Favours {
       const y = CARGO[kind].size[1];
       for (let k = handy; k < n; k++) {
         const [x, z] = f.pickup;
-        this.cargo.spawn(kind, x + 1.1, z + 0.4, 0.2, this.ground(x + 1.1, z + 0.4) - this.cargo.terrainHeight(x + 1.1, z + 0.4) + (k - handy) * (y + 0.05) + 0.5);
+        this.cargo.spawn(kind, x + 1.1, z + 0.4, 0.2, this.ground(x + 1.1, z + 0.4) - this.cargo.terrainHeight(x + 1.1, z + 0.4) + (k - handy) * (y + 0.05) + 0.5).lent = true;
       }
     }
   }
@@ -126,26 +135,12 @@ export class Favours {
 
   update(time: number, eye: Vector3) {
     for (const [id, s] of this.bubbles) {
-      const v = this.villagers.get(id)!, ready = !!this.activeFor(id), offer = !ready && !!this.offerFrom(id);
-      s.visible = (ready || offer) && !v.talking && v.position.distanceTo(eye) < 60;
+      const v = this.villagers.get(id)!, ready = !!this.activeFor(id) || this.alsoReady(id), offer = !ready && (!!this.offerFrom(id) || this.alsoAsks(id));
+      s.visible = (ready || offer) && !v.talking && !v.indoors && v.position.distanceTo(eye) < 60;
       if (!s.visible) continue;
       s.material.map = ready ? this.icons.ready : this.icons.offer;
       s.position.copy(v.position).setY(v.position.y + 2.02 * (v.def.look.height ?? 1) + Math.sin(time * 2) * 0.025);
     }
-  }
-
-  /** Dashed chalk circle, draped over the ground, showing where to set things down. */
-  private chalkRing(f: Favour) {
-    const pos: number[] = [], idx: number[] = [], N = 72, { x, z, r } = f.drop;
-    for (let i = 0; i <= N; i++) for (const w of [-0.05, 0.05]) {
-      const a = (i / N) * Math.PI * 2, px = x + Math.cos(a) * (r + w), pz = z + Math.sin(a) * (r + w);
-      pos.push(px, this.ground(px, pz) + 0.09, pz);
-      if (i < N && i % 6 < 4 && w < 0) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-    }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-    g.setIndex(idx);
-    return new Mesh(g, new MeshBasicMaterial({ color: '#fff6e0', transparent: true, opacity: 0.8, side: DoubleSide, depthWrite: false }));
   }
 }
 

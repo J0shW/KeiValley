@@ -6,8 +6,9 @@ import { signTexture } from './textures';
 
 /** All builders work in the site's local frame: ground at y = 0, front facing +z. */
 
-const WOOD = '#5a4030', DARK = '#3c2c24', CREAM = '#efe4cb', PAPER = '#f7efd9', FRAME = '#6b4a33';
-const TILE = { blue: '#6e7f92', grey: '#7c8086', brown: '#93614a', teal: '#5f8580' };
+export const WOOD = '#5a4030', FRAME = '#6b4a33';
+const DARK = '#3c2c24', CREAM = '#efe4cb', PAPER = '#f7efd9';
+export const TILE = { blue: '#6e7f92', grey: '#7c8086', brown: '#93614a', teal: '#5f8580' };
 
 interface RoofOptions { w: number; d: number; y: number; rise: number; over?: number; tile: string; mat?: BuildMaterial; wall?: BuildMaterial; wallColor?: string }
 
@@ -51,14 +52,14 @@ export function gable(kit: Kit, o: RoofOptions) {
 }
 
 /** Lean-to roof along the front, used over porches and shop fronts. */
-function pent(kit: Kit, w: number, y: number, z: number, depth: number, tile: string, mat: BuildMaterial = 'tiles') {
+export function pent(kit: Kit, w: number, y: number, z: number, depth: number, tile: string, mat: BuildMaterial = 'tiles') {
   const drop = depth * 0.36, len = Math.hypot(depth, drop), a = Math.atan2(drop, depth);
   kit.box(mat, tile, w, 0.12, len, 0, y - drop / 2, z + depth / 2, { rx: a });
   kit.box('plain', FRAME, w - 0.1, 0.06, len - 0.05, 0, y - drop / 2 - 0.09, z + depth / 2, { rx: a });
 }
 
 /** Sliding window/door: frame, glass and glazing bars. */
-function sash(kit: Kit, w: number, h: number, x: number, y: number, z: number, o: { panes?: number; ry?: number; shoji?: boolean; frame?: string } = {}) {
+export function sash(kit: Kit, w: number, h: number, x: number, y: number, z: number, o: { panes?: number; ry?: number; shoji?: boolean; frame?: string } = {}) {
   kit.at(x, y, z, o.ry ?? 0, () => {
     const f = o.frame ?? FRAME, panes = o.panes ?? 2;
     kit.box(o.shoji ? 'glow' : 'glass', o.shoji ? PAPER : '#5d7f8c', w, h, 0.05, 0, 0, 0.02);
@@ -72,7 +73,7 @@ function sash(kit: Kit, w: number, h: number, x: number, y: number, z: number, o
 }
 
 /** Timber-framed body: dark boards below, plaster above, exposed posts. */
-function body(kit: Kit, w: number, h: number, d: number, y: number, o: { boards?: number; board?: string; wall?: string } = {}) {
+export function body(kit: Kit, w: number, h: number, d: number, y: number, o: { boards?: number; board?: string; wall?: string } = {}) {
   const b = o.boards ?? 0.95;
   kit.box('plaster', o.wall ?? CREAM, w, h, d, 0, y + h / 2, 0, { solid: true });
   if (b > 0) kit.box('planks', o.board ?? WOOD, w + 0.08, b, d + 0.08, 0, y + b / 2, 0);

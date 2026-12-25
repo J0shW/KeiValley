@@ -6,7 +6,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeByMaterial } from '../core/merge';
 import { canvasTexture, crateWood, JP_FONT } from '../world/textures';
 
-export type CargoKind = 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice';
+export type CargoKind = 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice'
+  | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'mushroom' | 'loquat' | 'flower' | 'herb';
 
 export interface CargoSpec { size: [number, number, number]; mass: number; label: string }
 
@@ -20,6 +21,21 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   parcelSmall: { size: [0.36, 0.28, 0.3], mass: 5, label: 'small parcel' },
   fish: { size: [0.66, 0.26, 0.42], mass: 13, label: 'box of fish' },
   rice: { size: [0.48, 0.2, 0.74], mass: 26, label: 'sack of rice' },
+  // Boxes you pack yourself
+  cucumber: { size: [0.6, 0.3, 0.42], mass: 10, label: 'cucumber crate' },
+  eggplant: { size: [0.6, 0.3, 0.42], mass: 10, label: 'aubergine crate' },
+  carrot: { size: [0.6, 0.3, 0.42], mass: 11, label: 'carrot crate' },
+  daikon: { size: [0.66, 0.28, 0.42], mass: 14, label: 'daikon crate' },
+  negi: { size: [0.66, 0.26, 0.4], mass: 8, label: 'green onion crate' },
+  mackerel: { size: [0.66, 0.26, 0.42], mass: 11, label: 'box of mackerel' },
+  seabream: { size: [0.66, 0.26, 0.42], mass: 12, label: 'box of sea bream' },
+  sardine: { size: [0.66, 0.26, 0.42], mass: 10, label: 'box of sardines' },
+  squid: { size: [0.66, 0.26, 0.42], mass: 11, label: 'box of squid' },
+  trout: { size: [0.66, 0.26, 0.42], mass: 11, label: 'box of trout' },
+  mushroom: { size: [0.5, 0.26, 0.38], mass: 6, label: 'basket of mushrooms' },
+  loquat: { size: [0.5, 0.26, 0.38], mass: 8, label: 'basket of loquats' },
+  flower: { size: [0.46, 0.4, 0.38], mass: 5, label: 'basket of flowers' },
+  herb: { size: [0.5, 0.26, 0.38], mass: 5, label: 'basket of herbs' },
 };
 
 const mats = new Map<string, Material>();
@@ -69,6 +85,62 @@ function fruit([w, h, d]: number[], color: string, leaf: string) {
     if (k === 0) parts.push(tint(new SphereGeometry(0.024, 5, 4).scale(1.4, 0.2, 0.7).translate(px + 0.01, h / 2 - 0.03, pz), leaf));
   }
   return mergeGeometries(parts)!;
+}
+
+type Piece = { g: BufferGeometry; color: string };
+/** Pile pieces into an open box: `nx` × `nz` of them, jostled a little so no two boxes look laid out by machine. */
+function heap([w, h, d]: number[], nx: number, nz: number, bed: string, make: (k: number) => Piece[]) {
+  const parts = [box(w - 0.06, 0.02, d - 0.06, 0, h / 2 - 0.12, 0, bed)];
+  for (let x = 0; x < nx; x++) for (let z = 0; z < nz; z++) {
+    const k = x * 5 + z * 3, px = ((x + 0.5) / nx - 0.5) * (w - 0.1), pz = ((z + 0.5) / nz - 0.5) * (d - 0.08);
+    for (const { g, color } of make(k)) {
+      const n = g.index ? g.toNonIndexed() : g;
+      parts.push(tint(n.rotateY(((k * 37) % 9 - 4) * 0.035).translate(px + ((k * 13) % 5 - 2) * 0.003, h / 2 - 0.075 + (k % 3) * 0.008, pz), color));
+    }
+  }
+  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!;
+}
+const dimmed = (color: string, k: number) => '#' + new Color(color).multiplyScalar(0.88 + (k % 4) * 0.05).getHexString();
+/** A tapering body lying along x: roots, cucumbers, fish. */
+const taper = (length: number, fat: number, thin: number, squash = 1) => new CylinderGeometry(thin, fat, length, 10, 4).rotateZ(Math.PI / 2).scale(1, squash, 1);
+
+function veg(kind: CargoKind, size: number[]) {
+  switch (kind) {
+    case 'cucumber': return heap(size, 2, 7, '#3f5a2c', (k) => [{ g: new SphereGeometry(0.026, 9, 7).scale(5, 1, 1), color: dimmed('#4e7f35', k) }]);
+    case 'eggplant': return heap(size, 3, 4, '#38243f', (k) => [
+      { g: new SphereGeometry(0.042, 10, 8).scale(1.9, 1, 1), color: dimmed('#4a2b5c', k) }, { g: new CylinderGeometry(0.012, 0.03, 0.03, 7).rotateZ(1.57).translate(-0.082, 0, 0), color: '#5b7a42' }]);
+    case 'carrot': return heap(size, 2, 7, '#7a4a22', (k) => [
+      { g: taper(0.2, 0.009, 0.027), color: dimmed('#e07a2a', k) }, { g: new SphereGeometry(0.03, 6, 5).scale(1.6, 0.8, 0.9).translate(-0.125, 0.01, 0), color: '#5e8a3c' }]);
+    case 'daikon': return heap(size, 1, 5, '#a8a48c', (k) => [
+      { g: taper(0.4, 0.014, 0.038), color: dimmed('#f2f0e4', k + 1) }, { g: new SphereGeometry(0.045, 7, 5).scale(1.7, 0.7, 0.8).translate(-0.235, 0.01, 0), color: '#6c9a48' }]);
+    case 'negi': return heap(size, 1, 9, '#8a9a5c', (k) => [
+      { g: new CylinderGeometry(0.011, 0.011, 0.22, 7).rotateZ(1.57).translate(0.17, 0, 0), color: '#f0f0e2' }, { g: new CylinderGeometry(0.017, 0.011, 0.34, 7).rotateZ(1.57).translate(-0.11, 0, 0), color: dimmed('#5f9240', k) }]);
+    case 'loquat': return heap(size, 5, 4, '#a86a20', (k) => [{ g: new SphereGeometry(0.038, 9, 7).scale(1.15, 1, 1), color: dimmed('#f0a637', k) }]);
+    case 'mushroom': return heap(size, 5, 4, '#6a4c30', (k) => [
+      { g: new SphereGeometry(0.044, 10, 6, 0, 6.29, 0, 1.6).scale(1, 0.75, 1).translate(0, 0.012, 0), color: dimmed('#8e6238', k) }, { g: new CylinderGeometry(0.014, 0.017, 0.045, 7).translate(0, -0.008, 0), color: '#e8dcc4' }]);
+    case 'herb': return heap(size, 6, 5, '#3f6034', (k) => [{ g: new SphereGeometry(0.045, 6, 4).scale(1.2, 0.55 + (k % 3) * 0.2, 0.7), color: dimmed('#5d9548', k) }]);
+    default: return heap(size, 5, 4, '#4c6a34', (k) => [ // flowers on their stems
+      { g: new CylinderGeometry(0.004, 0.004, 0.12, 4).translate(0, -0.02, 0), color: '#5e8a3c' },
+      { g: new SphereGeometry(0.03, 7, 5).scale(1, 0.6, 1).translate(0, 0.045, 0), color: ['#7078cc', '#f0eee2', '#d68aa8', '#8a6cc0', '#eac04c'][k % 5] },
+      { g: new SphereGeometry(0.034, 6, 4).scale(1.3, 0.4, 0.9).translate(0, 0, 0), color: '#6a9a48' }]);
+  }
+}
+
+const FISH: Record<string, { back: string; belly: string; n: [number, number]; l: number; tall: number }> = {
+  mackerel: { back: '#3f6a7c', belly: '#d5dcda', n: [1, 5], l: 0.42, tall: 1.25 }, seabream: { back: '#d97a70', belly: '#f2d5cc', n: [1, 3], l: 0.42, tall: 2 },
+  sardine: { back: '#5f7f90', belly: '#dfe5e4', n: [2, 6], l: 0.21, tall: 1.2 }, trout: { back: '#7a6a48', belly: '#e2d3b0', n: [1, 5], l: 0.38, tall: 1.3 }, squid: { back: '#e5c3b6', belly: '#f3e2da', n: [2, 4], l: 0.24, tall: 0.9 },
+};
+/** One fish lying on its side along x; also used for the one you hold up after a catch. */
+export function fishParts(kind: string, scale = 1): Piece[] {
+  const f = FISH[kind], l = f.l * scale, r = f.l * 0.115 * scale;
+  if (kind === 'squid') return [
+    { g: taper(l * 0.62, r * 1.15, r * 0.35).translate(-l * 0.1, 0, 0), color: f.back }, { g: new SphereGeometry(r, 9, 7).scale(1.3, 0.8, 1).translate(l * 0.24, 0, 0), color: f.belly },
+    ...[-2, -1, 0, 1, 2].map((i) => ({ g: new CylinderGeometry(r * 0.08, r * 0.16, l * 0.34, 5).rotateZ(1.57).rotateY(i * 0.16).translate(l * 0.42, 0, i * r * 0.3), color: f.back })),
+    { g: new CylinderGeometry(r * 1.7, r * 1.7, r * 0.14, 4).scale(0.8, 1, 1).translate(-l * 0.36, 0, 0), color: f.belly }];
+  return [
+    { g: new SphereGeometry(r, 14, 9).scale(l / r / 2.3, 0.5, f.tall), color: f.back }, { g: new SphereGeometry(r * 0.94, 12, 8).scale(l / r / 2.5, 0.54, f.tall * 0.72).translate(0, 0, r * f.tall * 0.24), color: f.belly },
+    { g: new CylinderGeometry(r * 0.12, r * 0.95 * f.tall, l * 0.15, 3).scale(1, 1, 0.12).rotateZ(1.57).rotateX(1.57).translate(-l * 0.47, 0, 0), color: f.back },
+    { g: new SphereGeometry(r * 0.16, 7, 6).translate(l * 0.33, r * 0.36, -r * 0.2), color: '#16191b' }];
 }
 
 const stamp = (key: string, lines: string[], color: string, bg: string | null) => lambert(key, () => canvasTexture(256, 160, (g) => {
@@ -137,6 +209,22 @@ export function createCargoModel(kind: CargoKind) {
       ].map((g) => (g.index ? g.toNonIndexed() : g));
       group.add(new Mesh(mergeGeometries(parts)!, plain));
       bothSides(() => label('fish', ['鮮魚'], '#2a6a9c', null, 0.26, 0.16));
+      break;
+    }
+    case 'cucumber': case 'eggplant': case 'carrot': case 'daikon': case 'negi':
+      group.add(new Mesh(slattedCrate(size, '#dcb27a', true), wood()), new Mesh(veg(kind, size), plain));
+      bothSides(() => label(kind, [{ cucumber: 'きゅうり', eggplant: 'なす', carrot: 'にんじん', daikon: '大根', negi: 'ねぎ' }[kind]], '#3f6a34', null, 0.34, 0.21));
+      break;
+    case 'mushroom': case 'loquat': case 'flower': case 'herb':
+      group.add(new Mesh(slattedCrate(kind === 'flower' ? [w, h * 0.72, d] : size, '#c9a468', true).translate(0, kind === 'flower' ? -h * 0.14 : 0, 0), wood()), new Mesh(veg(kind, size), plain));
+      break;
+    case 'mackerel': case 'seabream': case 'sardine': case 'squid': case 'trout': {
+      const t = 0.03, y = -0.01, side = '#f3f6f4', [nx, nz] = FISH[kind].n;
+      const parts = [box(w, 0.03, d, 0, -h / 2 + 0.015, 0, side), box(w - 0.04, 0.02, d - 0.04, 0, h / 2 - 0.095, 0, '#dcebf0')];
+      for (const s of [-1, 1]) parts.push(box(w, h - 0.02, t, 0, y, s * (d / 2 - t / 2), side), box(t, h - 0.02, d, s * (w / 2 - t / 2), y, 0, side));
+      const ice = [...Array(26)].map((_, i) => box(0.035, 0.03, 0.03, ((i * 37) % 100 / 100 - 0.5) * (w - 0.1), h / 2 - 0.082, ((i * 61) % 100 / 100 - 0.5) * (d - 0.1), '#eef7fa').rotateY(0));
+      group.add(new Mesh(mergeGeometries([...parts, ...ice])!, plain), new Mesh(heap([w, h - 0.01, d], nx, nz, '#dcebf0', () => fishParts(kind)), plain));
+      bothSides(() => label(kind, [{ mackerel: 'サバ', seabream: 'タイ', sardine: 'イワシ', squid: 'イカ', trout: 'マス' }[kind]], '#2a6a9c', null, 0.26, 0.16));
       break;
     }
     case 'rice': {
