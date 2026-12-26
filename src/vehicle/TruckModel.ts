@@ -84,6 +84,8 @@ export class TruckModel {
   /** Extra beam strength once the roof lamps are on. */
   private spots = false;
   private black = new MeshLambertMaterial({ color: '#2b2c2e' });
+  /** Dashboard and floor mat: grey vinyl, a bit faded. */
+  private trim = new MeshLambertMaterial({ color: '#77787a' });
   private shade = new MeshLambertMaterial({ color: '#8d8b84' });
   private rubber = new MeshLambertMaterial({ color: '#242425' });
   private chrome = new MeshStandardMaterial({ color: '#d5d8d8', roughness: 0.25, metalness: 0.85 });
@@ -214,6 +216,8 @@ export class TruckModel {
     g.traverse((o) => { o.castShadow = true; });
   }
 
+  /** From the driver's seat the glass should all but vanish. */
+  lookThrough(on: boolean) { this.glass.opacity = on ? 0.06 : 0.26; }
   private unshaded: Mesh[] = [];
   /** Let only the big panels cast a shadow. The shape on the ground is the same. */
   lightShadow(on: boolean) {
@@ -441,15 +445,15 @@ export class TruckModel {
   }
 
   private interior() {
-    this.add(new BoxGeometry(1.28, 0.05, 0.95), this.black, 0, 0.62, 0.92);
+    this.add(new BoxGeometry(1.28, 0.05, 0.95), this.trim, 0, 0.62, 0.92);
     for (const x of [-0.32, 0.32]) {
       this.add(this.rounded(0.5, 0.13, 0.46, 0.05), this.seat, x, 0.7, 0.72);
       this.add(this.rounded(0.47, 0.5, 0.1, 0.05), this.seat, x, 0.99, 0.51, -0.1);
       this.add(this.rounded(0.23, 0.17, 0.07, 0.035), this.seat, x, 1.39, 0.49);
       for (const k of [1, -1]) this.add(new CylinderGeometry(0.007, 0.007, 0.12, 6), this.black, x + k * 0.05, 1.27, 0.49);
     }
-    this.add(this.rounded(1.26, 0.2, 0.22, 0.06), this.black, 0, 1.0, 1.36);
-    this.add(this.rounded(0.32, 0.07, 0.14, 0.03), this.black, -0.32, 1.11, 1.32);
+    this.add(this.rounded(1.26, 0.2, 0.22, 0.06), this.trim, 0, 1.0, 1.36);
+    this.add(this.rounded(0.32, 0.07, 0.14, 0.03), this.trim, -0.32, 1.11, 1.32);
     this.quad(new MeshLambertMaterial({ color: '#efe9d6' }), [[0.05, 1.102, 1.4], [0.22, 1.102, 1.37], [0.24, 1.102, 1.29], [0.07, 1.102, 1.31]]); // delivery note
     this.add(this.rounded(0.24, 0.06, 0.05, 0.02), this.black, 0, 1.58, 1.17); // rear-view mirror
     // A tiny good-luck charm swinging from it

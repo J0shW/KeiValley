@@ -1,5 +1,5 @@
 import type { Game } from '../Game';
-import { Deliveries, NAMES } from '../game/Deliveries';
+import { Deliveries, NAMES, type Job } from '../game/Deliveries';
 import { PLACE } from '../game/places';
 import type { Step } from './quests';
 
@@ -30,9 +30,12 @@ export class Coach {
     if (!this.walked && Math.hypot(p.x - this.from.x, p.z - this.from.z) > 3) this.walked = true;
     if (!this.walked && !g.story.active().length && !g.driving) return ['Walk with [W] [A] [S] [D], and look around with the mouse. Hold [Shift] to run.', 'Slide your left thumb to walk, and your right thumb to look around. Push all the way to run.'];
 
-    const q = g.story.active()[0];
+    // Talk about whatever the arrow points to, and nothing else
+    const on = g.tracked()?.title, q = g.story.active().find((a) => a.title === on);
+    const job = g.state.s.jobs.find((j) => j.title === on);
+    if (!q && job) return this.job(job);
     if (!q) {
-      const o = g.story.offers()[0], v = o && g.villagers.get(o.from)!;
+      const o = g.story.offers().find((a) => a.title === on), v = o && g.villagers.get(o.from)!;
       if (!v) return null;
       const far = Math.round(v.position.distanceTo(p)), name = NAMES[o.from];
       if (g.driving) return far < 18 ? [`Pull over and press [E] to get out. ${name} wants a word.`, `Pull over and tap Get out. ${name} wants a word.`] : [`${name} is asking for you. Follow the arrow on the note.`, `${name} is asking for you. Follow the arrow on the note.`];
@@ -60,10 +63,20 @@ export class Coach {
     const loaded = g.cargo.loaded().filter((i) => i.job === job).length, stray = g.cargo.astray(job, drop);
     if (held && far < 9) return ['Aim inside the chalk ring and press [E] to set it down.', 'Look at the chalk ring and tap Put down.'];
     if (held) return g.cargo.placement?.onTruck ? ['There is the outline of where it will go. [E] loads it. [R] turns it round first.', 'There is the outline of where it will go. Tap Load onto truck, or Turn box first.'] : ['Carry it to the back of the truck, and look at the bed.', 'Carry it to the back of the truck, and look at the bed.'];
-    if (stray && loaded < need) return g.driving ? ['Stop here and get out with [E]. There is something to load.', 'Stop here and tap Get out. There is something to load.'] : Math.hypot(stray.x - at.x, stray.z - at.z) < 7 ? [loaded ? 'One aboard. Now the other: [E] to pick it up.' : 'Stand by a crate and press [E] to pick it up.', loaded ? 'One aboard. Now fetch the other.' : 'Stand by a crate and tap Pick up.'] : ['Follow the arrow to the goods. They are waiting for you.', 'Follow the arrow to the goods. They are waiting for you.'];
+    const near = stray ? Math.hypot(stray.x - at.x, stray.z - at.z) : 0;
+    if (stray && loaded < need) return g.driving && near < 14 ? ['Stop here and get out with [E]. There is something to load.', 'Stop here and tap Get out. There is something to load.'] : !g.driving && near < 7 ? [loaded ? 'One aboard. Now the other: [E] to pick it up.' : 'Stand by a crate and press [E] to pick it up.', loaded ? 'One aboard. Now fetch the other.' : 'Stand by a crate and tap Pick up.'] : ['Follow the arrow to the goods. They are waiting for you.', 'Follow the arrow to the goods. They are waiting for you.'];
     if (loaded && !g.driving) return far < 18 ? ['Take a crate from the truck with [E], and carry it into the chalk ring.', 'Pick up a crate from the truck, and carry it into the chalk ring.'] : ['All aboard. Walk up to the cab door and press [E] to drive.', 'All aboard. Walk up to the cab door and tap Drive.'];
     if (g.driving) return far < 14 ? ['This is it. Brake with [S], then [E] to get out.', 'This is it. Brake, then tap Get out.'] : Math.abs(g.truck.speed) < 1 ? [`[W] goes, [S] brakes, [A] and [D] steer. Follow the arrow to ${place}.`, `Hold Go, and steer with your left thumb. Follow the arrow to ${place}.`] : [`Follow the arrow on the note to ${place}. Easy on the corners: nothing is tied down.`, `Follow the arrow on the note to ${place}. Easy on the corners: nothing is tied down.`];
     return null as unknown as Hint;
+  }
+
+  /** A job from the board, or a favour. */
+  private job(j: Job): Hint {
+    const { g } = this;
+    const { missing } = g.deliveries.progress(j);
+    if (!missing.length && j.who) return this.tell(j.who);
+    if (!j.from) return [`This one wants ${Deliveries.list(missing)}. If you would rather start simple, there may be a parcel on the board.`, `This one wants ${Deliveries.list(missing)}. If you would rather start simple, there may be a parcel on the board.`];
+    return this.carry(j.id, missing.reduce((n, m) => n + m.n, 0), PLACE[j.to].drop, PLACE[j.to].name);
   }
 
   private deed(s: Extract<Step, { kind: 'do' }>): Hint | null {
@@ -72,9 +85,7 @@ export class Coach {
     if (s.deed === 'deliver') {
       const j = g.state.s.jobs[0];
       if (!j) return ['Take a job from the board outside the hall.', 'Take a job from the board outside the hall.'];
-      const { missing } = g.deliveries.progress(j);
-      if (!j.from) return [`This one wants ${Deliveries.list(missing)}. If you would rather start simple, there may be a parcel on the board.`, `This one wants ${Deliveries.list(missing)}. If you would rather start simple, there may be a parcel on the board.`];
-      return this.carry(j.id, missing.reduce((n, m) => n + m.n, 0), PLACE[j.to].drop, PLACE[j.to].name);
+      return this.job(j);
     }
     if (s.deed === 'plant') return ['Stand by a bed in your garden and press [E] to plant. [R] chooses a different seed.', 'Stand by a bed in your garden and tap Plant. Switch seed chooses another.'];
     if (s.deed === 'water') return ['Now press [E] at each bed to water it.', 'Now tap Water at each bed.'];

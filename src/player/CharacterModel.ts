@@ -119,6 +119,8 @@ export class CharacterModel {
     if (this.fine) this.fine.visible = distance < CLOSE && !this.simple;
     if (this.plain) this.plain.visible = !this.fine?.visible;
   }
+  /** Out of the way when you're looking through their eyes. */
+  hideHead(on: boolean) { this.bones.head.scale.setScalar(on ? 0.001 : 1); }
   get sketched() { return !!this.plain; }
   /** Work on the simple mesh that does for a distance: a moment's worth, or the whole of it. */
   sketch(whole = false) {

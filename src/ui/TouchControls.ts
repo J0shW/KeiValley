@@ -8,9 +8,9 @@ const LOOK_GAIN = 2.1;
 
 /** [key it stands in for, label, style] */
 const BUTTONS: Record<Mode, [string, string, string][]> = {
-  walk: [['Space', 'Jump', 'a'], ['KeyR', 'Switch seed', 'b swap'], ['KeyB', 'Bag', 'top1']],
-  carry: [['Space', 'Jump', 'a'], ['KeyR', 'Turn box', 'b']],
-  drive: [['KeyW', 'Go', 'gas'], ['KeyS', 'Brake', 'brake'], ['Space', 'Hand-brake', 'c'], ['KeyH', 'Horn', 'top1'], ['KeyR', 'Reset', 'top2'], ['KeyQ', 'Radio', 'top3']],
+  walk: [['Space', 'Jump', 'a'], ['KeyR', 'Switch seed', 'b swap'], ['Escape', 'Menu', 'top1'], ['KeyB', 'Bag', 'top2']],
+  carry: [['Space', 'Jump', 'a'], ['KeyR', 'Turn box', 'b'], ['Escape', 'Menu', 'top1']],
+  drive: [['KeyW', 'Go', 'gas'], ['KeyS', 'Brake', 'brake'], ['Space', 'Hand-brake', 'c'], ['Escape', 'Menu', 'top1'], ['KeyV', 'View', 'top2'], ['KeyH', 'Horn', 'top3']],
 };
 
 /**
@@ -51,6 +51,8 @@ export class TouchControls {
     // The prompt itself is the interact button.
     // Tapping the clock skips ahead, as T does
     document.getElementById('clock')!.addEventListener('pointerdown', (e) => { if (this.input.touch) { e.preventDefault(); this.input.tap('KeyT'); } });
+    // Tapping the quest note opens the list, to follow another
+    document.getElementById('tasks')!.addEventListener('pointerdown', (e) => { if (this.input.touch) { e.preventDefault(); this.input.tap('KeyL'); } });
     prompt.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
       e.preventDefault();

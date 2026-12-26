@@ -21,14 +21,17 @@ npm run build    # type-check and build to dist/
 | Space | Jump | Handbrake |
 | Shift | Run | |
 | R | Turn the box you're carrying, switch seeds | Reset the truck |
-| B, J | Notebook (bag, jobs, ledger, people), map | Same |
+| Esc | Menu: quests, map, bag, people, ledger, options. The game waits | Same |
+| L, B, J | Straight to quests, bag or map | Same |
+| F | Follow the next quest | Same |
+| V | | Change view: close, further back, driver's seat, front bumper |
 | Q | | Radio |
 | H | | Horn |
 | T | Skip to morning, noon, evening or night | Same |
 
 On a phone or tablet, touch controls appear instead: the left thumb moves or steers (push the stick
 to its edge to run), dragging elsewhere looks around, and the buttons on the right change with what
-you're doing. Tap the prompt to pick up, set down, get in or get out.
+you're doing. Menu is always there, and tapping the quest note opens the list. Tap the prompt to pick up, set down, get in or get out.
 
 Tab hides the guide and M mutes. While carrying, aim with the mouse: the outline shows where the
 box will rest. Over the truck it squares up to the bed and snaps beside other boxes.
@@ -73,6 +76,8 @@ clock to skip ahead.
 | `src/people/bonds.ts` | **Friendship**: tastes, stories, presents |
 | `src/game/State.ts` | Everything that is saved, in one plain object |
 | `src/game/Deliveries.ts` | **The delivery board**: job templates, pay, drop-offs |
+| `src/game/Settings.ts` | View, quest notes, sound and so on, kept apart from the save |
+| `src/camera/CameraRig.ts` | The one camera; `VIEWS` lists every driving view |
 | `src/game/fares.ts` | What a trip pays: by road distance and climb, for jobs and story alike |
 | `src/game/goods.ts`, `garage.ts` | **Prices, crops, upgrades and decorations**, all as data |
 | `src/game/Garden.ts`, `Fishing.ts`, `Gathering.ts` | The three ways of finding cargo |

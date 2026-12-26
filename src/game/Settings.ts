@@ -1,0 +1,35 @@
+import { VIEWS, type DrivingView } from '../camera/CameraRig';
+
+/** How each player likes it. Kept apart from the game itself, so starting again doesn't undo it. */
+export interface Choices {
+  view: DrivingView;
+  /** Quest notes on screen: the one being followed, all of them, or none. */
+  notes: 'one' | 'all' | 'none';
+  /** 0 to 1. */
+  sound: number;
+  /** How far the view turns for a given swipe. */
+  look: number;
+  /** The list of keys in the corner. */
+  guide: boolean;
+}
+
+const KEY = 'kei-truck-island-settings';
+
+export class Settings {
+  readonly now: Choices = { view: 'close', notes: 'one', sound: 1, look: 1, guide: true };
+  onChange: () => void = () => {};
+
+  constructor() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
+      for (const k of Object.keys(this.now) as (keyof Choices)[]) if (typeof saved[k] === typeof this.now[k]) Object.assign(this.now, { [k]: saved[k] });
+    } catch { /* the usual will do */ }
+    if (!(this.now.view in VIEWS)) this.now.view = 'close';
+  }
+
+  set<K extends keyof Choices>(key: K, value: Choices[K]) {
+    this.now[key] = value;
+    try { localStorage.setItem(KEY, JSON.stringify(this.now)); } catch { /* lasts until the page closes */ }
+    this.onChange();
+  }
+}

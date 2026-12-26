@@ -1,12 +1,13 @@
 import { ACESFilmicToneMapping, PCFShadowMap, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import { Sound } from './audio/Sound';
-import { CameraRig } from './camera/CameraRig';
+import { CameraRig, VIEWS, type DrivingView } from './camera/CameraRig';
 import { Cargo, type CargoItem } from './cargo/Cargo';
 import type { CargoKind } from './cargo/CrateModels';
 import { Input } from './core/Input';
 import { STATIONS } from './audio/Music';
 import { Deliveries } from './game/Deliveries';
 import { Fares } from './game/fares';
+import { Settings, type Choices } from './game/Settings';
 import { PLACE } from './game/places';
 import { Fishing } from './game/Fishing';
 import { Friendship } from './game/Friendship';
@@ -97,7 +98,7 @@ export class Game {
   private bubbles: Bubbles;
   private whale: Whale;
   /** The task the marker is showing, by title. */
-  private chosen = '';
+  readonly settings = new Settings();
   readonly dialogue: Dialogue;
   readonly state = new State();
   readonly spots = new Spots();
@@ -182,7 +183,7 @@ export class Game {
       this.save();
     };
     this.story.onStep = (q) => {
-      this.chosen = q.title;
+      this.follow(q.title);
       this.sound.paper();
       const s = this.story.step(q);
       if (q.id === 'garden' && s.kind === 'do' && s.deed === 'plant' && (['tomato', 'negi', 'cucumber', 'carrot'] as const).reduce((n, c) => n + (this.state.s.seeds[c] ?? 0), 0) < 3) this.state.s.seeds.tomato = (this.state.s.seeds.tomato ?? 0) + 3;
@@ -219,10 +220,14 @@ export class Game {
     this.gathering.onPick = () => this.sound.rustle();
     this.fishing.onSplash = (big) => this.sound.splash(big);
     this.panel.onClose = () => { this.input.lockPointer(); };
+    // Escape belongs to the browser while it holds the mouse; letting go of the mouse is how we hear about it
+    document.addEventListener('pointerlockchange', () => { if (!this.input.locked && !this.input.touch && this.free) this.menus.open(); });
     this.dialogue.onAnswered = () => { if (!this.panel.open && !this.dialogue.open) this.input.lockPointer(); };
     this.placeSpots();
 
     this.rig = new CameraRig(this.physics, t);
+    this.settings.onChange = () => this.applySettings();
+    this.rig.view = this.settings.now.view; // before you're put back in your seat
     const saved = this.state.load();
     if (saved && this.debug) this.state.clear();
     this.applyState();
@@ -233,6 +238,7 @@ export class Game {
       this.playing = true;
       if (!this.state.s.met && !this.debug) setTimeout(() => this.openChapter(0), 700);
     });
+    this.applySettings();
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
     addEventListener('pagehide', () => this.save());
     addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); this.rig.resize(); });
@@ -369,17 +375,43 @@ export class Game {
     return this.map.draw({
       player: at, yaw: this.driving ? this.truck.yaw : this.player.yaw, truck: this.truck.model.group.position,
       people: [...this.villagers.values()].filter((v) => !v.indoors && this.state.s.bonds[v.def.id]).map((v) => ({ id: v.def.id, x: v.position.x, z: v.position.z })),
-      goals: this.tasks(),
+      goals: this.tasks().map((t) => ({ x: t.x, z: t.z, on: this.following(t) })),
     });
   }
-  private tasks(): Task[] {
+  tasks(): Task[] {
     const story = this.story.tasks();
     return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...story.filter((t) => t.lead)];
   }
   /** The one the marker points to: whatever was picked last, or the first in line. */
-  private tracked(tasks = this.tasks()) { return tasks.find((t) => t.title === this.chosen) ?? tasks[0]; }
+  tracked(tasks = this.tasks()): Task | undefined { return tasks.find((t) => t.title === this.state.s.following) ?? tasks[0]; }
   following(t: Task) { return this.tracked()?.title === t.title; }
-  follow(title: string) { this.chosen = title; }
+  follow(title: string) { this.state.s.following = title; }
+  /** Point the arrow at the next one along. */
+  private followNext() {
+    const all = this.tasks(), at = all.indexOf(this.tracked(all)!);
+    if (all.length < 2) return;
+    this.follow(all[(at + 1) % all.length].title);
+    this.sound.paper();
+  }
+  /** Metres as the crow flies. */
+  away(t: Task) { const at = this.driving ? this.truck.model.group.position : this.player.position; return Math.hypot(t.x - at.x, t.z - at.z); }
+  toRoad() { this.panel.close(); this.resetTruck(true); }
+  skipAhead() { this.panel.close(); this.transition(() => this.weather.skip()); }
+  /** Nothing else has the player's attention. */
+  private get free() { return this.playing && !this.fading && !this.panel.open && !this.dialogue.open && !this.card.open; }
+
+  private applySettings() {
+    const s: Choices = this.settings.now;
+    this.rig.view = s.view;
+    this.rig.sensitivity = s.look;
+    this.sound.setLevel(s.sound);
+    this.hud.showGuide(s.guide);
+  }
+  private nextView() {
+    const all = Object.keys(VIEWS) as DrivingView[], view = all[(all.indexOf(this.settings.now.view) + 1) % all.length];
+    this.settings.set('view', view);
+    this.hud.toast(VIEWS[view].name);
+  }
 
   run() {
     this.last = performance.now();
@@ -424,6 +456,12 @@ export class Game {
   }
 
   update(dt: number) {
+    this.sound.hush(this.panel.pausing);
+    if (this.panel.pausing) {
+      this.panel.keys(this.input);
+      this.input.takeLook(); this.input.takeWheel(); this.input.endFrame();
+      return;
+    }
     this.time += dt;
     shared.uTime.value = this.time;
     this.weather.update(dt);
@@ -447,8 +485,13 @@ export class Game {
     this.rig.update(dt, {
       driving: this.driving, aiming: !!this.cargo.held,
       walker: this.driving ? truckAt : this.player.position,
-      truck: truckAt, truckYaw: this.truck.yaw, truckSpeed: this.truck.speed,
+      truck: truckAt, truckYaw: this.truck.yaw, truckSpeed: this.truck.speed, body: this.truck.model.group,
     }, this.input.takeLook(), this.input.takeWheel());
+
+    const inCab = this.driving && this.rig.inCab;
+    this.player.model.hideHead(inCab);
+    this.truck.model.lookThrough(inCab);
+    this.island.sheltered = inCab;
 
     this.updateVillagers(dt);
     this.findInteraction();
@@ -504,7 +547,7 @@ export class Game {
     const i = this.input;
     if (this.card.open) { if (['KeyE', 'Enter', 'Space', 'Escape'].some((k) => i.hit(k))) this.card.next(); this.sound.setHorn(false); return; }
     if (this.panel.open) { this.panel.keys(i); this.sound.setHorn(false); return; }
-    if (i.hit('Tab')) this.hud.toggleGuide();
+    if (i.hit('Tab')) this.settings.set('guide', !this.settings.now.guide);
     if (i.hit('KeyM')) this.sound.toggleMute();
     this.sound.setHorn(this.driving && i.held('KeyH'));
     if (this.debug && i.hit('KeyN')) this.weather.cycle();
@@ -517,6 +560,10 @@ export class Game {
     }
     if (i.hit('KeyB') || i.hit('KeyI')) { this.fishing.stop(); this.menus.open('bag'); return; }
     if (i.hit('KeyJ')) { this.fishing.stop(); this.menus.open('map'); return; }
+    if (i.hit('KeyL')) { this.fishing.stop(); this.menus.open('quests'); return; }
+    if (i.hit('Escape')) { this.fishing.stop(); this.menus.open(); return; }
+    if (i.hit('KeyF')) this.followNext();
+    if (i.hit('KeyV') && this.driving) this.nextView();
     if (i.hit('KeyQ') && this.driving) {
       this.state.s.radio = (this.state.s.radio + 1) % STATIONS.length;
       this.hud.toast(STATIONS[this.state.s.radio]);
@@ -622,10 +669,11 @@ export class Game {
     const tasks = this.tasks(), slips: Slip[] = tasks.map((t) => {
       const dx = t.x - at.x, dz = t.z - at.z;
       return { ...t, distance: Math.hypot(dx, dz), bearing: this.rig.yaw - Math.atan2(dx, dz) };
-    }), first = this.tracked(tasks), i = tasks.indexOf(first);
+    }), first = this.tracked(tasks), i = first ? tasks.indexOf(first) : -1;
     if (i > 0) slips.unshift(...slips.splice(i, 1));
-    this.hud.setTasks(slips.slice(0, this.input.touch ? 3 : 5));
-    this.pinTo(first && slips[0].distance > 5 ? first : null);
+    const { notes } = this.settings.now, shown = slips.slice(0, notes === 'none' ? 0 : notes === 'one' ? 1 : this.input.touch ? 3 : 5);
+    this.hud.setTasks(shown, notes === 'none' ? 0 : slips.length - shown.length);
+    this.pinTo(first && shown.length && slips[0].distance > 5 ? first : null);
   }
   /** Has a delivery to ask about. */
   private wants(id: VillagerId) { return !this.refused.has(id) && !!this.deliveries.askFrom(id); }

@@ -41,6 +41,8 @@ export interface GameState {
   /** Gathering spots already picked today. */
   picked: number[];
   radio: number;
+  /** Title of the quest or job the arrow points to. */
+  following: string;
   cargo: { kind: CargoKind; p: number[]; q: number[]; job?: string; held?: boolean }[] | null;
   truck: number[] | null;
   /** Where you were, and whether that was behind the wheel. Missing from older saves. */
@@ -51,7 +53,7 @@ export interface GameState {
 
 const fresh = (): GameState => ({
   version: 1, day: 1, hour: 7, weather: 'fair', money: 1200, bag: {}, seeds: { tomato: 3, negi: 3 }, store: {}, plots: [], board: [], jobs: [], delivered: 0,
-  bonds: {}, quests: {}, deeds: {}, learned: [], festival: 0, upgrades: [], owned: ['paint-white'], worn: ['paint-white'], home: [], rod: 0, caught: {}, picked: [], radio: 0, cargo: null, truck: null, you: null, met: false,
+  bonds: {}, quests: {}, deeds: {}, learned: [], festival: 0, upgrades: [], owned: ['paint-white'], worn: ['paint-white'], home: [], rod: 0, caught: {}, picked: [], radio: 0, following: '', cargo: null, truck: null, you: null, met: false,
 });
 
 type Old = Omit<GameState, 'cargo'> & { favours?: Record<string, string>; cargo: { kind: CargoKind; p: number[]; q: number[]; lent?: boolean }[] | null };

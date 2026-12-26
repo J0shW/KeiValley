@@ -5,9 +5,9 @@ export type Mode = 'walk' | 'carry' | 'drive';
 export type Slip = Task & { distance: number; bearing: number };
 
 const GUIDE: Record<Mode, [string, string][]> = {
-  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['B', 'Notebook'], ['J', 'Map']],
+  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['F', 'Next quest'], ['B', 'Notebook'], ['J', 'Map']],
   carry: [['Mouse', 'Aim'], ['E', 'Set down'], ['R', 'Turn box'], ['WASD', 'Walk']],
-  drive: [['W S', 'Go / brake'], ['A D', 'Steer'], ['Space', 'Handbrake'], ['H', 'Horn'], ['Q', 'Radio'], ['R', 'Reset truck'], ['E', 'Get out']],
+  drive: [['W S', 'Go / brake'], ['A D', 'Steer'], ['Space', 'Handbrake'], ['H', 'Horn'], ['Q', 'Radio'], ['R', 'Reset truck'], ['V', 'Change view'], ['F', 'Next quest'], ['E', 'Get out']],
 };
 
 const el = (id: string) => document.getElementById(id)!;
@@ -44,7 +44,6 @@ export class Hud {
   private mode: Mode | null = null;
   private placeTimer = 0;
   private shownPlace = 0;
-  private hidden = false;
   private money = NaN;
 
   /** `saved` names the game waiting to be continued, if there is one. */
@@ -81,10 +80,7 @@ export class Hud {
     this.speed.classList.toggle('on', mode === 'drive');
   }
 
-  toggleGuide() {
-    this.hidden = !this.hidden;
-    this.guide.classList.toggle('off', this.hidden);
-  }
+  showGuide(on: boolean) { this.guide.classList.toggle('off', !on); }
 
   setAction(a: Action | null, note?: string) {
     const key = note ?? (a ? a.prompt + (a.type === 'place' && !a.valid) : '');
@@ -118,9 +114,9 @@ export class Hud {
     this.coach.classList.remove('fresh'); void this.coach.offsetWidth; this.coach.classList.add('fresh');
   }
 
-  /** Delivery slips: what, for whom, how far and which way. */
-  setTasks(tasks: Slip[]) {
-    const key = tasks.map((t) => t.title + t.detail + t.ready).join('|');
+  /** Delivery slips: what, for whom, how far and which way. `more` is how many others are waiting in the notebook. */
+  setTasks(tasks: Slip[], more = 0) {
+    const key = `${more}|${tasks.map((t) => t.title + t.detail + t.ready).join('|')}`;
     if (key !== this.tasksKey) {
       this.tasksKey = key;
       this.tasks.replaceChildren(...tasks.map((t) => {
@@ -131,6 +127,7 @@ export class Hud {
         body.append(title, detail); row.append(arrow, body, far);
         return row;
       }));
+      if (more) { const p = document.createElement('p'), k = document.createElement('kbd'); k.textContent = 'F'; p.append(k, `${more} more`); this.tasks.append(p); }
     }
     tasks.forEach((t, i) => {
       const row = this.tasks.children[i] as HTMLElement, far = row.lastElementChild!, known = !Number.isNaN(t.distance), text = !known ? '' : t.distance < 6 ? 'here' : `${Math.round(t.distance / 5) * 5} m`;

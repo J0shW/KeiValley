@@ -50,7 +50,7 @@ export class IslandMap {
     return c;
   }
 
-  draw(o: { player: { x: number; z: number }; yaw: number; truck: { x: number; z: number }; people: { id: VillagerId; x: number; z: number }[]; goals: { x: number; z: number; title: string }[] }) {
+  draw(o: { player: { x: number; z: number }; yaw: number; truck: { x: number; z: number }; people: { id: VillagerId; x: number; z: number }[]; goals: { x: number; z: number; on: boolean }[] }) {
     const c = document.createElement('canvas'), k = 2;
     c.width = c.height = SIZE * k;
     c.className = 'map';
@@ -73,10 +73,11 @@ export class IslandMap {
       }
     };
     for (const p of PLACES) write(p.name, px(p.x), pz(p.z) - (p.r > 40 ? 0 : 14), 13.5, '#33413d', true);
-    for (const t of o.goals) {
+    // The one being followed goes on last, in red, over the others
+    for (const t of [...o.goals].filter((t) => !Number.isNaN(t.x)).sort((a, b) => +a.on - +b.on)) {
       const x = px(t.x), y = pz(t.z);
       g.beginPath(); g.arc(x, y - 13, 7.5, Math.PI * 0.85, Math.PI * 0.15); g.lineTo(x, y); g.closePath();
-      g.fillStyle = '#c8412e'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#fbf5e4'; g.stroke();
+      g.fillStyle = t.on ? '#c8412e' : '#8a7f6c'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#fbf5e4'; g.stroke();
       g.beginPath(); g.arc(x, y - 13, 2.6, 0, 7); g.fillStyle = '#fbf5e4'; g.fill();
     }
     for (const p of o.people) {

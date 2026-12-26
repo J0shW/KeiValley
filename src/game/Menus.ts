@@ -2,22 +2,27 @@ import type { Game } from '../Game';
 import type { CargoItem } from '../cargo/Cargo';
 import { CHARACTER, TIERS } from '../people/bonds';
 import { CAST, type VillagerId } from '../people/cast';
+import { VIEWS, type DrivingView } from '../camera/CameraRig';
+import { STATIONS } from '../audio/Music';
 import type { Row, View } from '../ui/Panel';
 import { CHAPTERS, ENDING, QUESTS } from '../story/quests';
 import type { Task } from '../story/Story';
 import { Deliveries, NAMES } from './Deliveries';
 import { COSMETICS, HOME, UPGRADES, type Cosmetic, type Upgrade } from './garage';
+import type { Choices } from './Settings';
 import { boxValue, count, cropIds, CROPS, GOODS, goodIds, isGood, yen, type CropId, type GoodId } from './goods';
 import { PLACE } from './places';
 import { State } from './State';
 
-type Tab = 'bag' | 'jobs' | 'story' | 'people' | 'map' | 'help';
+type Tab = 'quests' | 'map' | 'bag' | 'people' | 'ledger' | 'options';
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const SOLD_FROM = 16; // metres: near enough to carry in
 
 /** What's written on every counter, board and notebook page. Pure descriptions; Panel draws them. */
 export class Menus {
-  private tab: Tab = 'bag';
+  private tab: Tab = 'quests';
+  /** Options has a second page. */
+  private reading = false;
   constructor(private g: Game) {}
 
   private get s() { return this.g.state.s; }
@@ -38,7 +43,7 @@ export class Menus {
       const from = j.from ? ` from ${PLACE[j.from].name}` : ' that you\'ve grown, caught or picked, and boxed up'
       return {
         title: j.title, stamp: j.kind === 'personal' ? '願' : j.kind === 'parcel' ? '荷' : '商', detail: `${j.note}\n${cap(Deliveries.needs(j))}${from}, to ${PLACE[j.to].name}.\n${kinds[j.kind]}: ${yen(j.reward)}${tip}.`,
-        buttons: [{ label: 'Take it', off: d.full, act: () => { d.accept(j.id); this.g.sound.paper(); } }],
+        buttons: [{ label: 'Take it', off: d.full, act: () => { d.accept(j.id); this.g.follow(j.title); this.g.sound.paper(); } }],
       };
     });
     return {
@@ -155,11 +160,11 @@ export class Menus {
 
   // ---- the notebook ----
 
-  open(tab: Tab = this.tab) { this.tab = tab; this.g.panel.show(this.notebook); }
+  open(tab: Tab = 'quests') { this.tab = tab; this.reading = this.sure = false; this.g.panel.show(this.notebook, true); }
 
   private notebook = (): View => {
-    const tabs = ([['bag', 'Bag'], ['jobs', 'Jobs'], ['story', 'Ledger'], ['people', 'People'], ['map', 'Map'], ['help', 'How to']] as [Tab, string][]).map(([id, label]) => ({ label, on: this.tab === id, go: () => { this.tab = id; } }));
-    return { tabs, ...this[this.tab]() };
+    const tabs = ([['quests', 'Quests'], ['map', 'Map'], ['bag', 'Bag'], ['people', 'People'], ['ledger', 'Ledger'], ['options', 'Options']] as [Tab, string][]).map(([id, label]) => ({ label, icon: id, on: this.tab === id, go: () => { this.tab = id; this.reading = this.sure = false; } }));
+    return { tabs, ...(this.reading ? this.help() : this[this.tab]()) };
   };
 
   private bag(): View {
@@ -171,13 +176,36 @@ export class Menus {
     if (seeds.length) rows.push({ title: 'Seeds', head: true }, ...seeds.map((c) => ({ title: `${cap(GOODS[c].name)} seeds`, color: GOODS[c].color, detail: `${s.seeds[c]}` })));
     return { title: 'Your bag', aside: `${State.total(s.bag)} of ${this.g.state.bagRoom} · ${this.purse}`, rows, empty: 'Nothing in it yet. The hedgerows are a good place to start.' };
   }
-  private jobs(): View {
-    const row = (t: Task): Row => ({ title: t.title, detail: cap(t.detail) + '.', buttons: [{ label: this.g.following(t) ? 'Following' : 'Follow', off: this.g.following(t), act: () => this.g.follow(t.title) }] });
-    const all = this.g.story.tasks(), now = all.filter((t) => !t.lead), later = all.filter((t) => t.lead);
-    return { title: 'In hand', aside: `Day ${this.s.day} · ${this.s.delivered} delivered`, rows: [...(now.length ? [{ title: 'From the ledger', head: true }, ...now.map(row)] : []), ...(later.length ? [{ title: 'Asking for you', head: true }, ...later.map(row)] : []), ...this.inHand()], empty: 'Nothing on. Try the board outside the community hall, or talk to someone who looks like they want to ask you something.' };
+  /** A row of buttons for one setting. */
+  private choose<K extends keyof Choices>(key: K, title: string, from: [Choices[K], string][], detail?: string): Row {
+    const { settings } = this.g;
+    return { title, detail, pick: from.map(([value, label]) => ({ label, on: settings.now[key] === value, act: () => settings.set(key, value) })) };
+  }
+  /** Everything there is to do. The one being followed is the one on screen, with the arrow. */
+  private quests(): View {
+    const { g } = this, all = g.tasks();
+    const row = (t: Task): Row => {
+      const on = g.following(t), job = this.s.jobs.find((j) => j.title === t.title), far = g.away(t), show = () => { if (!on) { g.follow(t.title); g.sound.paper(); } };
+      return {
+        title: t.title, on, go: show,
+        detail: `${cap(t.detail)}.${Number.isNaN(far) ? '' : far < 6 ? ' Right here.' : ` ${Math.round(far / 5) * 5} m away.`}${job ? ` Pays ${yen(job.reward)}.` : ''}`,
+        buttons: [{ label: on ? 'Following' : 'Follow', off: on, act: show }, ...(job ? [{ label: 'Hand back', act: () => g.deliveries.handBack(job.id) }] : [])],
+      };
+    };
+    const now = all.filter((t) => !t.lead), later = all.filter((t) => t.lead);
+    return {
+      title: 'Quests', aside: `Day ${this.s.day} · ${this.s.delivered} delivered`,
+      rows: all.length ? [
+        ...(now.length ? [{ title: 'In hand', head: true }, ...now.map(row)] : []),
+        ...(later.length ? [{ title: 'Asking for you', head: true }, ...later.map(row)] : []),
+        { title: 'On screen', head: true },
+        this.choose('notes', 'Quest notes', [['one', 'Just this one'], ['all', 'All'], ['none', 'None']]),
+      ] : [],
+      empty: 'Nothing on. Try the board outside the community hall, or talk to someone who looks like they want to ask you something.',
+    };
   }
   /** Grandpa's delivery ledger, which is also the story so far. */
-  private story(): View {
+  private ledger(): View {
     const { story } = this.g, rows: Row[] = [];
     CHAPTERS.forEach((c, n) => {
       if (n > story.chapter) return;
@@ -203,18 +231,39 @@ export class Menus {
     };
   }
   private map(): View { return { title: 'Shiomi Island', picture: this.g.drawMap() }; }
+  private options(): View {
+    const { g } = this, { touch } = g.input;
+    return {
+      title: 'Options', rows: [
+        { title: 'On the road', head: true },
+        this.choose('view', 'Driving view', (Object.keys(VIEWS) as DrivingView[]).map((v) => [v, VIEWS[v].name]), touch ? 'The View button steps through these.' : 'V steps through these.'),
+        { title: 'Radio', pick: STATIONS.map((label, n) => ({ label, on: this.s.radio === n, act: () => { this.s.radio = n; } })) },
+        { title: 'The truck', detail: 'Stuck somewhere? The load comes too.', buttons: [{ label: 'Back to the road', act: () => g.toRoad() }] },
+        { title: 'Screen and sound', head: true },
+        this.choose('notes', 'Quest notes', [['one', 'One'], ['all', 'All'], ['none', 'None']]),
+        ...(touch ? [] : [this.choose('guide', 'Keys in the corner', [[true, 'Show'], [false, 'Hide']])]),
+        this.choose('look', 'Looking around', [[0.6, 'Slow'], [1, 'Normal'], [1.6, 'Fast']]),
+        this.choose('sound', 'Sound', [[1, 'Full'], [0.45, 'Quiet'], [0, 'Off']]),
+        { title: 'The game', head: true },
+        { title: 'How to play', detail: 'Boxes, the garden, fishing and friends.', go: () => { this.reading = true; }, buttons: [{ label: 'Read', act: () => { this.reading = true; } }] },
+        { title: 'Skip ahead', detail: 'Let a few hours go by.', buttons: [{ label: 'Skip', act: () => g.skipAhead() }] },
+        { title: 'Start again', detail: 'Puts the island back to the first morning.', buttons: [{ label: this.sure ? 'Really?' : 'New game', act: () => { if (this.sure) g.startAgain(); this.sure = !this.sure; } }] },
+      ],
+    };
+  }
   private help(): View {
     const touch = this.g.input.touch;
     return {
-      title: 'How to', rows: [
+      title: 'How to play', rows: [
+        { title: 'Back to options', go: () => { this.reading = false; }, buttons: [{ label: 'Back', act: () => { this.reading = false; } }] },
         { title: 'You have the only truck', detail: 'So people ask. A red mark over someone\'s head is part of the story, and a white one is a favour. Or read the board outside the community hall. Set the goods down inside the chalk ring and it\'s done. Goods are put out for you when you say yes.' },
         { title: 'Boxes', detail: 'Six tomatoes make a crate, three mackerel make a box. Box them up from your bag or the shelves at home, then load the truck.' },
         { title: 'The garden', detail: `Beds beside your house. Plant, water once a day, come back when it's ready.${touch ? '' : ' R switches seeds.'} Nothing dies if you forget.` },
         { title: 'Fishing', detail: 'Face the sea, or the pool up on the mountain road, and cast. When the float goes under, pull.' },
         { title: 'Friends', detail: 'A chat a day, a present now and then. People remember.' },
         { title: 'Home', detail: 'Sleep at your front door to start the next day. The game saves as you go.' },
-        ...(touch ? [] : [{ title: 'Other keys', detail: 'B notebook, J map, Q radio (in the truck), M mute, T skip ahead, Tab hide the guide.' }]),
-        { title: 'Start again', detail: 'Puts the island back to the first morning.', buttons: [{ label: this.sure ? 'Really?' : 'New game', act: () => { if (this.sure) this.g.startAgain(); this.sure = !this.sure; } }] },
+        { title: 'Following a quest', detail: `The arrow and the red marker lead to one quest at a time. ${touch ? 'Tap the note' : 'Press F for the next one, or L'} to pick another.` },
+        ...(touch ? [] : [{ title: 'Other keys', detail: 'Esc menu, L quests, B bag, J map, F next quest, V change view and Q radio (in the truck), M mute, T skip ahead, Tab hide the keys.' }]),
       ],
     };
   }

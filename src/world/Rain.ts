@@ -10,11 +10,14 @@ const DROPS = 3600, SPLASHES = 900;
 export class Rain {
   readonly group = new Group();
   private centre = { value: new Vector3() };
+  /** No drops nearer than this: there's a roof overhead. */
+  private clear = { value: 0 };
+  set covered(on: boolean) { this.clear.value = on ? 1.1 : 0; }
   private density = 1;
   private meshes: [Mesh, number][] = [];
 
   constructor(terrain: Terrain) {
-    const uniforms = { ...shared, uCentre: this.centre, uData: { value: terrain.dataTexture } };
+    const uniforms = { ...shared, uCentre: this.centre, uClear: this.clear, uData: { value: terrain.dataTexture } };
     const make = (count: number, vertexShader: string, fragmentShader: string) => {
       const g = new InstancedBufferGeometry(), r = seeded(count), seed = new Float32Array(count * 4).map(() => r());
       g.setAttribute('position', new BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -29,7 +32,7 @@ export class Rain {
     };
     const out = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
     make(DROPS, `
-      attribute vec4 aSeed; uniform vec3 uCentre; uniform float uTime; uniform float uRain; uniform float uGust; varying float vA; varying vec2 vQ;
+      attribute vec4 aSeed; uniform vec3 uCentre; uniform float uTime; uniform float uRain; uniform float uGust; uniform float uClear; varying float vA; varying vec2 vQ;
       void main() {
         vec3 box = vec3(30.0, 17.0, 30.0), dir = normalize(vec3(0.05 + uGust * 0.09, -1.0, uGust * 0.05));
         vec3 p = aSeed.xyz * box + dir * (9.5 + aSeed.w * 3.0) * uTime;
@@ -37,7 +40,7 @@ export class Rain {
         vec3 toCam = cameraPosition - p; float dist = length(toCam);
         vec3 side = normalize(cross(dir, toCam));
         p += dir * position.y * (0.28 + uRain * 0.3) + side * position.x * (0.002 + dist * 0.00055);
-        vA = step(aSeed.w, uRain * 0.95 + 0.02) * smoothstep(0.0, 0.1, uRain) * smoothstep(0.6, 2.2, dist) * (1.0 - smoothstep(10.0, 16.0, dist));
+        vA = step(aSeed.w, uRain * 0.95 + 0.02) * smoothstep(0.0, 0.1, uRain) * smoothstep(0.6 + uClear, 2.2 + uClear, dist) * (1.0 - smoothstep(10.0, 16.0, dist));
         vQ = position.xy;
         gl_Position = vA > 0.0 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`, `

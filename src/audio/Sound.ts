@@ -15,6 +15,8 @@ export class Sound {
   private wind!: { gain: GainNode; filter: BiquadFilterNode };
   private rpm = 0;
   private muted = false;
+  private level = 1;
+  private hushed = false;
   private music: Music | null = null;
   private horn: GainNode | null = null;
 
@@ -24,7 +26,7 @@ export class Sound {
     try { ctx = new AudioContext(); } catch { return; }
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = 0.55;
+    this.master.gain.value = this.loudness;
     this.master.connect(ctx.destination);
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
@@ -67,10 +69,13 @@ export class Sound {
     this.music = new Music(ctx, this.master);
   }
 
-  toggleMute() {
-    this.muted = !this.muted;
-    if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.55, this.ctx.currentTime, 0.05);
-  }
+  private get loudness() { return this.muted ? 0 : 0.55 * this.level * (this.hushed ? 0.25 : 1); }
+  private adjust() { if (this.ctx) this.master.gain.setTargetAtTime(this.loudness, this.ctx.currentTime, 0.05); }
+  toggleMute() { this.muted = !this.muted; this.adjust(); }
+  /** 0 to 1, as chosen in the menu. */
+  setLevel(k: number) { if (k === this.level) return; this.level = k; this.muted = false; this.adjust(); }
+  /** Quieter while the game waits. */
+  hush(on: boolean) { if (on !== this.hushed) { this.hushed = on; this.adjust(); } }
 
   update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; station: number }) {
     if (!this.ctx) return;

@@ -184,6 +184,8 @@ export class Island {
     this.lastEye.x = Infinity; // sort the plants again
   }
   private light = false;
+  /** Keep the rain off someone looking out from under a roof. */
+  set sheltered(on: boolean) { this.rain.covered = on; }
   private lastEye = new Vector3(Infinity, 0, 0);
 
   update(time: number, eye: Vector3, look: Vector3, player: Vector3, dark: number, viewportHeight: number) {

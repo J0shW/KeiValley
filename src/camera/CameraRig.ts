@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Euler, PerspectiveCamera, Quaternion, Vector3, type Object3D } from 'three';
 import { angleDelta, clamp, damp, lerp, smoothstep } from '../core/math';
 import { ALL, groups, Layer, Physics, RAPIER } from '../core/Physics';
 import type { Terrain } from '../world/Terrain';
@@ -12,13 +12,29 @@ export interface CameraSubject {
   truck: Vector3;
   truckYaw: number;
   truckSpeed: number;
+  /** The truck as drawn, for views fixed to it. */
+  body: Object3D;
 }
 
 const SENSITIVITY = 0.0023;
 const WALK = { dist: 4.1, height: 1.38, fov: 52 };
 /** Portrait phones widen the lens until at least this much (degrees) fits across. */
 const MIN_ACROSS = 40;
-const DRIVE = { dist: 4.7, height: 1.5, fov: 56 };
+const DRIVE = { fov: 56 };
+
+export type DrivingView = 'close' | 'far' | 'cab' | 'front';
+type Chase = { name: string; dist: number; height: number };
+/** Fixed to the truck: where the eye is, its lens, and how far it can turn from straight ahead. */
+type Mounted = { name: string; eye: Vector3; fov: number; turn: number; tilt: number };
+/** Every way to watch the road, in the order the view key steps through them. */
+export const VIEWS: Record<DrivingView, Chase | Mounted> = {
+  close: { name: 'Close behind', dist: 4.7, height: 1.5 },
+  far: { name: 'Further back', dist: 7.8, height: 1.9 },
+  cab: { name: "Driver's seat", eye: new Vector3(-0.32, 1.43, 0.74), fov: 64, turn: 2.3, tilt: 0.1 },
+  front: { name: 'Front bumper', eye: new Vector3(0, 0.95, 1.78), fov: 62, turn: 1.2, tilt: 0 },
+};
+/** Where the pitch settles at the wheel. */
+const LEVEL = 0.2;
 
 /**
  * One orbit camera for everything. On foot the mouse owns the heading; at the wheel it trails
@@ -40,6 +56,18 @@ export class CameraRig {
   private shake = 0;
   private shoulder = 0;
   private ready = false;
+  /** 0 behind the truck, 1 riding on it. */
+  private aboard = 0;
+  private mount = VIEWS.cab as Mounted;
+  private chase = { ...(VIEWS.close as Chase) };
+  private eye = new Vector3();
+  private turn = new Quaternion();
+  private angles = new Euler(0, 0, 0, 'YXZ');
+  view: DrivingView = 'close';
+  /** Swipes and mouse travel are multiplied by this. */
+  sensitivity = 1;
+  /** Looking out through the windscreen. */
+  get inCab() { return this.view === 'cab' && this.aboard > 0.5; }
 
   constructor(private physics: Physics, private terrain: Terrain) {}
 
@@ -51,6 +79,7 @@ export class CameraRig {
     this.yaw = yaw;
     this.offset = 0;
     this.mix = driving ? 1 : 0;
+    this.aboard = driving && 'eye' in VIEWS[this.view] ? 1 : 0;
     this.ready = false;
   }
   kick(amount: number) { this.shake = Math.min(1, this.shake + amount); }
@@ -62,6 +91,12 @@ export class CameraRig {
     // Mode blend: constant duration, eased at both ends
     this.mix = clamp(this.mix + (s.driving ? dt : -dt) / 1.1, 0, 1);
     const m = smoothstep(0, 1, this.mix);
+    const v = VIEWS[this.view], mounted = 'eye' in v;
+    if (mounted) this.mount = v;
+    else { this.chase.dist = lerp(this.chase.dist, v.dist, damp(5, dt)); this.chase.height = lerp(this.chase.height, v.height, damp(5, dt)); }
+    const riding = s.driving && mounted && this.mix > 0.5;
+    this.aboard = clamp(this.aboard + (riding ? dt : -dt) / 0.45, 0, 1);
+    look = { x: look.x * this.sensitivity, y: look.y * this.sensitivity };
 
     const moved = Math.abs(look.x) + Math.abs(look.y) > 0;
     this.lookIdle = moved ? 0 : this.lookIdle + dt;
@@ -72,7 +107,13 @@ export class CameraRig {
       const rolling = smoothstep(0.6, 5, Math.abs(this.smoothSpeed));
       const recentre = smoothstep(0.9, 2.2, this.lookIdle) * rolling;
       this.offset = angleDelta(0, this.offset) * (1 - damp(2.2, dt) * recentre);
-      this.pitch = lerp(this.pitch, 0.2, damp(1.6, dt) * recentre);
+      this.pitch = lerp(this.pitch, LEVEL, damp(1.6, dt) * recentre);
+      if (riding) {
+        // Settle facing forwards, then turn your head as far as a neck goes
+        if (this.aboard < 1) { this.offset *= 1 - damp(9, dt); this.pitch = lerp(this.pitch, LEVEL, damp(9, dt)); }
+        else this.offset = clamp(this.offset, -this.mount.turn, this.mount.turn);
+        this.pitch = clamp(this.pitch, LEVEL - 0.6, LEVEL + 0.7);
+      }
       this.yaw += angleDelta(this.yaw, s.truckYaw + this.offset) * (moved ? 1 : damp(lerp(1.6, 5, m), dt));
     } else {
       this.yaw -= look.x * SENSITIVITY;
@@ -83,7 +124,7 @@ export class CameraRig {
     }
 
     const speedK = m * clamp(Math.abs(this.smoothSpeed) / 17, 0, 1);
-    const goal = s.walker.clone().setY(s.walker.y + WALK.height).lerp(s.truck.clone().setY(s.truck.y + DRIVE.height), m);
+    const goal = s.walker.clone().setY(s.walker.y + WALK.height).lerp(s.truck.clone().setY(s.truck.y + this.chase.height), m);
     this.shoulder = lerp(this.shoulder, s.aiming && !s.driving ? 1 : 0, damp(5, dt));
     goal.x -= Math.cos(this.yaw) * this.shoulder * 0.62;
     goal.z += Math.sin(this.yaw) * this.shoulder * 0.62;
@@ -94,7 +135,7 @@ export class CameraRig {
     this.focus.z = lerp(this.focus.z, goal.z, damp(lerp(22, 30, m), dt));
     this.focus.y = lerp(this.focus.y, goal.y, damp(lerp(12, 9, m), dt));
 
-    const want = lerp(WALK.dist, DRIVE.dist + speedK * 0.5, m) * this.zoom;
+    const want = lerp(WALK.dist, this.chase.dist + speedK * 0.5, m) * this.zoom;
     const cp = Math.cos(this.pitch), back = new Vector3(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
     const clear = this.clearDistance(back, want);
     // Snap in when something blocks the view, drift back out afterwards.
@@ -110,8 +151,19 @@ export class CameraRig {
     // Toe in from the shoulder so the view centre crosses the player's path about 1.8 m ahead.
     const toe = this.shoulder * 0.62 * (this.dist / (this.dist + 1.8));
     cam.lookAt(this.focus.x + Math.cos(this.yaw) * toe, this.focus.y + m * 0.25, this.focus.z - Math.sin(this.yaw) * toe);
+    const a = smoothstep(0, 1, this.aboard);
+    if (a > 0) {
+      const { eye, turn, tilt } = this.mount, b = s.body;
+      this.eye.copy(eye).applyQuaternion(b.quaternion).add(b.position);
+      this.eye.y += Math.sin(t) * this.shake * 0.015;
+      this.angles.set(LEVEL - tilt - this.pitch, Math.PI + clamp(this.offset, -turn, turn), 0);
+      this.turn.setFromEuler(this.angles).premultiply(b.quaternion);
+      cam.position.lerp(this.eye, a);
+      cam.quaternion.slerp(this.turn, a);
+      if (a === 1) this.yaw = s.truckYaw + this.offset;
+    }
     const across = 2 * Math.atan(Math.tan((MIN_ACROSS * Math.PI) / 360) / cam.aspect) * (180 / Math.PI);
-    const fov = Math.max(lerp(WALK.fov, DRIVE.fov, m), across) + speedK * 6;
+    const fov = Math.max(lerp(lerp(WALK.fov, DRIVE.fov, m), this.mount.fov, a), across) + speedK * lerp(6, 3, a);
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
 
