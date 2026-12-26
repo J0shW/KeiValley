@@ -47,7 +47,7 @@ export class Stage {
       const len = a.length() + (b.length() - a.length()) * k; a.lerp(b, k).setLength(len); t.lerp(at, k); this.camera.position.copy(t).add(a);
       if (this.camera.position.distanceTo(eye) < 0.004) this.goal = null;
     }
-    this.orbit.update(); this.renderer.render(this.scene, this.camera);
+    this.orbit.update(); this.renderer.toneMappingExposure = 0.86; this.renderer.render(this.scene, this.camera);
   }
 }
 export { Color };

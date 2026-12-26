@@ -5,6 +5,7 @@ Three design directions for the islanders, shown beside the real truck. Separate
     npx rolldown bake/run.ts --platform node --format esm -o .tmp/run.mjs
     for p in real cute; do for w in genzo haru mika; do node .tmp/run.mjs $p-$w; done; done
     npx vite          # look.html?real-genzo shows one sculpt on its own
+                      # scene.html?s=carved&p=yard&l=day&m=1 is one still of the island
     npx vite build
 
 | | |
@@ -12,4 +13,6 @@ Three design directions for the islanders, shown beside the real truck. Separate
 | `bake/real.ts`, `bake/cute.ts` | The lifelike and soft toy sculpts, worked out ahead of time into `data/` |
 | `carved.ts` | The carved set, cut in the browser |
 | `cloth.ts` | Skin, cloth, wool, rubber and hair in one material |
+| `world.ts`, `match.ts` | The game's own island with the people in it, and a run-time sketch of a world remade to suit them |
+| `physics.ts` | Stands in for the physics engine, which a view doesn't need |
 | `model.ts`, `stage.ts`, `main.ts` | Skeletons, the lighting and truck, the page |

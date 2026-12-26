@@ -86,7 +86,8 @@ function wood() {
         if(w<1.5||w>2.5){
           float worn=w>2.5?.32:w;
           float reach=.0005+mix(.001,.013,worn)*smoothstep(.36,.78,n1*.45+n3*.55)*1.35;
-          float keep=smoothstep(reach,reach+.0011+px*.7,d);
+          reach*=mix(1.,.34,smoothstep(.0025,.011,px));
+          float keep=clamp((d-reach)/(px*.75+.0006)+.5,0.,1.); keep=mix(keep,max(keep,.62),smoothstep(.004,.012,px)); // from afar the wear is a hint, not an outline
           keep*=1.-smoothstep(.70,.725,n1*.55+n2*.3+n3*.2+worn*.09-.02);
           float thin=nN(A*260.+G*along*13.); keep*=1.-smoothstep(.80,.9,thin)*.55*fine*worn*1.7;
           vec3 pig=vPaint.rgb*(.86+.2*n3+.1*(fib-.5));
