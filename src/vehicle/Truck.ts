@@ -299,7 +299,7 @@ export class Truck {
   /** Per-frame visuals. */
   update(dt: number) {
     this.wheels.forEach((w, i) => this.model.setWheel(i, w.hard.y - w.length, w.front ? this.steer : 0, w.spin));
-    this.model.setSteering(this.steer * 5);
+    this.model.setSteering(-this.steer * 3);
     this.model.setLights(this.occupied && this.braking, this.occupied && this.speed < -0.2 && this.input.throttle < 0, this.occupied && this.conditions.dark > 0.24);
     this.model.setWipers(dt, this.occupied && this.conditions.rain > 0.06 ? 0.7 + this.conditions.rain : 0);
     this.model.update(dt);

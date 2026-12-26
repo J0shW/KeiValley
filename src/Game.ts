@@ -31,6 +31,7 @@ import { Paths } from './people/Paths';
 import { CharacterModel } from './player/CharacterModel';
 import { Villager } from './people/Villager';
 import { Player } from './player/Player';
+import { WheelGrip } from './player/WheelGrip';
 import { Coach } from './story/Coach';
 import { CHAPTERS, ENDING } from './story/quests';
 import { Story, type Task } from './story/Story';
@@ -122,6 +123,8 @@ export class Game {
   readonly sound = new Sound();
   private dust = new Dust();
   driving = false;
+  private wheelGrip = new WheelGrip();
+  private gripAt = [new Vector3(), new Vector3()];
   action: Action | null = null;
   private seatBlend = 0;
   private seatFrom = { p: new Vector3(), q: new Quaternion() };
@@ -749,7 +752,10 @@ export class Game {
     m.group.position.lerpVectors(this.seatFrom.p, seat, k);
     m.group.position.y += Math.sin(k * Math.PI) * 0.18;
     m.group.quaternion.slerpQuaternions(this.seatFrom.q, g.quaternion, k);
-    m.update(dt, { speed: 0, grounded: true, rising: 0, carrying: false, seated: true, steer: this.truck.steer });
+    const { model } = this.truck, { hands } = this.wheelGrip;
+    this.wheelGrip.update(dt, model.steering);
+    this.gripAt.forEach((at, i) => model.steeringRim(hands[i].angle, hands[i].lift * 0.05, at));
+    m.update(dt, { speed: 0, grounded: true, rising: 0, carrying: false, seated: true, steer: this.truck.steer, hold: { at: this.gripAt, sure: k } });
     this.player.position.copy(m.group.position);
   }
 

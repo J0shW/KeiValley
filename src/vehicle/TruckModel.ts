@@ -27,6 +27,8 @@ export const TRUCK = {
   seat: new Vector3(-0.32, 0.66, 0.78),
   door: new Vector3(-0.72, 0.8, 0.9),
 };
+/** Radius of the steering wheel. */
+const RIM = 0.165;
 
 // ---- the cab's form: half width and leading edge by height ------------------
 const COWL = 1.12, ROOF = 1.7, CROWN = 0.045, CORNER = 0.085, REAR = 0.405;
@@ -65,6 +67,7 @@ type V3 = [number, number, number];
 export class TruckModel {
   readonly group = new Group();
   private wheels: { steer: Group; spin: Group; y: number }[] = [];
+  private column = new Group();
   private steeringWheel = new Group();
   private brakeMat = new MeshStandardMaterial({ color: '#b3231c', emissive: '#ff2a18', emissiveIntensity: 0.12, roughness: 0.3 });
   private reverseMat = new MeshStandardMaterial({ color: '#f3f1ea', emissive: '#fff6dc', emissiveIntensity: 0, roughness: 0.3 });
@@ -121,7 +124,14 @@ export class TruckModel {
     w.steer.rotation.y = steer;
     w.spin.rotation.x = spin;
   }
+  /** The wheel's turn in radians, clockwise as the driver sees it. */
   setSteering(angle: number) { this.steeringWheel.rotation.z = angle; }
+  get steering() { return this.steeringWheel.rotation.z; }
+  /** A place on the rim in world space: `angle` from the top towards the driver's right, `lift` metres off it. */
+  steeringRim(angle: number, lift: number, out: Vector3) {
+    out.set(-Math.sin(angle) * RIM, Math.cos(angle) * RIM, -lift).applyQuaternion(this.column.quaternion).add(this.column.position);
+    return out.applyQuaternion(this.group.quaternion).add(this.group.position);
+  }
   setLights(brake: boolean, reverse: boolean, beams: boolean) {
     this.beams = lerp(this.beams, beams ? 1 : 0, 0.2);
     this.headlight.intensity = this.beams * (this.spots ? 190 : 75);
@@ -139,7 +149,7 @@ export class TruckModel {
   openDoor() { this.doorOpen = 1; }
   update(dt: number) {
     this.doorOpen = Math.max(0, this.doorOpen - dt * 1.6);
-    this.driverDoor.rotation.y = -Math.sin(Math.min(1, this.doorOpen) * Math.PI) * 0.95;
+    this.driverDoor.rotation.y = Math.sin(Math.min(1, this.doorOpen) * Math.PI) * 0.95;
     if (this.cat) this.cat.rotation.x = -0.35 + Math.sin(performance.now() * 0.005) * 0.4;
   }
 
@@ -458,12 +468,12 @@ export class TruckModel {
     this.add(this.rounded(0.24, 0.06, 0.05, 0.02), this.black, 0, 1.58, 1.17); // rear-view mirror
     // A tiny good-luck charm swinging from it
     this.add(new BoxGeometry(0.035, 0.055, 0.012), new MeshLambertMaterial({ color: '#c8412e' }), 0, 1.51, 1.17);
-    const column = new Group();
-    column.position.set(-0.32, 1.09, 1.17);
+    const { column } = this;
+    column.position.set(-0.32, 1.1, 1.09);
     column.rotation.x = 0.95; // near-flat, bus style
     column.add(this.steeringWheel);
     this.group.add(column);
-    this.steeringWheel.add(new Mesh(new TorusGeometry(0.165, 0.014, 8, 28), this.black));
+    this.steeringWheel.add(new Mesh(new TorusGeometry(RIM, 0.014, 8, 28), this.black));
     for (let i = 0; i < 3; i++) this.add(new BoxGeometry(0.155, 0.025, 0.012), this.black, Math.cos((i * 2 * Math.PI) / 3 - Math.PI / 2) * 0.078, Math.sin((i * 2 * Math.PI) / 3 - Math.PI / 2) * 0.078, 0, 0, 0, (i * 2 * Math.PI) / 3 - Math.PI / 2, this.steeringWheel);
     this.add(new CylinderGeometry(0.035, 0.035, 0.03, 12), this.black, 0, 0, 0, Math.PI / 2, 0, 0, this.steeringWheel);
   }

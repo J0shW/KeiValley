@@ -30,7 +30,7 @@ type Mounted = { name: string; eye: Vector3; fov: number; turn: number; tilt: nu
 export const VIEWS: Record<DrivingView, Chase | Mounted> = {
   close: { name: 'Close behind', dist: 4.7, height: 1.5 },
   far: { name: 'Further back', dist: 7.8, height: 1.9 },
-  cab: { name: "Driver's seat", eye: new Vector3(-0.32, 1.43, 0.74), fov: 64, turn: 2.3, tilt: 0.1 },
+  cab: { name: "Driver's seat", eye: new Vector3(-0.32, 1.43, 0.74), fov: 64, turn: 2.3, tilt: 0.17 },
   front: { name: 'Front bumper', eye: new Vector3(0, 0.95, 1.78), fov: 62, turn: 1.2, tilt: 0 },
 };
 /** Where the pitch settles at the wheel. */

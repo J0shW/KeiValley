@@ -1,4 +1,4 @@
-import { Bone as Joint, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SphereGeometry, type BufferGeometry, type Material } from 'three';
+import { Bone as Joint, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SphereGeometry, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import { clamp, damp, lerp } from '../core/math';
 import { ARM_OUT, BONES, figureSteps, HIP, PARENT, REST, type Bone, type Look } from './figure';
 import { personMaterial } from './skin';
@@ -15,12 +15,18 @@ export interface Pose {
   umbrella?: boolean;
   /** Something their hands are busy with. */
   doing?: Doing;
+  /** Things in hand, right then left, in world space, and how firmly (0..1). */
+  hold?: { at: Vector3[]; sure: number };
 }
 /** Little bits of business people do on their own. */
 export type Doing = 'idle' | 'wave' | 'sweep' | 'dig' | 'lookOut' | 'stretch' | 'write' | 'drink' | 'sit' | 'cheer';
 
 /** How far away the finer mesh is worth drawing. */
 const CLOSE = 9;
+
+/** Wrist to the middle of the palm, in metres. */
+const PALM = 0.07;
+const REACHING = { to: new Vector3(), elbow: new Vector3(), fore: new Vector3(), x: new Vector3(), y: new Vector3(), z: new Vector3(), turn: new Quaternion() }, FRAME = new Matrix4();
 
 /**
  * A person: one smooth sculpted mesh on a skeleton, animated procedurally. Origin at the feet,
@@ -146,6 +152,29 @@ export class CharacterModel {
     this.shadows = this.shaded;
     this.detail(this.distance);
   }
+  /** Bend an arm so its palm meets a point in the world. `a` blends from the pose it's in. */
+  private reach(arm: { upper: Joint; lower: Joint; hand: Joint; side: number }, at: Vector3, a: number) {
+    const chest = this.bones.chest, { to, elbow, fore, x, y, z, turn } = REACHING, from = arm.upper.position;
+    chest.updateWorldMatrix(true, false);
+    chest.worldToLocal(to.copy(at)).sub(from);
+    const L1 = -arm.lower.position.y, L2 = -arm.hand.position.y, far = clamp(to.length() - PALM, 0.12, (L1 + L2) * 0.995);
+    to.normalize();
+    // Elbow hangs down and a little out
+    elbow.set(arm.side * 0.45, -1, -0.15);
+    elbow.addScaledVector(to, -elbow.dot(to)).normalize();
+    const c = clamp((L1 * L1 + far * far - L2 * L2) / (2 * L1 * far), -1, 1);
+    elbow.multiplyScalar(Math.sqrt(1 - c * c)).addScaledVector(to, c);
+    fore.copy(to).multiplyScalar(far).addScaledVector(elbow, -L1).normalize();
+    // The arm runs down its own -y and the elbow folds towards +z
+    const bend = Math.acos(clamp(elbow.dot(fore), -1, 1));
+    y.copy(elbow).negate();
+    z.copy(fore).addScaledVector(elbow, -elbow.dot(fore)).normalize();
+    x.crossVectors(y, z);
+    arm.upper.quaternion.slerp(turn.setFromRotationMatrix(FRAME.makeBasis(x, y, z)), a);
+    // and the wrist turns back so the palm lies on the line from the shoulder
+    arm.hand.rotation.set(lerp(arm.hand.rotation.x, Math.acos(clamp(fore.dot(to), -1, 1)), a), 0, lerp(arm.hand.rotation.z, 0, a));
+    arm.lower.rotation.set(lerp(arm.lower.rotation.x, -bend, a), 0, lerp(arm.lower.rotation.z, 0, a));
+  }
   private shaded = true;
   set shadows(on: boolean) { this.shaded = on; for (const m of [this.plain, this.fine]) if (m) m.castShadow = on; }
 
@@ -234,6 +263,7 @@ export class CharacterModel {
       arm.upper.rotation.set(ux, uy, uz);
       arm.lower.rotation.set(lx, 0, lz);
       arm.hand.rotation.set(-0.08 * still, 0, -side * 0.06);
+      if (p.hold) this.reach(arm, p.hold.at[side < 0 ? 0 : 1], p.hold.sure * this.sit);
     });
   }
 }
