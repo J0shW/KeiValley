@@ -1,7 +1,7 @@
 import { ACESFilmicToneMapping, PCFShadowMap, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import { Sound } from './audio/Sound';
 import { CameraRig } from './camera/CameraRig';
-import { Cargo } from './cargo/Cargo';
+import { Cargo, type CargoItem } from './cargo/Cargo';
 import type { CargoKind } from './cargo/CrateModels';
 import { Input } from './core/Input';
 import { STATIONS } from './audio/Music';
@@ -64,6 +64,8 @@ const QUALITY = [
 
 const TRUCK_SPAWN = { x: 72.4, z: 109.5, yaw: 0 };
 const PLAYER_SPAWN = { x: 69.2, z: 113.6, yaw: 0.9 };
+/** The view over the yard that a new game opens on. */
+const FIRST_VIEW = Math.PI * 0.68;
 
 /** What people call out when the island's only truck goes past. */
 const CALLS = ['Ah, the truck! Have you got a minute?', 'Over here! I was hoping you would come by.', 'Is that thing empty? I have an idea.', 'Just the person. Well, just the truck.'];
@@ -221,7 +223,6 @@ export class Game {
     this.placeSpots();
 
     this.rig = new CameraRig(this.physics, t);
-    this.rig.yaw = Math.PI * 0.68;
     const saved = this.state.load();
     if (saved && this.debug) this.state.clear();
     this.applyState();
@@ -233,6 +234,7 @@ export class Game {
       if (!this.state.s.met && !this.debug) setTimeout(() => this.openChapter(0), 700);
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
+    addEventListener('pagehide', () => this.save());
     addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); this.rig.resize(); });
     this.physics.world.step(); // prime the query structures before the first frame
   }
@@ -259,13 +261,25 @@ export class Game {
     b.setTranslation({ x, y: h, z }, true); b.setRotation({ x: ax, y: ay, z: az, w: aw }, true);
     b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.physics.snap(b);
-    this.player.teleport(new Vector3(PLAYER_SPAWN.x, t.heightAt(PLAYER_SPAWN.x, PLAYER_SPAWN.z) + 0.05, PLAYER_SPAWN.z), PLAYER_SPAWN.yaw);
+    // Saves from before your own place was kept: if the truck is out somewhere, you're in it, not stranded at home.
+    const you = s.you, driving = you?.driving ?? (!!s.truck && Math.hypot(x - PLAYER_SPAWN.x, z - PLAYER_SPAWN.z) > 25);
+    if (driving) this.player.teleport(new Vector3(x, h, z), this.truck.yaw);
+    else if (you) this.player.teleport(new Vector3(you.p[0], you.p[1] + 0.05, you.p[2]), you.yaw);
+    else this.player.teleport(new Vector3(PLAYER_SPAWN.x, t.heightAt(PLAYER_SPAWN.x, PLAYER_SPAWN.z) + 0.05, PLAYER_SPAWN.z), PLAYER_SPAWN.yaw);
+    if (driving) { this.takeSeat(); this.seatBlend = 1; }
+    this.rig.cut(driving ? this.truck.yaw : you?.yaw ?? FIRST_VIEW, driving);
     for (const i of [...this.cargo.items]) this.cargo.remove(i);
-    if (s.cargo) for (const c of s.cargo) this.cargo.create(c.kind, new Vector3(...c.p), new Quaternion(...c.q)).job = c.job;
+    let held: CargoItem | null = null;
+    if (s.cargo) for (const c of s.cargo) {
+      const item = this.cargo.create(c.kind, new Vector3(...c.p), new Quaternion(...c.q));
+      item.job = c.job;
+      if (c.held && !driving) held = item;
+    }
     this.story.restore();
     this.coach.reset();
     if (!s.board.length && !s.jobs.length && !s.delivered) this.deliveries.post(s.day);
     this.deliveries.restore();
+    if (held && this.cargo.items.includes(held)) this.cargo.pickUp(held);
     this.applyTruck();
     this.applyHome();
     this.festival.visible = s.festival === s.day;
@@ -285,10 +299,11 @@ export class Game {
     const s = this.state.s, p = this.truck.body.translation(), q = this.truck.body.rotation();
     s.hour = this.weather.hour; s.weather = this.weather.kind;
     s.truck = [p.x, p.y, p.z, q.x, q.y, q.z, q.w];
+    const f = this.player.footing;
+    s.you = { p: [f.x, f.y, f.z], yaw: this.player.yaw, driving: this.driving };
     s.cargo = this.cargo.items.filter((i) => !i.spent).map((i) => {
-      // Something in your arms is put down by your feet
-      const held = i === this.cargo.held, a = held ? this.player.position : i.body.translation(), r = held ? { x: 0, y: 0, z: 0, w: 1 } : i.body.rotation();
-      return { kind: i.kind, p: [a.x, a.y + (held ? 0.6 : 0), a.z], q: [r.x, r.y, r.z, r.w], ...(i.job ? { job: i.job } : {}) };
+      const held = i === this.cargo.held, a = held ? f : i.body.translation(), r = held ? { x: 0, y: 0, z: 0, w: 1 } : i.body.rotation();
+      return { kind: i.kind, p: [a.x, a.y + (held ? 0.6 : 0), a.z], q: [r.x, r.y, r.z, r.w], ...(i.job ? { job: i.job } : {}), ...(held ? { held } : {}) };
     });
     return this.state.save();
   }
@@ -415,7 +430,7 @@ export class Game {
     this.truck.conditions = { wet: this.weather.wet, rain: this.weather.now.rain, dark: this.weather.dark };
     this.handleKeys();
 
-    const busy = this.dialogue.open || this.panel.open || this.card.open || this.fishing.busy;
+    const busy = !this.playing || this.dialogue.open || this.panel.open || this.card.open || this.fishing.busy;
     const move = { x: busy ? 0 : this.input.moveX, y: busy ? 0 : this.input.moveY, yaw: this.rig.heading, sprint: this.input.sprint, jump: false };
     this.truck.input = { throttle: move.y, steer: -move.x, handbrake: !busy && this.input.held('Space') };
     this.physics.update(dt, (step) => {
@@ -634,10 +649,14 @@ export class Game {
   }
 
   private enterTruck() {
-    this.driving = true;
-    this.truck.occupied = true;
     this.truck.model.openDoor();
     this.sound.door();
+    this.takeSeat();
+    this.save();
+  }
+  private takeSeat() {
+    this.driving = true;
+    this.truck.occupied = true;
     this.seatBlend = 0;
     this.seatFrom.p.copy(this.player.model.group.position);
     this.seatFrom.q.copy(this.player.model.group.quaternion);
@@ -663,6 +682,7 @@ export class Game {
     this.sound.door();
     this.player.setActive(true);
     this.player.teleport(spot, this.truck.yaw);
+    this.save();
   }
 
   private floorBelow(p: Vector3) {

@@ -46,6 +46,13 @@ export class CameraRig {
   /** Horizontal heading the player should treat as "forward". */
   get heading() { return this.yaw; }
   get look() { return this.camera.getWorldDirection(new Vector3()); }
+  /** Cut straight to the usual view of someone facing `yaw`, on foot or at the wheel. */
+  cut(yaw: number, driving: boolean) {
+    this.yaw = yaw;
+    this.offset = 0;
+    this.mix = driving ? 1 : 0;
+    this.ready = false;
+  }
   kick(amount: number) { this.shake = Math.min(1, this.shake + amount); }
 
   update(dt: number, s: CameraSubject, look: { x: number; y: number }, wheel: number) {

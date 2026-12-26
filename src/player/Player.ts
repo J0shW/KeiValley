@@ -151,6 +151,8 @@ export class Player {
 
   /** Fell off the pier into deep water. */
   get sunk() { return this.active && this.p1.y < -1.5; }
+  /** Somewhere sound to stand: here, or if you're in the air or the water, the last such place. */
+  get footing() { return this.grounded && this.p1.y > 0.4 ? this.p1 : this.lastDry; }
   washAshore() { this.teleport(this.lastDry.clone().setY(this.lastDry.y + 0.1)); }
 
   /** `alpha` is how far we are between physics steps. */
