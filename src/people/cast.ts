@@ -22,10 +22,7 @@ export interface VillagerDef {
 }
 
 /** You. */
-export const YOU: Look = { hair: '#3a2a22', jaw: 0.97, nose: 0.96, broad: 0.98 };
-
-/** A proposed new look for the player, waiting on a yes. Not used in the game. */
-export const YOU_NEXT: Look = { hair: '#2a1f1a', hairStyle: 'crop', hat: 'ballcap', hatColor: '#efe5cc', peak: '#1c1b1e', top: '#f3f0ea', sleeves: 'elbow', outfit: 'dungarees', bottoms: '#6e4630', boots: false, shoes: '#c28c26', socks: ['#f1eee6', '#f1eee6'], towel: null, hands: 'pockets', eyes: 'calm', jaw: 0.95, chin: 0.94, wide: 0.95, nose: 0.86, cheeks: 0.96, smile: 0.42, broad: 1.04, neck: 0.82, young: true };
+export const YOU: Look = { hair: '#2a1f1a', hairStyle: 'crop', hat: 'ballcap', hatColor: '#efe5cc', peak: '#1c1b1e', top: '#f3f0ea', sleeves: 'elbow', outfit: 'dungarees', bottoms: '#6e4630', boots: false, shoes: '#c28c26', socks: ['#f1eee6', '#f1eee6'], towel: null, hands: 'pockets', eyes: 'calm', jaw: 0.95, chin: 0.94, wide: 0.95, nose: 0.86, cheeks: 0.96, smile: 0.42, broad: 1.04, neck: 0.82, young: true };
 
 // Bodies are worked out ahead of time: after changing a look, run `npm run people -- <id>`.
 export const CAST: VillagerDef[] = [
