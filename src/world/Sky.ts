@@ -156,6 +156,18 @@ export class Sky {
     this.baked = { texture: target, look };
   }
 
+  private every = 1;
+  private frame = 0;
+  /** Shadow sharpness, and how many frames each shadow map is good for. */
+  setShadows(size: number, every: number) {
+    const s = this.sun.shadow;
+    this.every = every;
+    if (s.mapSize.x === size) return;
+    s.mapSize.set(size, size);
+    s.map?.dispose();
+    s.map = null;
+  }
+
   private focus = new Vector3();
   private right = new Vector3();
   private up = new Vector3();
@@ -164,7 +176,8 @@ export class Sky {
     this.sun.color.copy(color);
     this.sun.intensity = intensity;
     // Under heavy cloud there are no shadows to speak of, so don't spend time drawing them.
-    this.sun.shadow.autoUpdate = intensity > 0.12;
+    this.sun.shadow.autoUpdate = false;
+    this.sun.shadow.needsUpdate = !this.sun.shadow.map || (intensity > 0.12 && this.frame++ % this.every === 0);
     this.ambient.color.copy(sky);
     this.ambient.groundColor.copy(soil);
     this.ambient.intensity = ambient;
@@ -178,7 +191,7 @@ export class Sky {
     // Snap to shadow texels so edges don't shimmer while moving.
     this.right.set(0, 1, 0).cross(dir).normalize();
     this.up.crossVectors(dir, this.right);
-    const texel = (SHADOW_RANGE * 2) / 2048;
+    const texel = (SHADOW_RANGE * 2) / this.sun.shadow.mapSize.x;
     const a = Math.round(target.dot(this.right) / texel) * texel;
     const b = Math.round(target.dot(this.up) / texel) * texel;
     this.focus.copy(this.right).multiplyScalar(a).addScaledVector(this.up, b).addScaledVector(dir, target.dot(dir));

@@ -33,6 +33,7 @@ export class Player {
   private lastDry = new Vector3();
 
   constructor(private physics: Physics, private terrain: Terrain, spawn: Vector3, yaw: number) {
+    this.model.lead = true;
     this.model.sketch(true);
     this.model.detail(0);
     this.yaw = yaw;

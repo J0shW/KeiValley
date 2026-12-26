@@ -124,7 +124,7 @@ export const QUESTS: Quest[] = [
   {
     id: 'notice', chapter: 1, title: 'A letter from the ferry company', from: 'riku', after: ['rice', 'tools'],
     offer: ['You did the last page. The whole island knows. Mrs. Hayashi cried on the till.', 'I wish I had better timing. This came on the morning boat.', '"In view of declining freight, the Minato service will be reviewed at the end of the summer."', 'They count crates. If nothing moves, there is no reason for a boat. And if there is no boat, there is no shop, and no school, and no post. And no me.'],
-    steps: [{ kind: 'talk', who: 'haru', task: 'Ask Haru about the ferry', says: ['Reviewed! We were reviewed in 1987 as well. Isamu filled the boat with watermelons until they went away.', 'The trouble is the other half. Kitaura, the tea hills, the hot spring. They used to send twice what we do.', 'Then he got too tired for the pass, and they got used to managing. People do. It is a terrible habit.', 'Take the north road. Remind them we are here.'] }],
+    steps: [{ kind: 'talk', who: 'haru', task: 'Ask Haru about the ferry', says: ['Reviewed! We were reviewed in 1987 as well. Isamu filled the boat with watermelons until they went away.', 'The trouble is the other half. Kitaura, the tea hills, the hot spring. They used to send twice what we do.', 'Then he got too tired for the pass, and they got used to managing. People do. It is a terrible habit.', 'Take the north road. Remind them we are here.', 'It is steep, mind. If you have a bit put by, let Daigo rebuild that engine before you load up. He has been itching to.'] }],
     entry: 'The ferry is under review. They count crates. Well, then. We will give them crates.',
   },
   // ---- 3. Over the Pass ----

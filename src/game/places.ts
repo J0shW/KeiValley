@@ -37,4 +37,3 @@ export const PLACE: Record<PlaceId, Destination> = {
   quay: { name: 'the quay by the pier', drop: { x: 72, z: 140, r: 5 } },
   easthouse: { name: 'the east house', drop: { x: 136, z: 120.6, r: 2.6 } },
 };
-export const apart = (a: PlaceId, b: PlaceId) => Math.hypot(PLACE[a].drop.x - PLACE[b].drop.x, PLACE[a].drop.z - PLACE[b].drop.z);

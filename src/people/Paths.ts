@@ -53,10 +53,8 @@ export class Paths {
     return best;
   }
 
-  /** Points to walk through to get from one place to another, ending exactly there. */
-  between(from: XZ, to: XZ): XZ[] {
-    const straight = Math.hypot(from[0] - to[0], from[1] - to[1]);
-    if (straight < 9) return [to];
+  /** The shortest way through the network: how far, and which node each was reached from. */
+  private search(from: XZ, to: XZ) {
     const a = this.nearest(...from), b = this.nearest(...to), N = this.nodes, cost = new Float64Array(N.length).fill(Infinity), via = new Int32Array(N.length).fill(-1), open = new Set([a]), goal = N[b];
     cost[a] = 0;
     while (open.size) {
@@ -66,6 +64,19 @@ export class Paths {
       open.delete(cur);
       for (const { n, d } of N[cur].to) if (cost[cur] + d < cost[n]) { cost[n] = cost[cur] + d; via[n] = cur; open.add(n); }
     }
+    return { a, b, via, far: cost[b] };
+  }
+
+  /** Metres by road. */
+  distance(from: XZ, to: XZ) {
+    const straight = Math.hypot(from[0] - to[0], from[1] - to[1]), { far } = this.search(from, to);
+    return Math.max(straight, Number.isFinite(far) ? far : 0);
+  }
+
+  /** Points to walk through to get from one place to another, ending exactly there. */
+  between(from: XZ, to: XZ): XZ[] {
+    if (Math.hypot(from[0] - to[0], from[1] - to[1]) < 9) return [to];
+    const N = this.nodes, { a, b, via } = this.search(from, to);
     if (via[b] < 0 && a !== b) return [to];
     const way: XZ[] = [];
     for (let n = b; n >= 0; n = via[n]) way.unshift([N[n].x, N[n].z]);

@@ -73,6 +73,7 @@ clock to skip ahead.
 | `src/people/bonds.ts` | **Friendship**: tastes, stories, presents |
 | `src/game/State.ts` | Everything that is saved, in one plain object |
 | `src/game/Deliveries.ts` | **The delivery board**: job templates, pay, drop-offs |
+| `src/game/fares.ts` | What a trip pays: by road distance and climb, for jobs and story alike |
 | `src/game/goods.ts`, `garage.ts` | **Prices, crops, upgrades and decorations**, all as data |
 | `src/game/Garden.ts`, `Fishing.ts`, `Gathering.ts` | The three ways of finding cargo |
 | `src/game/Menus.ts` | What each counter and notebook page says; `src/ui/Panel.ts` draws them |

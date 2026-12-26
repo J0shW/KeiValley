@@ -6,7 +6,8 @@ import type { VillagerId } from '../people/cast';
 import type { Truck } from '../vehicle/Truck';
 import { chalkRing, setDown } from './drops';
 import { boxValue, isGood } from './goods';
-import { apart, PLACE, type PlaceId } from './places';
+import { tidy, type Fares } from './fares';
+import { PLACE, type PlaceId } from './places';
 import type { State } from './State';
 
 export type JobKind = 'standing' | 'personal' | 'parcel';
@@ -92,7 +93,6 @@ const ASKS: Ask[] = [
 
 const NORTH = new Set<PlaceId>(['teahouse', 'boatyard', 'onsen', 'observatory', 'sawmill', 'school', 'whale']);
 const FIRST: Draft = { kind: 'parcel', title: 'Round the corner', note: 'One parcel for the garage. Daigo has asked about it four times today.', need: { parcel: 1 }, from: 'hall', to: 'garage' };
-const pay = (n: number) => Math.round(n / 10) * 10;
 const MAX_JOBS = 4;
 
 /**
@@ -107,7 +107,7 @@ export class Deliveries {
   /** The north only comes into it once somebody has driven there. */
   north = () => true;
 
-  constructor(private state: State, private scene: Scene, private cargo: Cargo, private truck: Truck, private ground: (x: number, z: number) => number) {}
+  constructor(private state: State, private scene: Scene, private cargo: Cargo, private truck: Truck, private ground: (x: number, z: number) => number, private fares: Fares) {}
 
   get full() { return this.state.s.jobs.length >= MAX_JOBS; }
 
@@ -118,10 +118,9 @@ export class Deliveries {
       if (!d || taken.has(d.title) || (!this.north() && (NORTH.has(d.to) || (d.from && NORTH.has(d.from))))) return false;
       taken.add(d.title);
       const value = (Object.entries(d.need) as [CargoKind, number][]).reduce((n, [k, c]) => n + (isGood(k) ? boxValue(k) * c : 0), 0);
-      const far = d.from ? apart(d.from, d.to) : apart('home', d.to);
-      const base = d.from ? 240 + far * 1.35 + Object.values(d.need).reduce((a, b) => a + b, 0) * 70 : value * (d.kind === 'personal' ? 1.15 : 1.45) + far * 0.7;
+      const base = d.from ? this.fares.haul(d.from, d.to, Object.values(d.need).reduce((a, b) => a + b, 0)) : value * (d.kind === 'personal' ? 1.15 : 1.45) + this.fares.effort('home', d.to) * 0.7;
       const quick = d.kind !== 'personal' && r() < 0.55;
-      out.push({ ...d, id: `${day}-${out.length}`, reward: pay(base), ...(quick ? { tip: { by: day + (d.from ? 0 : 3), yen: pay(base * 0.25) } } : {}) });
+      out.push({ ...d, id: `${day}-${out.length}`, reward: tidy(base), ...(quick ? { tip: { by: day + (d.from ? 0 : 3), yen: tidy(base * 0.25) } } : {}) });
       return true;
     };
     const some = (from: Template[], n: number) => { for (let tries = 0; n > 0 && tries < 20; tries++) if (push(pick(r, from)(r))) n--; };

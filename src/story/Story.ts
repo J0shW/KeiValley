@@ -4,6 +4,7 @@ import { howMany, type CargoKind } from '../cargo/CrateModels';
 import { NAMES } from '../game/Deliveries';
 import { chalkRing, setDown } from '../game/drops';
 import { PLACE } from '../game/places';
+import type { Fares } from '../game/fares';
 import type { State } from '../game/State';
 import type { VillagerId } from '../people/cast';
 import type { Truck } from '../vehicle/Truck';
@@ -26,10 +27,12 @@ export class Story {
   private rings = new Map<string, Mesh>();
   onStep: (q: Quest) => void = () => {};
   onDone: (q: Quest) => void = () => {};
+  /** Everyone pays for the truck, whatever else is going on. */
+  onPaid: (q: Quest, earned: number) => void = () => {};
   onChapter: (n: number) => void = () => {};
   onArrive: (q: Quest, step: Step) => void = () => {};
 
-  constructor(private state: State, private scene: Scene, private cargo: Cargo, private truck: Truck, private ground: (x: number, z: number) => number, private where: (id: VillagerId) => XZ) {}
+  constructor(private state: State, private scene: Scene, private cargo: Cargo, private truck: Truck, private ground: (x: number, z: number) => number, private where: (id: VillagerId) => XZ, private fares: Fares) {}
 
   private get log() { return this.state.s.quests; }
   isDone(id: string) { return this.log[id] === 'done'; }
@@ -67,7 +70,7 @@ export class Story {
     for (const q of this.active()) {
       const s = this.step(q);
       if (s.kind === 'talk' && s.who === id) return { lines: s.says, after: () => this.next(q, s) };
-      if (s.kind === 'carry' && s.who === id && !this.missing(q, s).length) return { lines: s.says, after: () => { this.arrived(q, s).forEach((i) => this.cargo.retire(i)); this.next(q, s); } };
+      if (s.kind === 'carry' && s.who === id && !this.missing(q, s).length) return { lines: s.says, after: () => { this.arrived(q, s).forEach((i) => this.cargo.retire(i)); this.settle(q, s); this.next(q, s); } };
     }
     const offer = this.offers().find((q) => q.from === id);
     if (offer) return { lines: offer.offer, after: () => { if (this.log[offer.id] === undefined) { this.log[offer.id] = 0; this.begin(offer); } } };
@@ -81,6 +84,11 @@ export class Story {
   /** Whoever the goods came from: the last person who spoke before this step. */
   private handsOver(q: Quest) { const before = q.steps[(this.log[q.id] as number) - 1]; return before?.kind === 'talk' ? before.who : q.from; }
 
+  private settle(q: Quest, s: Carry) {
+    const earned = this.fares.haul(s.from, s.to, Object.values(s.need).reduce((a, b) => a + b, 0));
+    this.state.s.money += earned;
+    this.onPaid(q, earned);
+  }
   private begin(q: Quest) {
     const s = this.step(q);
     if (s.kind === 'carry') { this.supply(q, s); this.mark(q.id, s); }

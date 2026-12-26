@@ -11,10 +11,24 @@ import { bark as barkTexture, floretCard, heightOf, leafCard, rockFace } from '.
 
 const CHUNK = 64;
 
+/** Everything scattered about, so distant patches can be drawn more simply. */
+const patches: { mesh: InstancedMesh; near: BufferGeometry; far: BufferGeometry; small: boolean }[] = [];
+/**
+ * Swap patches further off than `range` for their simple shapes. With `sparse`, small things a
+ * long way away aren't drawn at all.
+ */
+export function thinOut(eye: Vector3, range: number, sparse: boolean) {
+  for (const { mesh, near, far, small } of patches) {
+    const s = mesh.boundingSphere!, d = Math.hypot(s.center.x - eye.x, s.center.z - eye.z) - s.radius;
+    mesh.geometry = d > range ? far : near;
+    mesh.visible = !(sparse && small && d > range * 2.4);
+  }
+}
+
 /** Collects placements of one model and emits an InstancedMesh per map chunk for culling. */
 class Scatter {
   private cells = new Map<string, { m: Matrix4[]; c: Color[] }>();
-  constructor(private parts: { geo: BufferGeometry; mat: Material; tinted: boolean; shadow?: boolean }[]) {}
+  constructor(private parts: { geo: BufferGeometry; far?: BufferGeometry; mat: Material; tinted: boolean; shadow?: boolean }[], private small = false) {}
   add(x: number, y: number, z: number, scale: Vector3 | number, ry: number, tint: Color) {
     const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
     let cell = this.cells.get(key);
@@ -30,6 +44,7 @@ class Scatter {
       mesh.castShadow = part.shadow !== false;
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
+      if (part.far) patches.push({ mesh, near: part.geo, far: part.far, small: this.small });
       parent.add(mesh);
     }
   }
@@ -65,13 +80,19 @@ class CardBuilder {
       this.card(p, size * (0.8 + this.r() * 0.45), face, n, 0.38 + 0.62 * Math.min(1, Math.max(0, hy)));
     }
   }
-  build() {
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));
-    g.setAttribute('normal', new BufferAttribute(new Float32Array(this.nor), 3));
-    g.setAttribute('uv', new BufferAttribute(new Float32Array(this.uv), 2));
-    g.setAttribute('color', new BufferAttribute(new Float32Array(this.col), 3));
-    g.setIndex(this.idx);
+  /** With `every` above one, only every nth card, each grown to cover for the others. */
+  build(every = 1) {
+    const g = new BufferGeometry(), keep = (from: number[], size: number) => from.filter((_, i) => Math.floor(i / (size * 4)) % every === 0);
+    const pos = keep(this.pos, 3), grow = Math.sqrt(every) * 0.96;
+    if (every > 1) for (let i = 0; i < pos.length; i += 12) for (let a = 0; a < 3; a++) {
+      const mid = (pos[i + a] + pos[i + a + 3] + pos[i + a + 6] + pos[i + a + 9]) / 4;
+      for (let k = 0; k < 4; k++) pos[i + a + k * 3] = mid + (pos[i + a + k * 3] - mid) * grow;
+    }
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(keep(this.nor, 3)), 3));
+    g.setAttribute('uv', new BufferAttribute(new Float32Array(keep(this.uv, 2)), 2));
+    g.setAttribute('color', new BufferAttribute(new Float32Array(keep(this.col, 3)), 3));
+    g.setIndex(this.idx.slice(0, (pos.length / 12) * 6));
     return g;
   }
 }
@@ -84,11 +105,11 @@ function paintGeo(g: BufferGeometry, color: string) {
 }
 
 /** Trunk through a list of points. */
-function limb(points: [number, number, number][], r0: number, r1: number, color: string) {
+function limb(points: [number, number, number][], r0: number, r1: number, color: string, sides = 7) {
   const parts: BufferGeometry[] = [];
   for (let i = 0; i < points.length - 1; i++) {
     const a = new Vector3(...points[i]), b = new Vector3(...points[i + 1]), d = b.clone().sub(a), n = points.length - 1;
-    const g = new CylinderGeometry(r0 + ((r1 - r0) * (i + 1)) / n, r0 + ((r1 - r0) * i) / n, d.length() * 1.04, 7, 1, true);
+    const g = new CylinderGeometry(r0 + ((r1 - r0) * (i + 1)) / n, r0 + ((r1 - r0) * i) / n, d.length() * 1.04, sides, 1, true);
     g.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
     parts.push(g);
   }
@@ -108,12 +129,12 @@ function treeModels() {
     b.blob(v(-1.2, 3.5, 0.75 - k), 1.45, 1.15, 26, 1.35, crown);
     b.blob(v(0.1, 3.4, -1.35 + k * 0.5), 1.35, 1.05, 24, 1.35, crown);
     if (k) b.blob(v(0.5, 5.7, 0.3), 1.1, 0.9, 13, 1.4, crown);
-    const trunk = mergeGeometries([
-      limb([[0, -0.4, 0], [0.08, 1.4, 0.05], [0, 2.6, 0], [0.1, 4, 0]], 0.25, 0.1, '#6d5644'),
-      limb([[0.05, 1.7, 0], [0.7, 2.8, 0.3], [1.2, 3.5, 0.5]], 0.12, 0.05, '#6d5644'),
-      limb([[0.05, 1.9, 0], [-0.6, 2.8, 0.3], [-1.1, 3.4, 0.6]], 0.11, 0.05, '#6d5644'),
+    const trunk = (sides: number) => mergeGeometries([
+      limb([[0, -0.4, 0], [0.08, 1.4, 0.05], [0, 2.6, 0], [0.1, 4, 0]], 0.25, 0.1, '#6d5644', sides),
+      limb([[0.05, 1.7, 0], [0.7, 2.8, 0.3], [1.2, 3.5, 0.5]], 0.12, 0.05, '#6d5644', sides),
+      limb([[0.05, 1.9, 0], [-0.6, 2.8, 0.3], [-1.1, 3.4, 0.6]], 0.11, 0.05, '#6d5644', sides),
     ])!;
-    return { trunk, leaves: b.build() };
+    return { trunk, cards: b };
   });
 
   const cedarB = new CardBuilder(seeded(103));
@@ -125,17 +146,17 @@ function treeModels() {
       cedarB.card(v(d.x * rad * 0.62, y, d.z * rad * 0.62), 1.75 * (1 - k * 0.42), v(d.x, 0.75, d.z), v(d.x, 0.65, d.z).normalize(), 0.5 + k * 0.5);
     }
   }
-  const cedar = { trunk: limb([[0, -0.4, 0], [0, 4, 0], [0, 10.6, 0]], 0.24, 0.04, '#7a543e'), leaves: cedarB.build() };
+  const cedar = { trunk: (sides: number) => limb([[0, -0.4, 0], [0, 4, 0], [0, 10.6, 0]], 0.24, 0.04, '#7a543e', sides), cards: cedarB };
 
   const pineB = new CardBuilder(seeded(104)), pc = { y: 2.4, h: 3.8 };
   for (const [x, y, z, r] of [[1.5, 5.2, 0.2, 1.45], [0.3, 4.4, 1, 1.15], [-0.5, 3.7, -0.7, 1.15], [2.2, 4.2, -0.6, 1], [1, 5.9, -0.3, 0.9]])
     pineB.blob(v(x, y, z), r, r * 0.38, 17, 1.25, pc);
   const pine = {
-    trunk: mergeGeometries([
-      limb([[0, -0.4, 0], [-0.25, 1.3, 0], [0.2, 2.8, 0.1], [1, 4.2, 0], [1.5, 5.4, 0]], 0.27, 0.09, '#6a4f42'),
-      limb([[0.1, 2.6, 0], [-0.5, 3.5, -0.6]], 0.1, 0.05, '#6a4f42'), limb([[0.8, 3.7, 0], [2.1, 4.1, -0.5]], 0.1, 0.05, '#6a4f42'),
+    trunk: (sides: number) => mergeGeometries([
+      limb([[0, -0.4, 0], [-0.25, 1.3, 0], [0.2, 2.8, 0.1], [1, 4.2, 0], [1.5, 5.4, 0]], 0.27, 0.09, '#6a4f42', sides),
+      limb([[0.1, 2.6, 0], [-0.5, 3.5, -0.6]], 0.1, 0.05, '#6a4f42', sides), limb([[0.8, 3.7, 0], [2.1, 4.1, -0.5]], 0.1, 0.05, '#6a4f42', sides),
     ])!,
-    leaves: pineB.build(),
+    cards: pineB,
   };
 
   const bamB = new CardBuilder(seeded(105)), r = seeded(106);
@@ -143,11 +164,11 @@ function treeModels() {
     const y = 3.4 + (i / 15) * 5.2, a = i * 2.4, q = 0.55 + r() * 0.45;
     bamB.card(v(Math.cos(a) * q + (y / 9) ** 2 * 0.7, y, Math.sin(a) * q), 1.7, v(Math.cos(a), 0.5, Math.sin(a)), v(Math.cos(a) * 0.6, 0.8, Math.sin(a) * 0.6).normalize(), 0.62 + (i / 15) * 0.38);
   }
-  const bamboo = { trunk: limb([[0, -0.3, 0], [0.05, 3, 0], [0.3, 6, 0], [0.8, 9, 0]], 0.07, 0.025, '#8fa955'), leaves: bamB.build() };
+  const bamboo = { trunk: (sides: number) => limb([[0, -0.3, 0], [0.05, 3, 0], [0.3, 6, 0], [0.8, 9, 0]], 0.07, 0.025, '#8fa955', sides), cards: bamB };
 
   const leaf = foliageMaterial(round, 0.02), needles = foliageMaterial(needle, 0.012), bam = foliageMaterial(bambooLeaf, 0.045);
-  const make = (m: { trunk: BufferGeometry; leaves: BufferGeometry }, mat: Material) =>
-    new Scatter([{ geo: m.trunk, mat: bark, tinted: false }, { geo: m.leaves, mat, tinted: true }]);
+  const make = (m: { trunk: (sides: number) => BufferGeometry; cards: CardBuilder }, mat: Material) =>
+    new Scatter([{ geo: m.trunk(7), far: m.trunk(3), mat: bark, tinted: false }, { geo: m.cards.build(), far: m.cards.build(3), mat, tinted: true }]);
   return { broad: broad.map((b) => make(b, leaf)), cedar: make(cedar, needles), pine: make(pine, needles), bamboo: make(bamboo, bam), leaf };
 }
 
@@ -216,13 +237,13 @@ export function smallTree(parent: Group, at: Matrix4[]) {
 function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
   const c = new CardBuilder(seeded(107));
   c.blob(new Vector3(0, 0.45, 0), 0.62, 0.45, 24, 0.7);
-  const bush = new Scatter([{ geo: c.build(), mat: leaf, tinted: true }]);
+  const bush = new Scatter([{ geo: c.build(), far: c.build(3), mat: leaf, tinted: true }], true);
   const heads = new CardBuilder(seeded(111)), hr = seeded(108);
   for (let i = 0; i < 22; i++) {
     const a = i * 2.4, q = 0.12 + hr() * 0.54;
     heads.blob(new Vector3(Math.cos(a) * q, 0.9 - q * q * 0.8, Math.sin(a) * q), 0.07 + hr() * 0.03, 0.06, 6, 0.19);
   }
-  const bloom = new Scatter([{ geo: heads.build(), mat: foliageMaterial(floretCard(), 0.02), tinted: true }]);
+  const bloom = new Scatter([{ geo: heads.build(), far: heads.build(4), mat: foliageMaterial(floretCard(), 0.02), tinted: true }], true);
   const greens = ['#5f7c3a', '#6e863f', '#4f6b34'].map((h) => new Color(h));
   const blooms = ['#7f9be0', '#a98be0', '#e39ac8', '#8fb6ec', '#d5dcf0'].map((h) => mute(new Color(h), 0.3));
 
@@ -249,14 +270,17 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
   bloom.build(parent);
 
   // Boulders along the shore and on steep ground
-  const rock = new SphereGeometry(1, 14, 10), p = rock.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + fbm(x * 1.7 + 5, y * 1.7 + z * 1.9, 3) * 0.55;
-    p.setXYZ(i, x * k, y * k * 0.72, z * k);
-  }
-  rock.computeVertexNormals();
+  const boulder = (w: number, h: number) => {
+    const rock = new SphereGeometry(1, w, h), p = rock.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + fbm(x * 1.7 + 5, y * 1.7 + z * 1.9, 3) * 0.55;
+      p.setXYZ(i, x * k, y * k * 0.72, z * k);
+    }
+    rock.computeVertexNormals();
+    return paintGeo(rock, '#ffffff');
+  };
   const stoneMap = rockFace();
-  const rocks = new Scatter([{ geo: paintGeo(rock, '#ffffff'), mat: new MeshStandardMaterial({ vertexColors: true, map: stoneMap, bumpMap: heightOf(stoneMap), bumpScale: 8, roughness: 1, envMapIntensity: 0.3 }), tinted: true }]);
+  const rocks = new Scatter([{ geo: boulder(14, 10), far: boulder(7, 5), mat: new MeshStandardMaterial({ vertexColors: true, map: stoneMap, bumpMap: heightOf(stoneMap), bumpScale: 8, roughness: 1, envMapIntensity: 0.3 }), tinted: true }]);
   const stone = ['#c2b9aa', '#aaa196', '#cfc6b6'].map((h) => new Color(h));
   for (let i = 0; i < 9800; i++) {
     const x = 78 + (r() - 0.5) * 700, z = -84 + (r() - 0.5) * 680, d = terrain.coastAt(x, z);
@@ -271,17 +295,20 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
 
 /** Rice, vegetable rows and the sunflower field. */
 function buildCrops(terrain: Terrain, parent: Group, r: Rng) {
-  const pos: number[] = [], nor: number[] = [], col: number[] = [], br = seeded(109);
-  for (let i = 0; i < 11; i++) {
-    const a = (i / 11) * 6.283 + br(), h = 0.4 + br() * 0.3, l = 0.1 + br() * 0.17, px = Math.cos(a + 1.57) * 0.0085, pz = Math.sin(a + 1.57) * 0.0085, x = Math.cos(a), z = Math.sin(a);
-    const pts = [[x * 0.04 - px, 0, z * 0.04 - pz, 0.55], [x * 0.04 + px, 0, z * 0.04 + pz, 0.55], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * 0.04 - px, 0, z * 0.04 - pz, 0.55], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * l * 0.5 - px, h * 0.65, z * l * 0.5 - pz, 0.95], [x * l * 0.5 - px, h * 0.65, z * l * 0.5 - pz, 0.95], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * l * 1.25, h, z * l * 1.25, 1.15]];
-    for (const p of pts) { pos.push(p[0], p[1], p[2]); nor.push(0, 1, 0); col.push(p[3], p[3], p[3] * 0.9); }
-  }
-  const tuft = new BufferGeometry();
-  tuft.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  tuft.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
-  tuft.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
-  const rice = new Scatter([{ geo: tuft, mat: foliageMaterial(null, 0.14), tinted: true, shadow: false }]);
+  const sheaf = (blades: number, wide: number) => {
+    const pos: number[] = [], nor: number[] = [], col: number[] = [], br = seeded(109);
+    for (let i = 0; i < blades; i++) {
+      const a = (i / blades) * 6.283 + br(), h = 0.4 + br() * 0.3, l = 0.1 + br() * 0.17, px = Math.cos(a + 1.57) * wide, pz = Math.sin(a + 1.57) * wide, x = Math.cos(a), z = Math.sin(a);
+      const pts = [[x * 0.04 - px, 0, z * 0.04 - pz, 0.55], [x * 0.04 + px, 0, z * 0.04 + pz, 0.55], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * 0.04 - px, 0, z * 0.04 - pz, 0.55], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * l * 0.5 - px, h * 0.65, z * l * 0.5 - pz, 0.95], [x * l * 0.5 - px, h * 0.65, z * l * 0.5 - pz, 0.95], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * l * 1.25, h, z * l * 1.25, 1.15]];
+      for (const p of pts) { pos.push(p[0], p[1], p[2]); nor.push(0, 1, 0); col.push(p[3], p[3], p[3] * 0.9); }
+    }
+    const tuft = new BufferGeometry();
+    tuft.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    tuft.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+    tuft.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+    return tuft;
+  };
+  const rice = new Scatter([{ geo: sheaf(11, 0.0085), far: sheaf(4, 0.024), mat: foliageMaterial(null, 0.14), tinted: true, shadow: false }]);
   PADDIES.forEach((p, k) => {
     const base = new Color(['#8ba04a', '#7a9443', '#9ba551', '#849c47'][k % 4]);
     for (let z = p.z0 + 0.7; z < p.z1 - 0.4; z += 0.72) for (let x = p.x0 + 0.6; x < p.x1 - 0.4; x += 0.56) {

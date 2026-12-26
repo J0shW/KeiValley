@@ -6,6 +6,7 @@ import type { CargoKind } from './cargo/CrateModels';
 import { Input } from './core/Input';
 import { STATIONS } from './audio/Music';
 import { Deliveries } from './game/Deliveries';
+import { Fares } from './game/fares';
 import { PLACE } from './game/places';
 import { Fishing } from './game/Fishing';
 import { Friendship } from './game/Friendship';
@@ -26,6 +27,7 @@ import { bark } from './people/barks';
 import { Bubbles } from './people/Bubbles';
 import { createFestival } from './people/Festival';
 import { Paths } from './people/Paths';
+import { CharacterModel } from './player/CharacterModel';
 import { Villager } from './people/Villager';
 import { Player } from './player/Player';
 import { Coach } from './story/Coach';
@@ -51,10 +53,10 @@ import { Weather } from './world/Weather';
 
 /** Best first; the game steps down this list when frames run long. */
 const QUALITY = [
-  { pixelRatio: 1.75, grass: 1 },
-  { pixelRatio: 1.25, grass: 0.8 },
-  { pixelRatio: 1, grass: 0.55 },
-  { pixelRatio: 0.75, grass: 0.35 },
+  { pixelRatio: 1.75, grass: 1, shadow: 2048, every: 1 },
+  { pixelRatio: 1.25, grass: 0.6, shadow: 1024, every: 2 },
+  { pixelRatio: 1, grass: 0.4, shadow: 1024, every: 2 },
+  { pixelRatio: 0.75, grass: 0.25, shadow: 512, every: 3 },
 ];
 
 const TRUCK_SPAWN = { x: 72.4, z: 109.5, yaw: 0 };
@@ -145,11 +147,13 @@ export class Game {
     this.sky = new Sky(this.scene, r);
     this.weather.onThunder = (delay, near) => this.sound.thunder(delay, near);
     this.island = new Island(this.physics, this.input.touch ? 1 : 3);
-    this.island.setDetail(QUALITY[this.quality].grass);
+    this.island.light = CharacterModel.light = this.input.touch;
+    this.setQuality(this.quality);
     this.scene.add(this.island.group);
 
     const t = this.island.terrain, ground = (x: number, z: number) => new Vector3(x, t.heightAt(x, z) + 0.05, z);
     this.truck = new Truck(this.physics, t, ground(TRUCK_SPAWN.x, TRUCK_SPAWN.z), TRUCK_SPAWN.yaw);
+    if (this.input.touch) this.truck.model.lightShadow();
     this.player = new Player(this.physics, t, ground(PLAYER_SPAWN.x, PLAYER_SPAWN.z), PLAYER_SPAWN.yaw);
     this.cargo = new Cargo(this.physics, t, this.scene, this.truck, this.player);
     this.scene.add(this.truck.model.group, this.player.model.group, this.dust.points);
@@ -165,7 +169,9 @@ export class Game {
     this.bubbles = new Bubbles(this.scene, this.villagers);
     this.portraits = new Portraits(r, this.villagers);
     this.whale = new Whale(this.scene);
-    this.story = new Story(this.state, this.scene, this.cargo, this.truck, floor, (id) => this.villagers.get(id)!.position);
+    const fares = new Fares(paths, floor);
+    this.story = new Story(this.state, this.scene, this.cargo, this.truck, floor, (id) => this.villagers.get(id)!.position, fares);
+    this.story.onPaid = (_, earned) => { this.hud.toast(`For the delivery: ${yen(earned)}`); this.sound.coin(); };
     this.story.onDone = (q) => {
       this.hud.toast(q.title, '済');
       this.sound.done();
@@ -184,7 +190,7 @@ export class Game {
     this.dialogue = new Dialogue(() => this.dialogue.next());
     this.scene.add(this.festival);
 
-    this.deliveries = new Deliveries(this.state, this.scene, this.cargo, this.truck, floor);
+    this.deliveries = new Deliveries(this.state, this.scene, this.cargo, this.truck, floor, fares);
     this.deliveries.north = () => this.story.isDone('north');
     this.deliveries.onAccept = () => { this.story.deed('accept'); };
     this.deliveries.onDone = (job, earned) => {
@@ -395,6 +401,7 @@ export class Game {
     this.quality = level;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[level].pixelRatio));
     this.island?.setDetail(QUALITY[level].grass);
+    this.sky?.setShadows(QUALITY[level].shadow, QUALITY[level].every);
   }
 
   update(dt: number) {
@@ -455,7 +462,7 @@ export class Game {
     this.garden.update();
     this.story.update(this.driving ? this.truck.model.group.position : this.player.position);
     this.whale.update(dt);
-    this.gathering.update();
+    this.gathering.update(this.rig.camera.position);
     this.deliveries.update(dt);
     this.fishing.luck = this.friends.tier('genzo') >= 3 ? 0.6 : 1;
     this.fishing.update(dt, this.time);

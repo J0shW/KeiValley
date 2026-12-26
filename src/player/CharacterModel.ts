@@ -116,22 +116,26 @@ export class CharacterModel {
   /** Pick the mesh to suit the distance. */
   detail(distance: number) {
     this.distance = distance;
-    if (this.fine) this.fine.visible = distance < CLOSE;
+    if (this.fine) this.fine.visible = distance < CLOSE && !CharacterModel.light;
     if (this.plain) this.plain.visible = !this.fine?.visible;
   }
   get sketched() { return !!this.plain; }
   /** Work on the simple mesh that does for a distance: a moment's worth, or the whole of it. */
   sketch(whole = false) {
     while (!this.plain) {
-      const step = (this.making ??= figureSteps(this.look, 2)).next();
+      const step = (this.making ??= figureSteps(this.look, CharacterModel.light && this.lead ? 1.4 : 2)).next();
       if (step.done) { this.making = null; this.plain = this.mesh(step.value); this.shadows = this.shaded; this.detail(this.distance); }
       if (!whole) return;
     }
   }
-  get finished() { return !!this.fine; }
+  /** Phones make do with the simple mesh. */
+  static light = false;
+  /** Always in view, so worth a little more. */
+  lead = false;
+  get finished() { return !!this.fine || CharacterModel.light; }
   /** Work on the finer mesh for a moment. Called a little each frame, so nothing ever stalls. */
   refine() {
-    if (this.fine) return;
+    if (this.finished) return;
     if (!this.plain) this.sketch(true);
     const step = (this.making ??= figureSteps(this.look)).next();
     if (!step.done) return;

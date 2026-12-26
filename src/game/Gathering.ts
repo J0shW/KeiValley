@@ -46,12 +46,15 @@ function shape(kind: WildId) {
 }
 const YIELD: Record<WildId, [number, number]> = { mushroom: [2, 3], shell: [1, 3], flower: [2, 3], herb: [2, 3], loquat: [3, 4] };
 const PER_KIND = 24;
+/** Small enough that nobody can see them from further off than this, in metres. */
+const SIGHT = 110;
 
 /** Wild things to pick. Everything grows back overnight. */
 export class Gathering {
-  private nodes: { kind: WildId; i: number; at: Matrix4 }[] = [];
+  private nodes: { kind: WildId; at: Matrix4 }[] = [];
   private meshes = {} as Record<WildId, InstancedMesh>;
   private shown = '';
+  private from = new Vector3(Infinity, 0, 0);
   say: (text: string) => void = () => {};
   onPick: () => void = () => {};
 
@@ -66,7 +69,7 @@ export class Gathering {
         taken.push(new Vector3(x, y, z));
         if (kind === 'loquat') trees.push(at);
         const id = this.nodes.length;
-        this.nodes.push({ kind, i: made++, at });
+        this.nodes.push({ kind, at }); made++;
         spots.add({
           x, z, y, r: kind === 'loquat' ? 2.1 : 1.5,
           prompt: () => (this.state.s.picked.includes(id) ? null : `Pick ${GOODS[kind].many}`),
@@ -103,16 +106,17 @@ export class Gathering {
     this.onPick();
   }
 
-  update() {
+  update(eye: Vector3) {
     const key = `${this.state.s.day}:${this.state.s.picked.length}`;
-    if (key === this.shown) return;
+    if (key === this.shown && eye.distanceTo(this.from) < 8) return;
     this.shown = key;
-    const gone = new Matrix4().makeScale(0, 0, 0), done = new Set(this.state.s.picked);
-    this.nodes.forEach((n, id) => this.meshes[n.kind].setMatrixAt(n.i, done.has(id) ? gone : n.at));
-    for (const kind in this.meshes) {
-      const m = this.meshes[kind as WildId], n = this.nodes.filter((q) => q.kind === kind).length;
-      m.count = n;
-      m.instanceMatrix.needsUpdate = true;
-    }
+    this.from.copy(eye);
+    const done = new Set(this.state.s.picked);
+    for (const m of Object.values(this.meshes)) m.count = 0;
+    this.nodes.forEach((n, id) => {
+      const e = n.at.elements, m = this.meshes[n.kind];
+      if (!done.has(id) && Math.hypot(e[12] - eye.x, e[14] - eye.z) < SIGHT) m.setMatrixAt(m.count++, n.at);
+    });
+    for (const m of Object.values(this.meshes)) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }
   }
 }

@@ -12,7 +12,7 @@ import { Rain } from './Rain';
 import { PADDIES, SITES, type SiteKind } from './layout';
 import { buildGuardRails, buildPowerLines, buildRoadMeshes, buildSigns } from './Roadside';
 import { Terrain } from './Terrain';
-import { buildVegetation } from './Vegetation';
+import { buildVegetation, thinOut } from './Vegetation';
 import { createSea, paddyWaterMaterial } from './Water';
 
 /** Assembles the whole island and animates the few things on it that move. */
@@ -176,9 +176,13 @@ export class Island {
     });
   }
 
-  setDetail(k: number) { this.grass.setDensity(k); this.rain.setDetail(k); }
+  setDetail(k: number) { this.grass.setDensity(this.light ? k * 0.55 : k); this.rain.setDetail(k); }
+  /** Phones: simpler plants from closer by. */
+  light = false;
+  private lastEye = new Vector3(Infinity, 0, 0);
 
   update(time: number, eye: Vector3, look: Vector3, player: Vector3, dark: number, viewportHeight: number) {
+    if (eye.distanceTo(this.lastEye) > 4) { this.lastEye.copy(eye); thinOut(eye, this.light ? 45 : 95, this.light); }
     this.grass.update(eye.clone().addScaledVector(look, 18));
     this.rain.update(eye, look);
     this.lamps.update(time, dark, player, viewportHeight);

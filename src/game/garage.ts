@@ -9,7 +9,7 @@ export const UPGRADES: Upgrade[] = [
   { id: 'net', name: 'Cargo net', note: 'Holds the load down through corners and bumps', cost: 1600 },
   { id: 'boards', name: 'Tall side boards', note: 'Doubles the height of the bed, so you can stack', cost: 3600 },
   { id: 'brakes', name: 'Fresh brakes', note: 'Stops a good deal shorter', cost: 1800 },
-  { id: 'engine', name: 'Engine rebuild', note: 'Pulls harder uphill and runs a little faster', cost: 5200 },
+  { id: 'engine', name: 'Engine rebuild', note: 'Pulls harder uphill and runs a little faster', cost: 4500 },
   { id: 'spots', name: 'Roof lamps', note: 'Lights up the whole road at night', cost: 2000 },
   { id: 'bag', name: 'Canvas satchel', note: 'Your bag holds twice as much', cost: 1500 },
 ];
