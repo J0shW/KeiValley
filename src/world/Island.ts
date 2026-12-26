@@ -176,9 +176,14 @@ export class Island {
     });
   }
 
-  setDetail(k: number) { this.grass.setDensity(this.light ? k * 0.55 : k); this.rain.setDetail(k); }
-  /** Phones: simpler plants from closer by. */
-  light = false;
+  /** How much grass and rain, and whether to draw simpler plants from closer by. */
+  setDetail(k: number, light: boolean) {
+    this.grass.setDensity(k);
+    this.rain.setDetail(k);
+    this.light = light;
+    this.lastEye.x = Infinity; // sort the plants again
+  }
+  private light = false;
   private lastEye = new Vector3(Infinity, 0, 0);
 
   update(time: number, eye: Vector3, look: Vector3, player: Vector3, dark: number, viewportHeight: number) {

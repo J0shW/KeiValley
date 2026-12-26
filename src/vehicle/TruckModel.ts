@@ -214,12 +214,15 @@ export class TruckModel {
     g.traverse((o) => { o.castShadow = true; });
   }
 
-  /** Phones: only the big panels cast a shadow. The shape on the ground is the same. */
-  lightShadow() {
-    this.group.traverse((o) => {
-      if (!(o instanceof Mesh)) return;
+  private unshaded: Mesh[] = [];
+  /** Let only the big panels cast a shadow. The shape on the ground is the same. */
+  lightShadow(on: boolean) {
+    for (const m of this.unshaded) m.castShadow = true;
+    this.unshaded = [];
+    if (on) this.group.traverse((o) => {
+      if (!(o instanceof Mesh) || !o.castShadow) return;
       o.geometry.computeBoundingSphere();
-      if (o.geometry.boundingSphere!.radius < 0.45) o.castShadow = false;
+      if (o.geometry.boundingSphere!.radius < 0.45) { o.castShadow = false; this.unshaded.push(o); }
     });
   }
 

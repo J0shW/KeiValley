@@ -51,12 +51,15 @@ import { shared } from './world/materials';
 import { Sky } from './world/Sky';
 import { Weather } from './world/Weather';
 
-/** Best first; the game steps down this list when frames run long. */
+/**
+ * Best first; the game steps down this list when frames run long. `light` draws simpler plants,
+ * people and shadows, so it is only for machines that have shown they need it.
+ */
 const QUALITY = [
-  { pixelRatio: 1.75, grass: 1, shadow: 2048, every: 1 },
-  { pixelRatio: 1.25, grass: 0.6, shadow: 1024, every: 2 },
-  { pixelRatio: 1, grass: 0.4, shadow: 1024, every: 2 },
-  { pixelRatio: 0.75, grass: 0.25, shadow: 512, every: 3 },
+  { pixelRatio: 1.75, grass: 1, shadow: 2048, every: 1, light: false },
+  { pixelRatio: 1.25, grass: 0.8, shadow: 2048, every: 1, light: false },
+  { pixelRatio: 1, grass: 0.4, shadow: 1024, every: 2, light: true },
+  { pixelRatio: 0.75, grass: 0.25, shadow: 512, every: 3, light: true },
 ];
 
 const TRUCK_SPAWN = { x: 72.4, z: 109.5, yaw: 0 };
@@ -147,13 +150,11 @@ export class Game {
     this.sky = new Sky(this.scene, r);
     this.weather.onThunder = (delay, near) => this.sound.thunder(delay, near);
     this.island = new Island(this.physics, this.input.touch ? 1 : 3);
-    this.island.light = CharacterModel.light = this.input.touch;
     this.setQuality(this.quality);
     this.scene.add(this.island.group);
 
     const t = this.island.terrain, ground = (x: number, z: number) => new Vector3(x, t.heightAt(x, z) + 0.05, z);
     this.truck = new Truck(this.physics, t, ground(TRUCK_SPAWN.x, TRUCK_SPAWN.z), TRUCK_SPAWN.yaw);
-    if (this.input.touch) this.truck.model.lightShadow();
     this.player = new Player(this.physics, t, ground(PLAYER_SPAWN.x, PLAYER_SPAWN.z), PLAYER_SPAWN.yaw);
     this.cargo = new Cargo(this.physics, t, this.scene, this.truck, this.player);
     this.scene.add(this.truck.model.group, this.player.model.group, this.dust.points);
@@ -400,7 +401,10 @@ export class Game {
   private setQuality(level: number) {
     this.quality = level;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[level].pixelRatio));
-    this.island?.setDetail(QUALITY[level].grass);
+    const { grass, light } = QUALITY[level];
+    CharacterModel.light = light;
+    this.island?.setDetail(grass, light);
+    this.truck?.model.lightShadow(light);
     this.sky?.setShadows(QUALITY[level].shadow, QUALITY[level].every);
   }
 
