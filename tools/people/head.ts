@@ -14,19 +14,32 @@ const LR = 0.0195;
 const lens = (r: number, open: number): Form => { const [ex, ey, ez] = EYE, h = LR - open * r * 0.66; return both(0.0016, ball([ex + 0.0005, ey - h, ez + 0.011], [LR * 1.1, LR, 0.03]), ball([ex - 0.0004, ey + h, ez + 0.011], [LR * 1.1, LR, 0.03])); };
 const SHUT: V3[] = curve([[0.0165, -0.006, 0.08], [0.0245, 0.0012, 0.084], [0.0335, 0.003, 0.083], [0.0415, -0.001, 0.0775], [0.0485, -0.0085, 0.069]], 14);
 
+/** Half the width of the mouth, and how far its corners lift. */
+const mouthOf = (f: Face) => [(f.young ? 0.0122 : 0.0185) + f.smile * 0.0065, (f.young ? 0.0004 : 0.001) + f.smile * 0.0078];
 /** Clean planes and simple shapes: brow, cheeks, nose, one line for the mouth, and no fuss. */
 function visageForm(f: Face): Form {
   const [nw, nl, nh] = f.nose, s = f.smile, a = f.age, W = f.wide, shut = f.open === 0;
-  let d = blend(0.034, ball([0, 0.036, -0.014], [0.0765 * W, 0.083, 0.094]), ball([0, -0.03, 0.017], [0.0615 * W * (f.young ? 0.91 : 1), 0.074 * (f.young ? 0.95 : 1), 0.0625]), pair(limb([0.05 * f.jaw, -0.046, 0], [0.02 * f.jaw, -0.092 * f.chin, 0.05], 0.0185, 0.0175)), limb([-0.02 * f.jaw, -0.092 * f.chin, 0.05], [0.02 * f.jaw, -0.092 * f.chin, 0.05], 0.0175));
-  d = blend(0.024, d, ball([0, -0.094 * f.chin, 0.0615], [0.018 * f.jaw, 0.0145, 0.0145]), pair(ball([0.0395, -0.0315 + s * 0.004, 0.0515], [0.0235 * f.cheek, 0.0205, 0.0195 + s * 0.002])), ball([0, -0.06, 0.0625], [0.028, 0.022, 0.02]));
-  d = blend(0.02, d, pair(limb([0.013, 0.0195, 0.0765], [0.044, 0.022, 0.0605], 0.0078, 0.0075)));
-  d = cut(0.022, d, pair(ball([EYE[0], -0.001, 0.0975], [0.0205, 0.0135, 0.0135])));
-  d = blend(0.014, d, limb([0, 0.009, 0.0765], [0, -0.0265 * nl, 0.0915 + nh], 0.0048, 0.0076 * nw), ball([0, -0.031 * nl, 0.093 + nh], [0.0098 * nw, 0.0086, 0.0092]));
-  d = blend(0.008, d, pair(ball([0.0108 * nw, -0.0345 * nl, 0.0845 + nh * 0.6], [0.0068 * nw, 0.0062, 0.008])));
-  const w = 0.0185 + s * 0.0065, up = 0.001 + s * 0.0078, Z = 0.0835;
+  let d: Form;
+  if (f.young) {
+    // One smooth egg from temple to chin: full low cheeks, no brow ridge, no cheekbones, a small soft nose
+    d = blend(0.045, ball([0, 0.036, -0.014], [0.0765 * W, 0.083, 0.094]), ball([0, -0.022, 0.0155], [0.0635 * W, 0.066, 0.065]));
+    d = blend(0.026, d, pair(limb([0.0545 * f.jaw, -0.042, -0.002], [0.0165 * f.jaw, -0.089 * f.chin, 0.0535], 0.0145, 0.0145)), ball([0, -0.0895 * f.chin, 0.0605], [0.0165 * f.jaw, 0.0135, 0.0145]), ball([0, -0.066, 0.044], [0.034, 0.03, 0.032]));
+    d = blend(0.03, d, pair(ball([0.03, -0.034, 0.0505], [0.0225 * f.cheek, 0.0225, 0.0205])), ball([0, -0.0585, 0.0625], [0.024, 0.02, 0.0205]));
+    d = cut(0.026, d, pair(ball([EYE[0], -0.001, 0.0995], [0.0195, 0.0125, 0.0125])));
+    d = blend(0.0115, d, limb([0, 0.01, 0.0775], [0, -0.0225 * nl, 0.0925 + nh], 0.0038, 0.0052 * nw), ball([0, -0.0275 * nl, 0.0945 + nh], [0.0076 * nw, 0.0066, 0.0076]));
+    d = blend(0.008, d, pair(ball([0.0085 * nw, -0.0315 * nl, 0.0845 + nh * 0.6], [0.0056 * nw, 0.0048, 0.0066])));
+  } else {
+    d = blend(0.034, ball([0, 0.036, -0.014], [0.0765 * W, 0.083, 0.094]), ball([0, -0.03, 0.017], [0.0615 * W, 0.074, 0.0625]), pair(limb([0.05 * f.jaw, -0.046, 0], [0.02 * f.jaw, -0.092 * f.chin, 0.05], 0.0185, 0.0175)), limb([-0.02 * f.jaw, -0.092 * f.chin, 0.05], [0.02 * f.jaw, -0.092 * f.chin, 0.05], 0.0175));
+    d = blend(0.024, d, ball([0, -0.094 * f.chin, 0.0615], [0.018 * f.jaw, 0.0145, 0.0145]), pair(ball([0.0395, -0.0315 + s * 0.004, 0.0515], [0.0235 * f.cheek, 0.0205, 0.0195 + s * 0.002])), ball([0, -0.06, 0.0625], [0.028, 0.022, 0.02]));
+    d = blend(0.02, d, pair(limb([0.013, 0.0195, 0.0765], [0.044, 0.022, 0.0605], 0.0078, 0.0075)));
+    d = cut(0.022, d, pair(ball([EYE[0], -0.001, 0.0975], [0.0205, 0.0135, 0.0135])));
+    d = blend(0.014, d, limb([0, 0.009, 0.0765], [0, -0.0265 * nl, 0.0915 + nh], 0.0048, 0.0076 * nw), ball([0, -0.031 * nl, 0.093 + nh], [0.0098 * nw, 0.0086, 0.0092]));
+    d = blend(0.008, d, pair(ball([0.0108 * nw, -0.0345 * nl, 0.0845 + nh * 0.6], [0.0068 * nw, 0.0062, 0.008])));
+  }
+  const [w, up] = mouthOf(f), Z = 0.0835;
   d = blend(0.01, d, limb([-w * 0.32, -0.0685, Z - 0.0022], [w * 0.32, -0.0685, Z - 0.0022], 0.0048), pair(limb([0.0015, -0.057, Z - 0.0012], [w * 0.55, -0.0585 + up * 0.25, Z - 0.0045], 0.0036, 0.0024)));
   const lines: { pts: V3[]; w: number; d: number; both?: boolean }[] = [
-    { pts: curve([[0, -0.0622, 0.09], [w * 0.55, -0.0618 + up * 0.3, 0.086], [w, -0.0622 + up, 0.076], [w + 0.0022, -0.0608 + up * 1.15, 0.073]], 8), w: 0.0026, d: 0.0022, both: true },
+    { pts: curve([[0, -0.0622, 0.09], [w * 0.55, -0.0618 + up * 0.3, 0.086], [w, -0.0622 + up, 0.076], [w + 0.0022, -0.0608 + up * 1.15, 0.073]], 8), w: f.young ? 0.0021 : 0.0026, d: f.young ? 0.0013 : 0.0022, both: true },
     { pts: curve([[0.0165 * nw, -0.0345, 0.083], [0.0275, -0.0485, 0.079], [0.0325 + s * 0.003, -0.063, 0.069]], 6), w: 0.0042, d: a * 0.0028 + s * a * 0.001, both: true },
   ];
   if (a > 0.3) {
@@ -58,10 +71,10 @@ function lash(r: number, open: number, wing: number): V3[] {
 export const tone = (c: string, by: number) => { const n = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), k = by < 0 ? [1 + by * 0.85, 1 + by, 1 + by] : [1, 1, 1]; return '#' + n.map((v, i) => Math.round(clamp(by < 0 ? v * k[i] : v + (255 - v) * by, 0, 255)).toString(16).padStart(2, '0')).join(''); };
 export const strands = (base: string, tall = 10): Paint => layers(base, [tone(base, -0.34), (x, y, z) => smoothstep(-0.1, 0.6, noise(x * 46, y * tall, z * 46)) * 0.6], [tone(base, 0.2), (x, y, z) => smoothstep(0.15, 0.7, noise(x * 40 + 9, y * tall, z * 40)) * 0.6]);
 const complexion = (L: Look, smile: number): Paint => {
-  const base = L.skin ?? '#e2b08c', age = L.age ?? 0, ruddy = 0.25 + age * 0.55 + ((L.cheeks ?? 1) - 1) * 2, blush = tone(mixHex(base, '#d2553f', 0.55), 0), lip = mixHex(base, '#a8443c', 0.5);
+  const base = L.skin ?? '#e2b08c', age = L.age ?? 0, ruddy = L.young ? -0.18 : 0.25 + age * 0.55 + ((L.cheeks ?? 1) - 1) * 2, blush = tone(mixHex(base, '#d2553f', 0.55), 0), lip = mixHex(base, '#a8443c', 0.5);
   return layers(base, [blush, (x, y, z) => near([0.043, -0.0325, 0.066], 0.032)(x, y, z) * (0.42 + ruddy * 0.3)], [blush, (x, y, z) => near([0, -0.031, 0.1], 0.021)(x, y, z) * (0.34 + ruddy * 0.3)], [blush, (x, _y, z) => smoothstep(0.078, 0.09, Math.abs(x)) * (z < 0.03 ? 0.5 : 0)],
     ['#a8653f', (x, y, z) => smoothstep(0.5, 0.66, noise(x * 170 + 9, y * 170, z * 170)) * 0.5 * (L.freckles ?? 0) * smoothstep(0.03, 0.012, Math.abs(y + 0.022)) * smoothstep(0.05, 0.075, z)],
-    [lip, (x, y, z) => { const w = 0.0165 + smile * 0.005, X = Math.abs(x) / w, mid = -0.0632 + smile * 0.0055 * X * X; return z > 0.068 && X < 1 ? smoothstep(1, 0.6, X) * smoothstep(0.0085, 0.005, Math.abs(y - mid)) * 0.62 : 0; }]);
+    [lip, (x, y, z) => { const w = (L.young ? 0.0115 : 0.0165) + smile * 0.005, X = Math.abs(x) / w, mid = -0.0632 + smile * 0.0055 * X * X; return z > 0.068 && X < 1 ? smoothstep(1, 0.6, X) * smoothstep(0.0085, 0.005, Math.abs(y - mid)) * 0.62 : 0; }]);
 };
 export function mixHex(a: string, b: string, t: number) { return '#' + [1, 3, 5].map((i) => Math.round(lerp(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), t)).toString(16).padStart(2, '0')).join(''); }
 
@@ -177,7 +190,7 @@ export const shaded = (base: string): Paint => layers(base, [tone(base, -0.24), 
 
 export function head(L: Look): Pieces {
   const age = L.age ?? 0, nose = L.nose ?? 1, shut = L.eyes === 'smile', kid = !!L.child;
-  const f: Face = { jaw: (L.jaw ?? 1) * (L.bust ? 0.92 : 1.02) * (kid ? 0.86 : 1), wide: (L.wide ?? 1) * (kid ? 1.04 : 1), chin: (L.chin ?? 1) * (L.bust ? 0.95 : 1) * (kid ? 0.88 : 1), nose: [nose * 1.03, 0.72 + nose * 0.24 - (L.young ? 0.08 : 0), (nose - 1) * 0.013], smile: L.smile ?? (shut ? 0.95 : 0.55), age, cheek: L.cheeks ?? 1, open: shut ? 0 : L.eyes === 'sleepy' ? 0.7 : L.eyes === 'calm' ? 0.8 : 0.93, young: !!L.young, r: kid ? 0.0168 : 0.0136 + clamp(1.28 - nose, 0, 0.42) * 0.0055 };
+  const f: Face = { jaw: (L.jaw ?? 1) * (L.bust ? 0.92 : 1.02) * (kid ? 0.86 : 1), wide: (L.wide ?? 1) * (kid ? 1.04 : 1), chin: (L.chin ?? 1) * (L.bust ? 0.95 : 1) * (kid ? 0.88 : 1), nose: [nose * 1.03, 0.72 + nose * 0.24 - (L.young ? 0.08 : 0), (nose - 1) * 0.013], smile: L.smile ?? (shut ? 0.95 : 0.55), age, cheek: L.cheeks ?? 1, open: shut ? 0 : L.eyes === 'sleepy' ? 0.7 : L.eyes === 'calm' ? 0.86 : 0.93, young: !!L.young, r: kid || L.young ? 0.0168 : 0.0136 + clamp(1.28 - nose, 0, 0.42) * 0.0055 };
   const skin = L.skin ?? '#e2b08c', parts: Part[] = [], strokes: Stroke[] = [], orbs: Orb[] = [], F = visageForm(f), locks = L.hair ?? '#3a2a22', inHead = only('head');
   const add = (form: Form, min: V3, max: V3, cell: number, stuff: Stuff, paint: Paint, bind = inHead) => parts.push({ form: sit(form), min: lift(min), max: lift(max), cell, stuff, paint: paintAt(paint), bind });
   const draw = (pts: V3[], r: number[], stuff: Stuff, paint: string, bind = inHead, flat = 1) => strokes.push({ pts: pts.map(lift), r: r.map((q) => q * S), stuff, paint, bind, flat });
@@ -191,14 +204,14 @@ export function head(L: Look): Pieces {
   for (const q of hats(L)) add(q.form, q.min, q.max, q.cell, q.stuff, q.paint);
 
   // Eyes, lids and lashes
-  if (!shut) for (const side of [-1, 1]) orbs.push({ at: lift([side * EYE[0], EYE[1], EYE[2]]), r: f.r * S, iris: L.iris ?? '#5a3d28', wide: kid ? 1.55 : 1.42, lid: tone(skin, -0.08), side });
+  if (!shut) for (const side of [-1, 1]) orbs.push({ at: lift([side * EYE[0], EYE[1], EYE[2]]), r: f.r * S, iris: L.iris ?? '#5a3d28', wide: kid || L.young ? 1.5 : 1.42, lid: tone(skin, -0.08), side });
   if (shut) both2(steady(onto(F, SHUT, 0.0006)), SHUT.map((_, i) => 0.0019 * Math.sin(((i + 1.4) / 16.8) * Math.PI) ** 0.6), 'hide', '#3a2620');
   else { const fem = L.bust ? 1 : 0, l = lash(f.r, f.open, 0.0006 + fem * 0.0026); both2(l, l.map((_, i) => (0.0011 + fem * 0.0005) * (0.4 + 0.75 * Math.sin(Math.min(1, i / 11) * 1.571)) * (i > 12 ? 0.55 : 1)), 'hide', '#2c1c17'); }
   // Brows, brushed on in one stroke each
-  const heavy = L.beard ? 1.45 : L.bust ? 0.82 : 1.15, len = L.bust ? 0.0305 : 0.035, by = L.hat === 'cap' || L.beard ? 0.0225 : L.hat === 'ballcap' ? 0.0205 : 0.0255, browTint = age > 0.75 ? mixHex(L.beard ?? locks, '#8f877c', 0.35) : tone(L.beard ?? locks, -0.06);
-  both2(steady(onto(F, curve([[0.0135, by, 0.088], [0.0135 + len * 0.45, by + 0.0055, 0.083], [0.0135 + len, by - (L.bust ? 0.001 : -0.0008), 0.069]], 11), 0.0003), 3), [0.62, 0.92, 1, 1, 1, 0.97, 0.92, 0.86, 0.76, 0.62, 0.42, 0.15].map((k) => k * 0.0037 * heavy), 'hair', browTint, only('brows'), 0.62);
+  const heavy = L.beard ? 1.45 : L.bust ? 0.82 : L.young ? 1.02 : 1.15, len = L.bust ? 0.0305 : L.young ? 0.0325 : 0.035, arch = L.young ? 0.0035 : 0.0055, by = L.hat === 'cap' || L.beard ? 0.0225 : L.hat === 'ballcap' ? 0.0205 : 0.0255, browTint = age > 0.75 ? mixHex(L.beard ?? locks, '#8f877c', 0.35) : tone(L.beard ?? locks, -0.06);
+  both2(steady(onto(F, curve([[0.0135, by, 0.088], [0.0135 + len * 0.45, by + arch, 0.083], [0.0135 + len, by - (L.bust ? 0.001 : -0.0008), 0.069]], 11), 0.0003), 3), [0.62, 0.92, 1, 1, 1, 0.97, 0.92, 0.86, 0.76, 0.62, 0.42, 0.15].map((k) => k * 0.0037 * heavy), 'hair', browTint, only('brows'), 0.62);
   // One line for the mouth, and a dark behind it for talking
-  const w = 0.0185 + f.smile * 0.0065, up = 0.001 + f.smile * 0.0078, half = steady(onto(F, curve([[0, -0.0622, 0.09], [w * 0.55, -0.0618 + up * 0.3, 0.086], [w, -0.0622 + up, 0.076], [w + 0.0025, -0.06 + up * 1.15, 0.073]], 10), 0.0004)), line = [...mirror(half).reverse(), ...half.slice(1)];
+  const [w, up] = mouthOf(f), half = steady(onto(F, curve([[0, -0.0622, 0.09], [w * 0.55, -0.0618 + up * 0.3, 0.086], [w, -0.0622 + up, 0.076], [w + 0.0025, -0.06 + up * 1.15, 0.073]], 10), 0.0004)), line = [...mirror(half).reverse(), ...half.slice(1)];
   draw(line, line.map((_, i) => 0.00125 * (1 - Math.abs(i / 10 - 1) ** 3 * 0.8)), 'hide', mixHex(skin, '#6e2a24', 0.72), visage);
   parts.push({ form: sit(ball([0, -0.0655, 0.0805], [0.0155, 0.0105, 0.0075])), min: lift([-0.02, -0.08, 0.07]), max: lift([0.02, -0.05, 0.092]), cell: 0.003, stuff: 'hide', paint: '#5a1f1d', bind: only('mouth'), ghost: true });
 

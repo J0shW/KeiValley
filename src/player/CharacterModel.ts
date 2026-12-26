@@ -109,7 +109,7 @@ export class CharacterModel {
     this.group.scale.setScalar(size);
     const B = this.bones;
     if (look.child) B.head.scale.setScalar(this.big = 1.28);
-    B.lids.rotation.x = -1.5; B.lids.scale.setScalar(0.9);
+    B.lids.rotation.x = -1.5; B.lids.scale.setScalar(0.001);
     this.arms = [{ upper: B.armR, lower: B.foreR, hand: B.handR, side: -1 }, { upper: B.armL, lower: B.foreL, hand: B.handL, side: 1 }];
     this.legs = [{ upper: B.legR, lower: B.shinR, foot: B.footR, side: -1 }, { upper: B.legL, lower: B.shinL, foot: B.footL, side: 1 }];
     if (look.umbrella) this.addBrolly(look.umbrella);
@@ -258,7 +258,7 @@ export class CharacterModel {
     // Blink now and then; brows, jaw and mouth go with the voice
     if ((this.blink -= dt) < -0.13) this.blink = 1.6 + Math.random() * 4;
     const shut = this.blink < 0 ? Math.sin((-this.blink / 0.13) * Math.PI) : 0;
-    B.lids.rotation.x = -1.5 + shut * 1.5; B.lids.scale.setScalar(shut > 0.05 ? 1 : 0.9);
+    B.lids.rotation.x = -1.5 + shut * 1.5; B.lids.scale.setScalar(shut > 0.05 ? 1 : 0.001); // out of sight inside the head
     // Eyes wander a little, and get there before the head does
     if (Math.random() < dt * 0.7) this.stray = (Math.random() - 0.5) * 0.3 * (1 - this.talk);
     const glance = clamp((clamp(p.gaze ?? 0, -1.1, 1.1) - this.gaze) * 0.5 + this.stray, -0.38, 0.38);
