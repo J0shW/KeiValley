@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Island folk study</title>
+<meta name="claude:search" content="A 3D character design study for the cozy driving game Kei Truck Island. The same three islanders, Genzo, Haru and Mika, are sculpted in three art directions (lifelike, soft toy and carved wood) and stand beside the game's kei truck. Turn them around, zoom to a face, step back to game distance, or compare one person in all three styles.">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Three islanders standing beside the kei truck. Drag to turn, pinch or scroll to zoom."></canvas>
+<header><h1>Island folk</h1><p id="hint">Drag to turn. Tap someone to meet them.</p></header>
+<div id="names" aria-hidden="true"></div>
+<section id="panel">
+  <div class="tabs" id="styles" role="group" aria-label="Design direction">
+    <button id="s-real" data-s="real">Lifelike</button><button id="s-cute" data-s="cute">Soft toy</button><button id="s-carved" data-s="carved">Carved</button><button id="s-all" data-s="all">Compare</button>
+  </div>
+  <div id="words"><h2 id="t">Lifelike</h2><p id="d">Real proportions, real wear.</p></div>
+  <div class="row">
+    <div class="chips" id="who" role="group" aria-label="Who to look at"><button id="w-everyone" data-w="">Everyone</button><button id="w-genzo" data-w="genzo">Genzo</button><button id="w-haru" data-w="haru">Haru</button><button id="w-mika" data-w="mika">Mika</button></div>
+    <div class="chips" id="dist" role="group" aria-label="Distance"><button id="z-face" data-z="face">Face</button><button id="z-full" data-z="full">Full</button><button id="z-game" data-z="game">As in game</button></div>
+  </div>
+</section>
+<p id="load" role="status">Unpacking the sculpts</p>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
