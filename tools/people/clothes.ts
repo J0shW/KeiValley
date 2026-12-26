@@ -30,17 +30,19 @@ export function clothes(L: Look): Pieces {
 
   // ---- shirt ----
   const robe = outfit === 'robe', elbow = L.sleeves === 'elbow', end = long ? UPPER + FORE - 0.026 : elbow ? 0.222 : 0.165, hemR = elbow ? 0.0688 : 0.0595, flareOut = robe ? 0.034 : 0;
-  const tube1 = long ? blend(0.02, limb(arm(0.012), arm(UPPER), 0.044 * T, 0.0455 * T + flareOut * 0.55), limb(arm(UPPER), arm(UPPER + FORE), 0.0455 * T + flareOut * 0.55, 0.0365 * T + flareOut)) : limb(arm(0.012), arm(elbow ? 0.24 : 0.2), (elbow ? 0.05 : 0.044) * T, (elbow ? 0.0685 : 0.0605) * T);
+  const tube1 = long ? blend(0.02, ball(arm(0.028), [0.0505 * T, 0.056 * T, 0.05 * T]), limb(arm(0.012), arm(UPPER), 0.044 * T, 0.0455 * T + flareOut * 0.55), limb(arm(UPPER), arm(UPPER + FORE), 0.0455 * T + flareOut * 0.55, 0.0365 * T + flareOut)) : blend(0.02, ball(arm(0.028), [0.0505 * T, 0.056 * T, 0.05 * T]), limb(arm(0.012), arm(elbow ? 0.24 : 0.2), (elbow ? 0.05 : 0.046) * T, (elbow ? 0.0685 : 0.0605) * T));
   const slack = robe ? limb([...armAt(L, 0.3), 0] as unknown as V3, [armAt(L, 0.43)[0] - 0.02, armAt(L, 0.43)[1] - 0.026, 0], 0.036, 0.055) : null;
   const sleeve = pair(both(0.005, slack ? blend(0.04, tube1, slack) : tube1, (x, y, z) => reach(x, y, z) - end));
+  // The body of a shirt keeps only the root of each sleeve, or there'd be some left behind when an arm goes up
+  const root = (f: Form): Form => both(0.006, f, (x, y, z) => reach(x, y, z) - 0.065), bodice = rumple(folds(blend(0.032, torso, root(sleeve)), (_x, y) => y, 1.0, 0.05, 0.0024, 5, 70), 0.0042, 5, 7, 5, Math.round(g * 40));
   let shirt = blend(0.032, torso, sleeve);
   if (long) shirt = folds(folds(shirt, reach, UPPER, 0.055, 0.0034, 3), reach, end - 0.03, 0.035, 0.0022, 8, 150);
   shirt = rumple(folds(shirt, (_x, y) => y, 1.0, 0.05, 0.0024, 5, 70), 0.0042, 5, 7, 5, Math.round(g * 40));
   const neckHole = both(0.01, elbow ? limb([0, 1.376, 0.008], [0, 1.5, 0.02], 0.047, 0.07) : limb([0, 1.35, 0.022], [0, 1.5, 0.026], 0.045, 0.07), (_x, y, z) => Math.min(-0.03 - z, 1.372 - y)), cloth = shaded(top), X1 = armAt(L, end)[0] + 0.09, Y1 = armAt(L, end)[1] - 0.09;
+  const hid = !!layer?.match(/hanten|jacket|cardigan/); // a shirt under something moves just as it does, so as not to poke through
   // Sleeves are cut separately from the body, so a stripe can follow the arm; they lap over it at the armhole
-  const lap = (f: Form): Form => (x, y, z) => { const d = f(x, y, z), e = Math.max(-0.014 - (Math.abs(x) - w), (robe ? -0.12 : -0.063) * T - across(x, y, z)); return d > -0.004 && e > -0.004 ? Math.hypot(d + 0.004, e + 0.004) - 0.004 : Math.max(d, e); };
-  add(cut(0.006, both(0.006, robe ? both(0.006, grow(shirt, -0.0026), grow(torso, 0.012)) : grow(shirt, -0.0026), (x, y, z) => Math.max(0.93 - y, Math.min(reach(x, y, z) - 0.09, across(x, y, z) + 0.05 * T))), neckHole), [-w - 0.1, 0.9, -0.21], [w + 0.1, 1.4, 0.27], 0.0092, 'cloth', cloth, flank(L), { print, uv: flat });
-  const hid = !!layer?.match(/hanten|jacket|cardigan/);
+  const pipe = grow(sleeve, 0.008), lap = (f: Form): Form => (x, y, z) => { const d = Math.max(f(x, y, z), pipe(x, y, z)), e = Math.max(-0.014 - (Math.abs(x) - w), (robe ? -0.12 : -0.063) * T - across(x, y, z)); return d > -0.004 && e > -0.004 ? Math.hypot(d + 0.004, e + 0.004) - 0.004 : Math.max(d, e); };
+  add(cut(0.006, both(0.006, robe ? both(0.006, grow(bodice, -0.0026), grow(torso, 0.012)) : grow(bodice, -0.0026), (x, y, z) => Math.max(0.93 - y, hid ? Math.abs(x) - w + 0.028 : -1, Math.min(reach(x, y, z) - 0.055, across(x, y, z) + 0.05 * T))), neckHole), [-w - 0.1, 0.9, -0.21], [w + 0.1, 1.4, 0.27], 0.0092, 'cloth', cloth, flank(L, hid ? 'jacket' : layer === 'vest' ? 'vest' : 'shirt'), { print, uv: flat });
   // A wide sleeve hangs well clear of the arm, and still goes where the arm goes
   const hung: Bind = robe ? (x, y, z) => { const d = Math.max(0, -0.06 - across(x, y, z)) * smoothstep(0.12, 0.24, reach(x, y, z)); return A(x + Math.sign(x) * d * cos, y + d * sin, z); } : A;
   if (!hid) add(lap(shirt), [-X1, Y1, -0.11], [X1, SHOULDER + 0.075, 0.11], 0.0085, 'cloth', cloth, hung, { print, uv: round(0.055) });
@@ -58,9 +60,9 @@ export function clothes(L: Look): Pieces {
   }
 
   // ---- arms and hands ----
-  if (!long || hid) add(both(0.003, pair(blend(0.018, limb(arm(0.05), arm(UPPER), 0.0425 * T, 0.0325 * T), limb(arm(UPPER), arm(UPPER + 0.085), 0.0325 * T, 0.034 * T), limb(arm(UPPER + 0.085), arm(UPPER + FORE + 0.012), 0.034 * T, 0.0212 * Math.sqrt(T)))), (x, y, z) => (!hid ? 0.125 : layer === 'hanten' ? 0.3 : 0.4) - reach(x, y, z)), [-armAt(L, 0.52)[0] - 0.03, armAt(L, 0.52)[1] - 0.03, -0.06], [armAt(L, 0.52)[0] + 0.03, 1.23, 0.06], 0.0072, 'skin', skin, A);
+  if (!long || hid) add(both(0.003, pair(blend(0.018, limb(arm(0.05), arm(UPPER), 0.0445 * T, 0.0345 * T), limb(arm(UPPER), arm(UPPER + 0.075), 0.0345 * T, 0.037 * T), limb(arm(UPPER + 0.075), arm(UPPER + FORE + 0.012), 0.037 * T, 0.0232 * Math.sqrt(T)))), (x, y, z) => (!hid ? 0.125 : layer === 'hanten' ? 0.3 : 0.4) - reach(x, y, z)), [-armAt(L, 0.52)[0] - 0.03, armAt(L, 0.52)[1] - 0.03, -0.06], [armAt(L, 0.52)[0] + 0.03, 1.23, 0.06], 0.0072, 'skin', skin, A);
   const size = (0.955 + (b - 1) * 0.5 + fat * 0.2) * (fem ? 0.94 : 1.02), H1 = armAt(L, 0.7), H0 = armAt(L, 0.44);
-  add(pair(blend(0.012, aim(hand(size, [0.36, 0.46, 0.54, 0.6], [0.5, 0, 0.42], fem ? 0.94 : 1.1), arm(UPPER + FORE + 0.004), down, [-cos, -sin, 0]), limb(arm(UPPER + FORE - 0.045), arm(UPPER + FORE + 0.004), 0.0245 * Math.sqrt(T), 0.0215 * size))), [-H1[0] - 0.03, H1[1] - 0.02, -0.06], [H1[0] + 0.03, H0[1] + 0.03, 0.09], 0.0048, 'skin', layers(skin, [mixHex(skin, '#b85a44', 0.5), (x, y, z) => smoothstep(0.62, 0.68, reach(x, y, z)) * 0.35]), A);
+  add(pair(blend(0.012, aim(hand(size, [0.36, 0.46, 0.54, 0.6], [0.5, 0, 0.42], fem ? 0.94 : 1.1), arm(UPPER + FORE + 0.004), down, [-cos, -sin, 0]), limb(arm(UPPER + FORE - 0.045), arm(UPPER + FORE + 0.004), 0.026 * Math.sqrt(T), 0.0232 * size))), [-H1[0] - 0.03, H1[1] - 0.02, -0.06], [H1[0] + 0.03, H0[1] + 0.03, 0.09], 0.0048, 'skin', layers(skin, [mixHex(skin, '#b85a44', 0.5), (x, y, z) => smoothstep(0.62, 0.68, reach(x, y, z)) * 0.35]), A);
 
   // ---- legs and feet ----
   const skirted = outfit === 'skirt', gowned = robe, boots = L.boots !== false && !skirted && !gowned, dungs = outfit === 'dungarees', loose = outfit === 'overalls' ? 1.05 : dungs ? 1.13 : 1, K = (0.66 + g * 0.34) * loose;
@@ -197,15 +199,16 @@ export function clothes(L: Look): Pieces {
     const loose2 = layer === 'hanten', sleeved = layer !== 'vest', low = loose2 ? 0.79 : layer === 'jacket' ? 0.86 : knit ? (skirted ? 0.915 : 0.8) : 0.9, stop = loose2 ? 0.375 : UPPER + FORE - 0.03, r0 = loose2 ? 0.053 : 0.05, rE = loose2 ? 0.07 : 0.0445, gap = loose2 ? 0.013 : 0.01, thick = 0.026;
     const drape: Form = (x, y, z) => { const t = clamp((1.2 - y) / 0.42, 0, 1), a = Math.atan2(x, z), rx = (loose2 ? 0.17 : 0.15) * (0.4 + g * 0.6) + t * (loose2 ? 0.024 : 0.012), rz = (loose2 ? 0.128 : 0.115) + fat * 0.33 + t * 0.018; return Math.max((Math.hypot(x / rx, (z - Z * 0.5) / rz) - 1) * Math.min(rx, rz) * 0.92 + Math.sin(a * 7 + noise(x * 5, y * 3, z * 5) * 2.6) * 0.0055 * t, y - 1.22); };
     const base = blend(0.05, grow(blend(0.05, torso, both(0.03, waist, (_x, y) => low - 0.05 - y)), gap), drape);
-    const arms = pair(both(0.005, blend(0.02, limb(arm(0.008), arm(UPPER), r0 * T, (loose2 ? 0.061 : 0.0505) * T), limb(arm(UPPER), arm(UPPER + FORE), (loose2 ? 0.061 : 0.0505) * T, rE * T)), (x, y, z) => reach(x, y, z) - stop));
+    const arms = pair(both(0.005, blend(0.02, ball(arm(0.028), [0.058 * T, 0.064 * T, 0.058 * T]), limb(arm(0.008), arm(UPPER), r0 * T, (loose2 ? 0.061 : 0.0505) * T), limb(arm(UPPER), arm(UPPER + FORE), (loose2 ? 0.061 : 0.0505) * T, rE * T)), (x, y, z) => reach(x, y, z) - stop));
     let solid = sleeved ? blend(0.032, base, arms) : base;
     if (sleeved) solid = folds(folds(solid, reach, UPPER, 0.055, 0.0036, 4), reach, stop - 0.05, 0.04, 0.0026, 9, 120);
     solid = rumple(solid, 0.0045, 8, 8, 8, 8);
+    const front = sleeved ? rumple(blend(0.032, base, both(0.006, arms, (x, y, z) => reach(x, y, z) - 0.065)), 0.0045, 8, 8, 8, 8) : solid;
     const w0 = loose2 ? 0.045 : knit ? 0.022 : 0.03, open: Form = (x, y, z) => (z > 0 ? w0 + Math.max(0, 1.22 - y) * (loose2 ? 0.075 : 0.05) - Math.max(0, y - 1.27) * 0.12 - Math.abs(x) : 1.335 - y > 0 ? -1 : -1);
-    const inside: Form = (x, y, z) => -(solid(x, y, z) + thick), body2: Form = (x, y, z) => Math.max(low - y, open(x, y, z), sleeved ? Math.min(reach(x, y, z) - 0.09, across(x, y, z) + 0.05 * T) : Math.abs(x) - w + 0.004 + Math.max(0, 1.24 - y) * -0.25, y - 1.36), print2 = wears.includes('paint') ? { print: 'paint' as Print } : {};
-    add(cut(0.005, both(0.004, both(0.004, sleeved ? grow(solid, -0.0026) : solid, inside), body2), neckHole), [-w - 0.1, low - 0.03, -0.24], [w + 0.1, 1.39, 0.34], 0.0074, stuff, shaded(c), flank(L), print2);
+    const inside: Form = (x, y, z) => -(solid(x, y, z) + thick), body2: Form = (x, y, z) => Math.max(low - y, open(x, y, z), sleeved ? Math.min(reach(x, y, z) - 0.055, across(x, y, z) + 0.05 * T) : Math.abs(x) - w + 0.004 + Math.max(0, 1.24 - y) * -0.25, y - 1.36), print2 = wears.includes('paint') ? { print: 'paint' as Print } : {};
+    add(cut(0.005, both(0.004, both(0.004, sleeved ? grow(front, -0.0026) : solid, inside), body2), neckHole), [-w - 0.1, low - 0.03, -0.24], [w + 0.1, 1.39, 0.34], 0.0074, stuff, shaded(c), flank(L, sleeved ? 'jacket' : 'vest'), print2);
     if (sleeved) {
-      const end2 = stop, X2 = armAt(L, end2)[0] + 0.11, Y2 = armAt(L, end2)[1] - 0.11, over2: Form = (x, y, z) => { const d = solid(x, y, z), e = Math.max(-0.014 - (Math.abs(x) - w), (loose2 ? -0.082 : -0.066) * T - across(x, y, z), 0.02 - reach(x, y, z) - 0.09); return d > -0.004 && e > -0.004 ? Math.hypot(d + 0.004, e + 0.004) - 0.004 : Math.max(d, e); };
+      const end2 = stop, X2 = armAt(L, end2)[0] + 0.11, Y2 = armAt(L, end2)[1] - 0.11, tube2 = grow(arms, 0.009), over2: Form = (x, y, z) => { const d = Math.max(solid(x, y, z), tube2(x, y, z)), e = Math.max(-0.014 - (Math.abs(x) - w), (loose2 ? -0.082 : -0.066) * T - across(x, y, z), 0.02 - reach(x, y, z) - 0.09); return d > -0.004 && e > -0.004 ? Math.hypot(d + 0.004, e + 0.004) - 0.004 : Math.max(d, e); };
       add(cut(0.004, over2, pair(limb(arm(stop - (loose2 ? 0.006 : 0.003)), arm(stop + 0.12), (rE - 0.017) * T, (rE - 0.013) * T))), [-X2, Y2, -0.13], [X2, SHOULDER + 0.085, 0.13], 0.0078, stuff, shaded(c), A, print2);
       add(pair(aim(ring([0, 0, 0], rE * T - 0.001, rE * T - 0.001, 0.0066), arm(stop - 0.003), down, [0, 0, 1])), [-X2, Y2, -0.12], [X2, Y2 + 0.24, 0.12], 0.0054, stuff, loose2 ? trim : tone(c, -0.12), A);
     }

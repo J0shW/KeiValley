@@ -11,6 +11,7 @@ export function propFor(doing: Doing): Group | null {
     const make = (parts: [BufferGeometry, MeshStandardMaterial][], tilt = 0) => () => { const g = new Group(); for (const [geo, m] of parts) { const o = new Mesh(geo, m); o.castShadow = true; g.add(o); } g.position.set(0, -0.075, 0.012); g.rotation.x = tilt; return g; };
     const pole = (l: number, y: number, r: number) => new CylinderGeometry(r, r, l, 8).translate(0, y, 0);
     const long = (reach: number, parts: [BufferGeometry, MeshStandardMaterial][]) => () => { const g = make(parts)(); g.position.set(0, 0, 0); g.userData.long = reach; return g; };
+    const upright = (make1: () => Group, at: [number, number, number], left = false) => () => { const g = make1(); g.position.set(...at); g.userData.level = true; g.userData.left = left; return g; };
     /** A bamboo garden broom: a loose fan of twigs bound to the pole. */
     const twigs = (): [BufferGeometry, MeshStandardMaterial][] => Array.from({ length: 26 }, (_, i) => {
       const a = i * 2.4, r = Math.sqrt((i + 0.5) / 26), l = 0.34 - r * 0.035 + (i % 3) * 0.008;
@@ -20,8 +21,8 @@ export function propFor(doing: Doing): Group | null {
       // Long tools hang down from the top of the pole, which is where the origin is
       sweep: long(1.24, [[pole(1.0, -0.5, 0.0125), wood], [new CylinderGeometry(0.02, 0.034, 0.16, 12).scale(1, 1, 0.75).translate(0, -0.93, 0), dark], ...twigs()]),
       dig: long(1.2, [[pole(1.2, -0.6, 0.014), wood], [new BoxGeometry(0.16, 0.012, 0.21).rotateX(0.35).translate(0, -1.17, -0.09), steel]]),
-      drink: make([[new CylinderGeometry(0.031, 0.026, 0.075, 16).translate(0, 0, 0.03), cup]], 1.5),
-      write: make([[new BoxGeometry(0.16, 0.012, 0.21).translate(0.09, 0.01, 0.08), paper], [new CylinderGeometry(0.004, 0.004, 0.13, 6).rotateZ(0.5).translate(0, 0.05, 0.05), dark]], 1.45),
+      drink: upright(make([[new CylinderGeometry(0.031, 0.026, 0.075, 16), cup]]), [0, -0.075, 0.03]),
+      write: upright(make([[new BoxGeometry(0.16, 0.012, 0.21), paper], [new BoxGeometry(0.166, 0.008, 0.216).translate(0, -0.009, 0), wood], [new CylinderGeometry(0.004, 0.004, 0.13, 6).rotateZ(-0.6).rotateY(0.5).translate(-0.055, 0.055, -0.01), dark]]), [0, -0.085, 0.045], true),
       lookOut: make([[new SphereGeometry(0.001, 3, 2), dark]]),
     };
   })();

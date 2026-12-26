@@ -134,7 +134,8 @@ export class Villager {
       go = Math.hypot(dx, dz) > 0.2 ? HURRY : 0;
       if (!go) want = Math.atan2(a.truck.x - this.position.x, a.truck.z - this.position.z);
       if ((this.aside.t -= dt) < 0) { this.aside = null; if (!this.way.length) this.way = [this.home()]; }
-    } else if (this.company) want = Math.atan2(this.company.position.x - this.position.x, this.company.position.z - this.position.z);
+    } else if (this.cheerFor > 0) { if (away < 40) want = toPlayer; } // nobody cheers on the march
+    else if (this.company) want = Math.atan2(this.company.position.x - this.position.x, this.company.position.z - this.position.z);
     else if (this.way.length) {
       const [x, z] = this.way[0], dx = x - this.position.x, dz = z - this.position.z, left = Math.hypot(dx, dz), last = this.way.length === 1;
       if (left < (last ? 0.2 : 1.3)) { this.way.shift(); this.stuck = 0; }

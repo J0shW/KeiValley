@@ -24,5 +24,5 @@ for (const m of people) m.detail(q.has('far') ? 99 : 0);
 run(1.2);
 /** One still, for tests. */
 const shot = (eye: number[], at: number[], fov = 30) => { camera.fov = fov; size(); camera.position.set(...(eye as [number, number, number])); orbit.target.set(...(at as [number, number, number])); orbit.update(); r.render(scene, camera); };
-Object.assign(window, { people, shot, run, Vector3 });
+Object.assign(window, { propFor, people, shot, run, Vector3 });
 if (!q.has('still')) r.setAnimationLoop(() => { run(1 / 60); orbit.update(); r.render(scene, camera); });

@@ -13,6 +13,7 @@ import { BONES, only, PRINT, STUFF, type Look, type Weights } from '../../src/pl
 import { sculpt } from '../../src/player/sculpt';
 import { clothes } from './clothes';
 import { head } from './head';
+import type { Part } from './kinds';
 import { hue, type V3 } from './shapes';
 
 /** Shapes are written with the cells they'd like; cloth can do with rather bigger ones, since the finest detail is drawn per pixel. */
@@ -38,9 +39,11 @@ function build(look: Look, coarse: number): Raw {
       const x = m.pos[i], y = m.pos[i + 1], z = m.pos[i + 2], n: V3 = [m.nor[i], m.nor[i + 1], m.nor[i + 2]], k = typeof q.paint === 'string' ? hue(q.paint) : q.paint(x, y, z);
       push([x, y, z], n, k.clone().convertLinearToSRGB(), q.ghost ? 1 : open(x, y, z, ...n), STUFF[q.stuff] + 16 * PRINT[q.print ?? 'none'], q.uv?.(x, y, z) ?? [0, 0], q.bind(x, y, z));
     }
-    // Whatever is buried inside something else is never seen
+    // Whatever is buried inside something else is never seen, so long as the two move together: the underarm of a sleeve
+    // sits inside the jacket until the arm goes up
+    const along = (o: Part, x: number, y: number, z: number) => { const mine = new Map<string, number>(); let same = 0; for (const [b, w] of q.bind(x, y, z)) mine.set(b, (mine.get(b) ?? 0) + w); for (const [b, w] of o.bind(x, y, z)) { const m = Math.min(w, mine.get(b) ?? 0); same += m; mine.set(b, (mine.get(b) ?? 0) - m); } return same > 0.88; };
     const deep = new Uint8Array(m.pos.length / 3), others = solid.filter((o) => o !== q && [0, 1, 2].every((i) => o.min[i] < q.max[i] && o.max[i] > q.min[i]));
-    for (let i = 0; i < deep.length; i++) { const x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2]; deep[i] = +(!q.ghost && others.some((o) => x > o.min[0] && x < o.max[0] && y > o.min[1] && y < o.max[1] && z > o.min[2] && z < o.max[2] && o.form(x, y, z) < -0.0065 * Math.min(coarse, 1.3))); }
+    for (let i = 0; i < deep.length; i++) { const x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2]; deep[i] = +(!q.ghost && others.some((o) => x > o.min[0] && x < o.max[0] && y > o.min[1] && y < o.max[1] && z > o.min[2] && z < o.max[2] && o.form(x, y, z) < -0.0065 * Math.min(coarse, 1.3) && along(o, x, y, z))); }
     for (let i = 0; i < m.idx.length; i += 3) if (!(deep[m.idx[i]] && deep[m.idx[i + 1]] && deep[m.idx[i + 2]])) out.idx.push(m.idx[i] + start, m.idx[i + 1] + start, m.idx[i + 2] + start);
   }
   const mid = new Vector3(0, 1.5, 0), t = new Vector3(), up = new Vector3(), side = new Vector3(), at = new Vector3();

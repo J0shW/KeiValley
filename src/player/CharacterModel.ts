@@ -1,5 +1,6 @@
-import { Bone as Joint, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SphereGeometry, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
-import { clamp, damp, lerp } from '../core/math';
+import { Bone as Joint, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SphereGeometry, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
+import { clamp, damp, lerp, smoothstep } from '../core/math';
+import { Arm, type Reach } from './Arm';
 import { bodyOf } from './bodies';
 import { ARM_OUT, BONES, HIP, PARENT, rest, type Bone, type Look } from './rig';
 import { personMaterial } from './skin';
@@ -34,9 +35,7 @@ const TOP = new Vector3(), TIP = new Vector3(), ALONG = new Vector3(), DOWN = ne
 /** How far away the finer mesh is worth drawing. */
 const CLOSE = 9;
 
-/** Wrist to the middle of the palm, in metres. */
-const PALM = 0.07;
-const REACHING = { to: new Vector3(), elbow: new Vector3(), fore: new Vector3(), x: new Vector3(), y: new Vector3(), z: new Vector3(), turn: new Quaternion() }, FRAME = new Matrix4();
+const AT = new Vector3(), TURN = new Quaternion(), LEVEL = new Quaternion(), NONE = new Quaternion(), RIGHT = new Vector3(1, 0, 0);
 
 /**
  * A person: one sculpted mesh on a skeleton, animated procedurally. Origin at the feet,
@@ -53,8 +52,10 @@ export class CharacterModel {
   private distance = 0;
   private big = 1;
   private plain: SkinnedMesh | null = null;
-  private arms: { upper: Joint; lower: Joint; hand: Joint; side: number }[];
-  private legs: { upper: Joint; lower: Joint; foot: Joint; side: number }[];
+  private arms: Arm[];
+  private legs: { upper: Joint; lower: Joint; foot: Joint; seat: Joint; knee: Joint; side: number }[];
+  /** People celebrate in their own ways. */
+  private manner: number;
   private phase = 0;
   private time = Math.random() * 20;
   private run = 0;
@@ -84,10 +85,10 @@ export class CharacterModel {
     for (const b of BONES) {
       const j = (this.bones[b] = new Joint()), p = PARENT[b];
       j.name = b;
-      if (b.startsWith('arm')) { j.rotation.order = 'XZY'; j.rotation.z = (b === 'armL' ? 1 : -1) * ARM_OUT; }
+      if (/^(arm|delt)/.test(b)) { j.rotation.order = 'XZY'; j.rotation.z = (b.endsWith('L') ? 1 : -1) * ARM_OUT; }
       if (p) {
         // Children of an arm sit straight down it once the arm is turned
-        if (/^(fore|hand)/.test(b)) j.position.y = -Math.hypot(REST[b][0] - REST[p][0], REST[b][1] - REST[p][1]);
+        if (/^(elb|fore|twist|hand)/.test(b)) j.position.y = -Math.hypot(REST[b][0] - REST[p][0], REST[b][1] - REST[p][1]);
         else j.position.set(REST[b][0] - REST[p][0], REST[b][1] - REST[p][1], REST[b][2] - REST[p][2]);
         this.bones[p].add(j);
       } else j.position.set(...REST[b]);
@@ -110,8 +111,9 @@ export class CharacterModel {
     const B = this.bones;
     if (look.child) B.head.scale.setScalar(this.big = 1.28);
     B.lids.rotation.x = -1.5; B.lids.scale.setScalar(0.001);
-    this.arms = [{ upper: B.armR, lower: B.foreR, hand: B.handR, side: -1 }, { upper: B.armL, lower: B.foreL, hand: B.handL, side: 1 }];
-    this.legs = [{ upper: B.legR, lower: B.shinR, foot: B.footR, side: -1 }, { upper: B.legL, lower: B.shinL, foot: B.footL, side: 1 }];
+    this.arms = [new Arm(B, 'R'), new Arm(B, 'L')];
+    this.manner = look.stoop || look.hands === 'behind' || look.hands === 'lap' ? 2 : [...who].reduce((n, c) => n + c.charCodeAt(0), 0) % 2;
+    this.legs = [{ upper: B.legR, lower: B.shinR, foot: B.footR, seat: B.seatR, knee: B.kneeR, side: -1 }, { upper: B.legL, lower: B.shinL, foot: B.footL, seat: B.seatL, knee: B.kneeL, side: 1 }];
     if (look.umbrella) this.addBrolly(look.umbrella);
   }
 
@@ -134,7 +136,7 @@ export class CharacterModel {
     this.prop?.removeFromParent();
     this.prop = what;
     // Long tools take both hands, so the hands follow the tool and not the other way about
-    if (what) (what.userData.long ? this.group : this.bones.handR).add(what);
+    if (what) (what.userData.long ? this.group : what.userData.left ? this.bones.handL : this.bones.handR).add(what);
   }
 
   /** Empty hands and no umbrella, for having their likeness taken. */
@@ -166,32 +168,13 @@ export class CharacterModel {
       this.detail(this.distance);
     }, (e) => { console.warn(e); setTimeout(() => (this.asked[level] = null), 5000); }));
   }
-  /** Bend an arm so its palm meets a point in the world. `a` blends from the pose it's in. */
-  private reach(arm: { upper: Joint; lower: Joint; hand: Joint; side: number }, at: Vector3, a: number, palm = PALM) {
-    const chest = this.bones.chest, { to, elbow, fore, x, y, z, turn } = REACHING, from = arm.upper.position;
-    chest.updateWorldMatrix(true, false);
-    chest.worldToLocal(to.copy(at)).sub(from);
-    const L1 = -arm.lower.position.y, L2 = -arm.hand.position.y, far = clamp(to.length() - palm, 0.12, (L1 + L2) * 0.995);
-    to.normalize();
-    // Elbow hangs down and a little out
-    elbow.set(arm.side * 0.45, -1, -0.15);
-    elbow.addScaledVector(to, -elbow.dot(to)).normalize();
-    const c = clamp((L1 * L1 + far * far - L2 * L2) / (2 * L1 * far), -1, 1);
-    elbow.multiplyScalar(Math.sqrt(1 - c * c)).addScaledVector(to, c);
-    fore.copy(to).multiplyScalar(far).addScaledVector(elbow, -L1).normalize();
-    // The arm runs down its own -y and the elbow folds towards +z
-    const bend = Math.acos(clamp(elbow.dot(fore), -1, 1));
-    y.copy(elbow).negate();
-    z.copy(fore).addScaledVector(elbow, -elbow.dot(fore)).normalize();
-    x.crossVectors(y, z);
-    arm.upper.quaternion.slerp(turn.setFromRotationMatrix(FRAME.makeBasis(x, y, z)), a);
-    // and the wrist turns back so the palm lies on the line from the shoulder
-    arm.hand.rotation.set(lerp(arm.hand.rotation.x, Math.acos(clamp(fore.dot(to), -1, 1)), a), 0, lerp(arm.hand.rotation.z, 0, a));
-    arm.lower.rotation.set(lerp(arm.lower.rotation.x, -bend, a), 0, lerp(arm.lower.rotation.z, 0, a));
-  }
+  /** Bring a palm to a point in the world. */
+  private touch(arm: Arm, world: Vector3, a: number, how?: Reach) { this.bones.chest.updateWorldMatrix(true, false); arm.reach(this.bones.chest.worldToLocal(AT.copy(world)), a, how); }
+  /** Bring a palm to a point on their own body, given in the space of one of the bones. */
+  private feel(arm: Arm, bone: Joint, px: number, py: number, pz: number, a: number, how?: Reach) { bone.updateWorldMatrix(true, false); this.touch(arm, bone.localToWorld(SPOT.set(px, py, pz)), a, how); }
   /** Work a long tool: tip along the ground, both hands on the pole. */
   private work(long: number, sweep: number, lift: number, reach: number, a: number) {
-    const tool = this.prop!, size = this.group.scale.x;
+    const tool = this.prop!;
     TIP.set(sweep, lift, reach);
     TOP.set(0.13 - sweep * 0.2, 1.05 + lift * 0.5, 0.2);
     ALONG.subVectors(TIP, TOP).normalize();
@@ -199,7 +182,7 @@ export class CharacterModel {
     tool.position.copy(TOP);
     tool.quaternion.setFromUnitVectors(DOWN, ALONG);
     this.group.updateWorldMatrix(true, false);
-    for (const [i, down] of [[1, 0.13], [0, 0.5]]) this.reach(this.arms[i], this.group.localToWorld(SPOT.copy(TOP).addScaledVector(ALONG, down)), a, 0.055 * size);
+    for (const [i, down] of [[1, 0.13], [0, 0.5]]) this.touch(this.arms[i], this.group.localToWorld(SPOT.copy(TOP).addScaledVector(ALONG, down)), a, { palm: 0.058, turn: i ? 0.5 : -0.2, elbow: [0.8, -1, -0.3] });
   }
   /** Set each foot down on the ground that's actually there, bending the legs to suit. */
   private plant(dt: number, on: number, flight: number) {
@@ -238,7 +221,7 @@ export class CharacterModel {
     const k = (rate: number) => damp(rate, dt), B = this.bones, doing = p.doing ?? 'idle';
     this.run = lerp(this.run, p.speed, k(10));
     this.air = lerp(this.air, p.grounded || p.seated ? 0 : 1, k(p.grounded ? 16 : 10));
-    this.carry = lerp(this.carry, p.carrying ? 1 : 0, k(11));
+    this.carry = lerp(this.carry, p.carrying ? 1 : 0, k(9));
     this.sit = lerp(this.sit, p.seated || (doing === 'sit' && p.speed < 0.1) ? 1 : 0, k(p.seated ? 9 : 4));
     this.talk = lerp(this.talk, p.talking ?? 0, k(5));
     this.gaze = lerp(this.gaze, clamp(p.gaze ?? 0, -1.1, 1.1), k(4));
@@ -253,7 +236,7 @@ export class CharacterModel {
     if (Math.floor(this.phase / Math.PI) !== before && p.grounded && !p.seated && move > 0.3) this.footfalls++;
     const s = Math.sin(this.phase), c = Math.cos(this.phase), walk = move * (1 - this.air) * (1 - this.sit);
     const still = 1 - move, breathe = Math.sin(t * 1.6) * still, shift = Math.sin(t * 0.37) * still * (1 - this.sit);
-    const stoop = this.look.stoop ?? 0, busy = this.busy * still, act = this.act;
+    const stoop = this.look.stoop ?? 0, act = this.act, busy = smoothstep(0, 1, this.busy) * (act === 'wave' ? 1 : still); // a wave can be given in passing
 
     // Blink now and then; brows, jaw and mouth go with the voice
     if ((this.blink -= dt) < -0.13) this.blink = 1.6 + Math.random() * 4;
@@ -274,73 +257,95 @@ export class CharacterModel {
     B.hips.position.x = shift * 0.014 + s * 0.012 * walk;
     B.hips.rotation.y = s * 0.12 * walk;
     B.hips.rotation.z = c * 0.03 * walk + shift * 0.03;
-    let lean = lerp(stoop + (0.04 + sprint * 0.17) * walk - this.carry * 0.09 + breathe * 0.007, stoop * 0.5 - 0.06, this.sit), twist = 0, nod = 0;
+    let lean = lerp(stoop + (0.04 + sprint * 0.17) * walk - this.carry * 0.09 + breathe * 0.007, stoop * 0.5 - 0.06, this.sit), twist = 0, nod = 0, side = 0;
     // Sweeping: a long drag across the ground, then lift and back. Digging: up, down, and pull.
     const beat = act === 'sweep' ? (t * 0.46) % 1 : (t * 0.4) % 1, ease = (a: number, b: number) => { const q = clamp((beat - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
     const across = act === 'sweep' ? ease(0, 0.6) - ease(0.64, 1) : 0, chop = act === 'dig' ? ease(0.1, 0.5) - ease(0.55, 0.7) : 0, pull = act === 'dig' ? ease(0.72, 0.98) - ease(0.1, 0.4) + 1 : 0;
     if (act === 'sweep') { lean += 0.13 * busy; twist = (across - 0.5) * 0.42 * busy; B.hips.position.x += (across - 0.5) * 0.05 * busy; B.hips.rotation.y += (across - 0.5) * 0.12 * busy; nod = 0.12 * busy; }
     if (act === 'dig') { lean += (0.36 - chop * 0.3) * busy; nod = 0.05 * busy; }
-    if (act === 'stretch') lean -= 0.16 * busy;
+    if (act === 'stretch') { lean -= 0.12 * busy; side = -Math.sin(t * 0.9) * 0.1 * busy; }
+    if (act === 'cheer') { lean -= 0.05 * busy; nod = -0.1 * busy; }
     if (act === 'write') nod = 0.3 * busy;
-    if (act === 'drink') nod = -Math.max(0, Math.sin(t * 0.9) - 0.7) * 0.6 * busy;
+    if (act === 'drink') nod = -this.sip(t) * 0.2 * busy;
     B.spine.rotation.x = lean * 0.45; B.chest.rotation.x = lean * 0.55;
     const turn = -s * (0.17 + sprint * 0.12) * walk * (1 - this.carry * 0.8) + this.gaze * 0.24 + twist;
     B.spine.rotation.y = turn * 0.4; B.chest.rotation.y = turn * 0.6;
-    B.spine.rotation.z = -shift * 0.03 - c * 0.018 * walk;
+    B.spine.rotation.z = -shift * 0.03 - c * 0.03 * walk + side; B.chest.rotation.z = side;
     B.chest.scale.set(1 + breathe * 0.006, 1, 1 + breathe * 0.013);
     B.head.rotation.y = lerp(s * 0.04 * walk + Math.sin(t * 0.43) * 0.14 * still * (1 - this.talk), p.steer * 0.7, p.steer ? this.sit : 0) + this.gaze * 0.74;
     B.head.rotation.x = -lean * 0.8 + nod + Math.sin(t * 5.2) * 0.03 * this.talk;
     B.head.rotation.z = Math.sin(t * 0.61) * 0.03 * still + Math.sin(t * 1.3) * 0.05 * this.talk;
 
+    // Bouncing on the balls of the feet, from pleasure
+    const bounce = act === 'cheer' ? (0.5 - 0.5 * Math.cos(t * 7.4)) * busy * (this.manner === 2 ? 0.35 : 1) : 0;
     this.legs.forEach((leg, i) => {
-      const f = i ? 1 : -1, swing = s * f, lift = Math.max(0, c * f), amp = 0.46 + sprint * 0.36, jump = i ? -0.75 : 0.15;
-      const ux = lerp(lerp(-swing * amp * walk, jump * (p.rising > 0 ? 1 : 0.5), this.air), -1.45, this.sit), lx = lerp(lerp((lift * (0.85 + sprint * 0.6) + 0.06) * walk, i ? 1.1 : 0.55, this.air), 1.3, this.sit);
+      // Knees lead when running: thigh up in front, heel up behind, and never quite straight
+      const f = i ? 1 : -1, swing = s * f, lift = Math.max(0, Math.cos(this.phase - 0.5 * sprint) * f), amp = 0.44 + sprint * 0.34, jump = i ? -0.8 : -0.05;
+      const front = Math.max(0, swing), give = Math.max(0, -c * f) * 0.16 + 0.05;
+      const ux = lerp(lerp((-swing * amp - front * 0.26 * sprint - give * 0.5) * walk - bounce * 0.2, jump * (p.rising > 0 ? 1 : 0.6), this.air), -1.45, this.sit);
+      const lx = lerp(lerp((lift * (0.92 + sprint * 0.75) + front * 0.42 * sprint + give) * walk + bounce * 0.4, i ? 1.15 : 0.7, this.air), 1.3, this.sit);
       leg.upper.rotation.x = ux; leg.lower.rotation.x = lx;
-      leg.upper.rotation.z = lerp(leg.side * 0.035 - shift * 0.03, leg.side * 0.13, this.sit);
+      leg.upper.rotation.z = lerp(leg.side * (0.035 - 0.05 * walk) - shift * 0.03, leg.side * 0.13, this.sit);
       leg.upper.rotation.y = leg.side * 0.1;
-      leg.foot.rotation.x = lerp(clamp(-(ux + lx) * 0.75, -0.5, 0.5) + Math.max(0, -swing) * lift * 0.3 * walk, 0.1, this.sit);
-    });
-    const hands = this.look.hands ?? 'loose';
-    this.arms.forEach((arm, i) => {
-      const f = i ? -1 : 1, swing = s * f, side = arm.side;
-      let ux = -swing * (0.42 + sprint * 0.5) * walk + 0.03, uy = 0, uz = side * (0.13 + breathe * 0.01 + sprint * 0.06), lx = -0.2 - (0.2 + sprint * 1.1) * walk, lz = 0;
-      const set = (a: number, X: number, Y: number, Z: number, L: number) => { ux = lerp(ux, X, a); uy = lerp(uy, Y, a); uz = lerp(uz, side * Z, a); lx = lerp(lx, L, a); };
-      if (hands === 'behind') { set(still, 0.5, 0, -0.02, -0.12); lz = -side * 0.75 * still; }
-      if (hands === 'hips') set(still, 0.3, side * -1.35, 0.84 + ((this.look.girth ?? 1) - 1) * 0.4, -1.34);
-      if (busy > 0.01) {
-        const a = busy;
-        if (act === 'wave' && i === 0) { set(a, -0.2, 0, 2.35, -0.5); uz += side * Math.sin(t * 9) * 0.22 * a; }
-        if (act === 'cheer') set(a, -0.3, 0, 2.5 + Math.sin(t * 8 + i) * 0.18, -0.3);
-        if (act === 'sweep' || act === 'dig') set(a, -0.6, 0, 0, -0.7);
-        if (act === 'lookOut' && i === 0) set(a, -1.35, 0, 0.75, -2.0);
-        if (act === 'stretch') set(a, -0.4, 0, 2.7 + Math.sin(t * 1.1) * 0.06, -0.35);
-        if (act === 'write') set(a, i ? -0.62 : -0.7, 0, i ? -0.12 : -0.05, i ? -1.35 : -1.3 + Math.sin(t * 7) * 0.05);
-        if (act === 'drink' && i === 0) { const up = Math.max(0, Math.sin(t * 0.9) - 0.55) * 2; set(a, lerp(-0.5, -0.95, up), 0, 0.02, lerp(-1.35, -1.95, up)); }
-        lz *= 1 - a;
-      }
-      // Small, unhurried gestures while speaking
-      const wave = Math.sin(t * 2.3 + i * 1.9) * 0.5 + 0.5, say = this.talk * (i ? 1 : 0.55) * (1 - this.shelter * (i ? 0 : 1));
-      set(say, -0.35 - wave * 0.25, 0, 0.16, -1.1 - wave * 0.35); lz *= 1 - say;
-      ux = lerp(ux, -0.5, this.air * 0.8); uz = lerp(uz, side * 0.6, this.air * 0.8);
-      set(this.carry, -0.6 + Math.abs(c) * 0.03 * walk, 0, 0.12, -0.95); lz *= 1 - this.carry;
-      if (this.brolly && i === 0) { set(this.shelter, -0.42, 0, 0.06, -1.72); lz *= 1 - this.shelter; }
-      const lap = hands === 'lap' || !p.seated, down = this.sit * (1 - say) * (1 - busy * (act === 'sit' ? 0 : 1));
-      ux = lerp(ux, lap ? -0.52 : -0.9 - p.steer * side * 0.35, down); uy = lerp(uy, 0, down); uz = lerp(uz, -side * 0.05, down); lx = lerp(lx, lap ? -0.95 : -0.62 + p.steer * side * 0.25, down); lz *= 1 - down;
-      arm.upper.rotation.set(ux, uy, uz);
-      arm.lower.rotation.set(lx, 0, lz);
-      arm.hand.rotation.set(-0.08 * still, 0, -side * 0.06);
-      if (p.hold) this.reach(arm, p.hold.at[side < 0 ? 0 : 1], p.hold.sure * this.sit);
+      leg.foot.rotation.x = lerp(clamp(-(ux + lx) * 0.75, -0.5, 0.5) + Math.max(0, -swing) * lift * 0.3 * walk + this.air * 0.35, 0.1, this.sit);
     });
     this.plant(dt, (1 - this.sit) * (1 - this.air), sprint * 0.7);
-    if (hands === 'pockets') {
+    this.legs.forEach(({ upper, lower, seat, knee }) => {
+      seat.quaternion.copy(NONE).slerp(upper.quaternion, 0.5);
+      knee.rotation.x = lower.rotation.x / 2; knee.position.z = lower.position.z + 0.014 * Math.sin(Math.min(2.2, Math.max(0, lower.rotation.x)) / 2);
+    });
+
+    // Arms: hanging or swinging to begin with, then whatever they're doing over the top
+    const peak = /cap|straw/.test(this.look.hat ?? 'straw'), carry = smoothstep(0, 1, this.carry); // a hand goes to the peak of a hat, not through it
+    const hands = this.look.hands ?? 'loose', girth = 0.4 + (this.look.girth ?? 1) * 0.6, free = still * (1 - this.sit) * (1 - this.air);
+    const idle = still > 0.97 && !p.carrying && !p.seated && !p.hold && doing === 'idle' && p.grounded && !p.umbrella;
+    this.ease = lerp(this.ease, idle ? 1 - this.talk : 0, k(idle ? 2.2 : 12));
+    this.arms.forEach((arm, i) => {
+      const f = i ? -1 : 1, side = arm.side, right = !i, swing = s * f, late = Math.sin(this.phase - 0.4) * f, fwd = Math.max(0, late);
+      const to = (x: number, y: number, z: number, a: number, how?: Reach) => arm.reach(AT.set(side * x, y, z), a, how);
+      arm.hang(swing * (0.36 + sprint * 0.42) * walk + 0.02 + 0.05 * sprint, fwd * (0.1 + sprint * 0.3) * walk, 0.12 + breathe * 0.01 + sprint * 0.08, 0.24 + (0.1 + fwd * 0.28) * walk + sprint * 1.05, 0.35 - sprint * 0.35);
+      if (hands === 'behind' && free > 0.01) this.feel(arm, B.hips, side * 0.035, (right ? 0.075 : 0.045), -0.15 - (girth - 1) * 0.1, free, { elbow: [0.9, 0, -0.6], turn: 1.1, wrist: 0.1 });
+      if (hands === 'hips' && free > 0.01) this.feel(arm, B.hips, side * 0.15 * girth, 0.095, 0.02, free, { elbow: [1, 0.05, -0.55], turn: 0.5, wrist: 0.55, palm: 0.045 });
+      if (busy > 0.01) {
+        const a = busy;
+        if (act === 'wave' && right) { const w = Math.sin(t * 8.5); to(0.3 + w * 0.055, 0.41, 0.17, a, { elbow: [0.75, -1, -0.1], turn: 1.45, wrist: -w * 0.28 }); }
+        if (act === 'cheer') {
+          const up = bounce / Math.max(0.01, busy);
+          if (this.manner === 0) to(0.31 + up * 0.03, 0.5 + up * 0.12, 0.09, a, { elbow: [1, -0.6, 0.1], turn: 0.9, wrist: 0 });
+          else if (this.manner === 1) { if (right) to(0.17, 0.4 + up * 0.22, 0.15, a, { elbow: [0.8, -0.8, 0.25], turn: 0.25, wrist: 0 }); else to(0.19, -0.02 + up * 0.05, 0.24, a, { elbow: [0.9, -0.8, -0.5], turn: -0.2, wrist: 0 }); }
+          else to(0.022 + (0.5 + 0.5 * Math.sin(t * 13)) * 0.085, 0.1, 0.29, a, { elbow: [1, -0.8, 0], turn: -0.1, wrist: 0.35 });
+        }
+        if (act === 'sweep' || act === 'dig') arm.lay(a, 0.6, 0, 0.1, 0.8, 0);
+        if (act === 'lookOut' && right) this.feel(arm, B.head, side * (peak ? 0.095 : 0.066), peak ? 0.235 : 0.255, peak ? 0.235 : 0.172, a, { elbow: [1, -0.15, 0.25], turn: 1.25, wrist: 0.1, palm: 0.125 });
+        if (act === 'stretch') { const sway = Math.sin(t * 0.9) * 0.06; arm.reach(AT.set(side * 0.03 + sway, 0.745, 0.01), a, { elbow: [1, 0, 0.35], turn: 1.2, wrist: 0.15 }); }
+        if (act === 'write') { if (right) to(0.015 + Math.sin(t * 5) * 0.014, 0.0 + Math.sin(t * 7.3) * 0.006, 0.245, a, { elbow: [0.9, -1, -0.3], turn: 0.75, wrist: 0.1 }); else to(0.055, -0.035, 0.235, a, { elbow: [0.6, -1, -0.3], turn: -1.05, wrist: 0 }); }
+        if (act === 'drink' && right) { const up = this.sip(t); to(lerp(0.11, 0.05, up), lerp(0.02, 0.262, up), lerp(0.25, 0.185, up), a, { elbow: [lerp(0.4, 0.9, up), -1, 0], turn: 0, wrist: up * 0.2 }); }
+      }
+      // Small, unhurried gestures while speaking: a hand opens, turns over, comes back
+      const say = this.talk * (right ? 0.95 : 0.85) * (1 - this.shelter * (right ? 1 : 0)) * (1 - this.carry), slow = Math.sin(t * 1.25 + i * 2.6), quick = Math.sin(t * 2.9 + i * 1.7) * Math.max(0, slow), open = Math.max(0, slow);
+      if (say > 0.01) to(0.15 + open * 0.08, -0.09 + open * 0.13 + quick * 0.025, 0.2 + open * 0.055, say, { elbow: [0.55, -1, -0.45], turn: lerp(0.2, -0.95, open), wrist: quick * 0.15 });
+      arm.lay(this.air * 0.85, 0.35, 0, 0.4 + (p.rising > 0 ? 0.08 : 0.25), 0.8, 0.5);
+      arm.lay(carry, 0.6 - Math.abs(c) * 0.03 * walk, 0, 0.12, 0.95, -0.25);
+      if (this.brolly && right && this.shelter > 0.01) to(0.155, 0.075, 0.3, this.shelter, { elbow: [0.35, -1, -0.2] });
+      const down = this.sit * (1 - say) * (1 - busy * (act === 'sit' ? 0 : 1));
+      if (down > 0.01) { if (hands === 'lap' || !p.seated) this.feel(arm, this.legs[i].upper, side * 0.018, -0.27, 0.098 * girth, down, { elbow: [0.8, -0.6, -0.5], turn: 0.95, wrist: 0.1, palm: 0.055 }); else arm.lay(down, 0.9 + p.steer * side * 0.35, 0, -0.05, 0.62 - p.steer * side * 0.25, 0.8); }
+      if (p.hold) this.touch(arm, p.hold.at[side < 0 ? 0 : 1], p.hold.sure * this.sit, { elbow: [0.55, -1, -0.15], turn: 0.55 });
       // Left standing for a moment, they find their way in
-      const idle = still > 0.97 && !p.carrying && !p.seated && !p.hold && doing === 'idle' && p.grounded && !p.umbrella;
-      this.ease = lerp(this.ease, idle ? 1 - this.talk : 0, k(idle ? 2.2 : 12));
-      if (this.ease > 0.01) for (const arm of this.arms) this.reach(arm, B.hips.localToWorld(SPOT.set(arm.side * 0.128, -0.052, 0.062)), this.ease);
-    }
+      if (hands === 'pockets' && this.ease > 0.01) this.feel(arm, B.hips, side * 0.128, -0.052, 0.062, this.ease, { elbow: [0.6, -0.4, -0.8], turn: 0.25 });
+    });
     if (this.prop?.userData.long) {
       if (act === 'sweep') this.work(this.prop.userData.long, -0.36 + across * 0.68, Math.sin(ease(0.62, 1) * Math.PI) * 0.13, 0.62 - Math.abs(across - 0.5) * 0.16, busy);
       else this.work(this.prop.userData.long, 0.02, 0.035 + chop * 0.6, 0.86 - pull * 0.2 + chop * 0.1, busy);
     }
+    for (const arm of this.arms) arm.settle(dt, p.hold || this.prop?.userData.long ? Infinity : 11);
+    if (this.prop?.userData.level) this.level(act === 'drink' ? -this.sip(t) * 0.95 * busy : 0.62);
+  }
+  /** Raising a cup now and then: 0 at rest, 1 at the lips. */
+  private sip(t: number) { const q = clamp((Math.sin(t * 0.9) - 0.5) * 3.2, 0, 1); return q * q * (3 - 2 * q); }
+  /** Keep what's in the hand upright, whatever the wrist is doing, but for a tilt. */
+  private level(tilt: number) {
+    const hand = this.prop!.parent!; hand.updateWorldMatrix(true, false);
+    hand.getWorldQuaternion(TURN).invert(); this.group.getWorldQuaternion(LEVEL);
+    this.prop!.quaternion.copy(TURN.multiply(LEVEL)).multiply(LEVEL.setFromAxisAngle(RIGHT, tilt));
   }
 }
