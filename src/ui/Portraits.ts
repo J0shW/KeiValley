@@ -7,7 +7,7 @@ const BACKS = ['#c9d6c2', '#e3cfa8', '#bcd0d6', '#dfc1b0', '#cfc8dc'];
 
 /** Little painted likenesses for the notebook and for whoever is speaking. Drawn once each, when first wanted. */
 export class Portraits {
-  private done = new Map<VillagerId, HTMLCanvasElement>();
+  private done = new Map<VillagerId, Promise<HTMLCanvasElement>>();
   private scene = new Scene();
   private camera = new PerspectiveCamera(14, 1, 0.1, 10);
 
@@ -17,22 +17,24 @@ export class Portraits {
     this.scene.add(new HemisphereLight('#f2f4f0', '#a08a70', 1.9), sun, rim);
   }
 
-  /** A fresh image of someone. Safe to call at any time between frames. */
+  /** A fresh image of someone, filled in as soon as their body has arrived. */
   of(id: VillagerId): HTMLCanvasElement {
     const out = document.createElement('canvas');
     out.width = out.height = SIZE;
     out.className = 'portrait';
-    out.getContext('2d')!.drawImage(this.paint(id), 0, 0);
+    let likeness = this.done.get(id);
+    if (!likeness) {
+      const m = this.villagers.get(id)!.model;
+      this.done.set(id, (likeness = Promise.all([m.sketch(), m.refine()]).then(() => { if (!m.here) this.done.delete(id); return this.paint(id); })));
+    }
+    void likeness.then((c) => out.getContext('2d')!.drawImage(c, 0, 0));
     return out;
   }
 
   private paint(id: VillagerId) {
-    const had = this.done.get(id);
-    if (had) return had;
     const n = CAST.findIndex((c) => c.id === id), { look } = CAST[n], c = document.createElement('canvas');
     c.width = c.height = SIZE;
     const model = this.villagers.get(id)!.model, { group } = model, home = group.parent, was = { visible: group.visible, p: group.position.clone(), ry: group.rotation.y }, tall = (look.height ?? 1) * (look.child ? 0.72 : 1), r = this.renderer;
-    model.sketch(true);
     model.pose(true);
     this.scene.background = new Color(BACKS[n % BACKS.length]);
     this.scene.add(group);
@@ -50,7 +52,6 @@ export class Portraits {
     model.pose(false);
     group.visible = was.visible; group.position.copy(was.p); group.rotation.y = was.ry;
     home?.add(group);
-    this.done.set(id, c);
     return c;
   }
 }

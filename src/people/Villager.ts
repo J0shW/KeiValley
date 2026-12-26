@@ -54,7 +54,7 @@ export class Villager {
   private prop: Doing | null = null;
 
   constructor(readonly def: VillagerDef, private physics: Physics, private ground: (x: number, z: number) => number, private paths: Paths) {
-    this.model = new CharacterModel(def.look);
+    this.model = new CharacterModel(def.id, def.look);
     this.yaw = this.restYaw = def.yaw;
     this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
     physics.world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(groups(Layer.Thin, ALL)), this.body);

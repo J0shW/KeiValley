@@ -82,8 +82,10 @@ clock to skip ahead.
 | `src/game/goods.ts`, `garage.ts` | **Prices, crops, upgrades and decorations**, all as data |
 | `src/game/Garden.ts`, `Fishing.ts`, `Gathering.ts` | The three ways of finding cargo |
 | `src/game/Menus.ts` | What each counter and notebook page says; `src/ui/Panel.ts` draws them |
-| `src/player/figure.ts` | **What people look like**: faces, hair, hats and clothes, sculpted from soft shapes |
-| `src/player/` | The rest of a person: sculpting tools, skeleton, animation, and the character controller |
+| `tools/people/` | **What people look like**: faces, hair, hats and clothes, sculpted from soft shapes ahead of time. After changing someone's look in `cast.ts`, run `npm run people -- <id>`; `npm run dev` then `/tools/people/look.html?genzo,haru` shows them up close |
+| `src/people/bodies/` | The finished sculpts, fetched as people come near. Made by the above; don't edit |
+| `src/player/rig.ts` | Skeleton, proportions, and everything a look can say |
+| `src/player/` | The rest of a person: sculpting tools, animation, cloth and skin, and the character controller |
 | `src/vehicle/Engine.ts` | **How strong the truck is**: torque, gear ratios, shifts. `HANDLING` in `Truck.ts` has grip, brakes and steering |
 | `src/cargo/` | Package types and sizes, carrying, placement preview, bed stability |
 | `src/interaction/` | Decides the one thing E does right now |

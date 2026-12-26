@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { angleDelta, damp, lerp } from '../core/math';
 import { ALL, groups, Layer, Physics, RAPIER } from '../core/Physics';
 import type { Terrain } from '../world/Terrain';
+import { YOU } from '../people/cast';
 import { CharacterModel } from './CharacterModel';
 
 const RADIUS = 0.26, HALF_HEIGHT = 0.52, FOOT = RADIUS + HALF_HEIGHT;
@@ -13,7 +14,7 @@ export interface WalkInput { x: number; y: number; yaw: number; sprint: boolean;
 
 /** Kinematic capsule: camera-relative walking, jumping and stepping over kerbs. */
 export class Player {
-  readonly model = new CharacterModel();
+  readonly model = new CharacterModel('you', YOU);
   readonly body: RAPIER.RigidBody;
   /** Feet position, interpolated for rendering. */
   readonly position = new Vector3();
@@ -34,7 +35,6 @@ export class Player {
 
   constructor(private physics: Physics, private terrain: Terrain, spawn: Vector3, yaw: number) {
     this.model.lead = true;
-    this.model.sketch(true);
     this.model.detail(0);
     this.yaw = yaw;
     this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, spawn.y + FOOT, spawn.z));

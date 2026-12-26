@@ -29,6 +29,7 @@ import { Bubbles } from './people/Bubbles';
 import { createFestival } from './people/Festival';
 import { Paths } from './people/Paths';
 import { CharacterModel } from './player/CharacterModel';
+import { HIP } from './player/rig';
 import { Villager } from './people/Villager';
 import { Player } from './player/Player';
 import { WheelGrip } from './player/WheelGrip';
@@ -246,6 +247,12 @@ export class Game {
     addEventListener('pagehide', () => this.save());
     addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); this.rig.resize(); });
     this.physics.world.step(); // prime the query structures before the first frame
+  }
+
+  /** Fetch whoever is needed for the first look round. */
+  async meet() {
+    const at = this.player.position;
+    await Promise.all([this.player.model.sketch(), this.player.model.refine(), ...[...this.villagers.values()].filter((v) => v.position.distanceTo(at) < 60).map((v) => v.model.sketch())]);
   }
 
   // ---- days, saves and starting over -------------------------------------------------
@@ -662,12 +669,8 @@ export class Game {
         this.bubbles.say(v, CALLS[(this.state.s.day + this.called.size) % CALLS.length]);
       }
     }
-    // Anyone near enough to see gets a body at once, the rest a garment a frame; then the nearest are done finely
-    let blank: Villager | null = null;
-    for (const v of this.villagers.values()) if (!v.model.sketched) { if (v.position.distanceTo(at) < 70) v.model.sketch(true); else blank ??= v; }
-    blank?.model.sketch();
-    if (!this.player.model.finished) this.player.model.refine();
-    else { let next: Villager | null = null, best = 60; for (const v of this.villagers.values()) { const d = v.model.finished ? 99 : v.position.distanceTo(at); if (d < best) { best = d; next = v; } } next?.model.refine(); }
+    // Bodies are fetched as they come into range: simple ones first, then finer ones for those nearby
+    for (const v of this.villagers.values()) { const d = v.position.distanceTo(at); if (d < 220) void v.model.sketch(); if (d < 24 && !v.model.finished) void v.model.refine(); }
     this.bubbles.update(dt, this.time, this.rig.camera, at, (id) => (this.story.needs(id) || this.deliveries.readyFor(id) ? 'ready' : this.story.offering(id) ? 'story' : this.wants(id) ? 'offer' : null));
     const tasks = this.tasks(), slips: Slip[] = tasks.map((t) => {
       const dx = t.x - at.x, dz = t.z - at.z;
@@ -747,7 +750,7 @@ export class Game {
     this.seatBlend = Math.min(1, this.seatBlend + dt / 0.55);
     const k = this.seatBlend * this.seatBlend * (3 - 2 * this.seatBlend), g = this.truck.model.group, m = this.player.model;
     // Hips sit on the cushion: the model's origin is at its feet.
-    const seat = TRUCK.seat.clone(); seat.y -= 0.73; seat.z -= 0.06;
+    const seat = TRUCK.seat.clone(); seat.y -= HIP - 0.09; seat.z -= 0.06;
     seat.applyQuaternion(g.quaternion).add(g.position);
     m.group.position.lerpVectors(this.seatFrom.p, seat, k);
     m.group.position.y += Math.sin(k * Math.PI) * 0.18;

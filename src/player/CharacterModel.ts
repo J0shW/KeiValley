@@ -1,9 +1,10 @@
 import { Bone as Joint, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SphereGeometry, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import { clamp, damp, lerp } from '../core/math';
-import { ARM_OUT, BONES, figureSteps, HIP, PARENT, REST, type Bone, type Look } from './figure';
+import { bodyOf } from './bodies';
+import { ARM_OUT, BONES, HIP, PARENT, rest, type Bone, type Look } from './rig';
 import { personMaterial } from './skin';
 
-export type { Look } from './figure';
+export type { Look } from './rig';
 
 export interface Pose {
   speed: number; grounded: boolean; rising: number; carrying: boolean; seated: boolean; steer: number;
@@ -29,16 +30,19 @@ const PALM = 0.07;
 const REACHING = { to: new Vector3(), elbow: new Vector3(), fore: new Vector3(), x: new Vector3(), y: new Vector3(), z: new Vector3(), turn: new Quaternion() }, FRAME = new Matrix4();
 
 /**
- * A person: one smooth sculpted mesh on a skeleton, animated procedurally. Origin at the feet,
+ * A person: one sculpted mesh on a skeleton, animated procedurally. Origin at the feet,
  * facing +z. Used for the player and the villagers.
  */
 export class CharacterModel {
   readonly group = new Group();
   private bones = {} as Record<Bone, Joint>;
   private fine: SkinnedMesh | null = null;
-  private making: Generator<void, BufferGeometry> | null = null;
+  private asked: [Promise<void> | null, Promise<void> | null] = [null, null];
+  private at: Record<Bone, readonly [number, number, number]>;
+  private stray = 0;
   private mesh: (g: BufferGeometry) => SkinnedMesh;
   private distance = 0;
+  private big = 1;
   private plain: SkinnedMesh | null = null;
   private arms: { upper: Joint; lower: Joint; hand: Joint; side: number }[];
   private legs: { upper: Joint; lower: Joint; foot: Joint; side: number }[];
@@ -59,8 +63,9 @@ export class CharacterModel {
   /** Stepped on each footfall, for audio. */
   footfalls = 0;
 
-  /** Comes with a skeleton but no body yet: `sketch` and `refine` make that. */
-  constructor(private look: Look = {}) {
+  /** Comes with a skeleton but no body yet: `sketch` and `refine` fetch that. */
+  constructor(private who: string, private look: Look) {
+    const REST = (this.at = rest(look));
     const size = (look.height ?? 1) * (look.child ? 0.72 : 1);
     for (const b of BONES) {
       const j = (this.bones[b] = new Joint()), p = PARENT[b];
@@ -83,14 +88,14 @@ export class CharacterModel {
       const m = new SkinnedMesh(g, personMaterial());
       m.bind(skeleton, pose);
       m.castShadow = m.receiveShadow = true;
-      g.computeBoundingSphere(); g.boundingSphere!.radius *= 1.3;
       m.boundingSphere = g.boundingSphere;
       this.group.add(m);
       return m;
     };
     this.group.scale.setScalar(size);
     const B = this.bones;
-    if (look.child) B.head.scale.setScalar(1.28);
+    if (look.child) B.head.scale.setScalar(this.big = 1.28);
+    B.lids.rotation.x = -1.5; B.lids.scale.setScalar(0.9);
     this.arms = [{ upper: B.armR, lower: B.foreR, hand: B.handR, side: -1 }, { upper: B.armL, lower: B.foreL, hand: B.handL, side: 1 }];
     this.legs = [{ upper: B.legR, lower: B.shinR, foot: B.footR, side: -1 }, { upper: B.legL, lower: B.shinL, foot: B.footL, side: 1 }];
     if (look.umbrella) this.addBrolly(look.umbrella);
@@ -126,31 +131,25 @@ export class CharacterModel {
     if (this.plain) this.plain.visible = !this.fine?.visible;
   }
   /** Out of the way when you're looking through their eyes. */
-  hideHead(on: boolean) { this.bones.head.scale.setScalar(on ? 0.001 : 1); }
-  get sketched() { return !!this.plain; }
-  /** Work on the simple mesh that does for a distance: a moment's worth, or the whole of it. */
-  sketch(whole = false) {
-    while (!this.plain) {
-      const step = (this.making ??= figureSteps(this.look, 2)).next();
-      if (step.done) { this.making = null; this.plain = this.mesh(step.value); this.shadows = this.shaded; this.detail(this.distance); }
-      if (!whole) return;
-    }
-  }
+  hideHead(on: boolean) { this.bones.head.scale.setScalar(on ? 0.001 : this.big); }
+  /** Fetch the simple body that does for a distance. */
+  sketch() { return this.fetch(1); }
   /** Struggling machines make do with the simple mesh, except for the player, who is always in view. */
   static light = false;
   lead = false;
   private get simple() { return CharacterModel.light && !this.lead; }
-  get finished() { return !!this.fine || this.simple; }
-  /** Work on the finer mesh for a moment. Called a little each frame, so nothing ever stalls. */
-  refine() {
-    if (this.finished) return;
-    if (!this.plain) this.sketch(true);
-    const step = (this.making ??= figureSteps(this.look)).next();
-    if (!step.done) return;
-    this.making = null;
-    this.fine = this.mesh(step.value);
-    this.shadows = this.shaded;
-    this.detail(this.distance);
+  /** Has any sort of body arrived yet? */
+  get here() { return !!(this.fine ?? this.plain); }
+  get finished() { return !!this.asked[0] || this.simple; }
+  /** Fetch the finer body. */
+  refine() { return this.fetch(0); }
+  private fetch(level: 0 | 1) {
+    return (this.asked[level] ??= bodyOf(this.who, level).then((g) => {
+      const m = this.mesh(g);
+      if (level) this.plain = m; else this.fine = m;
+      this.shadows = this.shaded;
+      this.detail(this.distance);
+    }, (e) => { console.warn(e); setTimeout(() => (this.asked[level] = null), 5000); }));
   }
   /** Bend an arm so its palm meets a point in the world. `a` blends from the pose it's in. */
   private reach(arm: { upper: Joint; lower: Joint; hand: Joint; side: number }, at: Vector3, a: number) {
@@ -200,12 +199,19 @@ export class CharacterModel {
     const still = 1 - move, breathe = Math.sin(t * 1.6) * still, shift = Math.sin(t * 0.37) * still * (1 - this.sit);
     const stoop = this.look.stoop ?? 0, busy = this.busy * still, act = this.act;
 
-    // Blink now and then; brows and mouth go with the voice
+    // Blink now and then; brows, jaw and mouth go with the voice
     if ((this.blink -= dt) < -0.13) this.blink = 1.6 + Math.random() * 4;
-    B.eyes.scale.y = this.look.eyes === 'smile' ? 1 : this.blink < 0 ? 0.08 : 1;
+    const shut = this.blink < 0 ? Math.sin((-this.blink / 0.13) * Math.PI) : 0;
+    B.lids.rotation.x = -1.5 + shut * 1.5; B.lids.scale.setScalar(shut > 0.05 ? 1 : 0.9);
+    // Eyes wander a little, and get there before the head does
+    if (Math.random() < dt * 0.7) this.stray = (Math.random() - 0.5) * 0.3 * (1 - this.talk);
+    const glance = clamp((clamp(p.gaze ?? 0, -1.1, 1.1) - this.gaze) * 0.5 + this.stray, -0.38, 0.38);
+    B.eyeL.rotation.y = B.eyeR.rotation.y = lerp(B.eyeR.rotation.y, glance, k(14));
     const voice = this.talk * Math.max(0, Math.sin(t * 11) * 0.6 + Math.sin(t * 17.3) * 0.5 + 0.1);
-    B.mouth.scale.set(0.75 + voice * 0.25, 0.02 + voice, 1);
-    B.brows.position.y = REST.brows[1] - REST.head[1] + (Math.sin(t * 1.9) * 0.5 + 0.5) * 0.004 * this.talk + this.air * 0.004;
+    B.jaw.rotation.x = voice * 0.085;
+    B.mouth.position.y = this.at.mouth[1] - this.at.jaw[1] + 0.0065 - voice * 0.001;
+    B.mouth.scale.set(0.95 + voice * 0.3, 0.03 + voice * 0.75, voice > 0.02 ? 1.35 + voice * 0.45 : 0.6);
+    B.brows.position.y = this.at.brows[1] - this.at.head[1] + (Math.sin(t * 1.9) * 0.5 + 0.5) * 0.004 * this.talk + this.air * 0.004;
 
     const drop = this.sit * (p.seated ? 0 : 0.36);
     B.hips.position.y = HIP - 0.012 * walk + Math.abs(c) * 0.028 * walk * (1 + sprint * 0.7) - drop;
@@ -240,12 +246,12 @@ export class CharacterModel {
       let ux = -swing * (0.42 + sprint * 0.5) * walk + 0.03, uy = 0, uz = side * (0.13 + breathe * 0.01 + sprint * 0.06), lx = -0.2 - (0.2 + sprint * 1.1) * walk, lz = 0;
       const set = (a: number, X: number, Y: number, Z: number, L: number) => { ux = lerp(ux, X, a); uy = lerp(uy, Y, a); uz = lerp(uz, side * Z, a); lx = lerp(lx, L, a); };
       if (hands === 'behind') { set(still, 0.5, 0, -0.02, -0.12); lz = -side * 0.75 * still; }
-      if (hands === 'hips') set(still, 0.3, side * -1.35, 0.72, -1.42);
+      if (hands === 'hips') set(still, 0.3, side * -1.35, 0.84 + ((this.look.girth ?? 1) - 1) * 0.4, -1.34);
       if (busy > 0.01) {
         const a = busy;
         if (act === 'wave' && i === 0) { set(a, -0.2, 0, 2.35, -0.5); uz += side * Math.sin(t * 9) * 0.22 * a; }
         if (act === 'cheer') set(a, -0.3, 0, 2.5 + Math.sin(t * 8 + i) * 0.18, -0.3);
-        if (act === 'sweep' || act === 'dig') { const w = Math.sin(t * (act === 'dig' ? 2.4 : 1.7)) * 0.2; set(a, i ? -0.95 + w : -0.55 + w, 0, i ? -0.18 : 0.02, i ? -0.75 : -0.55); }
+        if (act === 'sweep' || act === 'dig') { const w = Math.sin(t * (act === 'dig' ? 2.4 : 1.7)) * 0.2; set(a, i ? -1.0 + w : -0.62 + w, 0, i ? -0.42 : -0.02, i ? -0.62 : -0.5); }
         if (act === 'lookOut' && i === 0) set(a, -1.35, 0, 0.75, -2.0);
         if (act === 'stretch') set(a, -0.4, 0, 2.7 + Math.sin(t * 1.1) * 0.06, -0.35);
         if (act === 'write') set(a, i ? -0.62 : -0.7, 0, i ? -0.12 : -0.05, i ? -1.35 : -1.3 + Math.sin(t * 7) * 0.05);
