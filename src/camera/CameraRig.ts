@@ -18,7 +18,7 @@ const SENSITIVITY = 0.0023;
 const WALK = { dist: 4.1, height: 1.38, fov: 52 };
 /** Portrait phones widen the lens until at least this much (degrees) fits across. */
 const MIN_ACROSS = 40;
-const DRIVE = { dist: 6.4, height: 1.55, fov: 56 };
+const DRIVE = { dist: 4.7, height: 1.5, fov: 56 };
 
 /**
  * One orbit camera for everything. On foot the mouse owns the heading; at the wheel it trails
@@ -87,7 +87,7 @@ export class CameraRig {
     this.focus.z = lerp(this.focus.z, goal.z, damp(lerp(22, 30, m), dt));
     this.focus.y = lerp(this.focus.y, goal.y, damp(lerp(12, 9, m), dt));
 
-    const want = lerp(WALK.dist, DRIVE.dist + speedK * 0.9, m) * this.zoom;
+    const want = lerp(WALK.dist, DRIVE.dist + speedK * 0.5, m) * this.zoom;
     const cp = Math.cos(this.pitch), back = new Vector3(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
     const clear = this.clearDistance(back, want);
     // Snap in when something blocks the view, drift back out afterwards.
@@ -104,7 +104,7 @@ export class CameraRig {
     const toe = this.shoulder * 0.62 * (this.dist / (this.dist + 1.8));
     cam.lookAt(this.focus.x + Math.cos(this.yaw) * toe, this.focus.y + m * 0.25, this.focus.z - Math.sin(this.yaw) * toe);
     const across = 2 * Math.atan(Math.tan((MIN_ACROSS * Math.PI) / 360) / cam.aspect) * (180 / Math.PI);
-    const fov = Math.max(lerp(WALK.fov, DRIVE.fov, m), across) + speedK * 9;
+    const fov = Math.max(lerp(WALK.fov, DRIVE.fov, m), across) + speedK * 6;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
 

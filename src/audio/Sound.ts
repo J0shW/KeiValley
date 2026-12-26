@@ -72,18 +72,16 @@ export class Sound {
     if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.55, this.ctx.currentTime, 0.05);
   }
 
-  update(dt: number, s: { driving: boolean; speed: number; throttle: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; station: number }) {
+  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; station: number }) {
     if (!this.ctx) return;
     this.music?.update(dt, s.station, s.driving);
     const t = this.ctx.currentTime, v = Math.abs(s.speed);
-    // Four imaginary gears
-    const gear = v < 4 ? v / 4 : v < 8 ? 0.45 + (v - 4) / 7.3 : v < 12.5 ? 0.5 + (v - 8) / 9 : 0.55 + (v - 12.5) / 11;
-    this.rpm = lerp(this.rpm, s.driving ? 0.16 + gear * 0.72 + Math.abs(s.throttle) * 0.1 : 0, damp(7, dt));
+    this.rpm = lerp(this.rpm, s.driving ? 0.03 + s.revs * 1.05 : 0, damp(14, dt));
     const f = 26 + this.rpm * 78;
     this.engine.oscs.forEach((o, i) => o.frequency.setTargetAtTime(f * [1, 2, 0.5][i], t, 0.03));
     this.engine.pulse.frequency.setTargetAtTime(f * 0.5, t, 0.03);
-    this.engine.filter.frequency.setTargetAtTime(210 + this.rpm * 720 + Math.abs(s.throttle) * 260, t, 0.05);
-    this.engine.gain.gain.setTargetAtTime(s.driving ? 0.15 + Math.abs(s.throttle) * 0.07 : 0, t, 0.12);
+    this.engine.filter.frequency.setTargetAtTime(210 + this.rpm * 720 + s.load * 260, t, 0.05);
+    this.engine.gain.gain.setTargetAtTime(s.driving ? 0.15 + s.load * 0.07 : 0, t, 0.12);
     this.road.gain.gain.setTargetAtTime(clamp(v / 17, 0, 1) * (0.09 + s.rough * 9), t, 0.1);
     this.road.filter.frequency.setTargetAtTime(300 + v * 28 + s.rough * 26000, t, 0.1);
     this.sea.gain.setTargetAtTime(0.2 * clamp(1 - s.coast / 85, 0.04, 1), t, 0.6);

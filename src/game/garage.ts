@@ -1,3 +1,4 @@
+import { ENGINE } from '../vehicle/Engine';
 import { HANDLING } from '../vehicle/Truck';
 
 export interface Upgrade { id: string; name: string; note: string; cost: number }
@@ -39,13 +40,14 @@ export const HOME: Upgrade[] = [
   { id: 'greenhouse', name: 'Greenhouse cover', note: 'Everything is ready a day sooner', cost: 4500 },
 ];
 
-const stock = structuredClone(HANDLING);
+const stock = structuredClone(HANDLING), worn = ENGINE.condition;
 /** Rebuild the handling from stock plus whatever has been fitted. */
 export function tune(fitted: string[]) {
   const has = (id: string) => fitted.includes(id), H = structuredClone(stock);
   if (has('tyres')) for (const k of ['gravel', 'grass', 'sand', 'mud'] as const) { H.surfaces[k].grip += 0.17; H.surfaces[k].drag *= 0.6; }
   if (has('springs')) { for (const s of Object.values(H.surfaces)) s.rough *= 0.4; H.suspension.damping *= 1.2; }
   if (has('brakes')) H.braking *= 1.28;
-  if (has('engine')) { H.acceleration *= 1.22; H.maxSpeed *= 1.12; }
+  ENGINE.condition = worn * (has('engine') ? 1.2 : 1);
+  if (has('engine')) H.maxSpeed *= 1.12;
   Object.assign(HANDLING, H);
 }

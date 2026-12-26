@@ -78,6 +78,7 @@ clock to skip ahead.
 | `src/game/Menus.ts` | What each counter and notebook page says; `src/ui/Panel.ts` draws them |
 | `src/player/figure.ts` | **What people look like**: faces, hair, hats and clothes, sculpted from soft shapes |
 | `src/player/` | The rest of a person: sculpting tools, skeleton, animation, and the character controller |
+| `src/vehicle/Engine.ts` | **How strong the truck is**: torque, gear ratios, shifts. `HANDLING` in `Truck.ts` has grip, brakes and steering |
 | `src/cargo/` | Package types and sizes, carrying, placement preview, bed stability |
 | `src/interaction/` | Decides the one thing E does right now |
 | `src/camera/` | One orbit camera that blends between walking and driving |

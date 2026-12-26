@@ -317,6 +317,7 @@ export class Cargo {
     if (surge.length() > grip) surge.set(0, 0, 0);
     // Likewise hold against the pull of gravity along a sloping bed.
     surge.addScaledVector(UP, 9.81 * dt);
+    this.truck.payload = 0;
     for (const item of this.items) {
       const b = item.body;
       if (!b.isEnabled()) continue;
@@ -337,6 +338,7 @@ export class Cargo {
         const slip = rel.length();
         if (slip > grip) rel.multiplyScalar(Math.max(grip / slip, this.netted ? 0.8 : 0.3));
         // Static friction: pull back to the resting spot, or drag the spot along once pushed too far.
+        this.truck.payload += b.mass();
         const seat = this.seats.get(item) ?? l.clone();
         this.seats.set(item, seat);
         const pull = seat.clone().sub(l).setY(0), off = pull.length();

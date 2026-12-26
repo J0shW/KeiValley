@@ -733,7 +733,7 @@ export class Game {
 
     const at = this.driving ? t.model.group.position : this.player.position;
     this.sound.update(dt, {
-      driving: this.driving, speed: this.driving ? t.speed : 0, throttle: this.driving ? t.input.throttle : 0,
+      driving: this.driving, speed: this.driving ? t.speed : 0, revs: t.engine.revs, load: t.engine.load,
       rough: HANDLING.surfaces[wheel.surface].rough, coast: this.island.terrain.coastAt(at.x, at.z), altitude: at.y, rain: this.weather.now.rain, wind: this.weather.now.wind, night: this.weather.night, station: this.state.s.radio,
     });
   }

@@ -2,15 +2,16 @@ import { Quaternion, Vector3 } from 'three';
 import { clamp, damp, lerp } from '../core/math';
 import { ALL, groups, Layer, Physics, RAPIER, SOLID } from '../core/Physics';
 import type { Surface, Terrain } from '../world/Terrain';
+import { Engine } from './Engine';
 import { TRUCK, TruckModel } from './TruckModel';
 
 /** Everything you'd want to tweak about how it drives. */
 export const HANDLING = {
   mass: 740,
+  driver: 65,
   centreOfMass: 0.42,
   maxSpeed: 17.5,        // m/s, about 63 km/h
   reverseSpeed: 5.5,
-  acceleration: 5.4,     // m/s² at a standstill, fading towards maxSpeed
   braking: 8.2,
   coast: 0.75,
   steerLow: 0.62,        // radians of lock when crawling
@@ -49,6 +50,9 @@ export class Truck {
   /** Forward speed in m/s (negative when reversing). */
   speed = 0;
   steer = 0;
+  readonly engine = new Engine(TRUCK.wheelRadius);
+  /** Weight of everything riding on the bed, in kg. */
+  payload = 0;
   braking = false;
   /** Set from the weather: how wet the ground is, how hard it's raining, how dark it is. */
   conditions = { wet: 0, rain: 0, dark: 0 };
@@ -173,11 +177,14 @@ export class Truck {
     let accel = 0, brake = 0;
     if (input.throttle > 0) {
       if (this.speed < -0.4) brake = H.braking;
-      else accel = H.acceleration * Math.max(0, 1 - (Math.max(0, this.speed) / H.maxSpeed) ** 2);
     } else if (input.throttle < 0) {
       if (this.speed > 0.6) brake = H.braking;
-      else accel = -H.acceleration * 0.8 * Math.max(0, 1 - Math.abs(this.speed) / H.reverseSpeed);
     }
+    // The engine moves the driver and the load as well; the hill itself is left to gravity.
+    const pedal = brake ? 0 : input.throttle, all = H.mass + H.driver + this.payload;
+    const under = H.surfaces[this.wheels[2].surface].drag * Math.min(1, abs / 6) + H.coast * 0.2;
+    accel = this.engine.step(dt, this.speed, pedal, all, fwd.y * 9.81 + under) / all;
+    accel *= pedal < 0 ? 0.75 * clamp((H.reverseSpeed - abs) / 2, 0, 1) : clamp((H.maxSpeed - this.speed) / 1.5, 0, 1);
     this.braking = brake > 0 || (this.occupied && input.handbrake);
 
     const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: -up.x, y: -up.y, z: -up.z });
@@ -232,7 +239,7 @@ export class Truck {
       const locked = !this.occupied || (input.handbrake && !w.front);
       let sideJ = -lateral * share * (w.front ? 0.82 : 0.9) * (locked && this.occupied ? 0.45 : 1);
       let driveJ = accel * share * dt;
-      const drag = (H.coast * (accel ? 0.2 : 1) + surf.drag * Math.min(1, abs / 6)) + (brake || (locked ? H.braking * (this.occupied ? 0.75 : 1) : 0));
+      const drag = (H.coast * (pedal ? 0.2 : 1) + surf.drag * Math.min(1, abs / 6)) + (brake || (locked ? H.braking * (this.occupied ? 0.75 : 1) : 0));
       driveJ -= clamp(along, -drag * dt, drag * dt) * share;
       // Friction circle, with a floor on load so light rear wheels don't let go on bumps
       const limit = surf.grip * (1 - this.conditions.wet * (w.surface === 'paved' ? 0.17 : 0.1)) * Math.max(loads[i], share * 5) * dt;
