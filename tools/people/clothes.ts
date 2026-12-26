@@ -29,14 +29,14 @@ export function clothes(L: Look): Pieces {
   const over = (from: number, to: number) => shell(torso, from - 0.013, to);
 
   // ---- shirt ----
-  const robe = outfit === 'robe', end = long ? UPPER + FORE - 0.026 : 0.165, flareOut = robe ? 0.034 : 0;
-  const tube1 = long ? blend(0.02, limb(arm(0.012), arm(UPPER), 0.044 * T, 0.0455 * T + flareOut * 0.55), limb(arm(UPPER), arm(UPPER + FORE), 0.0455 * T + flareOut * 0.55, 0.0365 * T + flareOut)) : limb(arm(0.012), arm(0.2), 0.044 * T, 0.0605 * T);
+  const robe = outfit === 'robe', elbow = L.sleeves === 'elbow', end = long ? UPPER + FORE - 0.026 : elbow ? 0.222 : 0.165, hemR = elbow ? 0.0688 : 0.0595, flareOut = robe ? 0.034 : 0;
+  const tube1 = long ? blend(0.02, limb(arm(0.012), arm(UPPER), 0.044 * T, 0.0455 * T + flareOut * 0.55), limb(arm(UPPER), arm(UPPER + FORE), 0.0455 * T + flareOut * 0.55, 0.0365 * T + flareOut)) : limb(arm(0.012), arm(elbow ? 0.24 : 0.2), (elbow ? 0.05 : 0.044) * T, (elbow ? 0.0685 : 0.0605) * T);
   const slack = robe ? limb([...armAt(L, 0.3), 0] as unknown as V3, [armAt(L, 0.43)[0] - 0.02, armAt(L, 0.43)[1] - 0.026, 0], 0.036, 0.055) : null;
   const sleeve = pair(both(0.005, slack ? blend(0.04, tube1, slack) : tube1, (x, y, z) => reach(x, y, z) - end));
   let shirt = blend(0.032, torso, sleeve);
   if (long) shirt = folds(folds(shirt, reach, UPPER, 0.055, 0.0034, 3), reach, end - 0.03, 0.035, 0.0022, 8, 150);
   shirt = rumple(folds(shirt, (_x, y) => y, 1.0, 0.05, 0.0024, 5, 70), 0.0042, 5, 7, 5, Math.round(g * 40));
-  const neckHole = both(0.01, limb([0, 1.35, 0.022], [0, 1.5, 0.026], 0.045, 0.07), (_x, y, z) => Math.min(-0.03 - z, 1.372 - y)), cloth = shaded(top), X1 = armAt(L, end)[0] + 0.09, Y1 = armAt(L, end)[1] - 0.09;
+  const neckHole = both(0.01, elbow ? limb([0, 1.376, 0.008], [0, 1.5, 0.02], 0.047, 0.07) : limb([0, 1.35, 0.022], [0, 1.5, 0.026], 0.045, 0.07), (_x, y, z) => Math.min(-0.03 - z, 1.372 - y)), cloth = shaded(top), X1 = armAt(L, end)[0] + 0.09, Y1 = armAt(L, end)[1] - 0.09;
   // Sleeves are cut separately from the body, so a stripe can follow the arm; they lap over it at the armhole
   const lap = (f: Form): Form => (x, y, z) => { const d = f(x, y, z), e = Math.max(-0.014 - (Math.abs(x) - w), (robe ? -0.12 : -0.063) * T - across(x, y, z)); return d > -0.004 && e > -0.004 ? Math.hypot(d + 0.004, e + 0.004) - 0.004 : Math.max(d, e); };
   add(cut(0.006, both(0.006, robe ? both(0.006, grow(shirt, -0.0026), grow(torso, 0.012)) : grow(shirt, -0.0026), (x, y, z) => Math.max(0.93 - y, Math.min(reach(x, y, z) - 0.09, across(x, y, z) + 0.05 * T))), neckHole), [-w - 0.1, 0.9, -0.21], [w + 0.1, 1.4, 0.27], 0.0092, 'cloth', cloth, flank(L), { print, uv: flat });
@@ -48,12 +48,13 @@ export function clothes(L: Look): Pieces {
   if (!robe) {
     const cuffAt = (d: number, r: number, t: number) => pair(aim(ring([0, 0, 0], r, r, t), arm(d), down, [0, 0, 1]));
     if (hid) { /* up someone else's sleeve */ } else if (long) add(cuffAt(end - 0.004, 0.0372 * T + 0.001, 0.0078), [-X1, Y1 - 0.02, -0.07], [X1, Y1 + 0.19, 0.07], 0.0052, 'cloth', tone(top, -0.07), A);
-    else add(blend(0.003, cuffAt(end - 0.013, 0.0595 * T, 0.0074), cuffAt(end - 0.002, 0.0598 * T, 0.0074)), [-X1, Y1, -0.09], [X1, Y1 + 0.2, 0.09], 0.0055, 'cloth', tone(top, -0.05), A);
+    else add(blend(0.003, cuffAt(end - 0.013, hemR * T, elbow ? 0.0048 : 0.0074), cuffAt(end - 0.002, (hemR + 0.0003) * T, elbow ? 0.0048 : 0.0074)), [-X1, Y1, -0.09], [X1, Y1 + 0.2, 0.09], 0.0055, 'cloth', tone(top, -0.05), A);
     if (collared) {
       const stand: Form = (x, y, z) => { const t = clamp((y - 1.332) / 0.05, 0, 1), q = Math.hypot(x, (z - 0.006 - t * 0.005) * 0.98) - 0.0585 - t * 0.004; return Math.max(Math.hypot(q, Math.max(0, Math.abs(y - 1.352 + z * 0.22) - 0.021)) - 0.0052, z > 0 ? 0.005 + Math.max(0, 1.36 - y) * 0.2 - Math.abs(x) : -1); };
       const wing = both(0.003, over(0.003, 0.0145), (x, y, z) => { const ax = Math.abs(x); return Math.max(1.29 + (z < 0 ? 0.018 : 0) - Math.max(0, 0.05 - ax) * 0.35 - y, Math.hypot(ax, z - 0.006) - 0.098, z > 0 ? 0.008 + Math.max(0, 1.345 - y) * 0.32 - ax : -1); });
       add(blend(0.006, stand, wing), [-0.12, 1.25, -0.11], [0.12, 1.4, 0.13], 0.0052, 'cloth', outfit === 'coat' && !wears.includes('pens') ? '#efeae0' : tone(top, 0.06), B, { print, uv: flat });
-    } else { const loop = Array.from({ length: 33 }, (_, i) => { const a = (i / 32) * 6.283; return [Math.sin(a) * 0.063, 1.352 - (Math.cos(a) * 0.5 + 0.5) * 0.02, 0.004 + Math.cos(a) * 0.064] as V3; }); add(tube(onto(torso, loop, 0.0015), 0.0066, 0.002).f, [-0.09, 1.29, -0.1], [0.09, 1.39, 0.11], 0.0048, 'cloth', tone(top, -0.05), B); }
+    } else { const loop = Array.from({ length: 33 }, (_, i) => { const a = (i / 32) * 6.283; return [Math.sin(a) * 0.063, 1.352 - (Math.cos(a) * 0.5 + 0.5) * 0.02, 0.004 + Math.cos(a) * 0.064] as V3; }); if (elbow) add((x, y, z) => Math.hypot(Math.hypot(x, z - 0.003) - 0.0575 - (1.36 - y) * 0.22, Math.max(0, Math.abs(y - 1.345 + z * 0.26) - 0.0055)) - 0.0056, [-0.09, 1.28, -0.1], [0.09, 1.41, 0.11], 0.0046, 'cloth', tone(top, -0.05), B);
+      else add(tube(onto(torso, loop, 0.0015), 0.0066, 0.002).f, [-0.09, 1.29, -0.1], [0.09, 1.39, 0.11], 0.0048, 'cloth', tone(top, -0.05), B); }
   }
 
   // ---- arms and hands ----
@@ -62,13 +63,14 @@ export function clothes(L: Look): Pieces {
   add(pair(blend(0.012, aim(hand(size, [0.36, 0.46, 0.54, 0.6], [0.5, 0, 0.42], fem ? 0.94 : 1.1), arm(UPPER + FORE + 0.004), down, [-cos, -sin, 0]), limb(arm(UPPER + FORE - 0.045), arm(UPPER + FORE + 0.004), 0.0245 * Math.sqrt(T), 0.0215 * size))), [-H1[0] - 0.03, H1[1] - 0.02, -0.06], [H1[0] + 0.03, H0[1] + 0.03, 0.09], 0.0048, 'skin', layers(skin, [mixHex(skin, '#b85a44', 0.5), (x, y, z) => smoothstep(0.62, 0.68, reach(x, y, z)) * 0.35]), A);
 
   // ---- legs and feet ----
-  const skirted = outfit === 'skirt', gowned = robe, boots = L.boots !== false && !skirted && !gowned, loose = outfit === 'overalls' ? 1.05 : 1, K = (0.66 + g * 0.34) * loose;
+  const skirted = outfit === 'skirt', gowned = robe, boots = L.boots !== false && !skirted && !gowned, dungs = outfit === 'dungarees', loose = outfit === 'overalls' ? 1.05 : dungs ? 1.13 : 1, K = (0.66 + g * 0.34) * loose;
   const waist = blend(0.05, both(0.02, grow(torso, 0.009), (_x, y) => y - 1.06), ball([0, 0.9, Z * 0.35 - 0.006], [(fem ? 0.141 : 0.133) * (0.35 + g * 0.65), 0.108, 0.108 + fat * 0.2]));
+  let trousers: Form | null = null;
   if (!skirted && !gowned) {
-    const short = cut_ === 'shorts', wide = cut_ === 'wide', gathered = cut_ === 'gathered', ankle = short ? 0.53 : boots ? 0.27 : wide ? 0.215 : 0.128, r3 = boots ? 0.037 : wide ? 0.094 : gathered ? 0.05 : 0.066 * loose, r2 = (wide ? 0.086 : gathered ? 0.088 : short ? 0.09 : 0.068) * K;
+    const short = cut_ === 'shorts', wide = cut_ === 'wide', gathered = cut_ === 'gathered', ankle = short ? 0.53 : boots ? 0.27 : wide ? 0.215 : dungs ? 0.15 : 0.128, r3 = boots ? 0.037 : wide ? 0.094 : gathered ? 0.05 : 0.066 * loose, r2 = (wide ? 0.086 : gathered ? 0.088 : short ? 0.09 : 0.068) * K;
     const leg = pair(blend(0.035, limb([0.08, 0.86, -0.002], [wide || gathered || short ? 0.105 : 0.097, 0.475, 0.012], 0.09 * K, r2), gathered ? blend(0.03, limb([0.105, 0.475, 0.012], [0.102, 0.24, 0], r2, 0.075 * K), limb([0.102, 0.24, 0], [0.1, 0.1, -0.008], 0.075 * K, 0.042)) : limb([wide ? 0.105 : 0.095, 0.475, 0.012], [wide ? 0.108 : 0.1, wide ? 0.2 : 0.1, -0.008], r2, r3)));
     let pants = rumple(folds(folds(blend(0.04, waist, leg), (_x, y) => y, 0.475, 0.06, 0.002, 2, 80), (_x, y) => y, ankle + 0.035, 0.05, 0.003, 6, 105), 0.0048, 5, 7, 5, 3);
-    if (outfit === 'overalls') {
+    if (outfit === 'overalls' || dungs) {
       const bib: Form = (x, y, z) => { const A = Math.abs(x), t = z > 0 ? 1.21 - Math.max(0, A - 0.084 * b) * 3.2 : 1.035 + Math.max(0, 0.08 - A) * 1.2; return (y - t) * 0.45; };
       pants = blend(0.03, both(0.007, grow(torso, 0.0115), bib), pants);
       pants = seam(seam(pants, (x, y, z) => (z > 0 && y > 0.78 && y < 0.99 ? x : 1)), (_x, y) => y - 0.995, 0.003, 0.0018);
@@ -76,12 +78,17 @@ export function clothes(L: Look): Pieces {
     pants = seam(pants, (x, y) => (y < 0.86 ? Math.abs(x) - lerp(0.166, 0.158, clamp((0.86 - y) / 0.7, 0, 1)) * K : 1), 0.0024, 0.0014);
     pants = both(0.012, pants, (x, y) => 0.008 - Math.abs(x) - Math.max(0, y - 0.735) * 1.5);
     add(both(0.004, pants, (_x, y) => ankle - y), [-0.27, ankle - 0.02, -0.22], [0.27, 1.26, 0.3], 0.0098, 'cloth', shaded(bottoms), (x, y, z) => (y > 0.93 ? B(x, y, z) : legs(x, y, z)), wears.includes('paint') ? { print: 'paint' } : {});
-    if (!boots || short) { const cuffed = (outfit === 'overalls' || wide) && !short, turn = pair(both(0.004, short ? limb([0.102, 0.6, 0.01], [0.105, 0.475, 0.012], r2 + 0.006, r2 + 0.007) : limb([wide ? 0.107 : 0.0985, 0.3, 0], [wide ? 0.108 : 0.1, 0.05, -0.012], (gathered ? 0.043 : r3) + 0.0075, (gathered ? 0.043 : r3) + 0.0075), (_x, y) => Math.abs(y - ankle - (cuffed ? 0.018 : 0.006)) - (cuffed ? 0.023 : 0.013))); add(turn, [-0.23, ankle - 0.03, -0.13], [0.23, ankle + 0.06, 0.13], 0.0062, 'cloth', cuffed ? tone(bottoms, 0.3) : tone(bottoms, -0.08), legs); }
+    if (dungs) {
+      // Turned up twice, so the roll stands proud
+      const roll = pair(both(0.007, limb([0.0985, 0.3, 0], [0.1, 0.05, -0.012], r3 + 0.0125, r3 + 0.0125), (_x, y) => Math.abs(y - ankle - 0.02) - 0.026)), mouth = pair(limb([0.1, 0.2, -0.004], [0.1, 0.06, -0.01], r3 - 0.006, r3 - 0.006));
+      add(cut(0.004, seam(roll, (_x, y) => y - ankle - 0.037, 0.0022, 0.0014), mouth), [-0.22, ankle - 0.02, -0.12], [0.22, ankle + 0.06, 0.12], 0.0062, 'cloth', shaded(tone(bottoms, 0.13)), legs);
+      trousers = pants;
+    } else if (!boots || short) { const cuffed = (outfit === 'overalls' || wide) && !short, turn = pair(both(0.004, short ? limb([0.102, 0.6, 0.01], [0.105, 0.475, 0.012], r2 + 0.006, r2 + 0.007) : limb([wide ? 0.107 : 0.0985, 0.3, 0], [wide ? 0.108 : 0.1, 0.05, -0.012], (gathered ? 0.043 : r3) + 0.0075, (gathered ? 0.043 : r3) + 0.0075), (_x, y) => Math.abs(y - ankle - (cuffed ? 0.018 : 0.006)) - (cuffed ? 0.023 : 0.013))); add(turn, [-0.23, ankle - 0.03, -0.13], [0.23, ankle + 0.06, 0.13], 0.0062, 'cloth', cuffed ? tone(bottoms, 0.3) : tone(bottoms, -0.08), legs); }
     if ((outfit === 'trousers' && !layer && cut_ !== 'gathered')) { add(both(0.004, grow(both(0.02, blend(0.05, waist, torso), (_x, y) => Math.abs(y - 0.975) - 0.1), 0.0055), (_x, y) => Math.abs(y - 0.972) - 0.0145), [-0.22, 0.94, -0.17], [0.22, 1.0, 0.27], 0.0068, 'hide', '#4a3527', B); add(both(0.002, grow(blend(0.05, waist, torso), 0.011), (x, y, z) => Math.max(Math.max(Math.abs(x) - 0.019, Math.abs(y - 0.972) - 0.0155), 0.011 - Math.max(Math.abs(x), Math.abs(y - 0.972) + 0.003), -z)), [-0.03, 0.945, 0.03], [0.03, 1.0, 0.28], 0.0038, 'metal', '#b99a55', B); }
   }
   if (skirted || cut_ === 'shorts' || cut_ === 'wide') add(pair(blend(0.03, limb([0.078, 0.7, 0], [0.095, 0.475, 0.01], 0.066, 0.0455), ball([0.095, 0.475, 0.022], [0.038, 0.042, 0.034]), limb([0.095, 0.475, 0.006], [0.098, 0.33, -0.012], 0.0445, 0.047), limb([0.098, 0.33, -0.012], [0.1, 0.08, -0.008], 0.047, 0.0275))), [-0.15, 0.06, -0.08], [0.15, 0.64, 0.09], 0.0072, 'skin', skin, legs);
   const [sockL, sockR] = L.socks ?? ['#f0eadc', '#f0eadc'];
-  if (cut_ === 'wide' || cut_ === 'shorts') for (const [side, c] of [[1, sockL], [-1, sockR]] as const) { const leg = both(0.003, limb([side * 0.098, 0.33, -0.012], [side * 0.1, 0.07, -0.008], 0.0505, 0.0345), (_x, y) => Math.max(y - (boots ? 0.36 : 0.205), 0.06 - y)); add(blend(0.002, leg, aim(ring([0, 0, 0], 0.0445, 0.0445, 0.0055), [side * 0.099, boots ? 0.35 : 0.2, -0.01], [0, -1, 0], [0, 0, 1])), [side * 0.1 - 0.065, 0.05, -0.08], [side * 0.1 + 0.065, 0.38, 0.06], 0.0055, 'knit', c, legs); }
+  if (cut_ === 'wide' || cut_ === 'shorts' || dungs) for (const [side, c] of [[1, sockL], [-1, sockR]] as const) { const leg = both(0.003, limb([side * 0.098, 0.33, -0.012], [side * 0.1, 0.07, -0.008], 0.0505, 0.0345), (_x, y) => Math.max(y - (boots ? 0.36 : 0.205), 0.06 - y)); add(blend(0.002, leg, aim(ring([0, 0, 0], 0.0445, 0.0445, 0.0055), [side * 0.099, boots ? 0.35 : 0.2, -0.01], [0, -1, 0], [0, 0, 1])), [side * 0.1 - 0.065, 0.05, -0.08], [side * 0.1 + 0.065, 0.38, 0.06], 0.0055, 'knit', c, legs); }
   else if (skirted || (outfit === 'apron' && fem)) { /* ankle socks */ add(pair(both(0.003, limb([0.1, 0.17, -0.008], [0.1, 0.07, -0.008], 0.0365, 0.034), (_x, y) => Math.max(y - 0.132, 0.06 - y))), [-0.14, 0.05, -0.06], [0.14, 0.14, 0.05], 0.0058, 'cloth', '#f0eadc', legs); }
   // Hidden standing up, seen when they sit
   if (gowned) add(pair(blend(0.02, limb([0.097, 0.42, 0], [0.098, 0.33, -0.012], 0.045, 0.045), limb([0.098, 0.33, -0.012], [0.1, 0.07, -0.008], 0.045, 0.036))), [-0.16, 0.05, -0.08], [0.16, 0.44, 0.07], 0.0075, 'cloth', shoe, legs, { ghost: true });
@@ -89,10 +96,40 @@ export function clothes(L: Look): Pieces {
 
   // ---- outer layers ----
   const flare = (low: number, rx1: number, rz1: number, pleats: number, depth: number): Form => (x, y, z) => { const t = clamp((0.975 - y) / (0.975 - low), 0, 1), rx = lerp((fem ? 0.134 : 0.131) * (0.3 + g * 0.7), rx1, t ** 0.8), rz = lerp(0.107 + fat * 0.33, rz1, t ** 0.8), a = Math.atan2(x, z), k = Math.hypot(x / rx, z / rz); return (k - 1) * Math.min(rx, rz) * 0.94 + Math.sin(a * pleats + noise(x * 4, y * 2, z * 4) * 1.4) * depth * t; };
-  const straps = (at: number, half: number, front: number, back: number, spread: number, color: Paint) => add(both(0.005, over(-0.004, 0.0152), (x, y, z) => Math.max(Math.abs(Math.abs(x) - at + (z < 0 ? smoothstep(1.33, 1.05, y) * spread : 0)) - half, (z > 0 ? front : back) - y)), [-0.15, 1.0, -0.17], [0.15, 1.41, 0.24], 0.0062, 'cloth', color, B);
+  const straps = (at: number, half: number, front: number, back: number, spread: number, color: Paint) => add(both(0.005, over(-0.004, 0.0152), (x, y, z) => Math.max(Math.abs(Math.abs(x) - at + (z < 0 ? smoothstep(1.33, 1.05, y) * spread : 0)) - half, (z > 0 ? front : back) - y)), [-0.15, 1.0, -0.17], [0.15, 1.41, 0.24], dungs ? 0.0044 : 0.0062, 'cloth', color, B);
   const pocket = (cx: number, cy: number, hx: number, hy: number, lift: number, color: Paint, more: Partial<Part> = {}) => add(both(0.004, over(0.004, lift), (x, y, z) => Math.max(box([cx, cy, 0.2], [hx, hy, 0.2], 0.01)(x, y, z), cy + hy - 0.013 < y && y < cy + hy - 0.0105 ? -0.0006 : -1)), [cx - hx - 0.02, cy - hy - 0.02, 0.02], [cx + hx + 0.02, cy + hy + 0.02, 0.32], 0.0058, 'cloth', color, B, more);
   /** Trousers with room to spare, for whatever hangs over them. */
   const under = blend(0.05, grow(waist, 0.012), pair(limb([0.08, 0.86, -0.002], [0.09, 0.62, 0.004], 0.09 * K + 0.011, 0.08 * K + 0.009)));
+  /** Patch pockets, a buttoned front, double knees and a hammer loop, all outlined in stitching. */
+  function workwear(pants: Form) {
+    const bind: Bind = (x, y, z) => (y > 0.93 ? B(x, y, z) : legs(x, y, z)), thread = tone(bottoms, 0.42), S0 = 0.074 * b;
+    const patch = (cx: number, cy: number, hx: number, hy: number, lift: number, twice: boolean, by = 0, side = 1, back = false) => {
+      const f = back ? -1 : 1, out = (x: number, y: number) => Math.max(Math.abs((twice ? Math.abs(x) : x) - cx) - hx, Math.abs(y - cy) - hy), c = tone(bottoms, by);
+      const paint = layers(c, [thread, (x, y) => { const d = -out(x, y), q = (d - 0.0075) / 0.0013; return Math.exp(-q * q) * 0.75; }], [tone(c, -0.3), (x, y) => smoothstep(0.004, 0, -out(x, y)) * 0.6]);
+      add(both(0.003, shell(pants, -0.006, lift), (x, y, z) => Math.max(out(x, y), -z * f + 0.004)), [(twice ? -cx - hx : cx - hx) - 0.012, cy - hy - 0.012, back ? -0.24 : 0], [cx + hx + 0.012, cy + hy + 0.012, back ? 0 : 0.26], 0.0046 * side, 'cloth', paint, bind);
+    };
+    patch(0, 1.105, 0.058, 0.066, 0.0062, false, 0.05); // on the bib
+    patch(0, 0.915, 0.0235, 0.088, 0.0062, false, 0.05); // buttoned front
+    patch(0.102, 0.815, 0.052, 0.062, 0.0068, true, 0.05); // hips
+    patch(0.1, 0.565, 0.054, 0.125, 0.0038, true, 0.03); // knees
+    patch(0.075, 0.84, 0.045, 0.055, 0.0062, true, 0.05, 1, true); // behind
+    const stud = (x: number, y: number, z: number, lift: number, r: number, paint = '#b9b2a4') => { const p = onto(pants, [[x, y, z]], lift)[0]; add(ball(p, [r, r, r * 0.75]), [p[0] - 0.014, p[1] - 0.014, p[2] - 0.014], [p[0] + 0.014, p[1] + 0.014, p[2] + 0.014], 0.0032, 'metal', paint, bind); };
+    for (const y of [0.965, 0.89]) stud(0, y, 0.25, 0.0075, 0.0088);
+    for (const s of [-1, 1]) for (const y of [1.0, 0.965]) stud(s * 0.22, y, 0.012, 0.002, 0.0078);
+    // Zip across the bib pocket, and a woven label
+    const zip = onto(pants, Array.from({ length: 9 }, (_, i) => [-0.046 + i * 0.0115, 1.152, 0.25] as V3), 0.0068);
+    strokes.push({ pts: zip, r: [0.0024], stuff: 'metal', paint: '#6d6458', bind: B }, { pts: [zip[8], [zip[8][0] + 0.001, zip[8][1] - 0.017, zip[8][2] + 0.001]], r: [0.0026, 0.0018], stuff: 'metal', paint: '#cfc6b4', bind: B });
+    add(both(0.0015, shell(pants, 0, 0.0088), box([0, 1.133, 0.2], [0.016, 0.0095, 0.2], 0.002)), [-0.024, 1.115, 0], [0.024, 1.15, 0.26], 0.003, 'cloth', layers('#e6cfa0', ['#a5532c', (x, y) => (Math.abs(y - 1.1335) < 0.0028 && Math.abs(x) < 0.0105 && Math.sin(x * 1500) > -0.4 ? 0.85 : 0)]), B);
+    // Webbing straps with a slider, clipped to the corners of the bib
+    const web = tone(bottoms, -0.2);
+    straps(S0, 0.0135, 1.19, 1.03, 0.055, web);
+    add(pair(both(0.002, over(0.004, 0.0205), (x, y, z) => Math.max(box([S0, 1.262, 0.2], [0.0185, 0.0095, 0.22], 0.003)(x, y, z), -box([S0, 1.262, 0.2], [0.0125, 0.0036, 0.3], 0.001)(x, y, z)))), [-0.12, 1.245, 0], [0.12, 1.28, 0.2], 0.0034, 'metal', '#5d4a3a', B);
+    add(pair(blend(0.002, both(0.002, over(0.006, 0.0215), box([S0, 1.2, 0.2], [0.0165, 0.0065, 0.22], 0.003)), both(0.002, over(0.006, 0.0225), box([S0, 1.184, 0.2], [0.0095, 0.014, 0.22], 0.004)))), [-0.12, 1.16, 0], [0.12, 1.215, 0.24], 0.0034, 'metal', '#4a4138', B);
+    // Hammer loop
+    const at = onto(pants, [[0.2, 0.73, 0], [0.2, 0.62, 0]], 0.002), mid: V3 = [at[0][0] + 0.02, 0.675, 0.004];
+    add(tube(curve([at[0], mid, at[1]], 8), 0.0062, 0.002).f, [0.13, 0.6, -0.03], [0.24, 0.75, 0.04], 0.0046, 'cloth', tone(bottoms, -0.1), bind);
+  }
+  if (trousers) workwear(trousers);
   if (outfit === 'overalls') {
     const S0 = 0.077 * Math.min(1.12, b);
     straps(S0, 0.0158, 1.15, 1.03, 0.055, tone(bottoms, -0.1));

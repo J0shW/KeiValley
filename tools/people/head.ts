@@ -8,7 +8,7 @@ const sit = (f: Form): Form => (x, y, z) => f((x - HX) / S, (y - HY) / S, (z - H
 const paintAt = (p: Paint): Paint => (typeof p === 'string' ? p : (x, y, z) => p((x - HX) / S, (y - HY) / S, (z - HZ) / S));
 export const lift = ([x, y, z]: V3): V3 => [HX + x * S, HY + y * S, HZ + z * S];
 
-interface Face { jaw: number; wide: number; chin: number; nose: V3; smile: number; age: number; cheek: number; open: number; r: number }
+interface Face { jaw: number; wide: number; chin: number; nose: V3; smile: number; age: number; cheek: number; open: number; r: number; young: boolean }
 const LR = 0.0195;
 /** The gap between the lids is where two big circles overlap. */
 const lens = (r: number, open: number): Form => { const [ex, ey, ez] = EYE, h = LR - open * r * 0.66; return both(0.0016, ball([ex + 0.0005, ey - h, ez + 0.011], [LR * 1.1, LR, 0.03]), ball([ex - 0.0004, ey + h, ez + 0.011], [LR * 1.1, LR, 0.03])); };
@@ -17,7 +17,7 @@ const SHUT: V3[] = curve([[0.0165, -0.006, 0.08], [0.0245, 0.0012, 0.084], [0.03
 /** Clean planes and simple shapes: brow, cheeks, nose, one line for the mouth, and no fuss. */
 function visageForm(f: Face): Form {
   const [nw, nl, nh] = f.nose, s = f.smile, a = f.age, W = f.wide, shut = f.open === 0;
-  let d = blend(0.034, ball([0, 0.036, -0.014], [0.0765 * W, 0.083, 0.094]), ball([0, -0.03, 0.017], [0.0615 * W, 0.074, 0.0625]), pair(limb([0.05 * f.jaw, -0.046, 0], [0.02 * f.jaw, -0.092 * f.chin, 0.05], 0.0185, 0.0175)), limb([-0.02 * f.jaw, -0.092 * f.chin, 0.05], [0.02 * f.jaw, -0.092 * f.chin, 0.05], 0.0175));
+  let d = blend(0.034, ball([0, 0.036, -0.014], [0.0765 * W, 0.083, 0.094]), ball([0, -0.03, 0.017], [0.0615 * W * (f.young ? 0.91 : 1), 0.074 * (f.young ? 0.95 : 1), 0.0625]), pair(limb([0.05 * f.jaw, -0.046, 0], [0.02 * f.jaw, -0.092 * f.chin, 0.05], 0.0185, 0.0175)), limb([-0.02 * f.jaw, -0.092 * f.chin, 0.05], [0.02 * f.jaw, -0.092 * f.chin, 0.05], 0.0175));
   d = blend(0.024, d, ball([0, -0.094 * f.chin, 0.0615], [0.018 * f.jaw, 0.0145, 0.0145]), pair(ball([0.0395, -0.0315 + s * 0.004, 0.0515], [0.0235 * f.cheek, 0.0205, 0.0195 + s * 0.002])), ball([0, -0.06, 0.0625], [0.028, 0.022, 0.02]));
   d = blend(0.02, d, pair(limb([0.013, 0.0195, 0.0765], [0.044, 0.022, 0.0605], 0.0078, 0.0075)));
   d = cut(0.022, d, pair(ball([EYE[0], -0.001, 0.0975], [0.0205, 0.0135, 0.0135])));
@@ -36,8 +36,8 @@ function visageForm(f: Face): Form {
   }
   if (!shut) {
     const [ex, , ez] = EYE;
-    d = blend(0.007, d, pair(ball(EYE, [f.r + 0.0024, f.r + 0.0021, f.r + 0.0022])));
-    d = cut(0.0014, d, pair(both(0.001, lens(f.r, f.open), (_x, _y, z) => ez + 0.001 - z)));
+    d = f.young ? blend(0.012, d, pair(ball(EYE, [f.r + 0.0021, f.r + 0.0012, f.r + 0.0019]))) : blend(0.007, d, pair(ball(EYE, [f.r + 0.0024, f.r + 0.0021, f.r + 0.0022])));
+    d = cut(f.young ? 0.0024 : 0.0014, d, pair(both(0.001, lens(f.r, f.open), (_x, _y, z) => ez + 0.001 - z)));
     lines.push({ pts: curve([[ex - 0.0155, 0.0045, 0.079], [ex, 0.0115 + f.open * 0.001, 0.0815], [ex + 0.0165, 0.0046, 0.0725]], 8), w: 0.0017, d: 0.0018, both: true });
   } else {
     d = blend(0.01, d, pair(ball([EYE[0], -0.001, EYE[2]], [0.0165, 0.012, 0.0145])));
@@ -96,6 +96,12 @@ function hair(L: Look): { form: Form; tall: number; low: number } | null {
     const bits = kind === 'straw' ? [] : [tube(curve([[-0.012, 0.09, 0.066], [-0.034, 0.06, 0.087], [-0.052, 0.028, 0.077]], 6), [0.006, 0.0085, 0.009, 0.008, 0.006, 0.004, 0.0015]).f, tube(curve([[-0.008, 0.09, 0.068], [0.012, 0.064, 0.091], [0.03, 0.044, 0.0895]], 6), [0.006, 0.008, 0.0085, 0.0075, 0.0055, 0.0035, 0.0015]).f];
     return { form: blend(0.005, under(blend(0.008, scalp(0.004, 0.024, -0.05), mane(drawn(k), [0.0062, 0.0088, 0.0092, 0.009, 0.007], 0.0065), wisps, ...bits)), mane(tail, [0.006, 0.0125, 0.0125, 0.011, 0.002], 0.006)), tall: 9, low: -0.19 };
   }
+  if (style === 'crop') {
+    // Clipped close at the sides and back, a little length on top
+    const fine = (f: Form): Form => (x, y, z) => { const d = f(x, y, z); return Math.abs(d) > 0.01 ? d : d + noise(Math.atan2(x, z + 0.015) * 26, y * 34, 3) * 0.0011; };
+    const upper = hatted ? [] : [mane(fringe(0.056, 0.012), [0.008, 0.0112, 0.0102, 0.003], 0.006), mane(Array.from({ length: 34 }, (_, i) => fall(0.95 + (i / 33) * 4.38, 0.05)), [0.009, 0.0115, 0.0105, 0.007, 0.002], 0.006)];
+    return { form: under(blend(0.005, fine(scalp(0.0022, 0.03, -0.043)), ...upper)), tall: 16, low: -0.075 };
+  }
   if (style === 'curly') {
     const curls = Array.from({ length: 90 }, (_, i) => { const y = 1 - ((i + 0.5) / 90) * 1.35, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, c: V3 = [Math.sin(a) * r * 0.087, 0.038 + y * 0.094, -0.016 + Math.cos(a) * r * 0.1], q = 0.0155 + R() * 0.006; return { f: ball(c, q), c, r: q }; }).filter(({ c }) => c[2] < 0.03 + Math.max(0, c[1] - 0.05) * 1.5 || c[1] > 0.066);
     return { form: under(blend(0.008, scalp(0.004, 0.02, -0.03), many(0.007, curls))), tall: 40, low: -0.06 };
@@ -129,6 +135,17 @@ function hats(L: Look): Hat[] {
     const pk = (dy: number) => place(ball([0, dy, 0], [0.083, 0.03, 0.092]), [0, 0.031, 0.076], [0.2, 0, 0]), peak = both(0.004, cut(0.003, pk(0), pk(-0.0088)), (_x, y, z) => Math.max(0.05 - z, 0.018 - y));
     return [{ form: rumple(crown, 0.0016, 11, 9, 11), stuff: 'cloth', paint: shaded(c), cell: 0.0052, min: wide[0], max: wide[1] }, { form: peak, stuff: 'cloth', paint: tone(c, -0.18), cell: 0.0042, min: [-0.1, 0, 0.04], max: [0.1, 0.09, 0.19] }];
   }
+  if (kind === 'ballcap') {
+    // Six panels, a button on top, and a long peak with a gentle curve
+    const c = L.hatColor ?? '#efe6cf', p = L.peak ?? '#1d1c1e', high = ball([0, 0.046, -0.013], [0.0935, 0.0885, 0.1115]);
+    const stitched: Form = (x, y, z) => { const v = high(x, y, z); if (Math.abs(v) > 0.01) return v; const X = Math.abs(x), Z = z + 0.013, g = Math.min(X, Math.abs(Math.abs(Z) * 0.866 - X * 0.5) + (y > 0.13 ? 1 : 0)) / 0.0014; return v + 0.0011 * Math.exp(-g * g); };
+    const crown = blend(0.002, both(0.005, stitched, crownCut(0.041)), both(0.002, grow(high, 0.0016), (_x, y) => Math.abs(y - 0.0455) - 0.0055));
+    const lie = (x: number, z: number) => 0.0575 - x * x * 4.3 - Math.max(0, z - 0.06) * 0.16, plan = (x: number, z: number) => ((Math.abs(x) / 0.0815) ** 2.5 + (Math.max(0, z - 0.04) / 0.136) ** 2.5) ** 0.4;
+    const peak = both(0.003, (x, y, z) => (Math.abs(y - lie(x, z)) - 0.0036) * 0.88, (x, _y, z) => Math.max((plan(x, z) - 1) * 0.08, 0.04 - z));
+    const rows: Form = (x, y, z) => { const v = peak(x, y, z); if (Math.abs(v) > 0.006) return v; let g = 9; for (let i = 0; i < 4; i++) g = Math.min(g, Math.abs(plan(x, z) - 0.93 + i * 0.075) / 0.0115); return v + 0.0006 * Math.exp(-g * g); };
+    return [{ form: rumple(crown, 0.0011, 9, 8, 9, 4), stuff: 'cloth', paint: layers(c, [tone(c, -0.16), (_x, y) => smoothstep(0.05, 0.034, y) * 0.5]), cell: 0.0042, min: wide[0], max: wide[1] },
+      { form: rows, stuff: 'cloth', paint: p, cell: 0.0034, min: [-0.095, -0.01, 0.035], max: [0.095, 0.065, 0.19] }, { form: ball([0, 0.1355, -0.013], [0.0088, 0.0046, 0.0088]), stuff: 'cloth', paint: p, cell: 0.0028, min: [-0.012, 0.128, -0.026], max: [0.012, 0.143, 0] }];
+  }
   if (kind === 'straw') {
     const c = L.hatColor ?? '#e0c383', lie = (x: number, z: number) => { const r = Math.hypot(x, z + 0.008); return 0.058 + z * 0.04 - smoothstep(0.1, 0.23, r) * 0.026 + Math.sin(Math.atan2(x, z) * 3 + 1) * 0.004 * smoothstep(0.12, 0.23, r); };
     const top = both(0.022, ball([0, 0.056, -0.012], [0.095, 0.1, 0.112]), (_x, y) => y - 0.136), crown = both(0.004, top, (x, y, z) => lie(x, z) - 0.002 - y);
@@ -160,17 +177,17 @@ export const shaded = (base: string): Paint => layers(base, [tone(base, -0.24), 
 
 export function head(L: Look): Pieces {
   const age = L.age ?? 0, nose = L.nose ?? 1, shut = L.eyes === 'smile', kid = !!L.child;
-  const f: Face = { jaw: (L.jaw ?? 1) * (L.bust ? 0.92 : 1.02) * (kid ? 0.86 : 1), wide: (L.wide ?? 1) * (kid ? 1.04 : 1), chin: (L.chin ?? 1) * (L.bust ? 0.95 : 1) * (kid ? 0.88 : 1), nose: [nose * 1.03, 0.72 + nose * 0.24, (nose - 1) * 0.013], smile: L.smile ?? (shut ? 0.95 : 0.55), age, cheek: L.cheeks ?? 1, open: shut ? 0 : L.eyes === 'sleepy' ? 0.7 : 0.93, r: kid ? 0.0168 : 0.0136 + clamp(1.28 - nose, 0, 0.42) * 0.0055 };
+  const f: Face = { jaw: (L.jaw ?? 1) * (L.bust ? 0.92 : 1.02) * (kid ? 0.86 : 1), wide: (L.wide ?? 1) * (kid ? 1.04 : 1), chin: (L.chin ?? 1) * (L.bust ? 0.95 : 1) * (kid ? 0.88 : 1), nose: [nose * 1.03, 0.72 + nose * 0.24 - (L.young ? 0.08 : 0), (nose - 1) * 0.013], smile: L.smile ?? (shut ? 0.95 : 0.55), age, cheek: L.cheeks ?? 1, open: shut ? 0 : L.eyes === 'sleepy' ? 0.7 : L.eyes === 'calm' ? 0.8 : 0.93, young: !!L.young, r: kid ? 0.0168 : 0.0136 + clamp(1.28 - nose, 0, 0.42) * 0.0055 };
   const skin = L.skin ?? '#e2b08c', parts: Part[] = [], strokes: Stroke[] = [], orbs: Orb[] = [], F = visageForm(f), locks = L.hair ?? '#3a2a22', inHead = only('head');
   const add = (form: Form, min: V3, max: V3, cell: number, stuff: Stuff, paint: Paint, bind = inHead) => parts.push({ form: sit(form), min: lift(min), max: lift(max), cell, stuff, paint: paintAt(paint), bind });
   const draw = (pts: V3[], r: number[], stuff: Stuff, paint: string, bind = inHead, flat = 1) => strokes.push({ pts: pts.map(lift), r: r.map((q) => q * S), stuff, paint, bind, flat });
   const both2 = (pts: V3[], r: number[], stuff: Stuff, paint: string, bind = inHead, flat = 1) => { draw(pts, r, stuff, paint, bind, flat); draw(mirror(pts), r, stuff, paint, bind, flat); };
 
-  const neck = limb([0, -0.19, -0.034], [0, -0.075, -0.014], L.bust || kid ? 0.0465 : 0.054, L.bust || kid ? 0.0435 : 0.051);
+  const neck = limb([0, -0.19, L.young ? -0.016 : -0.034], [0, -0.075, -0.014], (L.bust || kid ? 0.0465 : 0.054) * (L.neck ?? 1), (L.bust || kid ? 0.0435 : 0.051) * (L.neck ?? 1));
   // The back of the skull is never seen under hair, so it isn't made
   const covered: Form = L.hairStyle === 'none' ? () => -1 : (_x, y, z) => Math.min(-0.012 - z, y - 0.0) - Math.max(0, 0.01 - y);
-  add(both(0.002, blend(0.02, F, neck), covered), [-0.115, -0.185, -0.13], [0.115, 0.135, 0.125], 0.0031, 'skin', complexion(L, f.smile), visage);
-  const h = hair(L); if (h) add(h.form, [-0.15, h.low, -0.21], [0.15, 0.185, 0.14], 0.0045, 'hair', strands(locks, h.tall));
+  add(both(0.002, blend(0.02, F, neck), covered), [-0.115, -0.185, -0.13], [0.115, 0.135, 0.125], L.hat === 'ballcap' ? 0.0026 : 0.0031, 'skin', complexion(L, f.smile), visage);
+  const h = hair(L); if (h) add(h.form, [-0.15, h.low, -0.21], [0.15, 0.185, 0.14], 0.0045, 'hair', L.hairStyle === 'crop' ? layers(locks, [tone(locks, 0.16), (x, y, z) => smoothstep(0.1, 0.7, noise(x * 60, y * 22, z * 60)) * 0.5], [mixHex(locks, skin, 0.62), (_x, y, z) => smoothstep(0.012, -0.044, y - Math.max(0, z + 0.02) * 0.9)]) : strands(locks, h.tall));
   for (const q of hats(L)) add(q.form, q.min, q.max, q.cell, q.stuff, q.paint);
 
   // Eyes, lids and lashes
@@ -178,7 +195,7 @@ export function head(L: Look): Pieces {
   if (shut) both2(steady(onto(F, SHUT, 0.0006)), SHUT.map((_, i) => 0.0019 * Math.sin(((i + 1.4) / 16.8) * Math.PI) ** 0.6), 'hide', '#3a2620');
   else { const fem = L.bust ? 1 : 0, l = lash(f.r, f.open, 0.0006 + fem * 0.0026); both2(l, l.map((_, i) => (0.0011 + fem * 0.0005) * (0.4 + 0.75 * Math.sin(Math.min(1, i / 11) * 1.571)) * (i > 12 ? 0.55 : 1)), 'hide', '#2c1c17'); }
   // Brows, brushed on in one stroke each
-  const heavy = L.beard ? 1.45 : L.bust ? 0.82 : 1.15, len = L.bust ? 0.0305 : 0.035, by = L.hat === 'cap' || L.beard ? 0.0225 : 0.0255, browTint = age > 0.75 ? mixHex(L.beard ?? locks, '#8f877c', 0.35) : tone(L.beard ?? locks, -0.06);
+  const heavy = L.beard ? 1.45 : L.bust ? 0.82 : 1.15, len = L.bust ? 0.0305 : 0.035, by = L.hat === 'cap' || L.beard ? 0.0225 : L.hat === 'ballcap' ? 0.0205 : 0.0255, browTint = age > 0.75 ? mixHex(L.beard ?? locks, '#8f877c', 0.35) : tone(L.beard ?? locks, -0.06);
   both2(steady(onto(F, curve([[0.0135, by, 0.088], [0.0135 + len * 0.45, by + 0.0055, 0.083], [0.0135 + len, by - (L.bust ? 0.001 : -0.0008), 0.069]], 11), 0.0003), 3), [0.62, 0.92, 1, 1, 1, 0.97, 0.92, 0.86, 0.76, 0.62, 0.42, 0.15].map((k) => k * 0.0037 * heavy), 'hair', browTint, only('brows'), 0.62);
   // One line for the mouth, and a dark behind it for talking
   const w = 0.0185 + f.smile * 0.0065, up = 0.001 + f.smile * 0.0078, half = steady(onto(F, curve([[0, -0.0622, 0.09], [w * 0.55, -0.0618 + up * 0.3, 0.086], [w, -0.0622 + up, 0.076], [w + 0.0025, -0.06 + up * 1.15, 0.073]], 10), 0.0004)), line = [...mirror(half).reverse(), ...half.slice(1)];

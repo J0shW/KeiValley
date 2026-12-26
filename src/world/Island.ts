@@ -188,6 +188,9 @@ export class Island {
   set sheltered(on: boolean) { this.rain.covered = on; }
   private lastEye = new Vector3(Infinity, 0, 0);
 
+  /** People standing in the grass, nearest first. */
+  tread(people: Vector3[]) { this.grass.tread(people); }
+
   update(time: number, eye: Vector3, look: Vector3, player: Vector3, dark: number, viewportHeight: number) {
     if (eye.distanceTo(this.lastEye) > 4) { this.lastEye.copy(eye); thinOut(eye, this.light ? 45 : 95, this.light); }
     this.grass.update(eye.clone().addScaledVector(look, 18));

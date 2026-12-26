@@ -3,10 +3,10 @@ import type { V3 } from './sculpt';
 
 /** What someone looks like. Everything is optional; the defaults are the player. */
 export interface Look {
-  skin?: string; hair?: string; hairStyle?: 'short' | 'bob' | 'bun' | 'none' | 'tail' | 'long' | 'curly' | 'tuft';
-  hat?: 'straw' | 'cap' | 'scarf' | 'beanie' | 'band' | 'none'; hatColor?: string;
-  top?: string; pattern?: 'stripe' | 'check'; sleeves?: 'short' | 'long'; bottoms?: string;
-  outfit?: 'overalls' | 'trousers' | 'apron' | 'robe' | 'skirt' | 'coat'; accent?: string;
+  skin?: string; hair?: string; hairStyle?: 'short' | 'bob' | 'bun' | 'none' | 'tail' | 'long' | 'curly' | 'tuft' | 'crop';
+  hat?: 'straw' | 'cap' | 'ballcap' | 'scarf' | 'beanie' | 'band' | 'none'; hatColor?: string; /** Peak of a baseball cap. */ peak?: string;
+  top?: string; pattern?: 'stripe' | 'check'; sleeves?: 'short' | 'elbow' | 'long'; bottoms?: string;
+  outfit?: 'overalls' | 'dungarees' | 'trousers' | 'apron' | 'robe' | 'skirt' | 'coat'; accent?: string;
   shoes?: string; boots?: boolean; towel?: string | null; beard?: string; moustache?: string; glasses?: boolean;
   height?: number; girth?: number;
   /** How trousers are cut. Shorts and skirts show the legs. */
@@ -15,6 +15,8 @@ export interface Look {
   layer?: 'hanten' | 'jacket' | 'vest' | 'cardigan' | 'tied' | 'cook'; layerColor?: string; layerTrim?: string;
   /** Left and right, since not everyone matches. */
   socks?: [string, string];
+  /** How thick the neck is, 1 being average. */
+  neck?: number;
   /** Width of the shoulders, 1 being average. */
   broad?: number;
   /** A woman's figure. */
@@ -22,13 +24,15 @@ export interface Look {
   /** Forward lean of an older back, in radians. */
   stoop?: number;
   umbrella?: string;
-  hands?: 'loose' | 'behind' | 'hips' | 'lap';
+  hands?: 'loose' | 'behind' | 'hips' | 'lap' | 'pockets';
   /** Eyes creased shut in a smile, wide open, or half asleep. */
-  eyes?: 'open' | 'smile' | 'sleepy'; iris?: string;
+  eyes?: 'open' | 'calm' | 'smile' | 'sleepy'; iris?: string;
   /** Face shape: 1 is average. */
   jaw?: number; nose?: number; cheeks?: number; chin?: number; wide?: number; smile?: number; freckles?: number;
   /** Lines around the eyes and mouth. 0..1. */
   age?: number;
+  /** In their twenties: a shorter, slimmer lower face and smooth lids. */
+  young?: boolean;
   /** A child's proportions. */
   child?: boolean;
   /** The little things that make someone themselves. */

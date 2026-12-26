@@ -22,6 +22,15 @@ export interface Pose {
 /** Little bits of business people do on their own. */
 export type Doing = 'idle' | 'wave' | 'sweep' | 'dig' | 'lookOut' | 'stretch' | 'write' | 'drink' | 'sit' | 'cheer';
 
+export type Floor = (x: number, z: number, y: number) => number;
+
+/** Beyond this nobody can see where a foot lands. */
+const FEET_SEEN = 32;
+/** Sole, from the ankle: how far down, and to the heel and the toe. */
+const SOLE = 0.088, HEEL = -0.06, TOE = 0.15, SPOT = new Vector3();
+/** Ends of a long tool: where the upper hand holds it, and where it meets the ground. */
+const TOP = new Vector3(), TIP = new Vector3(), ALONG = new Vector3(), DOWN = new Vector3(0, -1, 0);
+
 /** How far away the finer mesh is worth drawing. */
 const CLOSE = 9;
 
@@ -59,6 +68,11 @@ export class CharacterModel {
   private busy = 0;
   private brolly: Group | null = null;
   private shelter = 0;
+  private ease = 0;
+  /** Height of whatever is underfoot at a point, given roughly how high we are. Without it the ground is taken to be flat. */
+  floor: Floor | null = null;
+  private tread = [0, 0];
+  private tilt = [0, 0];
   private prop: Group | null = null;
   /** Stepped on each footfall, for audio. */
   footfalls = 0;
@@ -114,12 +128,13 @@ export class CharacterModel {
     this.bones.chest.add(u);
   }
 
-  /** Something held in the right hand, or nothing. */
+  /** Something held in the right hand, or in both if it's long, or nothing. */
   hold(what: Group | null) {
     if (this.prop === what) return;
-    if (this.prop) this.bones.handR.remove(this.prop);
+    this.prop?.removeFromParent();
     this.prop = what;
-    if (what) this.bones.handR.add(what);
+    // Long tools take both hands, so the hands follow the tool and not the other way about
+    if (what) (what.userData.long ? this.group : this.bones.handR).add(what);
   }
 
   /** Empty hands and no umbrella, for having their likeness taken. */
@@ -152,11 +167,11 @@ export class CharacterModel {
     }, (e) => { console.warn(e); setTimeout(() => (this.asked[level] = null), 5000); }));
   }
   /** Bend an arm so its palm meets a point in the world. `a` blends from the pose it's in. */
-  private reach(arm: { upper: Joint; lower: Joint; hand: Joint; side: number }, at: Vector3, a: number) {
+  private reach(arm: { upper: Joint; lower: Joint; hand: Joint; side: number }, at: Vector3, a: number, palm = PALM) {
     const chest = this.bones.chest, { to, elbow, fore, x, y, z, turn } = REACHING, from = arm.upper.position;
     chest.updateWorldMatrix(true, false);
     chest.worldToLocal(to.copy(at)).sub(from);
-    const L1 = -arm.lower.position.y, L2 = -arm.hand.position.y, far = clamp(to.length() - PALM, 0.12, (L1 + L2) * 0.995);
+    const L1 = -arm.lower.position.y, L2 = -arm.hand.position.y, far = clamp(to.length() - palm, 0.12, (L1 + L2) * 0.995);
     to.normalize();
     // Elbow hangs down and a little out
     elbow.set(arm.side * 0.45, -1, -0.15);
@@ -173,6 +188,47 @@ export class CharacterModel {
     // and the wrist turns back so the palm lies on the line from the shoulder
     arm.hand.rotation.set(lerp(arm.hand.rotation.x, Math.acos(clamp(fore.dot(to), -1, 1)), a), 0, lerp(arm.hand.rotation.z, 0, a));
     arm.lower.rotation.set(lerp(arm.lower.rotation.x, -bend, a), 0, lerp(arm.lower.rotation.z, 0, a));
+  }
+  /** Work a long tool: tip along the ground, both hands on the pole. */
+  private work(long: number, sweep: number, lift: number, reach: number, a: number) {
+    const tool = this.prop!, size = this.group.scale.x;
+    TIP.set(sweep, lift, reach);
+    TOP.set(0.13 - sweep * 0.2, 1.05 + lift * 0.5, 0.2);
+    ALONG.subVectors(TIP, TOP).normalize();
+    TOP.copy(TIP).addScaledVector(ALONG, -long);
+    tool.position.copy(TOP);
+    tool.quaternion.setFromUnitVectors(DOWN, ALONG);
+    this.group.updateWorldMatrix(true, false);
+    for (const [i, down] of [[1, 0.13], [0, 0.5]]) this.reach(this.arms[i], this.group.localToWorld(SPOT.copy(TOP).addScaledVector(ALONG, down)), a, 0.055 * size);
+  }
+  /** Set each foot down on the ground that's actually there, bending the legs to suit. */
+  private plant(dt: number, on: number, flight: number) {
+    const { floor, group, tread, tilt } = this, hips = this.bones.hips, size = group.scale.y, y0 = group.position.y, k = damp(24, dt);
+    if (!floor || on < 0.02 || this.distance > FEET_SEEN) { tread[0] = tread[1] = tilt[0] = tilt[1] = 0; return; }
+    let clear = 9;
+    this.legs.forEach((leg, i) => {
+      leg.foot.updateWorldMatrix(true, false);
+      const h = leg.foot.localToWorld(SPOT.set(0, -SOLE, HEEL)), hy = h.y, under = floor(h.x, h.z, y0);
+      const t = leg.foot.localToWorld(SPOT.set(0, -SOLE, TOE)), ahead = floor(t.x, t.z, y0);
+      clear = Math.min(clear, (Math.min(hy, t.y) - y0) / size);
+      // A slope tips the foot; the edge of a step doesn't, the foot stays flat on whichever is higher
+      const rise = ahead - under, step = Math.abs(rise) > 0.1, want = clamp(((step ? Math.max(under, ahead) : under + rise * 0.3) - y0) / size, -0.35, 0.35);
+      tread[i] = lerp(tread[i], want, want > tread[i] ? damp(50, dt) : k);
+      tilt[i] = lerp(tilt[i], step ? 0 : Math.atan2(rise / size, TOE - HEEL), k);
+    });
+    const low = Math.min(tread[0], tread[1]);
+    hips.position.y += (low - clear * (1 - flight)) * on;
+    this.legs.forEach((leg, i) => {
+      const up = (tread[i] - low) * on, a = -leg.lower.position.y, b = -leg.foot.position.y, u = leg.upper.rotation.x, l = leg.lower.rotation.x;
+      if (up > 0.002) {
+        // Same place fore and aft, but higher: close the knee to match
+        const y = a * Math.cos(u) + b * Math.cos(u + l) - up, z = a * Math.sin(u) + b * Math.sin(u + l), far = Math.min(Math.hypot(y, z), (a + b) * 0.999);
+        const bend = Math.acos(clamp((far * far - a * a - b * b) / (2 * a * b), -1, 1)), turn = Math.atan2(z, y) - Math.atan2(b * Math.sin(bend), a + b * Math.cos(bend));
+        leg.upper.rotation.x = turn; leg.lower.rotation.x = bend;
+        leg.foot.rotation.x += u + l - turn - bend;
+      }
+      leg.foot.rotation.x -= tilt[i] * on;
+    });
   }
   private shaded = true;
   set shadows(on: boolean) { this.shaded = on; for (const m of [this.plain, this.fine]) if (m) m.castShadow = on; }
@@ -219,7 +275,11 @@ export class CharacterModel {
     B.hips.rotation.y = s * 0.12 * walk;
     B.hips.rotation.z = c * 0.03 * walk + shift * 0.03;
     let lean = lerp(stoop + (0.04 + sprint * 0.17) * walk - this.carry * 0.09 + breathe * 0.007, stoop * 0.5 - 0.06, this.sit), twist = 0, nod = 0;
-    if (act === 'dig' || act === 'sweep') { lean += (act === 'dig' ? 0.34 + Math.sin(t * 2.4) * 0.16 : 0.12) * busy; twist = Math.sin(t * (act === 'dig' ? 2.4 : 1.7)) * (act === 'dig' ? 0.08 : 0.24) * busy; }
+    // Sweeping: a long drag across the ground, then lift and back. Digging: up, down, and pull.
+    const beat = act === 'sweep' ? (t * 0.46) % 1 : (t * 0.4) % 1, ease = (a: number, b: number) => { const q = clamp((beat - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
+    const across = act === 'sweep' ? ease(0, 0.6) - ease(0.64, 1) : 0, chop = act === 'dig' ? ease(0.1, 0.5) - ease(0.55, 0.7) : 0, pull = act === 'dig' ? ease(0.72, 0.98) - ease(0.1, 0.4) + 1 : 0;
+    if (act === 'sweep') { lean += 0.13 * busy; twist = (across - 0.5) * 0.42 * busy; B.hips.position.x += (across - 0.5) * 0.05 * busy; B.hips.rotation.y += (across - 0.5) * 0.12 * busy; nod = 0.12 * busy; }
+    if (act === 'dig') { lean += (0.36 - chop * 0.3) * busy; nod = 0.05 * busy; }
     if (act === 'stretch') lean -= 0.16 * busy;
     if (act === 'write') nod = 0.3 * busy;
     if (act === 'drink') nod = -Math.max(0, Math.sin(t * 0.9) - 0.7) * 0.6 * busy;
@@ -251,7 +311,7 @@ export class CharacterModel {
         const a = busy;
         if (act === 'wave' && i === 0) { set(a, -0.2, 0, 2.35, -0.5); uz += side * Math.sin(t * 9) * 0.22 * a; }
         if (act === 'cheer') set(a, -0.3, 0, 2.5 + Math.sin(t * 8 + i) * 0.18, -0.3);
-        if (act === 'sweep' || act === 'dig') { const w = Math.sin(t * (act === 'dig' ? 2.4 : 1.7)) * 0.2; set(a, i ? -1.0 + w : -0.62 + w, 0, i ? -0.42 : -0.02, i ? -0.62 : -0.5); }
+        if (act === 'sweep' || act === 'dig') set(a, -0.6, 0, 0, -0.7);
         if (act === 'lookOut' && i === 0) set(a, -1.35, 0, 0.75, -2.0);
         if (act === 'stretch') set(a, -0.4, 0, 2.7 + Math.sin(t * 1.1) * 0.06, -0.35);
         if (act === 'write') set(a, i ? -0.62 : -0.7, 0, i ? -0.12 : -0.05, i ? -1.35 : -1.3 + Math.sin(t * 7) * 0.05);
@@ -271,5 +331,16 @@ export class CharacterModel {
       arm.hand.rotation.set(-0.08 * still, 0, -side * 0.06);
       if (p.hold) this.reach(arm, p.hold.at[side < 0 ? 0 : 1], p.hold.sure * this.sit);
     });
+    this.plant(dt, (1 - this.sit) * (1 - this.air), sprint * 0.7);
+    if (hands === 'pockets') {
+      // Left standing for a moment, they find their way in
+      const idle = still > 0.97 && !p.carrying && !p.seated && !p.hold && doing === 'idle' && p.grounded && !p.umbrella;
+      this.ease = lerp(this.ease, idle ? 1 - this.talk : 0, k(idle ? 2.2 : 12));
+      if (this.ease > 0.01) for (const arm of this.arms) this.reach(arm, B.hips.localToWorld(SPOT.set(arm.side * 0.128, -0.052, 0.062)), this.ease);
+    }
+    if (this.prop?.userData.long) {
+      if (act === 'sweep') this.work(this.prop.userData.long, -0.36 + across * 0.68, Math.sin(ease(0.62, 1) * Math.PI) * 0.13, 0.62 - Math.abs(across - 0.5) * 0.16, busy);
+      else this.work(this.prop.userData.long, 0.02, 0.035 + chop * 0.6, 0.86 - pull * 0.2 + chop * 0.1, busy);
+    }
   }
 }

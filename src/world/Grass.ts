@@ -7,6 +7,8 @@ import { HALF, type Terrain } from './Terrain';
 
 const COUNT = 60000;
 const PATCH = 76;
+/** How many people the grass makes way for. */
+const WALKERS = 6;
 
 /**
  * A square patch of tufts that follows the camera. Each tuft wraps around the patch in the
@@ -16,6 +18,7 @@ const PATCH = 76;
 export class Grass {
   readonly mesh: Mesh;
   private centre = { value: new Vector2() };
+  private feet = { value: Array.from({ length: WALKERS }, () => new Vector2(1e4, 1e4)) };
 
   constructor(terrain: Terrain) {
     const r = seeded(77);
@@ -44,13 +47,14 @@ export class Grass {
     const m = patch(new MeshLambertMaterial({ side: DoubleSide }), 'grass', (s) => {
       Object.assign(s.uniforms, { uBreeze: shared.uBreeze, uGust: shared.uGust });
       s.uniforms.uCentre = this.centre;
+      s.uniforms.uFeet = this.feet;
       s.uniforms.uData = { value: terrain.dataTexture };
       s.uniforms.uTint = { value: terrain.colorTexture };
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>
           ${WIND}
           attribute float aTip; attribute vec4 aSeed;
-          uniform vec2 uCentre; uniform sampler2D uData; uniform sampler2D uTint;
+          uniform vec2 uCentre; uniform vec2 uFeet[${WALKERS}]; uniform sampler2D uData; uniform sampler2D uTint;
           varying vec3 vGrass;`)
         .replace('#include <begin_vertex>', `
           vec2 at = uCentre + mod(aSeed.xy - uCentre + ${PATCH / 2}.0, ${PATCH}.0) - ${PATCH / 2}.0;
@@ -58,9 +62,16 @@ export class Grass {
           vec4 ground = texture2D(uData, guv);
           float edge = 1.0 - smoothstep(${PATCH * 0.36}, ${PATCH * 0.49}, distance(at, uCentre));
           float grow = step(aSeed.z * 0.95 + 0.04, ground.g) * edge * (0.65 + aSeed.w * 0.75);
+          // Trodden down and pushed aside around people's feet
+          vec2 aside = vec2(0.0);
+          for (int i = 0; i < ${WALKERS}; i++) {
+            vec2 off = at - uFeet[i]; float d = length(off), press = 1.0 - smoothstep(0.22, 0.62, d);
+            grow *= 1.0 - 0.86 * press; aside += off / max(d, 0.05) * press;
+          }
           float ca = cos(aSeed.z * 40.0), sa = sin(aSeed.z * 40.0);
           vec3 transformed = vec3(position.x * ca - position.z * sa, position.y, position.x * sa + position.z * ca) * vec3(1.35, 1.0, 1.35) * grow;
           transformed += windSway(vec3(at.x, 0.0, at.y), aTip * aTip * 0.16 * grow);
+          transformed.xz += aside * aTip * 0.14 * step(0.001, grow);
           transformed += vec3(at.x, ground.r - 0.03, at.y);
           vec3 tint = mix(texture2D(uTint, guv).rgb, vec3(0.17, 0.23, 0.07), 0.3);
           vGrass = tint * mix(0.52, 1.42, aTip) * (0.88 + 0.24 * aSeed.w);
@@ -79,4 +90,7 @@ export class Grass {
   setDensity(k: number) { (this.mesh.geometry as InstancedBufferGeometry).instanceCount = Math.round(COUNT * k); }
 
   update(focus: Vector3) { this.centre.value.set(focus.x, focus.z); }
+
+  /** Who is standing in it, nearest first. */
+  tread(people: Vector3[]) { this.feet.value.forEach((f, i) => { const p = people[i]; if (p) f.set(p.x, p.z); else f.set(1e4, 1e4); }); }
 }

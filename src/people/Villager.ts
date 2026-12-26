@@ -53,7 +53,7 @@ export class Villager {
   private cheerFor = 0;
   private prop: Doing | null = null;
 
-  constructor(readonly def: VillagerDef, private physics: Physics, private ground: (x: number, z: number) => number, private paths: Paths) {
+  constructor(readonly def: VillagerDef, private physics: Physics, private ground: (x: number, z: number, near?: number) => number, private paths: Paths) {
     this.model = new CharacterModel(def.id, def.look);
     this.yaw = this.restYaw = def.yaw;
     this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
@@ -158,7 +158,7 @@ export class Villager {
       this.position.x += Math.sin(this.yaw) * this.speed * dt;
       this.position.z += Math.cos(this.yaw) * this.speed * dt;
     }
-    this.position.y += (this.ground(this.position.x, this.position.z) - this.position.y) * damp(16, dt);
+    this.position.y += (this.ground(this.position.x, this.position.z, this.position.y) - this.position.y) * damp(16, dt);
     this.sync();
 
     const chat = this.company && Math.floor(this.clock / 3.1) % 2 === (this.def.id < this.company.def.id ? 0 : 1);

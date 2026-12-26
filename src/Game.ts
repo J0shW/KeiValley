@@ -21,7 +21,7 @@ import { State } from './game/State';
 import { Spots } from './interaction/Spots';
 import { TIER_NAMES } from './people/bonds';
 import { damp } from './core/math';
-import { Physics } from './core/Physics';
+import { ALL, groups, Layer, Physics, RAPIER } from './core/Physics';
 import { findAction, type Action } from './interaction/Interaction';
 import { CAST, type VillagerId } from './people/cast';
 import { bark } from './people/barks';
@@ -167,11 +167,23 @@ export class Game {
     this.scene.add(this.truck.model.group, this.player.model.group, this.dust.points);
 
     // The quay slab sits above the terrain beneath it.
-    const floor = (x: number, z: number) => (x > QUAY.x0 && x < QUAY.x1 && z > QUAY.z0 && z < QUAY.z1 ? QUAY.y : t.heightAt(x, z));
+    const base = (x: number, z: number) => (x > QUAY.x0 && x < QUAY.x1 && z > QUAY.z0 && z < QUAY.z1 ? QUAY.y : t.heightAt(x, z));
+    // Given a height to look from, porches, steps and decks count too
+    const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), solid = groups(ALL, Layer.Static | Layer.Truck);
+    const floor = (x: number, z: number, near?: number) => {
+      const under = base(x, z);
+      if (near === undefined) return under;
+      ray.origin.x = x; ray.origin.y = near + 0.4; ray.origin.z = z;
+      const hit = this.physics.world.castRay(ray, 0.8, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, solid);
+      if (hit && hit.timeOfImpact > 0) return Math.max(under, near + 0.4 - hit.timeOfImpact);
+      return Math.abs(under - near) < 0.4 ? under : near;
+    };
+    this.player.model.floor = floor;
     const paths = new Paths(t);
     for (const def of CAST) {
       const v = new Villager(def, this.physics, floor, paths);
       this.villagers.set(def.id, v);
+      v.model.floor = floor;
       v.onBark = (who, what) => { if (!this.festival.visible || what !== 'hello') this.bubbles.say(who, bark(def.id, what, this.friends.tier(def.id), Math.floor(Math.random() * 97))); };
     }
     this.bubbles = new Bubbles(this.scene, this.villagers);
@@ -670,6 +682,7 @@ export class Game {
       }
     }
     // Bodies are fetched as they come into range: simple ones first, then finer ones for those nearby
+    this.island.tread([...(this.driving ? [] : [at]), ...[...this.villagers.values()].filter((v) => !v.indoors).map((v) => v.position).sort((a, b) => a.distanceToSquared(at) - b.distanceToSquared(at))]);
     for (const v of this.villagers.values()) { const d = v.position.distanceTo(at); if (d < 220) void v.model.sketch(); if (d < 24 && !v.model.finished) void v.model.refine(); }
     this.bubbles.update(dt, this.time, this.rig.camera, at, (id) => (this.story.needs(id) || this.deliveries.readyFor(id) ? 'ready' : this.story.offering(id) ? 'story' : this.wants(id) ? 'offer' : null));
     const tasks = this.tasks(), slips: Slip[] = tasks.map((t) => {
