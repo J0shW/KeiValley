@@ -4,19 +4,19 @@ import { unpack, type Actor, type Packed, type Who } from './model';
 import { Stage } from './stage';
 import type { Light, Spot, World } from './world';
 
-type Style = 'real' | 'cute' | 'carved';
-const WHO: Who[] = ['genzo', 'haru', 'mika'], STYLES: Style[] = ['real', 'cute', 'carved'];
-const NAME: Record<Who, string> = { genzo: 'Genzo', haru: 'Haru', mika: 'Mika' }, LABEL: Record<Style, string> = { real: 'Lifelike', cute: 'Soft toy', carved: 'Carved' };
+type Style = 'real' | 'neat' | 'carved';
+const WHO: Who[] = ['genzo', 'haru', 'mika'], STYLES: Style[] = ['real', 'neat', 'carved'];
+const NAME: Record<Who, string> = { genzo: 'Genzo', haru: 'Haru', mika: 'Mika' }, LABEL: Record<Style, string> = { real: 'Lifelike', neat: 'Refined', carved: 'Carved' };
 const WORDS: Record<Style | 'all', [string, string]> = {
   real: ['Lifelike', 'True proportions, pores, creases and working clothes. The closest match to the truck up close, and the hardest to keep charming: faces need the most work, and every new islander takes the longest.'],
-  cute: ['Soft toy', 'Big heads, bead eyes, felt and fat wool. The friendliest, and easy to read from the driving seat. The gentlest look, so the rusty truck will feel like the serious one.'],
+  neat: ['Refined', 'The people already in the game, drawn again with a surer hand. Same clothes, same colours, same clean surfaces, but with real shoulders, hips and hands, and faces that hold up close. The smallest step from today.'],
   carved: ['Carved', 'The surprise. Chiselled from cypress and painted, then worn back to bare wood on the corners, so they have aged like the truck. They move in small steps, like a stop-motion puppet. Quickest to add to.'],
   all: ['Compare', 'One person, three ways, in the same light. Pick who, then step back to game distance: that is how you will see them most of the time.'],
 };
 /** On the island: what you're seeing with the world as it is, and with the world remade to match. */
 const ISLAND: Record<Style, [string, string]> = {
   real: ['This is the game\'s own island, and little would have to change. Houses and truck already have this much wear. Leaves, animals and anything held up close would need more detail to keep up.', ''],
-  cute: ['This is the game\'s own island. They are easy to spot, but the stained walls and rusty truck belong to a harder world than theirs. This direction would change the most.', 'A rough sketch: stains washed off, colours lifted, trees like clipped felt. The truck is untouched, and now it is the odd one out. Its rust would have to go soft too.'],
+  neat: ['This is the game\'s own island, and nothing would have to change. They keep the clean look the islanders have now, so the world already fits them.', ''],
   carved: ['This is the game\'s own island, unchanged. Chipped paint and bare corners are what the houses and truck have already, so nothing in the world would have to change.', 'A rough sketch of an optional step: trees cut from blocks, chisel marks in the ground, paint gone from the corners. The truck and the sea stay exactly as they are.'],
 };
 const load: Record<string, () => Promise<{ default: unknown }>> = import.meta.glob('./data/*.ts') as never;
@@ -34,9 +34,8 @@ function bring(s: Style, w: Who) {
   let p = pending.get(k);
   if (!p) {
     p = (async () => {
-      const a = s === 'carved' ? carve(w) : await unpack((await load[`./data/${k}.ts`]()).default as Packed, s === 'cute');
+      const a = s === 'carved' ? carve(w) : await unpack((await load[`./data/${k}.ts`]()).default as Packed, s === 'neat');
       const spot = new Group(), tag = document.createElement('span'); spot.add(a.group); spot.visible = false; stage.scene.add(spot); $('names').append(tag);
-      if (s === 'cute') spot.scale.setScalar(1.12);
       cast.set(k, { who: w, style: s, a, spot, rest: Object.fromEntries(Object.entries(a.joints).map(([b, j]) => [b, j.position.clone()])), t: WHO.indexOf(w) * 7.3 + STYLES.indexOf(s) * 2.1, blink: 1 + Math.random() * 3, tag, seen: 0, hello: 0 });
     })();
     pending.set(k, p);
@@ -49,7 +48,7 @@ const wanted = (): [Style, Who][] => (style === 'all' ? STYLES.map((s) => [s, wh
 /** Room taken by the panel and the title, so the people stand in what's left. */
 function frame(now = false) {
   const W = innerWidth, H = innerHeight, box = $('panel').getBoundingClientRect(), side = H < 520, top = side ? 10 : 84;
-  const w = side ? Math.max(200, box.left) : W, h = side ? H : Math.max(160, box.top - top);
+  const w = side ? Math.max(200, box.left) : W, h = side ? H : Math.max(160, box.top - top - (out() ? 0 : 34));
   if (out()) return roam(W, H, w, h, side, top, now);
   // Put the middle of the free area where the camera looks
   stage.camera.setViewOffset(W, H, side ? W / 2 - w / 2 : 0, side ? 0 : H / 2 - (top + h / 2), W, H);
@@ -58,7 +57,7 @@ function frame(now = false) {
   let at: Vector3, d: number, up = 0.1, turn = 0.1;
   if (one) {
     const k = one.spot.scale.y;
-    if (zoom === 'face') { at = one.a.face.clone().multiplyScalar(k).applyAxisAngle(new Vector3(0, 1, 0), one.spot.rotation.y).add(one.spot.position); d = fit(one.style === 'real' ? 0.42 : 0.66, one.style === 'real' ? 0.4 : 0.66); up = 0.03; turn = one.spot.rotation.y + (one.who === 'mika' && one.style === 'real' ? -0.42 : 0.3); }
+    if (zoom === 'face') { at = one.a.face.clone().multiplyScalar(k).applyAxisAngle(new Vector3(0, 1, 0), one.spot.rotation.y).add(one.spot.position); d = fit(one.style === 'carved' ? 0.66 : one.style === 'real' ? 0.42 : 0.47, one.style === 'carved' ? 0.66 : one.style === 'real' ? 0.4 : 0.46); up = 0.03; turn = one.spot.rotation.y + (one.who === 'mika' && one.style === 'real' ? -0.42 : 0.3); }
     else { at = one.spot.position.clone().setY(one.a.height * k * 0.5); d = zoom === 'game' ? 11 : fit(one.a.height * k * 1.12, 1.05); up = zoom === 'game' ? 0.2 : 0.07; turn = zoom === 'game' ? 0.22 : 0.16; }
   } else { at = new Vector3(0, tallest * 0.5, 0); d = zoom === 'game' ? 11 : fit(tallest * 1.14, 2.75); up = zoom === 'game' ? 0.22 : 0.08; turn = zoom === 'game' ? 0.2 : 0.06;
     if (zoom === 'face') { const y = list.length ? list.reduce((s, c) => s + c.a.face.y * c.spot.scale.y, 0) / list.length : 1.3; at.y = y; d = fit(0.95, 2.05); up = 0.03; } }
@@ -84,11 +83,11 @@ async function sail() {
 let asked = 0;
 async function show() {
   const me = ++asked, all = wanted();
-  const isle = at === 'island', suits = match && style !== 'real' && style !== 'all';
+  const isle = at === 'island', suits = match && style === 'carved';
   document.body.dataset.s = style; document.body.dataset.at = at; $('t').textContent = WORDS[style][0]; $('d').textContent = !isle ? WORDS[style][1] : style === 'all' ? 'One person, three ways, on the game\'s own island as it is today. Drag to look around, tap someone to walk up to them.' : ISLAND[style][suits ? 1 : 0];
   const now = (b: HTMLElement) => { const d = b.dataset; return d.at ? d.at === at : d.p ? d.p === spot : d.l ? d.l === hour : (d.m === '1') === suits; };
   document.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.at || b.dataset.p || b.dataset.l || b.dataset.m ? now(b) : b.dataset.s ? b.dataset.s === style : b.dataset.z ? b.dataset.z === zoom : b.dataset.w === (style === 'all' ? who || 'genzo' : who))));
-  $<HTMLButtonElement>('w-everyone').disabled = style === 'all'; document.querySelector<HTMLButtonElement>('[data-m="1"]')!.disabled = style === 'real';
+  $<HTMLButtonElement>('w-everyone').disabled = style === 'all'; document.querySelector<HTMLButtonElement>('[data-m="1"]')!.disabled = style !== 'carved';
   $('hint').textContent = isle ? 'Drag to look. Tap someone to walk up.' : 'Drag to turn. Tap someone to meet them.';
   const missing = all.filter(([s, w]) => !cast.has(`${s}-${w}`)); let got = 0;
   if (missing.length) { $('load').hidden = false; $('load').textContent = `Unpacking the sculpts, 0 of ${missing.length}`; }
@@ -99,8 +98,8 @@ async function show() {
   $('load').hidden = true;
   for (const c of cast.values()) c.spot.visible = false;
   stage.orbit.enabled = !out(); if (world) world.orbit.enabled = out(); canvas.style.touchAction = 'none';
-  if (out()) { world!.light(hour); world!.visit(spot); world!.match(!suits ? 'none' : style === 'cute' ? 'soft' : 'carve'); }
-  const gap = style === 'cute' ? 0.84 : 0.88;
+  if (out()) { world!.light(hour); world!.visit(spot); world!.match(!suits ? 'none' : 'carve'); }
+  const gap = 0.88;
   all.forEach(([s, w], i) => {
     const c = cast.get(`${s}-${w}`)!, k = i - 1;
     if (!c.spot.visible) c.seen = 0;
@@ -116,7 +115,7 @@ function animate(c: Cast, dt: number) {
   const { a, rest, style: s } = c, j = a.joints;
   c.t += dt; c.seen += dt; c.hello = Math.max(0, c.hello - dt);
   // Puppets are moved by hand, eight times a second
-  const t = calm ? 3 : s === 'carved' ? Math.floor(c.t * 8) / 8 : c.t, jit = s === 'carved' && !calm ? Math.sin(t * 91.7) * 0.004 : 0, k = s === 'real' ? 1 : s === 'cute' ? 1.9 : 1.5;
+  const t = calm ? 3 : s === 'carved' ? Math.floor(c.t * 8) / 8 : c.t, jit = s === 'carved' && !calm ? Math.sin(t * 91.7) * 0.004 : 0, k = s === 'real' ? 1 : s === 'neat' ? 1.2 : 1.5;
   const breath = Math.sin(t * 1.7), sway = Math.sin(t * 0.55), nod = c.hello > 0 ? Math.sin((1.3 - c.hello) * 9) * Math.min(1, c.hello * 2) : 0;
   // They notice you: heads follow the camera a little way
   const eye = cam().position.clone().sub(c.spot.position).applyAxisAngle(new Vector3(0, 1, 0), -c.spot.rotation.y), yaw = Math.max(-0.5, Math.min(0.5, Math.atan2(eye.x, Math.max(0.2, eye.z)))), pitch = Math.max(-0.16, Math.min(0.16, Math.atan2(eye.y - a.face.y, Math.hypot(eye.x, eye.z))));
@@ -129,7 +128,6 @@ function animate(c: Cast, dt: number) {
   if (c.who === 'mika') { const dab = Math.max(0, Math.sin(t * 0.7)) * 0.5 + 0.25; j.foreR.rotation.x = Math.sin(t * 2.6) * 0.045 * dab * k; j.foreR.rotation.z = Math.sin(t * 1.9) * 0.05 * dab * k; j.armL.rotation.x = breath * 0.008 * k; }
   if ((c.blink -= dt) < -0.16) c.blink = 1.8 + Math.random() * 4;
   a.blink(c.blink < 0 && !calm ? Math.sin((-c.blink / 0.16) * Math.PI) : 0);
-  const pop = calm || c.style !== 'cute' ? 1 : 1 + Math.exp(-c.seen * 5) * Math.sin(c.seen * 16) * 0.07; c.a.group.scale.set(2 - pop, pop, 2 - pop);
 }
 let moved = '';
 const v = new Vector3();

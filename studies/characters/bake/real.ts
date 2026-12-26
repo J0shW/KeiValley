@@ -84,11 +84,11 @@ const brows = (on: Form, y: number, len: number, thick: number, seed: number, wi
 /** The dark line where lashes meet the lid. */
 const lashes = (r: number, open: number, thick: number, wing: number): Form => { const R = 0.019, h = R - open * 0.0062; return pair(tube(Array.from({ length: 13 }, (_, i) => { const dx = -0.0118 + (i / 12) * (0.0248 + wing), y = EYE[1] - 0.0006 - h + R * Math.sqrt(Math.max(0, 1 - (dx / (R * 1.06)) ** 2)), q = r + 0.0022; return [EYE[0] + 0.0005 + dx, y + (i > 10 ? wing * 0.5 : 0), EYE[2] + Math.sqrt(Math.max(0, q * q - Math.min(q * q * 0.86, dx * dx) - y * y)) + 0.0004] as V3; }), Array.from({ length: 13 }, (_, i) => thick * (0.45 + 0.55 * Math.sin(Math.min(1, i / 9) * 1.571)) * (i > 11 ? 0.4 : 1)), 0.0005).f); };
 // ---- cloth helpers -----------------------------------------------------------------
-const round = (cx: number, cz: number, r: number) => (x: number, y: number, z: number): [number, number] => [Math.atan2(x - cx, z - cz) * r, y];
-const along = (a: V3, b: V3) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), d = [0, 1, 2].map((i) => (b[i] - a[i]) / l); return (x: number, y: number, z: number): [number, number] => { const t = (x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2], px = x - a[0] - d[0] * t, py = y - a[1] - d[1] * t, pz = z - a[2] - d[2] * t; return [Math.atan2(px, pz + py * 0.5) * 0.06, t]; }; };
-const chain = (a: V3, b: V3, c: V3, r: number[]): Form => blend(0.03, limb(a, b, r[0], r[1]), limb(b, c, r[1], r[2]));
+export const round = (cx: number, cz: number, r: number) => (x: number, y: number, z: number): [number, number] => [Math.atan2(x - cx, z - cz) * r, y];
+export const along = (a: V3, b: V3) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), d = [0, 1, 2].map((i) => (b[i] - a[i]) / l); return (x: number, y: number, z: number): [number, number] => { const t = (x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2], px = x - a[0] - d[0] * t, py = y - a[1] - d[1] * t, pz = z - a[2] - d[2] * t; return [Math.atan2(px, pz + py * 0.5) * 0.06, t]; }; };
+export const chain = (a: V3, b: V3, c: V3, r: number[]): Form => blend(0.03, limb(a, b, r[0], r[1]), limb(b, c, r[1], r[2]));
 /** Rings of slack where a sleeve is pushed up or a trouser leg stacks. */
-const stack = (f: Form, a: V3, b: V3, amp: number, n: number, seed: number): Form => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return (x, y, z) => { const d = f(x, y, z); if (Math.abs(d) > 0.03) return d; const t = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1]) + (z - a[2]) * (b[2] - a[2])) / l / l, w = smoothstep(-0.05, 0.12, t) * smoothstep(1.08, 0.9, t); return d - amp * w * Math.sin(t * n * 6.283 + noise(x * 9 + seed, y * 9, z * 9) * 3.2); }; };
+export const stack = (f: Form, a: V3, b: V3, amp: number, n: number, seed: number): Form => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return (x, y, z) => { const d = f(x, y, z); if (Math.abs(d) > 0.03) return d; const t = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1]) + (z - a[2]) * (b[2] - a[2])) / l / l, w = smoothstep(-0.05, 0.12, t) * smoothstep(1.08, 0.9, t); return d - amp * w * Math.sin(t * n * 6.283 + noise(x * 9 + seed, y * 9, z * 9) * 3.2); }; };
 
 // ---- Genzo, harbourmaster ----------------------------------------------------------
 export function genzo(): Person {
@@ -151,7 +151,7 @@ export function genzo(): Person {
     ],
   };
 }
-const pt = (p: V3, at: V3, turn: V3): V3 => { const [a, b, c] = turn; void c; const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cc = Math.cos(c), sc = Math.sin(c); // Rx * Ry * Rz
+export const pt = (p: V3, at: V3, turn: V3): V3 => { const [a, b, c] = turn; void c; const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cc = Math.cos(c), sc = Math.sin(c); // Rx * Ry * Rz
   let [x, y, z] = p; [x, y] = [x * cc - y * sc, x * sc + y * cc]; [x, z] = [x * cb + z * sb, -x * sb + z * cb]; [y, z] = [y * ca - z * sa, y * sa + z * ca]; return [x + at[0], y + at[1], z + at[2]]; };
 
 // ---- Haru, next door ----------------------------------------------------------------

@@ -9,7 +9,7 @@ export type Bone = (typeof BONES)[number];
 export const KIND = { skin: 0, cotton: 1, knit: 2, rubber: 3, hair: 4, leather: 5, straw: 6, fruit: 7, metal: 8 } as const;
 export type Kind = keyof typeof KIND;
 /** Prints, drawn per pixel by the shader. */
-export const PRINT = { none: 0, stripe: 1, kasuri: 2, dots: 3, splash: 4, cable: 5, speckle: 6 } as const;
+export const PRINT = { none: 0, stripe: 1, kasuri: 2, dots: 3, splash: 4, cable: 5, speckle: 6, band: 7, check: 8 } as const;
 
 export type Paint = string | ((x: number, y: number, z: number) => Color);
 export type Bind = Bone | ((x: number, y: number, z: number) => [Bone, Bone, number]);
@@ -19,7 +19,7 @@ export interface Part {
   /** Metres across and along the cloth. */
   uv?: (x: number, y: number, z: number) => [number, number];
 }
-export interface Eye { at: V3; r: number; iris: string; lid: string }
+export interface Eye { at: V3; r: number; iris: string; lid: string; /** How big the iris is, 1 being lifelike. */ wide?: number }
 /** Shiny stitched-on eyes, for the soft set. */
 export interface Bead { at: V3; r: V3; turn: number; iris?: string }
 export interface Person { glass?: { at: V3; r: number }; beads?: Bead[]; parts: Part[]; bones: Record<Bone, V3>; eyes?: Eye[]; height: number }

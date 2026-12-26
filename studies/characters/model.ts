@@ -5,7 +5,7 @@ export const BONES = ['hips', 'spine', 'head', 'armR', 'foreR', 'armL', 'foreL',
 export type Bone = (typeof BONES)[number];
 export const PARENT: Record<Bone, Bone | null> = { hips: null, spine: 'hips', head: 'spine', armR: 'spine', foreR: 'armR', armL: 'spine', foreL: 'armL', prop: 'spine' };
 export type Who = 'genzo' | 'haru' | 'mika';
-export interface Packed { glass?: { at: number[]; r: number }; beads?: { at: number[]; r: number[]; turn: number; iris?: string }[]; n: number; tris: number; lo: number[]; hi: number[]; bones: Record<Bone, number[]>; eyes: { at: number[]; r: number; iris: string; lid: string }[]; height: number; data: string }
+export interface Packed { glass?: { at: number[]; r: number }; beads?: { at: number[]; r: number[]; turn: number; iris?: string }[]; n: number; tris: number; lo: number[]; hi: number[]; bones: Record<Bone, number[]>; eyes: { at: number[]; r: number; iris: string; lid: string; wide?: number }[]; height: number; data: string }
 
 /** Someone standing on the stage: a skeleton, what hangs on it, and how they move. */
 export interface Actor { group: Group; joints: Record<Bone, Joint>; height: number; face: Vector3; blink(shut: number): void; look?(x: number, y: number): void; verts: number }
@@ -20,7 +20,7 @@ export function skeleton(rest: Record<Bone, number[]>, over: Partial<Record<Bone
   return j;
 }
 
-export async function unpack(p: Packed, soft: boolean, over?: Partial<Record<Bone, Bone>>): Promise<Actor> {
+export async function unpack(p: Packed, neat: boolean, over?: Partial<Record<Bone, Bone>>): Promise<Actor> {
   const raw = Uint8Array.from(atob(p.data), (c) => c.charCodeAt(0));
   const b = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), n = p.n;
   let at = 0;
@@ -36,12 +36,12 @@ export async function unpack(p: Packed, soft: boolean, over?: Partial<Record<Bon
   g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('aTint', new BufferAttribute(col, 4, true)); g.setAttribute('aKind', new BufferAttribute(kind, 2)); g.setAttribute('uv', new BufferAttribute(uv, 2));
   g.setAttribute('skinIndex', new BufferAttribute(si, 4)); g.setAttribute('skinWeight', new BufferAttribute(sw, 4)); g.setIndex(new BufferAttribute(idx, 1));
   const joints = skeleton(p.bones, over), group = new Group(); group.add(joints.hips); group.updateMatrixWorld(true);
-  const mesh = new SkinnedMesh(g, folk(soft)); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
+  const mesh = new SkinnedMesh(g, folk(neat)); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
   group.add(mesh); group.updateMatrixWorld(true); mesh.bind(new Skeleton(BONES.map((k) => joints[k])), new Matrix4());
   const lids: Mesh[] = [], balls: Mesh[] = [];
   for (const e of p.eyes) {
     const off = new Vector3(e.at[0] - p.bones.head[0], e.at[1] - p.bones.head[1], e.at[2] - p.bones.head[2]);
-    const ball = new Mesh(new SphereGeometry(e.r, 28, 20), new MeshPhysicalMaterial({ map: iris(e.iris), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.75 }));
+    const ball = new Mesh(new SphereGeometry(e.r, 28, 20), new MeshPhysicalMaterial({ map: iris(e.iris, e.wide), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.75 }));
     ball.position.copy(off); ball.rotation.order = 'YXZ'; joints.head.add(ball); balls.push(ball);
     const lid = new Mesh(new SphereGeometry(e.r * 1.07, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), new MeshPhysicalMaterial({ color: e.lid, roughness: 0.6 }));
     lid.position.copy(off); joints.head.add(lid); lids.push(lid);
@@ -64,17 +64,17 @@ export async function unpack(p: Packed, soft: boolean, over?: Partial<Record<Bon
 
 const irises = new Map<string, CanvasTexture>();
 /** An eye painted on a sphere: the middle of the picture faces forwards. */
-function iris(color: string) {
-  let t = irises.get(color); if (t) return t;
+function iris(color: string, wide = 1) {
+  const key = color + wide; let t = irises.get(key); if (t) return t;
   const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d')!;
   x.fillStyle = '#e9e0d6'; x.fillRect(0, 0, 512, 512);
   const cx = 384, cy = 256; // +z on three's sphere is three quarters of the way round
   const g = x.createRadialGradient(cx, cy, 30, cx, cy, 150); g.addColorStop(0, 'rgba(190,90,70,0)'); g.addColorStop(1, 'rgba(176,96,80,.5)'); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
-  x.save(); x.translate(cx, cy); x.scale(0.5, 1);
+  x.save(); x.translate(cx, cy); x.scale(0.5 * wide, wide);
   const R = 82, i = x.createRadialGradient(0, 0, 20, 0, 0, R); i.addColorStop(0, '#1a100a'); i.addColorStop(0.3, color); i.addColorStop(0.75, color); i.addColorStop(0.93, '#19120e'); i.addColorStop(1, 'rgba(25,18,14,0)');
   x.fillStyle = i; x.beginPath(); x.arc(0, 0, R, 0, 7); x.fill();
   for (let k = 0; k < 90; k++) { const a = (k / 90) * 6.283, l = 0.5 + ((k * 7919) % 97) / 220; x.strokeStyle = k % 2 ? 'rgba(255,225,170,.2)' : 'rgba(0,0,0,.2)'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(Math.cos(a) * 30, Math.sin(a) * 30); x.lineTo(Math.cos(a) * R * l, Math.sin(a) * R * l); x.stroke(); }
   x.fillStyle = '#080504'; x.beginPath(); x.arc(0, 0, 32, 0, 7); x.fill(); x.restore();
   const s = x.createLinearGradient(0, 150, 0, 256); s.addColorStop(0, 'rgba(40,20,14,.75)'); s.addColorStop(1, 'rgba(40,20,14,0)'); x.fillStyle = s; x.fillRect(0, 0, 512, 260);
-  t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.offset.x = 0.5; t.wrapS = 1000; irises.set(color, t); return t;
+  t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.offset.x = 0.5; t.wrapS = 1000; irises.set(key, t); return t;
 }

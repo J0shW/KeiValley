@@ -4,7 +4,7 @@
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; margin: 0; }
 body { position: relative; overflow: hidden; background: radial-gradient(120% 90% at 42% 40%, color-mix(in srgb, var(--bg), #fff 26%), var(--bg) 52%, var(--deep)); color: var(--ink); font: 500 16px/1.45 'Zen Maru', 'Hiragino Maru Gothic ProN', ui-rounded, system-ui, sans-serif; }
-body[data-s=cute] { --bg: #e9ab8e; --deep: #d58d72; } body[data-s=carved] { --bg: #6f94a6; --deep: #4f7488; } body[data-s=all] { --bg: #b3ab99; --deep: #968c78; }
+body[data-s=neat] { --bg: #c9b27c; --deep: #ab935c; } body[data-s=carved] { --bg: #6f94a6; --deep: #4f7488; } body[data-s=all] { --bg: #b3ab99; --deep: #968c78; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
 canvas:active { cursor: grabbing; }
 header { max-width: calc(100% - 216px); position: absolute; top: max(16px, env(safe-area-inset-top)); left: max(20px, env(safe-area-inset-left)); right: 20px; pointer-events: none; }
@@ -22,7 +22,7 @@ button { font: inherit; color: inherit; background: none; border: 0; min-height:
 button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 #where { position: absolute; z-index: 1; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); grid-template-columns: 1fr 1fr; background: var(--paper); box-shadow: 0 4px 14px rgb(30 25 15 / .18); } #where button { padding-inline: 14px; }
 #fit { flex: 1 1 300px; grid-template-columns: 1fr 1fr; } #fit button:disabled { opacity: .45; cursor: default; }
-body:not([data-at=island]) .out, body[data-at=island]:not([data-s=all]) .in, body[data-at=island] #dist, body[data-at=island][data-s=all] #fit { display: none; }
+body:not([data-at=island]) .out, body[data-at=island]:not([data-s=all]) .in, body[data-at=island] #dist, body:not([data-s=carved]) #fit { display: none; }
 body[data-at=island] :is(h1, header p) { color: #fff; text-shadow: 0 1px 10px rgb(20 40 60 / .55); }
 #load { position: absolute; top: 40%; left: 50%; transform: translateX(-50%); margin: 0; background: var(--paper); border-radius: 99px; padding: 8px 18px; white-space: nowrap; } #load[hidden] { display: none; }
 @media (max-width: 560px) { header p { font-size: 14px; } #panel { padding: 8px; gap: 4px; } #words p { font-size: 14px; line-height: 1.38; } #words { min-height: 6.6em; padding-inline: 8px; } button { padding-inline: 10px; font-size: 15px; } }

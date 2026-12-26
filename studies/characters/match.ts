@@ -1,6 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, InstancedMesh, MeshStandardMaterial, Vector3, type Material, type Mesh, type Object3D, type WebGLProgramParametersWithUniforms } from 'three';
 import { ConvexHull } from 'three/examples/jsm/math/ConvexHull.js';
-import { ball, blend, sculpt, type V3 } from '../../src/player/sculpt';
 import { NOISE } from './cloth';
 
 /**
@@ -8,15 +7,11 @@ import { NOISE } from './cloth';
  * game's materials and swapping its leaf cards for solid shapes, all while the page is running:
  * a sketch of the direction, not the finished art.
  */
-export type Look = 'none' | 'soft' | 'carve';
-const uSoft = { value: 0 }, uCarve = { value: 0 };
+export type Look = 'none' | 'carve';
+const uCarve = { value: 0 };
 
 const WALLS = /* glsl */ `
-  { // Soft: grime washed off, colour lifted, a nap like felt
-    vec3 felt = diffuseColor.rgb; float g = dot(felt, vec3(.3, .59, .11));
-    felt = max(vec3(0.), mix(vec3(g), felt, 1.38)) * 1.12 + .018; felt *= .90 + .10 * b.r + .10 * c.a;
-    col = mix(col, felt, uSoft * .94); rough = mix(rough, .92, uSoft * .8); lift = mix(lift, c.a * .0012, uSoft);
-    // Carved: flat pigment over cypress, scalloped by the blade, gone from the edges
+  { // Flat pigment over cypress, scalloped by the blade, gone from the edges
     vec2 t = at * vec2(5.2, 2.1); t.x += floor(t.y) * .37 + a.r * .8; t.y += floor(t.x) * .21; vec2 q = fract(t) - .5; float bowl = 1. - smoothstep(.0, .5, length(q)), fibre = texture2D(uNoise, vec2(vGrain.x * 4.1, vGrain.y * .17)).g;
     vec3 bare = mix(vec3(.40, .215, .095), vec3(.56, .335, .165), fibre), pig = diffuseColor.rgb; float gp = dot(pig, vec3(.3, .59, .11));
     pig = max(vec3(0.), mix(vec3(gp), pig, 1.22)) * (.84 + .18 * b.r + .10 * fibre + .10 * bowl);
@@ -27,8 +22,6 @@ const WALLS = /* glsl */ `
 const TURF = /* glsl */ `
   {
     vec3 base = vColor.rgb; float g = dot(base, vec3(.3, .59, .11));
-    vec3 felt = max(vec3(0.), mix(vec3(g), base, 1.3)) * (.86 + .18 * broad) * (.90 + .14 * e2.a) * mix(1.0, 1.12, soil) / max(base, vec3(.01));
-    diffuseColor.rgb = mix(diffuseColor.rgb, felt, uSoft * .9); gLift = mix(gLift, e2.a * .006 * near, uSoft);
     vec2 t = mat2(.94, -.34, .34, .94) * vGround.xz * vec2(1.7, .72); t.x += floor(t.y) * .43; vec2 q = fract(t) - .5; q += (vec2(gHash(floor(t)), gHash(floor(t) + 7.)) - .5) * .1;
     float bowl = 1. - smoothstep(.06, .44, length(q)), tone = gHash(floor(t) + 3.);
     vec3 pig = max(vec3(0.), mix(vec3(g), base, 1.16)) * (.76 + .16 * broad + .12 * tone + .08 * bowl), bare = vec3(.46, .27, .13) * (.75 + .4 * e1.g);
@@ -45,14 +38,14 @@ function dress(m: Material) {
   if (!kind) return;
   m.customProgramCacheKey = () => `${key}+study`;
   m.onBeforeCompile = ((s: WebGLProgramParametersWithUniforms) => {
-    was.call(m, s); s.uniforms.uSoft = uSoft; s.uniforms.uCarve = uCarve;
+    was.call(m, s); s.uniforms.uCarve = uCarve;
     const put = (from: string, to: string, where: 'vertexShader' | 'fragmentShader' = 'fragmentShader') => { if (!s[where].includes(from)) console.error(`study: ${key} has changed, nothing to dress`); s[where] = s[where].replace(from, to); };
     if (kind === 'grass') {
-      s.vertexShader = `uniform float uSoft, uCarve;\n${s.vertexShader}`;
-      put('vec3(1.35, 1.0, 1.35)', 'mix(vec3(1.35, 1.0, 1.35), vec3(vec2(mix(3.0, 1.0, aTip)), mix(.72, .92, uCarve)).xzy, max(uSoft, uCarve)) * step(aSeed.w, 1. - uCarve * .45 - uSoft * .3)', 'vertexShader');
-      put('vGrass = mix(vGrass, vGrass * vec3(1.45', 'vGrass = mix(vGrass, tint * vec3(1.7, 1.75, .8) * mix(.7, 1.0, aTip), max(uSoft, uCarve * .8)); vGrass = mix(vGrass, vGrass * vec3(1.45', 'vertexShader');
+      s.vertexShader = `uniform float uCarve;\n${s.vertexShader}`;
+      put('vec3(1.35, 1.0, 1.35)', 'mix(vec3(1.35, 1.0, 1.35), vec3(vec2(mix(3.0, 1.0, aTip)), mix(.72, .92, uCarve)).xzy, uCarve) * step(aSeed.w, 1. - uCarve * .45)', 'vertexShader');
+      put('vGrass = mix(vGrass, vGrass * vec3(1.45', 'vGrass = mix(vGrass, tint * vec3(1.7, 1.75, .8) * mix(.7, 1.0, aTip), uCarve * .8); vGrass = mix(vGrass, vGrass * vec3(1.45', 'vertexShader');
     } else {
-      s.fragmentShader = `uniform float uSoft, uCarve;\n${s.fragmentShader}`;
+      s.fragmentShader = `uniform float uCarve;\n${s.fragmentShader}`;
       if (kind === 'wall') put('col *= 1.0 - uWet * (0.2', `${WALLS}\ncol *= 1.0 - uWet * (0.2`); else put('diffuseColor.rgb *= 1.0 - uWet * 0.36;', TURF);
     }
   }) as never;
@@ -71,12 +64,6 @@ function clumps(g: BufferGeometry, n: number) {
 }
 const shadeBy = (g: BufferGeometry) => { g.computeBoundingBox(); const b = g.boundingBox!, p = g.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) a.fill(0.6 + 0.4 * ((p.getY(i) - b.min.y) / (b.max.y - b.min.y)), i * 3, i * 3 + 3); g.setAttribute('color', new BufferAttribute(a, 3)); return g; };
 
-function puff(from: BufferGeometry, n: number) {
-  const { lots } = clumps(from, n), f = blend(0.12 + lots[0].w * 0.3, ...lots.map((l) => ball(l.c.toArray() as V3, [l.w, l.h, l.w]))), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-  for (const l of lots) for (let a = 0; a < 3; a++) { const r = (a === 1 ? l.h : l.w) * 1.25; lo[a] = Math.min(lo[a], l.c.getComponent(a) - r); hi[a] = Math.max(hi[a], l.c.getComponent(a) + r); }
-  const s = sculpt(f, lo as unknown as V3, hi as unknown as V3, Math.max(hi[0] - lo[0], (hi[1] - lo[1]) * 0.6) / 10), g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(s.pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(s.nor), 3)); g.setIndex(s.idx); return shadeBy(g);
-}
 function block(from: BufferGeometry, n: number, seed: number) {
   const { lots, tall } = clumps(from, n), pos: number[] = [], nor: number[] = [], cut: number[] = [], rnd = (i: number) => { const s = Math.sin(i * 127.1 + seed * 311.7) * 43758.5; return s - Math.floor(s); };
   lots.forEach((l, q) => {
@@ -90,20 +77,18 @@ function block(from: BufferGeometry, n: number, seed: number) {
   });
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('aCut', new BufferAttribute(new Float32Array(cut), 3)); return shadeBy(g);
 }
-/** Clipped felt, or painted cypress with the paint gone from the ridges. */
-function solid(look: Look) {
-  const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, envMapIntensity: 0.5 }), cut = look === 'carve';
-  m.customProgramCacheKey = () => `study-${look}`;
+/** Painted cypress with the paint gone from the ridges. */
+function solid() {
+  const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, envMapIntensity: 0.5 });
+  m.customProgramCacheKey = () => 'study-carve';
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; ${cut ? 'attribute vec3 aCut; varying vec3 vCut;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvAt = position + instanceMatrix[3].xyz * .37; ${cut ? 'vCut = aCut * length(instanceMatrix[0].xyz);' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; ${cut ? 'varying vec3 vCut;' : ''} float gH = 0.;`).replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${NOISE}`)
-      .replace('#include <color_fragment>', cut ? `#include <color_fragment>
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; attribute vec3 aCut; varying vec3 vCut;`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvAt = position + instanceMatrix[3].xyz * .37; vCut = aCut * length(instanceMatrix[0].xyz);`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; varying vec3 vCut; float gH = 0.;`).replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${NOISE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
         { float px = length(fwidth(vAt)) + 1e-5, d = min(vCut.x, min(vCut.y, vCut.z)), n = nN(vAt * 2.6), m = nN(vAt * 11.), f = nN(vAt * vec3(24., 1.8, 24.)), away = smoothstep(.004, .05, px);
           float w = .012 + .05 * smoothstep(.40, .80, n * .6 + m * .4), keep = mix(clamp((d - w) / px + .5, 0., 1.), 1., away * .55);
           vec3 q = vAt * vec3(3.6, 1.7, 3.6); float bowl = nN(q);
-          diffuseColor.rgb *= 1.2 * (.80 + .22 * n + .16 * f); diffuseColor.rgb = mix(vec3(.50, .29, .135) * (.7 + .5 * f), diffuseColor.rgb, keep); gH = (bowl * .05 + f * .004) * (1. - away); }`
-        : `#include <color_fragment>
-        { float far = 1. - smoothstep(.004, .03, length(fwidth(vAt))), n = nN(vAt * 60.), g = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = max(vec3(0.), mix(vec3(g), diffuseColor.rgb, 1.15)) * 1.38 * (.86 + .18 * nN(vAt * 1.6) + .16 * (n - .5) * far); gH = (n * .010 + nN(vAt * 7.) * .03) * far; }`)
+          diffuseColor.rgb *= 1.2 * (.80 + .22 * n + .16 * f); diffuseColor.rgb = mix(vec3(.50, .29, .135) * (.7 + .5 * f), diffuseColor.rgb, keep); gH = (bowl * .05 + f * .004) * (1. - away); }`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumped(normal, gH);');
   };
   return m;
@@ -123,12 +108,12 @@ export class Match {
   }
   set(look: Look) {
     if (look === this.look) return; this.look = look;
-    uSoft.value = look === 'soft' ? 1 : 0; uCarve.value = look === 'carve' ? 1 : 0;
+    uCarve.value = look === 'carve' ? 1 : 0;
     if (look !== 'none' && !this.made[look]) {
-      const shapes = new Map<BufferGeometry, BufferGeometry>(), mat = solid(look);
+      const shapes = new Map<BufferGeometry, BufferGeometry>(), mat = solid();
       this.made[look] = this.cards.map(({ mesh, near }, i) => {
         let g = shapes.get(near);
-        if (!g) { const n = near.attributes.position.count / 4, k = n > 200 ? 6 : n > 110 ? 5 : n > 80 ? 5 : n > 20 ? 1 : n > 12 ? 4 : 1; near.computeBoundingBox(); const big = near.boundingBox!.max.y > 2.6, c = !big ? (n > 60 ? 7 : 1) : k; shapes.set(near, (g = look === 'soft' ? puff(near, c) : block(near, c, i + 3))); }
+        if (!g) { const n = near.attributes.position.count / 4, k = n > 200 ? 6 : n > 110 ? 5 : n > 80 ? 5 : n > 20 ? 1 : n > 12 ? 4 : 1; near.computeBoundingBox(); const big = near.boundingBox!.max.y > 2.6, c = !big ? (n > 60 ? 7 : 1) : k; shapes.set(near, (g = block(near, c, i + 3))); }
         const s = new InstancedMesh(g, mat, mesh.count); s.instanceMatrix = mesh.instanceMatrix; s.instanceColor = mesh.instanceColor; s.castShadow = s.receiveShadow = true; s.computeBoundingSphere(); mesh.parent!.add(s); return s;
       });
     }

@@ -3,10 +3,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { bake } from './kit';
 import * as real from './real';
-import * as cute from './cute';
+import * as neat from './neat';
 
-const [style, who] = process.argv[2].split('-') as ['real' | 'cute', 'genzo' | 'haru' | 'mika'], t0 = Date.now();
-const p = ({ real, cute })[style][who](), b = bake(p), n = b.pos.length / 3;
+const [style, who] = process.argv[2].split('-') as ['real' | 'neat', 'genzo' | 'haru' | 'mika'], t0 = Date.now();
+const p = ({ real, neat })[style][who](), b = bake(p), n = b.pos.length / 3;
 const lo = [1e3, 1e3, 1e3], hi = [-1e3, -1e3, -1e3];
 b.pos.forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); });
 // One array per component, stepping from each vertex to the next, packs far smaller
