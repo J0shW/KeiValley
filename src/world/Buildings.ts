@@ -114,7 +114,7 @@ export function pottedPlants(kit: Kit, x: number, z: number, n: number) {
   }
 }
 
-const STYLES = [
+export const STYLES = [
   { tile: TILE.blue, wall: CREAM, board: WOOD, floors: 2, w: 9, d: 7 },
   { tile: TILE.grey, wall: '#f0e9da', board: '#4a3a30', floors: 1, w: 9.4, d: 7 },
   { tile: TILE.brown, wall: '#ecdcb8', board: '#6d4c36', floors: 2, w: 8.4, d: 6.6 },

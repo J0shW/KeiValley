@@ -3,7 +3,7 @@ import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { shared } from './materials';
 import { season, year } from './Season';
 
-export type WeatherKind = 'fair' | 'cloudy' | 'overcast' | 'rain' | 'storm' | 'mist';
+export type WeatherKind = 'fair' | 'cloudy' | 'overcast' | 'rain' | 'storm' | 'mist' | 'typhoon';
 
 /** What each kind of weather does. Everything blends, so nothing here is ever switched. */
 const KINDS = {
@@ -13,6 +13,7 @@ const KINDS = {
   overcast: { sun: 0.5, sky: 1.2, light: 0.58, cover: 1, mist: 0.12, fog: 0.0028, wind: 1, rain: 0, horizon: '#929ea5' },
   rain:     { sun: 0.18, sky: 0.95, light: 0.44, cover: 1, mist: 0.35, fog: 0.0048, wind: 1.3, rain: 0.6, horizon: '#7a868d' },
   storm:    { sun: 0.05, sky: 0.85, light: 0.34, cover: 1, mist: 0.4, fog: 0.0062, wind: 2.3, rain: 1, horizon: '#57626a' },
+  typhoon:  { sun: 0.02, sky: 0.8, light: 0.3, cover: 1, mist: 0.45, fog: 0.0085, wind: 3.4, rain: 1.35, horizon: '#4a555c' },
   mist:     { sun: 0.9, sky: 1.1, light: 0.66, cover: 0.85, mist: 1, fog: 0.0125, wind: 0.35, rain: 0, horizon: '#a7b0b1' },
 } satisfies Record<WeatherKind, Record<string, number | string>>;
 
@@ -24,8 +25,9 @@ const NEXT: Record<WeatherKind, [WeatherKind, number][]> = {
   rain: [['storm', 0.25], ['overcast', 0.45], ['mist', 0.3]],
   storm: [['rain', 0.7], ['overcast', 0.3]],
   mist: [['cloudy', 0.6], ['fair', 0.4]],
+  typhoon: [['fair', 1]],
 };
-const NAMES: Record<WeatherKind, string> = { fair: 'Fair', cloudy: 'Cloudy', overcast: 'Overcast', rain: 'Rain', storm: 'Storm', mist: 'Mist' };
+const NAMES: Record<WeatherKind, string> = { fair: 'Fair', cloudy: 'Cloudy', overcast: 'Overcast', rain: 'Rain', storm: 'Storm', mist: 'Mist', typhoon: 'Typhoon' };
 
 /** Real seconds per hour on the long clock: a whole day takes 88 minutes, and nights pass quicker. */
 const HOUR = 240, NIGHT_HOUR = 180;

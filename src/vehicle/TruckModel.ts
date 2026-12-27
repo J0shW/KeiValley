@@ -28,6 +28,8 @@ export const TRUCK = {
   seat: new Vector3(-0.32, 0.66, 0.78),
   door: new Vector3(-0.72, 0.8, 0.9),
 };
+/** The folding benches: how far out from the middle, how high above the bed, and how deep. */
+export const BENCH = { x: 0.47, up: 0.42, deep: 0.32 };
 /** Radius of the steering wheel. */
 const RIM = 0.165;
 
@@ -204,6 +206,31 @@ export class TruckModel {
       for (const x of [-0.4, 0, 0.4]) add(new TorusGeometry(0.092, 0.007, 6, 16).rotateY(Math.PI / 2), cord, x, 1.22, bed.front - 0.05);
       const flag = new MeshStandardMaterial({ map: iceFlag(), roughness: 0.9, side: DoubleSide });
       add(new CylinderGeometry(0.01, 0.01, 0.62, 8), this.steel, -hw + 0.03, 1.36, bed.front - 0.05); add(new PlaneGeometry(0.26, 0.33), flag, -hw + 0.17, 1.52, bed.front - 0.16, 0, 0.18);
+    }
+    if (fitted.includes('benches')) { // two planks on hinges: flat against the sides, or down on their legs with red cushions on
+      const wood = new MeshStandardMaterial({ color: '#b98a5b', roughness: 0.8 }), red = new MeshStandardMaterial({ color: '#b5402f', roughness: 0.95 }), open = fitted.includes('riders'), long = len - 0.1;
+      for (const k of [1, -1]) {
+        if (open) {
+          add(this.rounded(BENCH.deep, 0.035, long, 0.008), wood, k * BENCH.x, bed.floor + BENCH.up - 0.03, mid);
+          add(this.rounded(BENCH.deep - 0.03, 0.035, long - 0.04, 0.015), red, k * BENCH.x, bed.floor + BENCH.up, mid);
+          for (const z of [-0.8, 0, 0.8]) add(this.rounded(0.03, BENCH.up - 0.04, 0.05, 0.004), wood, k * (BENCH.x - 0.1), bed.floor + (BENCH.up - 0.04) / 2, mid + z);
+        } else { add(this.rounded(0.03, BENCH.deep, long, 0.006), wood, k * (hw - 0.02), bed.floor + 0.2, mid); add(this.rounded(0.02, BENCH.deep - 0.05, long - 0.04, 0.008), red, k * (hw - 0.042), bed.floor + 0.2, mid); }
+        // A rail to lean on
+        for (const z of [bed.front - 0.06, mid, bed.rear + 0.06]) add(new CylinderGeometry(0.014, 0.014, 0.62, 8), this.steel, k * (hw + 0.02), bed.floor + 0.55, z);
+        for (const h of [0.6, 0.85]) add(new CylinderGeometry(0.014, 0.014, len - 0.1, 8).rotateX(Math.PI / 2), this.steel, k * (hw + 0.02), bed.floor + h, mid);
+      }
+      const paper = new MeshStandardMaterial({ color: '#f2c3cf', roughness: 0.9 }); // and two paper lanterns, because it's that week
+      for (const k of [1, -1]) { add(new SphereGeometry(0.075, 14, 10).scale(1, 1.25, 1), paper, k * (hw + 0.02), bed.floor + 0.98, bed.rear + 0.06); add(new CylinderGeometry(0.035, 0.035, 0.02, 10), this.black, k * (hw + 0.02), bed.floor + 1.08, bed.rear + 0.06); }
+    }
+    if (fitted.includes('removal')) { // quilts folded over the headboard, a coil of rope, and ladder sides to lash things to
+      const pad = new MeshStandardMaterial({ color: '#4a6d92', roughness: 1 }), cord = new MeshLambertMaterial({ color: '#d8c28e' }), wood = new MeshStandardMaterial({ color: '#8d6a48', roughness: 0.85 });
+      add(new CylinderGeometry(0.1, 0.1, 1.12, 14).rotateZ(Math.PI / 2), pad, 0, 1.25, bed.front - 0.05);
+      for (const x of [-0.36, 0.36]) add(new TorusGeometry(0.104, 0.008, 6, 16).rotateY(Math.PI / 2), cord, x, 1.25, bed.front - 0.05);
+      for (const r of [0.1, 0.12, 0.14]) add(new TorusGeometry(r, 0.013, 6, 20).rotateY(Math.PI / 2), cord, hw + 0.055, bed.floor + 0.62, bed.rear + 0.35);
+      for (const k of [1, -1]) {
+        for (const z of [bed.front - 0.08, mid, bed.rear + 0.08]) add(this.rounded(0.035, 0.98, 0.05, 0.006), wood, k * (hw + 0.022), bed.floor + 0.5, z);
+        for (const h of [0.5, 0.72, 0.94]) add(this.rounded(0.022, 0.07, len, 0.006), wood, k * (hw + 0.018), bed.floor + h, mid);
+      }
     }
     if (this.spots) {
       add(this.rounded(0.96, 0.03, 0.03, 0.01), this.black, 0, ROOF + 0.12, 0.98);

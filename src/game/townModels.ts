@@ -15,7 +15,7 @@ type Ground = (x: number, z: number) => number;
 const LAMPS = [46, 55, 64, 73, 82], POST = 134.4;
 
 /** Rain shutters: old boards slid across a window, and left there. */
-function shutter(kit: Kit, w: number, h: number, x: number, y: number, z: number) {
+export function shutter(kit: Kit, w: number, h: number, x: number, y: number, z: number) {
   const n = Math.max(2, Math.round(w / 0.9));
   for (let i = 0; i < n; i++) kit.box('planks', i % 2 ? '#7c6c5a' : '#73634f', w / n + 0.02, h + 0.12, 0.04, x - w / 2 + ((i + 0.5) * w) / n, y, z + (i % 2) * 0.03);
   for (const s of [-1, 1]) kit.box('timber', '#4b3d32', w + 0.16, 0.07, 0.11, x, y + s * (h / 2 + 0.08), z);

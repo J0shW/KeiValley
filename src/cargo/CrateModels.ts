@@ -8,7 +8,8 @@ import { canvasTexture, crateWood, JP_FONT } from '../world/textures';
 
 export type CargoKind = 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice' | 'ice'
   | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'mushroom' | 'loquat' | 'flower' | 'herb' | 'shoot' | 'chestnut' | 'persimmon' | 'yuzu'
-  | 'lumber' | 'tiles' | 'paint' | 'bulbs' | 'net' | 'tea' | 'diesel';
+  | 'lumber' | 'tiles' | 'paint' | 'bulbs' | 'net' | 'tea' | 'diesel' | 'sandbag'
+  | 'tansu' | 'fridge' | 'futon' | 'table' | 'clock' | 'plantpot';
 
 export interface CargoSpec { size: [number, number, number]; mass: number; label: string }
 
@@ -49,6 +50,14 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   bulbs: { size: [0.44, 0.34, 0.44], mass: 6, label: 'box of lamps' },
   net: { size: [0.62, 0.3, 0.5], mass: 12, label: 'bundle of nets' },
   tea: { size: [0.46, 0.4, 0.4], mass: 9, label: 'chest of tea' },
+  // Everything somebody owns
+  tansu: { size: [0.86, 0.92, 0.42], mass: 34, label: 'chest of drawers' },
+  fridge: { size: [0.5, 1.12, 0.52], mass: 36, label: 'fridge' },
+  futon: { size: [0.86, 0.36, 0.58], mass: 9, label: 'bundle of bedding' },
+  table: { size: [0.9, 0.34, 0.7], mass: 14, label: 'low table' },
+  clock: { size: [0.36, 1.16, 0.26], mass: 15, label: 'tall clock' },
+  plantpot: { size: [0.4, 0.86, 0.4], mass: 16, label: 'little pine in a pot' },
+  sandbag: { size: [0.52, 0.18, 0.34], mass: 20, label: 'sandbag' },
   diesel: { size: [0.74, 0.66, 1], mass: 130, label: 'boat engine' },
 };
 
@@ -309,6 +318,53 @@ export function createCargoModel(kind: CargoKind) {
       group.add(new Mesh(slattedCrate(size, '#a9764a', false), wood()));
       bothSides(() => label('tea', ['霞茶'], '#f1ead4', '#3f6b46', 0.22, 0.14));
       break;
+    case 'tansu': { // three long drawers and two short, in black iron
+      const parts = [box(w, h, d, 0, 0, 0, '#7a4326')], z = d / 2, rows = [[-0.33, 0.22], [-0.1, 0.2], [0.11, 0.18]];
+      for (const [y, t] of rows) { parts.push(box(w - 0.05, t, 0.012, 0, y, z, '#94552f')); for (const x of [-0.24, 0.24]) parts.push(box(0.11, 0.022, 0.03, x, y, z + 0.006, '#26262a'), box(0.15, 0.06, 0.008, x, y, z + 0.004, '#2f2f33')); }
+      for (const x of [-0.205, 0.205]) parts.push(box(w / 2 - 0.035, 0.16, 0.012, x, 0.315, z, '#94552f'), box(0.09, 0.02, 0.03, x, 0.315, z + 0.006, '#26262a'));
+      for (const x of [-1, 1]) for (const y of [-1, 1]) parts.push(box(0.07, 0.07, 0.006, x * (w / 2 - 0.035), y * (h / 2 - 0.035), z + 0.008, '#26262a'));
+      parts.push(box(w + 0.012, 0.025, d + 0.012, 0, h / 2 - 0.0125, 0, '#6a3820'));
+      group.add(new Mesh(mergeGeometries(parts)!, plain));
+      break;
+    }
+    case 'fridge': {
+      const cut = h * 0.2, z = d / 2, parts = [tint(new RoundedBoxGeometry(w, h, d - 0.05, 3, 0.03).translate(0, 0, -0.025), '#e8ebe4'), tint(new RoundedBoxGeometry(w, h * 0.29, 0.05, 2, 0.02).translate(0, h * 0.35, z - 0.025), '#f4f5ef'), tint(new RoundedBoxGeometry(w, h * 0.68, 0.05, 2, 0.02).translate(0, -cut + 0.045, z - 0.025), '#f4f5ef')].map((g) => (g.index ? g.toNonIndexed() : g));
+      for (const [y, l] of [[h * 0.27, 0.14], [h * 0.06, 0.24]]) parts.push(box(0.022, l, 0.03, w / 2 - 0.05, y, z + 0.006, '#9aa2a2').toNonIndexed());
+      for (const [x, y, c] of [[-0.12, 0.42, '#d9523c'], [-0.05, 0.36, '#efb73e'], [-0.15, 0.32, '#3f8a72']] as const) parts.push(box(0.035, 0.035, 0.01, x, y, z + 0.003, c).toNonIndexed());
+      for (const y of [-0.3, 0.12]) parts.push(box(w + 0.006, 0.03, d + 0.006, 0, y, 0, '#d8c28e').toNonIndexed()); // roped shut
+      group.add(new Mesh(mergeGeometries(parts)!, plain));
+      break;
+    }
+    case 'futon': { // folded in three, tied up in a big cloth
+      const parts = ['#6f8fb0', '#f1ece0', '#c98f8a'].map((c, i) => tint(new RoundedBoxGeometry(w - 0.02 - i * 0.03, h / 3 + 0.01, d - 0.02 - i * 0.02, 4, 0.055).translate(0, (i - 1) * (h / 3) * 0.98, 0), c)).map((g) => (g.index ? g.toNonIndexed() : g));
+      for (const x of [-0.22, 0.22]) parts.push(box(0.03, h + 0.006, d + 0.004, x, 0, 0, '#3f5a78').toNonIndexed());
+      group.add(new Mesh(mergeGeometries(parts)!, plain));
+      break;
+    }
+    case 'table': {
+      const parts = [box(w, 0.05, d, 0, h / 2 - 0.025, 0, '#8a5532'), box(w - 0.14, 0.05, d - 0.14, 0, h / 2 - 0.075, 0, '#74452a')];
+      for (const x of [-1, 1]) for (const z of [-1, 1]) parts.push(box(0.065, h - 0.05, 0.065, x * (w / 2 - 0.07), -0.025, z * (d / 2 - 0.07), '#74452a'));
+      parts.push(box(w * 0.72, 0.14, d * 0.66, 0, -h / 2 + 0.09, 0, '#cfa573'), box(w * 0.72 + 0.004, 0.142, 0.05, 0, -h / 2 + 0.09, 0, '#e6cfa0')); // a box of plates tied underneath
+      group.add(new Mesh(mergeGeometries(parts)!, plain));
+      break;
+    }
+    case 'clock': {
+      const z = d / 2, parts = [box(w - 0.05, h - 0.1, d - 0.03, 0, -0.01, -0.01, '#5d3420'), box(w, 0.07, d, 0, -h / 2 + 0.035, 0, '#4b2918'), box(w, 0.06, d, 0, h / 2 - 0.03, 0, '#4b2918'), box(w - 0.13, 0.52, 0.01, 0, -0.17, z - 0.02, '#1d1512')].map((g) => g.toNonIndexed());
+      parts.push(tint(new CylinderGeometry(0.115, 0.115, 0.014, 28).rotateX(Math.PI / 2).translate(0, 0.33, z - 0.018), '#c79a4a').toNonIndexed(), tint(new CylinderGeometry(0.1, 0.1, 0.014, 28).rotateX(Math.PI / 2).translate(0, 0.33, z - 0.014), '#f5efdc').toNonIndexed(), box(0.009, 0.075, 0.004, 0.014, 0.355, z - 0.004, '#1d1512').rotateZ(0).toNonIndexed(), box(0.055, 0.01, 0.004, -0.024, 0.328, z - 0.004, '#1d1512').toNonIndexed(),
+        box(0.012, 0.32, 0.008, 0, -0.1, z - 0.01, '#c79a4a').toNonIndexed(), tint(new CylinderGeometry(0.05, 0.05, 0.012, 20).rotateX(Math.PI / 2).translate(0, -0.29, z - 0.008), '#d9ad58').toNonIndexed());
+      group.add(new Mesh(mergeGeometries(parts)!, plain));
+      break;
+    }
+    case 'plantpot': {
+      const y = -h / 2, parts = [tint(new CylinderGeometry(0.2, 0.14, 0.26, 18).translate(0, y + 0.13, 0), '#3f6a86'), tint(new CylinderGeometry(0.18, 0.18, 0.02, 18).translate(0, y + 0.25, 0), '#4c3a2a'), tint(new CylinderGeometry(0.018, 0.03, 0.3, 8).rotateZ(0.35).translate(-0.03, y + 0.39, 0), '#6a4f42'), tint(new CylinderGeometry(0.012, 0.018, 0.24, 8).rotateZ(-0.5).translate(-0.03, y + 0.62, 0), '#6a4f42')];
+      for (const [x, up, z, r] of [[-0.09, 0.5, 0.02, 0.105], [0.06, 0.62, -0.03, 0.12], [-0.03, 0.75, 0.02, 0.11], [0.07, 0.47, 0.06, 0.075]]) parts.push(tint(new SphereGeometry(r, 12, 8).scale(1.1, 0.5, 1).translate(x, y + up, z), r > 0.1 ? '#4f6f3c' : '#5b7d45'));
+      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
+      break;
+    }
+    case 'sandbag': {
+      group.add(new Mesh(tint(new SphereGeometry(0.5, 16, 10).scale(w, h * 1.12, d * 1.06), '#cbb98c'), plain), new Mesh(box(0.05, h * 0.5, d * 0.34, w / 2 - 0.02, 0, 0, '#bba878'), plain), new Mesh(box(0.012, h * 0.3, d * 0.4, w / 2 - 0.045, 0.01, 0, '#5d7a96'), plain));
+      break;
+    }
     case 'rice': {
       const g = new RoundedBoxGeometry(w, h, d, 6, 0.085), p = g.attributes.position;
       for (let i = 0; i < p.count; i++) { // slump the middle outwards

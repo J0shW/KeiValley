@@ -20,7 +20,7 @@ const LOOKED = 13;
 const SEATED = 0.36;
 
 /** One of the people it brought. They keep to one spot, at their own hours. */
-class Resident {
+export class Resident {
   readonly model: CharacterModel;
   readonly position = new Vector3();
   readonly tall: number;
@@ -29,7 +29,7 @@ class Resident {
   private doing: Doing = 'idle';
   private next = 0; private n = 0;
   private held: Doing | null = null;
-  constructor(readonly who: Neighbour, readonly of: Change, private physics: Physics, private parent: Group) {
+  constructor(readonly who: Neighbour, private physics: Physics, private parent: Group) {
     const look = CROWD[who.body].look;
     this.model = new CharacterModel(who.body, look); this.model.lead = true; this.tall = 1.72 * (look.height ?? 1) * (look.child ? 0.72 : 1);
     this.body = physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, 0.24).setCollisionGroups(groups(Layer.Thin, ALL))); this.body.setEnabled(false);
@@ -64,7 +64,9 @@ class Resident {
 export class Town {
   private group = new Group();
   private shown = new Map<ChangeId | 'welcome', { group: Group; kit: Kit; key: string }>();
-  readonly folk: Resident[];
+  readonly folk: { r: Resident; of: Change }[];
+  /** People who came some other way. */
+  others: () => number = () => 0;
   /** The festival needs the whole quay. */
   hush = false;
   onSeen: (c: Change) => void = () => {};
@@ -73,8 +75,8 @@ export class Town {
 
   constructor(private state: State, private physics: Physics, private lamps: Lamps, terrain: Terrain, scene: Scene, spots: Spots, private ground: (x: number, z: number) => number, private friends: () => number) {
     scene.add(this.group);
-    this.folk = GROWTH.flatMap((c) => c.folk.map((f) => new Resident(f, c, physics, this.group)));
-    for (const r of this.folk) spots.add({ x: r.who.at.x, z: r.who.at.z, r: 1.9, prompt: () => (r.indoors || r.sits ? null : `Talk to ${r.who.name.replace(/^A /, 'the ')}`), use: () => this.onTalk(r, r.who.says[(state.s.day + state.s.delivered) % r.who.says.length]) });
+    this.folk = GROWTH.flatMap((c) => c.folk.map((f) => ({ r: new Resident(f, physics, this.group), of: c })));
+    for (const { r } of this.folk) spots.add({ x: r.who.at.x, z: r.who.at.z, r: 1.9, prompt: () => (r.indoors || r.sits ? null : `Talk to ${r.who.name.replace(/^A /, 'the ')}`), use: () => this.onTalk(r, r.who.says[(state.s.day + state.s.delivered) % r.who.says.length]) });
     // On the grass between the road and the harbour, where everybody goes by
     const road = terrain.road('coast'), { i } = road.nearest(45, 124), a = road.side(i, road.half + 2.4), b = road.side(i, -road.half - 2.4), p = a.z > b.z ? a : b, d = road.dir(i), s = Math.sign(d.x) || 1;
     this.gate = { x: p.x, z: p.z, yaw: Math.atan2(-d.x * s, -d.z * s) - 0.35 };
@@ -90,7 +92,7 @@ export class Town {
   get count() { return this.state.s.town ?? 0; }
   has(id: ChangeId) { return GROWTH.findIndex((c) => c.id === id) < this.count; }
   get done() { return GROWTH.slice(0, this.count); }
-  get people() { return BEFORE + this.done.reduce((n, c) => n + c.people, 0); }
+  get people() { return BEFORE + this.others() + this.done.reduce((n, c) => n + c.people, 0); }
   /** What it feels like from here. */
   get mood() {
     const next = GROWTH[this.count], from = GROWTH[this.count - 1]?.at ?? 0;
@@ -115,6 +117,8 @@ export class Town {
   }
 
   private eye = new Vector3(Infinity, 0, 0);
+  /** Something's different: have another look at everything. */
+  look() { this.eye.x = Infinity; }
   private quiet = false;
   update(dt: number, eye: Vector3, you: Vector3, hour: number, rain: number) {
     if (eye.distanceTo(this.eye) > 15 || this.quiet !== this.hush) {
@@ -123,7 +127,7 @@ export class Town {
       for (const c of GROWTH) { const packed = this.hush && (c.id === 'morning' || c.id === 'noodles'); this.show(c.id, near, `${this.has(c.id) && !packed}`, (kit) => TOWN_MODELS[c.id](kit, this.has(c.id) && !packed, this.ground)); }
       this.show('welcome', near, `${this.people}`, (kit) => { const { x, z, yaw } = this.gate; kit.at(x, this.ground(x, z), z, yaw, () => welcome(kit, this.people)); });
     }
-    for (const r of this.folk) r.update(dt, eye, hour, this.has(r.of.id) && !this.hush, rain, this.ground);
+    for (const { r, of } of this.folk) r.update(dt, eye, hour, this.has(of.id) && !this.hush, rain, this.ground);
     const fresh = GROWTH[this.state.s.townSeen ?? 0];
     if (fresh && (this.state.s.townSeen ?? 0) < this.count && Math.hypot(fresh.see.x - you.x, fresh.see.z - you.z) < LOOKED) { this.state.s.townSeen = (this.state.s.townSeen ?? 0) + 1; this.onSeen(fresh); }
   }

@@ -39,6 +39,7 @@ interface Wheel {
   front: boolean; hard: Vector3; length: number; compression: number; spin: number;
   grounded: boolean; surface: Surface; contact: Vector3; slip: number;
 }
+
 /** Metres the truck may sink into the ground. The springs feel from 0.55 up, so from here they still find it. */
 const DEEPEST = 0.3;
 
@@ -134,6 +135,8 @@ export class Truck {
     const { bed } = TRUCK, mid = (bed.front + bed.rear) / 2, len = (bed.front - bed.rear) / 2, [ow, oh, ol] = OVEN.half, side = bed.floor + bed.gate + 0.15;
     const SOLID: Record<string, [hx: number, hy: number, hz: number, x: number, y: number, z: number][]> = {
       boards: [...[1, -1].map((k): [number, number, number, number, number, number] => [0.03, 0.16, len, k * (bed.halfWidth + 0.03), side, mid]), [bed.halfWidth, 0.16, 0.03, 0, side, bed.rear - 0.03]],
+      riders: [[bed.halfWidth - 0.02, 0.42, len - 0.02, 0, bed.floor + 0.42, mid]],
+      removal: [1, -1].map((k): [number, number, number, number, number, number] => [0.025, 0.36, len, k * (bed.halfWidth + 0.02), bed.floor + 0.64, mid]),
       oven: [[ow, oh, ol, 0, bed.floor + oh, bed.front - ol - 0.02]],
     };
     for (const [id, boxes] of Object.entries(SOLID)) {
@@ -142,7 +145,7 @@ export class Truck {
       this.bolted.delete(id);
       if (upgrades.includes(id)) this.bolted.set(id, boxes.map(([hx, hy, hz, x, y, z]) => this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setDensity(0).setFriction(0.35).setCollisionGroups(groups(Layer.Truck, ALL)), this.body)));
     }
-    this.ballast = upgrades.includes('oven') ? 85 : 0;
+    this.ballast = (upgrades.includes('oven') ? 85 : 0) + (upgrades.includes('riders') ? 170 : 0);
   }
 
   // ---- queries ---------------------------------------------------------------

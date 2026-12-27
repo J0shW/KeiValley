@@ -30,7 +30,7 @@ export class Spots {
       if (dist > spot.r || (spot.y !== undefined && Math.abs(spot.y - at.y) > 1.6)) continue;
       const ahead = dist < 0.4 ? 1 : (dx * facing.x + dz * facing.z) / dist;
       if (ahead < -0.1) continue;
-      const s = dist - ahead * 0.8;
+      const s = dist - ahead * 0.8 - (spot.keen?.() ? 2 : 0);
       if (s >= score) continue;
       const prompt = spot.prompt();
       if (prompt) { best = { spot, prompt, dist }; score = s; }

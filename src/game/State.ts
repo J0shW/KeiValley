@@ -70,6 +70,12 @@ export interface GameState {
   ice?: { day: number; done: number[]; on: number | null };
   /** Today's sweet potatoes: how many are left, what they've made, and who has had one. `off` when the oven is at home. */
   oven?: { day: number; left: number; took: number; served: string[]; off?: boolean };
+  /** Today's passengers: which parties have been, who is on the benches, and how they're finding it. */
+  benches?: { day: number; done: number[]; on: number | null; ease: number };
+  /** Families moved in, and the day the last one was. */
+  moved?: { done: string[]; day: number };
+  /** This summer's typhoon: what got tied down, and which trees are still across the road once it's been. */
+  typhoon?: { day: number; tied: string[]; trees: number[]; down: boolean };
   /** How many things have changed in Minato, and how many of them you've been to see. */
   town?: number;
   townSeen?: number;

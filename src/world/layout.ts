@@ -189,7 +189,7 @@ export type SiteKind =
   // Plainer buildings, put up by the row
   | 'minka' | 'cottage' | 'machiya' | 'zakkyo' | 'townhouse' | 'pocket' | 'yard' | 'store' | 'flats' | 'warehouse' | 'barnyard';
 
-export type SiteId = 'kubo' | 'startop' | 'grocer' | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'foxshrine' | 'passview' | 'beachstop' | 'home' | 'shop' | 'garden' | 'cafe' | 'hall' | 'garage' | 'restaurant' | 'market' | 'farm' | 'lighthouse' | 'shrine' | 'lookout' | 'pool' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale' | 'cape' | 'haru' | 'northhouse' | 'easthouse' | 'schoolhouse';
+export type SiteId = 'lanehouse' | 'northhouse2' | 'easthouse2' | 'teahouse2' | 'kubo' | 'startop' | 'grocer' | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'foxshrine' | 'passview' | 'beachstop' | 'home' | 'shop' | 'garden' | 'cafe' | 'hall' | 'garage' | 'restaurant' | 'market' | 'farm' | 'lighthouse' | 'shrine' | 'lookout' | 'pool' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale' | 'cape' | 'haru' | 'northhouse' | 'easthouse' | 'schoolhouse';
 
 /** A flattened plot. `rot` turns the front (+z) of whatever stands on it. */
 export interface Site {
@@ -217,7 +217,7 @@ export const SITES: Site[] = [
   { id: 'garage', kind: 'garage', x: 124.4, z: 112, w: 10, d: 12, rot: S, ground: 'gravel' },
   { id: 'kubo', kind: 'house', empty: true, x: 36, z: 89, w: 13, d: 12, rot: E, style: 4, ground: 'dirt' },
   { id: 'northhouse', kind: 'house', x: 70, z: 80, w: 14, d: 12, rot: S, style: 2, ground: 'dirt' },
-  { kind: 'house', x: 92, z: 80, w: 13, d: 12, rot: S + 0.12, style: 5, ground: 'dirt' },
+  { id: 'lanehouse', kind: 'house', empty: true, x: 92, z: 80, w: 13, d: 12, rot: S + 0.12, style: 5, ground: 'dirt' },
   { id: 'easthouse', kind: 'house', x: 137.5, z: 113, w: 14, d: 12, rot: S - 0.15, style: 1, ground: 'dirt' },
   { id: 'restaurant', kind: 'restaurant', x: 95.6, z: 136.2, w: 10, d: 8, rot: S, ground: 'dirt' },
   { id: 'market', kind: 'coop', x: 32, z: 140, w: 14, d: 14, rot: E, ground: 'dirt' },
@@ -232,13 +232,13 @@ export const SITES: Site[] = [
   { id: 'lookout', kind: 'lookout', end: 'summit', x: 54, z: -75, w: 17, d: 15, rot: S, ground: 'gravel' },
   { id: 'pool', kind: 'pond', x: -25, z: -13, w: 15, d: 11, rot: S, ground: 'grass' },
   // The north and the far side
-  { kind: 'house', x: -45, z: -336, w: 14, d: 12, rot: N, style: 2, ground: 'dirt' },
+  { id: 'teahouse2', kind: 'house', empty: true, x: -45, z: -336, w: 14, d: 12, rot: N, style: 2, ground: 'dirt' },
   { kind: 'tea', x: -2, z: -332, w: 34, d: 18, rot: 0.1, ground: 'soil' },
   { kind: 'tea', x: -34, z: -292, w: 24, d: 30, rot: 0.15, ground: 'soil' },
   { kind: 'shed', x: 92, z: -329, w: 10, d: 9, rot: N, ground: 'gravel' },
-  { kind: 'house', x: 62, z: -308, w: 13, d: 12, rot: Math.atan2(-4, -18), style: 3, ground: 'dirt' },
+  { id: 'northhouse2', kind: 'house', empty: true, x: 62, z: -308, w: 13, d: 12, rot: Math.atan2(-4, -18), style: 3, ground: 'dirt' },
   { kind: 'house', x: 120, z: -306, w: 14, d: 12, rot: N + 0.35, style: 1, ground: 'dirt' },
-  { kind: 'house', x: 170, z: -281, w: 14, d: 12, rot: S - 0.15, style: 4, ground: 'dirt' },
+  { id: 'easthouse2', kind: 'house', empty: true, x: 170, z: -281, w: 14, d: 12, rot: S - 0.15, style: 4, ground: 'dirt' },
   { kind: 'barn', x: 188, z: -284, w: 13, d: 12, rot: S - 0.1, ground: 'dirt' },
   { id: 'startop', kind: 'startop', end: 'star', x: 240, z: -194, w: 17, d: 16, rot: S, ground: 'gravel' },
   { kind: 'barn', x: 328, z: -216, w: 14, d: 13, rot: Math.atan2(16, -16), ground: 'dirt' },

@@ -9,6 +9,8 @@ export const UPGRADES: Upgrade[] = [
   { id: 'plough', name: 'Snow plough', note: 'Goes on by itself when it snows. The hall pays for every road you clear', cost: 4800 },
   { id: 'icebed', name: 'Ice tray and straw quilts', note: 'On all summer. Haul ice from the old ice house in the north, and get it there before the sun does', cost: 3800 },
   { id: 'oven', name: 'Sweet potato oven', note: 'For the winter. Put the song on, drive at a walk, and people come out to you', cost: 5600 },
+  { id: 'benches', name: 'Folding benches', note: 'For the spring. Take people out to see the blossom, and drive as if they were eggs', cost: 3200 },
+  { id: 'removal', name: 'Removal quilts and rails', note: 'For the autumn. Families are waiting to move into the empty houses, wardrobes and all', cost: 4400 },
   { id: 'springs', name: 'New springs', note: 'Soaks up rough roads. The load stays calmer', cost: 2800 },
   { id: 'net', name: 'Cargo net', note: 'Holds the load down through corners and bumps', cost: 1600 },
   { id: 'boards', name: 'Tall side boards', note: 'Doubles the height of the bed, so you can stack', cost: 4200 },
