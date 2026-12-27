@@ -20,7 +20,11 @@ export class Grass {
   private centre = { value: new Vector2() };
   private feet = { value: Array.from({ length: WALKERS }, () => new Vector2(1e4, 1e4)) };
 
-  constructor(terrain: Terrain) {
+  private density = 1;
+  private seen = new Vector2(1e6, 1e6);
+  private age = 0;
+
+  constructor(private terrain: Terrain) {
     const r = seeded(77);
     const g = new InstancedBufferGeometry();
     const pos: number[] = [], nor: number[] = [], tip: number[] = [];
@@ -40,7 +44,8 @@ export class Grass {
     g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
     g.setAttribute('aTip', new BufferAttribute(new Float32Array(tip), 1));
     const seed = new Float32Array(COUNT * 4);
-    for (let i = 0; i < COUNT; i++) seed.set([r() * PATCH, r() * PATCH, r(), r()], i * 4);
+    // Hardiest tufts first, so where nothing grows thickly the rest needn't be drawn
+    for (let i = 0; i < COUNT; i++) seed.set([r() * PATCH, r() * PATCH, i / COUNT, r()], i * 4);
     g.setAttribute('aSeed', new InstancedBufferAttribute(seed, 4));
     g.instanceCount = COUNT;
 
@@ -87,9 +92,16 @@ export class Grass {
   }
 
   /** Fraction of tufts to draw, for slower machines. */
-  setDensity(k: number) { (this.mesh.geometry as InstancedBufferGeometry).instanceCount = Math.round(COUNT * k); }
+  setDensity(k: number) { this.density = k; this.age = 99; }
 
-  update(focus: Vector3) { this.centre.value.set(focus.x, focus.z); }
+  update(focus: Vector3) {
+    const at = this.centre.value.set(focus.x, focus.z);
+    if (++this.age < 20 && at.distanceTo(this.seen) < 4) return;
+    this.age = 0; this.seen.copy(at);
+    const most = Math.min(1, (this.terrain.lushest(at.x, at.y, PATCH / 2 + 6) - 0.03) / 0.95);
+    (this.mesh.geometry as InstancedBufferGeometry).instanceCount = Math.round(COUNT * Math.max(0, Math.min(most, this.density)));
+    this.mesh.visible = most > 0;
+  }
 
   /** Who is standing in it, nearest first. */
   tread(people: Vector3[]) { this.feet.value.forEach((f, i) => { const p = people[i]; if (p) f.set(p.x, p.z); else f.set(1e4, 1e4); }); }

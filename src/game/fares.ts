@@ -17,7 +17,7 @@ export class Fares {
     return far;
   }
   /** For carrying things from one place to another. */
-  haul(from: PlaceId | XZ, to: PlaceId | XZ, boxes: number) { return tidy(260 + this.effort(from, to) + boxes * 70); }
+  haul(from: PlaceId | XZ, to: PlaceId | XZ, boxes: number) { return tidy(260 + this.effort(from, to) * 0.2 + boxes * 70); }
 }
 
 export const tidy = (yen: number) => Math.round(yen / 10) * 10;

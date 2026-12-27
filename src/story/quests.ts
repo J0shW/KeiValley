@@ -30,9 +30,9 @@ export interface Chapter { jp: string; title: string; opening: string[] }
 
 /** The story, as data. Adding a quest means adding an entry; the engine needs nothing else. */
 export const CHAPTERS: Chapter[] = [
-  { jp: '一台の軽トラ', title: 'The Only Truck', opening: ['Dear you,', 'If this letter has arrived, I have gone, and the house needs airing.', 'There is a truck in the yard. It is the only one on the island, so it was never entirely mine. It will not be entirely yours either. You will see what I mean by about lunchtime.', 'Haru next door will show you how things work. Let her.', 'Grandpa Isamu'] },
+  { jp: '一台の軽トラ', title: 'The Only Truck', opening: ['Dear you,', 'If this letter has arrived, I have gone, and the house needs airing.', 'There is a truck in the yard. It is the only one in the village, so it was never entirely mine. It will not be entirely yours either. You will see what I mean by about lunchtime.', 'Haru next door will show you how things work. Let her.', 'Grandpa Isamu'] },
   { jp: '最後の頁', title: 'The Last Page', opening: ['Your grandfather wrote down every delivery he ever made. Thirty-one years, in pencil.', 'Each line has a tick beside it, except on the last page.', 'Five lines. No ticks.'] },
-  { jp: '峠の向こう', title: 'Over the Pass', opening: ['Riku has read the notice from the ferry company twice, in case it improved.', 'They are counting what moves on and off the island this summer. If it is not enough, the boat stops in October.', 'Half the island lives beyond the pass, and nobody has driven there since your grandfather did.'] },
+  { jp: '峠の向こう', title: 'Over the Pass', opening: ['Riku has read the notice from the county twice, in case it improved.', 'The new bridge opened in April, and the ferry stopped the same evening. Now they are counting what crosses. If the village sends too little, it loses its post office and its school in October.', 'There is a whole coast over there, and the tea hills behind us, and nobody has driven to any of it since your grandfather did.'] },
   { jp: '六年ぶりの夏祭り', title: 'Six Summers', opening: ['Tea has gone over the hill. Planks have come down it. The school has a telescope.', 'People have started to say "we could" about things.', 'Father Asahi has gone to look for the lanterns.'] },
 ];
 
@@ -42,7 +42,7 @@ export const QUESTS: Quest[] = [
     id: 'mikan', chapter: 0, title: 'Mikan for the shop', from: 'haru', after: [],
     offer: [
       'You are here! Good. Isamu said you would come, and he was never wrong about anything except the weather.',
-      'The house is yours, and so is that. The only truck on the whole island. There has not been another since 1992.',
+      'The house is yours, and so is that. The only truck in the village. Everyone else sold up when they were told a bridge was coming. That was 1992.',
       'You will want to try it out, so I have a small job for you. Two crates of mikan, for Mrs. Hayashi at the shop.',
       'I have just put them down beside the truck. The shop is along the road on the left. You cannot miss it. He did once, but that was fog.',
     ],
@@ -54,7 +54,7 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'board', chapter: 0, title: 'The delivery board', from: 'riku', after: ['mikan'],
-    offer: ['The truck runs? The actual truck? Hold on, I need to sit down.', 'This is the board. Anyone who needs something moved pins a note on it. There are notes under the notes.', 'Take one you like the look of. It pays, too. Not a lot. It is an island.'],
+    offer: ['The truck runs? The actual truck? Hold on, I need to sit down.', 'This is the board. Anyone who needs something moved pins a note on it. There are notes under the notes.', 'Take one you like the look of. It pays, too. Not a lot. It is a village.'],
     steps: [
       { kind: 'do', deed: 'accept', n: 1, task: 'Take a job from the board', at: near('hall', -2.91, 6.253) },
       { kind: 'do', deed: 'deliver', n: 1, task: 'Finish any job from the board' },
@@ -106,8 +106,8 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'lamp', chapter: 1, title: 'Shimizu: GLASS GLASS GLASS', from: 'hayashi', after: ['bento'],
-    offer: ['"Shimizu. Glass, glass, glass." That will be the pane for the lighthouse. It has been under my counter since the winter.', 'Nobody else could get it there. You try carrying a window on a bicycle.', 'Follow the coast road west, then the gravel out along the cape.'],
-    steps: [{ kind: 'carry', need: { parcel: 1 }, from: 'shop', to: 'lighthouse', who: 'keeper', remind: 'The parcel marked GLASS. Coast road west, then out along the cape.', says: ['The new pane? I had given it up. I have been using a tea tray.', 'The light has been automatic for twenty years, you know. It does not need me. Isamu used to say, "No, but it likes the company."', 'Tonight, when it comes round, look up. That will be your window.'] }],
+    offer: ['"Shimizu. Glass, glass, glass." That will be the pane for the lighthouse. It has been under my counter since the winter.', 'Nobody else could get it there. You try carrying a window on a bicycle.', 'It is out at Cape Hino, over the water. Take the new bridge, follow Route 27 through Hamasaki, and keep going until you run out of road. Make a morning of it.'],
+    steps: [{ kind: 'carry', need: { parcel: 1 }, from: 'shop', to: 'lighthouse', who: 'keeper', remind: 'The parcel marked GLASS. Over the bridge, through Hamasaki on Route 27, then right out to the end of Cape Hino.', says: ['The new pane? I had given it up. I have been using a tea tray.', 'The light has been automatic for twenty years, you know. It does not need me. Isamu used to say, "No, but it likes the company."', 'Tonight, when it comes round, look up. That will be your window.'] }],
     entry: 'Glass to the lighthouse, unbroken. It likes the company. Ticked.',
   },
   {
@@ -123,27 +123,27 @@ export const QUESTS: Quest[] = [
     entry: 'Tools to Ono, finally. One short plank, left as it is. Ticked. That is the last of them.',
   },
   {
-    id: 'notice', chapter: 1, title: 'A letter from the ferry company', from: 'riku', after: ['rice', 'tools'],
-    offer: ['You did the last page. The whole island knows. Mrs. Hayashi cried on the till.', 'I wish I had better timing. This came on the morning boat.', '"In view of declining freight, the Minato service will be reviewed at the end of the summer."', 'They count crates. If nothing moves, there is no reason for a boat. And if there is no boat, there is no shop, and no school, and no post. And no me.'],
-    steps: [{ kind: 'talk', who: 'haru', task: 'Ask Haru about the ferry', says: ['Reviewed! We were reviewed in 1987 as well. Isamu filled the boat with watermelons until they went away.', 'The trouble is the other half. Kitaura, the tea hills, the hot spring. They used to send twice what we do.', 'Then he got too tired for the pass, and they got used to managing. People do. It is a terrible habit.', 'Take the north road. Remind them we are here.', 'It is steep, mind. If you have a bit put by, let Daigo rebuild that engine before you load up. He has been itching to.'] }],
-    entry: 'The ferry is under review. They count crates. Well, then. We will give them crates.',
+    id: 'notice', chapter: 1, title: 'A letter from the county', from: 'riku', after: ['rice', 'tools'],
+    offer: ['You did the last page. The whole village knows. Mrs. Hayashi cried on the till.', 'I wish I had better timing. This came over the bridge this morning, in a van, which then left.', '"In view of light traffic on the new crossing, services to Minato will be reviewed at the end of the summer."', 'The ferry stopped the day the bridge opened. Now they count what crosses it. If nothing does, there is no reason for a post office, or a school, or a shop with bread in it. Or me.'],
+    steps: [{ kind: 'talk', who: 'haru', task: 'Ask Haru about the letter', says: ['Reviewed! We were reviewed in 1987 as well. Isamu filled the ferry with watermelons until they went away.', 'The trouble is that we have forgotten everybody. Kitaura, the sawmill, the tea hills, the hot spring. They used to send us things every week, and we sent things back.', 'Then he got too tired for the long roads, and the ferry thinned out, and they got used to managing. People do. It is a terrible habit.', 'Take the roads. All of them. Remind people we are here.', 'It is steep, mind. If you have a bit put by, let Daigo rebuild that engine before you load up. He has been itching to.'] }],
+    entry: 'We are under review. They count what crosses the bridge. Well, then. We will give them something to count.',
   },
   // ---- 3. Over the Pass ----
   {
     id: 'north', chapter: 2, title: 'North post', from: 'riku', after: ['notice'],
-    offer: ['There is a crate for the boatyard in Kitaura. Brass fittings. It has been here so long that I have been using it as a chair.', 'Take the pass road up and over, then straight on along the north road. You will smell the varnish.', 'The boatbuilder is called Nagi. She will pretend she was not waiting.'],
-    steps: [{ kind: 'carry', need: { crate: 1 }, from: 'hall', to: 'boatyard', who: 'nagi', remind: 'The crate of brass fittings outside the hall. Over the pass, then the north road to Kitaura.', says: ['...That is the truck. I know that engine. But you are not him.', 'No. Sorry. Nobody told us. We thought he had just stopped coming.', 'These are the cleats for my boat. I ordered them with him, when I was sure I would finish her. Eleven years ago.', 'Well. Now I have no excuse, do I? Go and see Kiyo up at the tea hills. She will want to know. She will not say so.'] }],
+    offer: ['There is a crate for the boatyard in Kitaura. Brass fittings. It has been here so long that I have been using it as a chair.', 'It is over the bridge now, not round by the boat. Turn left at the far side and follow the west road to the end. You will smell the varnish.', 'The boatbuilder is called Nagi. She will pretend she was not waiting.'],
+    steps: [{ kind: 'carry', need: { crate: 1 }, from: 'hall', to: 'boatyard', who: 'nagi', remind: 'The crate of brass fittings outside the hall. Over the bridge, turn left, and follow the west road to Kitaura.', says: ['...That is the truck. I know that engine. But you are not him.', 'No. Sorry. Nobody told us. We thought he had just stopped coming.', 'These are the cleats for my boat. I ordered them with him, when I was sure I would finish her. Eleven years ago.', 'Well. Now I have no excuse, do I? Go and see Kiyo up at the tea hills. She will want to know. She will not say so.'] }],
     entry: 'Brass to Kitaura. They did not know. I should have come sooner.',
   },
   {
     id: 'tea', chapter: 2, title: 'Second flush', from: 'kiyo', after: ['north'],
-    offer: ['So it is true. I heard you change gear on the hill and thought, that is not Isamu, he is worse.', 'I have a chest of second flush here for Setsu, at the hot spring inn. She has been serving her guests barley tea. She thinks I do not know.', 'It is the valley road, off the far side of Kitaura. Tell her it is a gift. Tell her not to argue.'],
+    offer: ['So it is true. I heard you change gear on the hill and thought, that is not Isamu, he is worse.', 'I have a chest of second flush here for Setsu, at the hot spring inn. She has been serving her guests barley tea. She thinks I do not know.', 'It is the valley road, off the far side of the cove. Tell her it is a gift. Tell her not to argue.'],
     steps: [{ kind: 'carry', need: { crate: 1 }, from: 'teahouse', to: 'onsen', who: 'setsu', remind: 'The tea chest, down by the drying trays. The inn is up the valley road.', says: ['Kiyo sent this? As a gift? Then I shall have to argue.', 'We had words, she and I. It was about a teapot. It was six years ago, and I cannot now remember which side I was on.', 'I will put the kettle on, and then I will write to her. Would you wait? No. No, I will need a week for the letter.'] }],
     entry: 'Tea to the inn. It was about a teapot. Letters have resumed.',
   },
   {
     id: 'cedar', chapter: 2, title: 'One long plank', from: 'nagi', after: ['north'],
-    offer: ['The hull wants one more plank. One. I have been one plank away for two years.', 'Kanbe at the sawmill cut it for me. He rang to say so. He said "Plank" and then he hung up.', 'East along the north road, past Whale Point. It is a long one. Lay it across the bed, up against the cab.'],
+    offer: ['The hull wants one more plank. One. I have been one plank away for two years.', 'Kanbe at the sawmill cut it for me. He rang to say so. He said "Plank" and then he hung up.', 'His mill is up on the Cedar Road now, where the trees are. Through Hamasaki and up the hill. It is a long one. Lay it across the bed, up against the cab.'],
     steps: [
       { kind: 'talk', who: 'kanbe', task: 'Ask Kanbe for the plank', says: ['...Hm.', '...That truck. I cut the boards for the bed.', '...Plank is there. Best one I have done. Do not tell her I said so.'] },
       { kind: 'carry', need: { longCrate: 1 }, from: 'sawmill', to: 'boatyard', who: 'nagi', remind: '...There. The long one.', says: ['Look at that grain. He must have gone through forty logs to find it.', 'Did he say anything? He said it was his best? He told you not to tell me?', 'You are a terrible secret keeper. Thank you. She will be in the water before the month is out.'] },
@@ -174,7 +174,7 @@ export const QUESTS: Quest[] = [
   // ---- 4. Six Summers ----
   {
     id: 'plan', chapter: 3, title: 'We could', from: 'priest', after: ['cedar', 'whale'],
-    offer: ['I have been hearing your engine all over the island. So has everyone else, and it has given them ideas.', 'We have not held the harbour festival in six years. Too few hands. Too few wheels.', 'I would like to hold it again. All of us, both sides of the pass. Riku says someone from the ferry company comes to count at the end of the month. I say, let us give her something to count.'],
+    offer: ['I have been hearing your engine on both sides of the water. So has everyone else, and it has given them ideas.', 'We have not held the harbour festival in six years. Too few hands. Too few wheels.', 'I would like to hold it again. All of us, both ends of the bridge. Riku says someone from the county comes to count at the end of the month. I say, let us give her something to count.'],
     steps: [{ kind: 'talk', who: 'riku', task: 'Take the idea to Riku', says: ['The festival? The night she comes? That is either brilliant or the worst thing I have ever agreed to.', 'Right. A list. I love a list. Lanterns: Tomoe\'s barn. The big drum: Kanbe has it, nobody knows why. Food: ask Sachiko.', 'Everything goes to the quay by the pier. You have the only truck, so. No pressure. Some pressure.'] }],
     entry: 'We are holding the festival. There is a list.',
   },
@@ -192,7 +192,7 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'feast', chapter: 3, title: 'Enough for everybody', from: 'sachiko', after: ['plan'],
-    offer: ['How many people? Both sides of the pass? So, everyone. I have never cooked for everyone.', 'Umeda is doing the fish. Setsu is sending pickles. Kiyo is bringing tea, and she and Setsu are TALKING, did you know?', 'These two crates are the start of it. Tomatoes and mikan. If you eat one, I will know.'],
+    offer: ['How many people? Both ends of the bridge? So, everyone. I have never cooked for everyone.', 'Umeda is doing the fish. Setsu is sending pickles. Kiyo is bringing tea, and she and Setsu are TALKING, did you know?', 'These two crates are the start of it. Tomatoes and mikan. If you eat one, I will know.'],
     steps: [{ kind: 'carry', need: { tomato: 1, mikan: 1 }, from: 'cafe', to: 'quay', who: 'umeda', remind: 'Tomatoes and mikan, outside the café. They go to the quay by the pier.', says: ['Food! Finally! Put it there. No, THERE. It is perfect. I am not crying, it is the charcoal.', 'I have waited six years to be this busy.'] }],
     entry: 'Two crates for the feast. I did not eat one. It was two.',
   },
@@ -201,10 +201,10 @@ export const QUESTS: Quest[] = [
     offer: ['Everything is down there. I have seen to the weather, as far as one can.', 'There is only one thing left, and it needs the person who carried it all.', 'Go and tell Genzo to light them.'],
     steps: [
       { kind: 'talk', who: 'genzo', task: 'Tell Genzo to light the lanterns', says: ['That is everything. Stand back a moment. No, further. Mind the rope.', 'EVERYONE! LANTERNS!'] },
-      { kind: 'talk', who: 'riku', task: 'Find Riku at the festival', says: ['She came. The ferry lady. She is over there with a skewer in each hand, talking to Kiyo about freight.', 'I showed her the count. I had to use a second sheet of paper. She read it, and looked at all this, and she said...', '"We may need the bigger boat."', 'THE BIGGER BOAT. I have to go and tell everyone. I have told everyone. I am going to tell them again.'] },
+      { kind: 'talk', who: 'riku', task: 'Find Riku at the festival', says: ['She came. The lady from the county. She is over there with a skewer in each hand, talking to Kiyo about bus routes.', 'I showed her the count. I had to use a second sheet of paper. She read it, and looked at all this, and she said...', '"We may need the bigger bus."', 'THE BIGGER BUS. I have to go and tell everyone. I have told everyone. I am going to tell them again.'] },
       { kind: 'talk', who: 'haru', task: 'Find Haru', says: ['Come here, out of the noise. I have something of yours.', 'He gave it to me in the spring. He said, "When they have finished the last page, and not before."', 'I have wanted to steam it open every single day. I am eighty-one, I should be allowed. But here it is.'] },
     ],
-    entry: 'The harbour festival, the first in six years. The bigger boat.',
+    entry: 'The harbour festival, the first in six years. The bigger bus.',
   },
 ];
 

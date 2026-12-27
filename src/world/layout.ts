@@ -1,8 +1,10 @@
 /**
  * The island, laid out by hand. Units are metres, +x east, +z south, sea level y = 0.
  * Everything else in `world/` reads from here, so this is the file to edit to reshape the map.
+ * The mainland has a file of its own, `mainland.ts`, and joins the same lists.
  */
 import { smoothstep } from '../core/math';
+import { MAINLAND, MAINLAND_PLACES, MAINLAND_ROADS, MAINLAND_SITES } from './mainland';
 
 export type XZ = readonly [number, number];
 
@@ -43,7 +45,11 @@ export interface Landmass {
   calm: { x: number; z: number; r: number }[];
   /** 0 for beaches, 1 for cliffs. */
   cliff: (x: number, z: number) => number;
+  /** Big country, shaped to suit its roads, with mountains wherever there aren't any. */
+  relief?: Box & { peaks: { x: number; z: number; h: number; r: number }[] };
 }
+export interface Box { x0: number; x1: number; z0: number; z1: number }
+export interface River { id: string; width: number; /** x, z and water level, from the hills to the sea. */ points: (readonly [number, number, number])[] }
 export const LANDS: Landmass[] = [
   {
     id: 'shiomi', coast: COAST, edges: 320, calm: [{ x: 68, z: 150, r: 80 }],
@@ -52,9 +58,13 @@ export const LANDS: Landmass[] = [
       smoothstep(120, 200, x) * smoothstep(20, -40, z),
       smoothstep(40, 14, Math.hypot(x + 98, z - 222))),
   },
+  MAINLAND,
 ];
 /** The square of map worth drawing, sea included. Everything beyond is open water. */
-export const BOUNDS = { x0: -512, x1: 512, z0: -512, z1: 512 };
+export const BOUNDS = { x0: -1408, x1: 2688, z0: -3456, z1: 640 };
+/** The part of it that is Shiomi Island. */
+export const ISLAND: Box = { x0: -512, x1: 512, z0: -460, z1: 512 };
+export const onIsland = (p: { x: number; z: number }) => p.x > ISLAND.x0 && p.x < ISLAND.x1 && p.z > ISLAND.z0 && p.z < ISLAND.z1;
 
 export type RoadKind = 'paved' | 'gravel' | 'steps';
 export interface RoadDef {
@@ -65,6 +75,10 @@ export interface RoadDef {
   /** Dashed centre line. */
   centre?: boolean;
   points: XZ[];
+  /** Borrow the surface painted for a road of this width. */
+  look?: number;
+  /** Built as you come near, along with everything beside it. */
+  mainland?: boolean;
   /** Road levels to aim for, as [x, z, height]. Without these a road follows the ground. */
   profile?: (readonly [number, number, number])[];
   /** Lettering for tunnel mouths. */
@@ -141,9 +155,12 @@ export const ROADS: RoadDef[] = [
     spans: [{ kind: 'tunnel', from: [88.5, -16], to: [79, -216] }, { kind: 'bridge', from: [80, -288], to: [46, -375] }],
   },
   { id: 'shrineSteps', kind: 'steps', width: 2.4, points: [[112, 95], [118, 87], [130, 72]] },
+  ...MAINLAND_ROADS,
 ];
 
 export interface Paddy { x0: number; x1: number; z0: number; z1: number; level: number }
+/** A grid of paddies, centred here, that settle into whatever slope they're given. */
+export interface PaddyField { x: number; z: number; cols: number; rows: number }
 
 /** Terraced rice paddies stepping down towards the south coast road. */
 export const PADDIES: Paddy[] = [
@@ -157,16 +174,19 @@ export const PADDIES: Paddy[] = [
   { x0: -73, x1: -42, z0: 117, z1: 136, level: 4.5 },
 ];
 
-export interface Quay { x0: number; x1: number; z0: number; z1: number; y: number }
+export interface Quay { x0: number; x1: number; z0: number; z1: number; y: number; /** Which way the water is. */ sea?: 'south' | 'west' }
 export const QUAY: Quay = { x0: 23, x1: 113, z0: 131, z1: 149, y: 1.7 };
 export const PIER = { x: 74, z0: 149, z1: 186, width: 4.4 };
 
 export type SiteKind =
   | 'home' | 'house' | 'shop' | 'coop' | 'farmhouse' | 'barn' | 'greenhouse' | 'field' | 'sunflowers'
   | 'lighthouse' | 'shrine' | 'lookout' | 'shed' | 'hall' | 'cafe' | 'garage' | 'restaurant' | 'garden' | 'pond'
-  | 'tea' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale';
+  | 'tea' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale'
+  | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'foxshrine' | 'passview' | 'beachstop' | 'cape'
+  // Plainer buildings, put up by the row
+  | 'minka' | 'cottage' | 'machiya' | 'store' | 'flats' | 'warehouse' | 'barnyard';
 
-export type SiteId = 'home' | 'shop' | 'garden' | 'cafe' | 'hall' | 'garage' | 'restaurant' | 'market' | 'farm' | 'lighthouse' | 'shrine' | 'lookout' | 'pool' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale' | 'haru' | 'northhouse' | 'easthouse' | 'schoolhouse';
+export type SiteId = 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'foxshrine' | 'passview' | 'beachstop' | 'home' | 'shop' | 'garden' | 'cafe' | 'hall' | 'garage' | 'restaurant' | 'market' | 'farm' | 'lighthouse' | 'shrine' | 'lookout' | 'pool' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale' | 'cape' | 'haru' | 'northhouse' | 'easthouse' | 'schoolhouse';
 
 /** A flattened plot. `rot` turns the front (+z) of whatever stands on it. */
 export interface Site {
@@ -202,7 +222,7 @@ export const SITES: Site[] = [
   { kind: 'greenhouse', x: -101, z: 31, w: 6.5, d: 18, rot: S, ground: 'grass' },
   { kind: 'field', x: -126, z: 27, w: 34, d: 22, rot: S, ground: 'soil' },
   { kind: 'sunflowers', x: -10, z: 35, w: 22, d: 14, rot: S, ground: 'soil' },
-  { id: 'lighthouse', kind: 'lighthouse', end: 'cape', x: -99, z: 216, w: 13, d: 13, rot: N, ground: 'gravel' },
+  { id: 'cape', kind: 'cape', end: 'cape', x: -99, z: 216, w: 13, d: 13, rot: N, ground: 'gravel' },
   { id: 'shrine', kind: 'shrine', end: 'shrineSteps', x: 138, z: 62, w: 21, d: 19, rot: Math.atan2(-8, 10), ground: 'gravel' },
   { id: 'lookout', kind: 'lookout', end: 'summit', x: 54, z: -75, w: 17, d: 15, rot: S, ground: 'gravel' },
   { id: 'pool', kind: 'pond', x: -25, z: -13, w: 15, d: 11, rot: S, ground: 'grass' },
@@ -210,17 +230,18 @@ export const SITES: Site[] = [
   { id: 'teahouse', kind: 'teahouse', x: -45, z: -336, w: 16, d: 13, rot: N, ground: 'dirt' },
   { kind: 'tea', x: -2, z: -332, w: 34, d: 18, rot: 0.1, ground: 'soil' },
   { kind: 'tea', x: -34, z: -292, w: 24, d: 30, rot: 0.15, ground: 'soil' },
-  { id: 'boatyard', kind: 'boatyard', x: 92, z: -329, w: 22, d: 15, rot: N, ground: 'gravel' },
+  { kind: 'shed', x: 92, z: -329, w: 10, d: 9, rot: N, ground: 'gravel' },
   { kind: 'house', x: 62, z: -308, w: 13, d: 12, rot: Math.atan2(-4, -18), style: 3, ground: 'dirt' },
   { kind: 'house', x: 120, z: -306, w: 14, d: 12, rot: N + 0.35, style: 1, ground: 'dirt' },
   { id: 'onsen', kind: 'onsen', x: 178, z: -285, w: 26, d: 22, rot: S - 0.15, ground: 'gravel' },
   { id: 'observatory', kind: 'observatory', end: 'star', x: 240, z: -194, w: 17, d: 16, rot: S, ground: 'gravel' },
-  { id: 'sawmill', kind: 'sawmill', x: 328, z: -216, w: 24, d: 20, rot: Math.atan2(16, -16), ground: 'dirt' },
+  { kind: 'barn', x: 328, z: -216, w: 14, d: 13, rot: Math.atan2(16, -16), ground: 'dirt' },
   { id: 'school', kind: 'school', x: 330, z: 6, w: 26, d: 15, rot: W, ground: 'dirt' },
   { id: 'playground', kind: 'playground', x: 326, z: 32, w: 22, d: 18, rot: W, ground: 'dirt' },
   { id: 'schoolhouse', kind: 'house', x: 284, z: 14, w: 13, d: 12, rot: E - 0.2, style: 5, ground: 'dirt' },
   { id: 'whale', kind: 'whale', x: 290, z: -345, w: 13, d: 12, rot: Math.atan2(-18, 18), ground: 'gravel' },
   { kind: 'shed', x: -167, z: 70, w: 7, d: 6, rot: W, ground: 'dirt' },
+  ...MAINLAND_SITES,
 ];
 
 export const site = (id: SiteId) => SITES.find((s) => s.id === id)!;
@@ -306,17 +327,17 @@ export const GROVES: Grove[] = [
 export const PLACES = [
   { ...by('home', 4, 5), r: 48, name: 'Minato Village', jp: '港村' },
   { x: -82, z: 92, r: 58, name: 'Tanada Paddies', jp: '棚田' },
-  { ...by('lighthouse', 0, 4), r: 26, name: 'Shiomi Lighthouse', jp: '潮見灯台' },
+  { ...by('cape', 0, 4), r: 26, name: 'Lantern Point', jp: '灯籠岬' },
   { ...by('lookout', 0, 0), r: 16, name: 'Mt. Shiomi Lookout', jp: '潮見山展望台' },
   { ...by('shrine', -0.312, 2.811), r: 15, name: 'Hilltop Shrine', jp: '丘の神社' },
   { x: -204, z: 34, r: 32, name: 'West Beach', jp: '西浜' },
   { x: -30, z: -78, r: 24, name: 'Cedar Pass', jp: '杉峠' },
   { ...by('pool', 0, 0), r: 15, name: 'Kawasemi Pool', jp: '翡翠の淵' },
   { x: -30, z: -322, r: 44, name: 'Kasumi Tea Hills', jp: '霞茶園' },
-  { ...by('boatyard', -2, -5), r: 34, name: 'Kitaura Harbour', jp: '北浦' },
+  { x: 92, z: -324, r: 34, name: 'North Cove', jp: '北の入江' },
   { ...by('onsen', 0.747, 4.944), r: 24, name: 'Yunohana Hot Spring', jp: '湯の花温泉' },
   { ...by('observatory', 0, 0), r: 18, name: 'Star Observatory', jp: '星見台' },
-  { ...by('sawmill', 0, 0), r: 22, name: 'Kanbe Sawmill', jp: '神戸製材所' },
   { ...by('school', 10, 6), r: 30, name: 'Shiomi Island School', jp: '潮見島小学校' },
   { ...by('whale', 0, 0), r: 18, name: 'Whale Point', jp: '鯨ヶ岬' },
+  ...MAINLAND_PLACES,
 ];

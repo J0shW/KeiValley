@@ -16,15 +16,15 @@ export class Lamps {
   private beam = new Group();
   private beamMaterial: ShaderMaterial;
 
-  constructor(private lamps: Lamp[], beacon: Vector3, count: number) {
+  private lamps: Lamp[] = [];
+  private points: Points;
+  private beacon: Lamp;
+
+  constructor(lamps: Lamp[], beacon: Vector3, count: number) {
+    this.beacon = { at: beacon, power: 5, always: false };
     this.lights = Array.from({ length: count }, () => new PointLight('#ffc27a', 0, 26, 1.6));
     this.group.add(...this.lights);
 
-    const g = new BufferGeometry();
-    const all = [...lamps, { at: beacon, power: 5, always: false }];
-    g.setAttribute('position', new BufferAttribute(new Float32Array(all.flatMap((l) => l.at.toArray())), 3));
-    g.setAttribute('power', new BufferAttribute(new Float32Array(all.map((l) => l.power)), 1));
-    g.setAttribute('always', new BufferAttribute(new Float32Array(all.map((l) => (l.always ? 0.7 : 0))), 1));
     this.halos = new ShaderMaterial({
       transparent: true, depthWrite: false, blending: AdditiveBlending,
       uniforms: { uMist: shared.uMist, uRain: shared.uRain, uFog: shared.uFog, uOn: { value: 0 }, uScale: { value: 600 } },
@@ -37,10 +37,11 @@ export class Lamps {
         #include <colorspace_fragment>
       }`,
     });
-    const halos = new Points(g, this.halos);
-    halos.frustumCulled = false;
-    halos.renderOrder = 19;
-    this.group.add(halos);
+    this.points = new Points(new BufferGeometry(), this.halos);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 19;
+    this.group.add(this.points);
+    this.add(lamps);
 
     // Lighthouse: two opposed shafts of light
     this.beamMaterial = new ShaderMaterial({
@@ -62,7 +63,21 @@ export class Lamps {
     this.group.add(this.beam);
   }
 
+  add(more: Lamp[]) { this.lamps.push(...more); this.stale = true; }
+  remove(some: Lamp[]) { const gone = new Set(some); this.lamps = this.lamps.filter((l) => !gone.has(l)); this.stale = true; }
+  private stale = false;
+  private gather() {
+    this.stale = false;
+    const all = [...this.lamps, this.beacon], g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(all.flatMap((l) => l.at.toArray())), 3));
+    g.setAttribute('power', new BufferAttribute(new Float32Array(all.map((l) => l.power)), 1));
+    g.setAttribute('always', new BufferAttribute(new Float32Array(all.map((l) => (l.always ? 0.7 : 0))), 1));
+    this.points.geometry.dispose();
+    this.points.geometry = g;
+  }
+
   update(time: number, dark: number, focus: Vector3, viewportHeight: number) {
+    if (this.stale) this.gather();
     const on = smoothstep(0.36, 0.64, dark);
     (buildMaterial('glow') as MeshLambertMaterial).emissiveIntensity = 0.12 + on * 0.85;
     this.halos.uniforms.uOn.value = on;
@@ -72,8 +87,14 @@ export class Lamps {
     this.beamMaterial.uniforms.uOn.value = on * (0.1 + shared.uMist.value * 0.16 + shared.uRain.value * 0.06);
 
     const n = this.lights.length, near: { d: number; i: number }[] = [];
-    this.lamps.forEach((l, i) => near.push({ d: l.at.distanceToSquared(focus), i }));
-    near.sort((a, b) => a.d - b.d);
+    this.lamps.forEach((l, i) => {
+      const d = l.at.distanceToSquared(focus);
+      if (near.length > n && d >= near[n].d) return;
+      let k = near.length;
+      while (k && near[k - 1].d > d) k--;
+      near.splice(k, 0, { d, i });
+      if (near.length > n + 1) near.pop();
+    });
     const cut = Math.min(48, Math.sqrt(near[n]?.d ?? 1e6));
     this.lights.forEach((light, k) => {
       const l = this.lamps[near[k].i], d = Math.sqrt(near[k].d);

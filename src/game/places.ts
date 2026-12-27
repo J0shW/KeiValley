@@ -2,7 +2,7 @@ import { by, near } from '../world/layout';
 import type { VillagerId } from '../people/cast';
 
 export type PlaceId = 'home' | 'hall' | 'cafe' | 'shop' | 'garage' | 'restaurant' | 'market' | 'farm' | 'shrine' | 'lighthouse' | 'lookout' | 'beach' | 'haru' | 'northhouse' | 'easthouse'
-  | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'whale' | 'quay';
+  | 'station' | 'fishhall' | 'depot' | 'upstore' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'whale' | 'quay';
 
 export interface Destination {
   name: string;
@@ -35,6 +35,10 @@ export const PLACE: Record<PlaceId, Destination> = {
   sawmill: { name: 'the sawmill', drop: { ...by('sawmill', 3.96, 8.202), r: 3 }, pickup: near('sawmill', -3.677, 8.485), who: 'kanbe' },
   school: { name: 'the school', drop: { ...by('school', 3.6, 10.6), r: 2.8 }, pickup: near('school', -5.4, 8.6), who: 'aoi' },
   whale: { name: 'Whale Point', drop: { ...by('whale', 2.121, 5.515), r: 3 } },
+  station: { name: 'Nogawa roadside station', drop: { ...by('station', 11.6, 1.6), r: 2.8 }, pickup: near('station', 8, 1.4) },
+  fishhall: { name: 'Hamasaki fish market', drop: { ...by('fishhall', -6, 7.4), r: 2.8 }, pickup: near('fishhall', 3, 6.6) },
+  depot: { name: 'the building yard in Hamasaki', drop: { ...by('depot', 2, 3.6), r: 2.8 }, pickup: near('depot', -4, 3) },
+  upstore: { name: 'the Okuyama store', drop: { ...by('upstore', -2.4, 5), r: 2.8 }, pickup: near('upstore', 2.6, 4.4) },
   quay: { name: 'the quay by the pier', drop: { x: 72, z: 140, r: 5 } },
   easthouse: { name: 'the east house', drop: { ...by('easthouse', -0.347, 7.739), r: 2.6 } },
 };

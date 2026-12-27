@@ -1,10 +1,10 @@
 import {
   Box3, BufferAttribute, BufferGeometry, Color, DataTexture, DataUtils, Group, HalfFloatType, LinearFilter, Mesh, RGBAFormat, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, Vector4,
 } from 'three';
-import { lerp } from '../core/math';
+import { clamp, lerp } from '../core/math';
 import { Physics, RAPIER } from '../core/Physics';
-import { CELL, CELLS, Land, locate, type Patch } from './Land';
-import { BOUNDS, QUAY, TUNNEL_HEIGHT, type Site } from './layout';
+import { CELL, CELLS, Land, locate, quayAt, type Patch } from './Land';
+import { BOUNDS, TUNNEL_HEIGHT, type Site } from './layout';
 import { terrainMaterial } from './materials';
 import { Surveyor } from './Surveyor';
 
@@ -13,11 +13,11 @@ export type Surface = 'paved' | 'gravel' | 'grass' | 'sand' | 'mud';
 /** Metres along one side of the finest tiles. */
 const TILE = CELL * CELLS;
 /** Each step up covers twice the ground with the same number of points. */
-const COARSEST = 3;
+const COARSEST = 5;
 /** Split a square into finer ones once it is nearer than this many of its own widths. */
 const SPLIT = 1.15;
 /** Tiles kept in memory once nothing needs them. */
-const KEEP = 160;
+const KEEP = 340;
 /** Tiles along each side of the close-up texture. */
 const WINDOW = 5;
 const TEXELS = WINDOW * CELLS;
@@ -78,12 +78,36 @@ export class Terrain {
     };
     this.maps.uFar.value.image.data!.fill(DataUtils.toHalfFloat(-9));
     this.maps.uFar.value.needsUpdate = true;
-    this.surveyor.ask(BOUNDS.x0, BOUNDS.z0, step, cells, (p) => {
-      const data = this.maps.uFar.value.image.data as unknown as Uint16Array;
-      for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) data[(j * cells + i) * 4] = DataUtils.toHalfFloat(p.height[(j + 1) * (cells + 3) + i + 1]);
-      this.maps.uFar.value.needsUpdate = true;
-    });
+    // The whole map, a piece at a time, whenever the surveyor has nothing better to do
+    const some = CELLS, parts = Math.ceil(cells / some);
+    let left = parts * parts;
+    for (let k = 0; k < parts * parts; k++) {
+      const n = parts - 1 - Math.floor(k / parts), ox = (k % parts) * some, oz = n * some; // the island first
+      this.surveyor.ask(BOUNDS.x0 + ox * step, BOUNDS.z0 + oz * step, step, some, (p) => {
+        const data = this.maps.uFar.value.image.data as unknown as Uint16Array;
+        for (let j = 0; j < some; j++) for (let i = 0; i < some; i++) data[((oz + j) * cells + ox + i) * 4] = DataUtils.toHalfFloat(p.height[(j + 1) * (some + 3) + i + 1]);
+        this.charted = left === 1;
+        if (--left % 8 === 0) this.maps.uFar.value.needsUpdate = true;
+      }, true);
+    }
   }
+
+  /** Rough height anywhere at once, from the picture of the whole map. */
+  roughAt(x: number, z: number) {
+    const { x: x0, y: z0, z: wide, w: cells } = this.maps.uFarAt.value, u = clamp(((x - x0) / wide) * cells, 0, cells - 1.01), v = clamp(((z - z0) / wide) * cells, 0, cells - 1.01), i = Math.floor(u), j = Math.floor(v);
+    const data = this.maps.uFar.value.image.data as unknown as Uint16Array, at = (a: number, b: number) => DataUtils.fromHalfFloat(data[(b * cells + a) * 4]);
+    return lerp(lerp(at(i, j), at(i + 1, j), u - i), lerp(at(i, j + 1), at(i + 1, j + 1), u - i), v - j);
+  }
+  /** How thick the thickest grass is near here, 0 to 1. */
+  lushest(x: number, z: number, r: number) {
+    const { x: x0, y: z0 } = this.maps.uNearAt.value, data = this.maps.uNear.value.image.data as unknown as Uint16Array;
+    let most = 0;
+    for (let j = Math.max(0, Math.floor((z - r - z0) / CELL)); j <= Math.min(TEXELS - 1, Math.ceil((z + r - z0) / CELL)); j++)
+      for (let i = Math.max(0, Math.floor((x - r - x0) / CELL)); i <= Math.min(TEXELS - 1, Math.ceil((x + r - x0) / CELL)); i++) most = Math.max(most, data[(j * TEXELS + i) * 4 + 1]);
+    return DataUtils.fromHalfFloat(most); // half floats sort the same way as the numbers they stand for
+  }
+  /** False until the picture of the whole map is finished. */
+  charted = false;
 
   // ---- queries -------------------------------------------------------------
 
@@ -97,9 +121,9 @@ export class Terrain {
     return t;
   }
   /** Have a tile ready for later. True if it already is. */
-  private fetch(ix: number, iz: number) {
-    const key = ix * 4096 + iz;
-    if (this.tiles.has(key)) return true;
+  fetch(ix: number, iz: number) {
+    const key = ix * 4096 + iz, t = this.tiles.get(key);
+    if (t) { t.used = this.clock; return true; }
     if (!this.fetching.has(key)) {
       this.fetching.add(key);
       this.surveyor.ask(ix * TILE, iz * TILE, CELL, CELLS, (patch) => { this.fetching.delete(key); if (!this.tiles.has(key)) this.tiles.set(key, { patch, used: this.clock }); });
@@ -155,7 +179,7 @@ export class Terrain {
   road(id: string) { return this.land.road(id); }
 
   surfaceAt(x: number, z: number, y = Infinity): Surface {
-    if (x > QUAY.x0 && x < QUAY.x1 && z > QUAY.z0 && z < QUAY.z1 + 40) return 'paved';
+    if (quayAt(x, z, 40)) return 'paved';
     const deck = this.deckAt(x, z);
     if (deck && Math.abs(y - deck.y) < 1.6) return 'paved';
     if (this.sample('paved', x, z) < 0) return 'paved';
@@ -245,12 +269,11 @@ export class Terrain {
     return !!n.mesh;
   }
   private send(n: Node) {
-    if (n.level === 0) { const t = this.tiles.get((n.x / TILE) * 4096 + n.z / TILE); if (t) { this.build(n, t.patch); return; } }
+    if (n.level === 0) { if (this.fetch(n.x / TILE, n.z / TILE)) this.build(n, this.tiles.get((n.x / TILE) * 4096 + n.z / TILE)!.patch); return; }
     if (n.asked) return;
     n.asked = true;
     this.surveyor.ask(n.x, n.z, CELL << n.level, CELLS, (p) => {
       n.asked = false;
-      if (n.level === 0) { const key = (n.x / TILE) * 4096 + n.z / TILE; if (!this.tiles.has(key)) this.tiles.set(key, { patch: p, used: this.clock }); }
       if (!n.mesh && !n.gone) this.build(n, p);
     });
   }

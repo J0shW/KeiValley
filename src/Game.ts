@@ -7,14 +7,14 @@ import { Input } from './core/Input';
 import { STATIONS } from './audio/Music';
 import { Deliveries } from './game/Deliveries';
 import { Fares } from './game/fares';
-import { Settings, type Choices } from './game/Settings';
+import { PACE, Settings, type Choices } from './game/Settings';
 import { PLACE } from './game/places';
 import { Fishing } from './game/Fishing';
 import { Friendship } from './game/Friendship';
 import { COSMETICS, tune } from './game/garage';
 import { Garden } from './game/Garden';
 import { Gathering } from './game/Gathering';
-import { GOODS, yen, type GoodId } from './game/goods';
+import { GOODS, yen, type CropId, type GoodId } from './game/goods';
 import { HomeYard } from './game/HomeYard';
 import { Menus } from './game/Menus';
 import { State } from './game/State';
@@ -48,7 +48,8 @@ import { HANDLING, Truck } from './vehicle/Truck';
 import { TRUCK } from './vehicle/TruckModel';
 import { Dust } from './world/Dust';
 import { Island } from './world/Island';
-import { by, PLACES, QUAY, SITES } from './world/layout';
+import { quayAt } from './world/Land';
+import { by, onIsland, PLACES, SITES } from './world/layout';
 import { BOARD_AT } from './world/VillageBuildings';
 import { shared } from './world/materials';
 import { Sky } from './world/Sky';
@@ -73,6 +74,8 @@ const FIRST_VIEW = Math.PI * 0.68;
 /** What people call out when the island's only truck goes past. */
 const CALLS = ['Ah, the truck! Have you got a minute?', 'Over here! I was hoping you would come by.', 'Is that thing empty? I have an idea.', 'Just the person. Well, just the truck.'];
 const MORNING = 6.5;
+/** How far into the day (which starts at five) the evening's new notes go up. */
+const EVENING = 12;
 /** Hours since the island's day began, at five in the morning. */
 const intoDay = (hour: number) => (hour + 19) % 24;
 
@@ -162,13 +165,13 @@ export class Game {
 
     const t = this.island.terrain, ground = (x: number, z: number) => new Vector3(x, t.heightAt(x, z) + 0.05, z);
     this.truck = new Truck(this.physics, t, ground(TRUCK_SPAWN.x, TRUCK_SPAWN.z), TRUCK_SPAWN.yaw);
-    t.prepare(ground(PLAYER_SPAWN.x, PLAYER_SPAWN.z));
+    this.island.prepare(ground(PLAYER_SPAWN.x, PLAYER_SPAWN.z));
     this.player = new Player(this.physics, t, ground(PLAYER_SPAWN.x, PLAYER_SPAWN.z), PLAYER_SPAWN.yaw);
     this.cargo = new Cargo(this.physics, t, this.scene, this.truck, this.player);
     this.scene.add(this.truck.model.group, this.player.model.group, this.dust.points);
 
     // The quay slab sits above the terrain beneath it.
-    const base = (x: number, z: number, near?: number) => (x > QUAY.x0 && x < QUAY.x1 && z > QUAY.z0 && z < QUAY.z1 ? QUAY.y : t.groundAt(x, z, near));
+    const base = (x: number, z: number, near?: number) => quayAt(x, z)?.y ?? t.groundAt(x, z, near);
     // Given a height to look from, porches, steps and decks count too
     const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), solid = groups(ALL, Layer.Static | Layer.Truck);
     const floor = (x: number, z: number, near?: number) => {
@@ -286,6 +289,9 @@ export class Game {
     this.lastHour = this.weather.hour;
     if (this.driving) { this.driving = this.truck.occupied = false; this.player.setActive(true); }
     this.truck.model.group.updateMatrixWorld();
+    // The ground has been reshaped here and there, so nothing is left buried in it
+    if (s.truck) s.truck[1] = Math.max(s.truck[1], t.groundAt(s.truck[0], s.truck[2], s.truck[1] + 1) + 0.02);
+    if (s.you) s.you.p[1] = Math.max(s.you.p[1], t.groundAt(s.you.p[0], s.you.p[2], s.you.p[1] + 1));
     const [x, h, z, ax, ay, az, aw] = s.truck ?? [TRUCK_SPAWN.x, t.heightAt(TRUCK_SPAWN.x, TRUCK_SPAWN.z) + 0.05, TRUCK_SPAWN.z, 0, 0, 0, 1], b = this.truck.body;
     b.setTranslation({ x, y: h, z }, true); b.setRotation({ x: ax, y: ay, z: az, w: aw }, true);
     b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -297,7 +303,7 @@ export class Game {
     else this.player.teleport(new Vector3(PLAYER_SPAWN.x, t.heightAt(PLAYER_SPAWN.x, PLAYER_SPAWN.z) + 0.05, PLAYER_SPAWN.z), PLAYER_SPAWN.yaw);
     if (driving) { this.takeSeat(); this.seatBlend = 1; }
     this.rig.cut(driving ? this.truck.yaw : you?.yaw ?? FIRST_VIEW, driving);
-    t.prepare(this.player.position);
+    this.island.prepare(this.player.position);
     for (const i of [...this.cargo.items]) this.cargo.remove(i);
     let held: CargoItem | null = null;
     if (s.cargo) for (const c of s.cargo) {
@@ -360,23 +366,33 @@ export class Game {
     });
   }
 
-  private sleep() {
-    this.transition(() => {
-      this.weather.hour = this.lastHour = MORNING;
-      this.weather.dawn();
-      this.newDay();
-      this.story.deed('sleep');
-      for (const v of this.villagers.values()) v.follow(MORNING, this.player.position, false, true);
-    });
+  private sleep() { this.transition(() => { this.pass(MORNING, true); this.story.deed('sleep'); }); }
+  /** Shut your eyes until a certain hour, wherever you are. */
+  rest(until: number) { this.panel.close(); this.transition(() => this.pass(until)); }
+
+  /** Let the hours go by, with everything that happens in them. `overnight` always ends on another day. */
+  private pass(until: number, overnight = false) {
+    const from = this.weather.hour;
+    let hours = (until - from + 24) % 24 || 24;
+    if (overnight && intoDay(from) + hours < 24) hours += 24;
+    const ready = this.garden.grow(hours), dawn = intoDay(from) + hours >= 24;
+    if (!dawn && intoDay(from) < EVENING && intoDay(from) + hours >= EVENING) this.evening();
+    this.weather.hour = this.lastHour = until;
+    if (dawn) { this.weather.dawn(); this.newDay(ready); } else { this.ripe(ready); this.save(); }
+    for (const v of this.villagers.values()) v.follow(until, this.player.position, false, true);
+  }
+  private ripe(ready: CropId[]) { if (ready.length) this.hud.toast(`Ready to harvest: ${ready.map((c) => GOODS[c].many).join(', ')}`); }
+  /** Five o'clock: things have grown back, and there may be new notes up. */
+  private evening() {
+    this.state.s.picked = [];
+    if (this.deliveries.topUp(this.state.s.day)) this.hud.toast('A few new notes on the board');
   }
 
   /** The things that happen overnight, whether or not you were in bed for them. */
-  private newDay() {
+  private newDay(ready: CropId[] = []) {
     const s = this.state.s;
     if (this.weather.now.rain > 0.1 || this.friends.tier('tomoe') >= 3) this.garden.waterAll();
     s.day++;
-    const ready = this.garden.grow();
-    if (this.friends.tier('tomoe') >= 3) this.garden.waterAll();
     s.picked = [];
     this.deliveries.post(s.day);
     this.festival.visible = false;
@@ -394,13 +410,14 @@ export class Game {
     this.panel.close();
     if (line) { this.speaker = v; v.talking = true; this.sound.rustle(); this.speak(v, [line]); }
   }
-  drawMap() {
+  /** `whole` for the region, otherwise just the island. */
+  drawMap(whole: boolean) {
     const at = this.driving ? this.truck.model.group.position : this.player.position;
     return this.map.draw({
       player: at, yaw: this.driving ? this.truck.yaw : this.player.yaw, truck: this.truck.model.group.position,
       people: [...this.villagers.values()].filter((v) => !v.indoors && this.state.s.bonds[v.def.id]).map((v) => ({ id: v.def.id, x: v.position.x, z: v.position.z })),
       goals: this.tasks().map((t) => ({ x: t.x, z: t.z, on: this.following(t) })),
-    });
+    }, whole);
   }
   tasks(): Task[] {
     const story = this.story.tasks();
@@ -417,16 +434,17 @@ export class Game {
     this.follow(all[(at + 1) % all.length].title);
     this.sound.paper();
   }
+  get onIsland() { return onIsland(this.driving ? this.truck.model.group.position : this.player.position); }
   /** Metres as the crow flies. */
   away(t: Task) { const at = this.driving ? this.truck.model.group.position : this.player.position; return Math.hypot(t.x - at.x, t.z - at.z); }
   toRoad() { this.panel.close(); this.resetTruck(true); }
-  skipAhead() { this.panel.close(); this.transition(() => this.weather.skip()); }
   /** Nothing else has the player's attention. */
   private get free() { return this.playing && !this.fading && !this.panel.open && !this.dialogue.open && !this.card.open; }
 
   private applySettings() {
     const s: Choices = this.settings.now;
     this.rig.view = s.view;
+    this.weather.pace = PACE[s.day];
     this.rig.sensitivity = s.look;
     this.sound.setLevel(s.sound);
     this.hud.showGuide(s.guide);
@@ -495,7 +513,7 @@ export class Game {
     const busy = !this.playing || this.dialogue.open || this.panel.open || this.card.open || this.fishing.busy;
     const move = { x: busy ? 0 : this.input.moveX, y: busy ? 0 : this.input.moveY, yaw: this.rig.heading, sprint: this.input.sprint, jump: false };
     this.truck.input = { throttle: move.y, steer: -move.x, handbrake: !busy && this.input.held('Space') };
-    this.island.terrain.support([this.truck.body.translation(), this.player.position, ...this.cargo.items.map((i) => i.body.translation())]);
+    this.island.support([this.truck.body.translation(), this.player.position, ...this.cargo.items.map((i) => i.body.translation())]);
     this.physics.update(dt, (step) => {
       this.truck.step(step);
       this.cargo.step(step);
@@ -543,7 +561,8 @@ export class Game {
 
   private liveDay(dt: number) {
     const h = this.weather.hour;
-    if (intoDay(h) < intoDay(this.lastHour) - 0.01) this.newDay();
+    const was = intoDay(this.lastHour), now = intoDay(h), ready = this.garden.grow(Math.max(0, (h - this.lastHour + 24) % 24));
+    if (now < was - 0.01) this.newDay(ready); else { this.ripe(ready); if (was < EVENING && now >= EVENING) this.evening(); }
     this.lastHour = h;
     if (this.weather.now.rain > 0.25) this.garden.waterAll();
     this.countBeds();
@@ -564,7 +583,7 @@ export class Game {
   private countBeds() {
     const d = this.state.s.deeds, beds = this.state.s.plots.filter((p) => p);
     if ((d.plant ?? 0) < beds.length) d.plant = beds.length;
-    if ((d.water ?? 0) < 3 && beds.length >= 3) d.water = Math.max(d.water ?? 0, beds.filter((p) => p!.watered || p!.grown).length);
+    if ((d.water ?? 0) < 3 && beds.length >= 3) d.water = Math.max(d.water ?? 0, beds.filter((p) => p!.wet || p!.grown).length);
   }
 
   // ---- interaction ---------------------------------------------------------------
@@ -578,13 +597,13 @@ export class Game {
     this.sound.setHorn(this.driving && i.held('KeyH'));
     if (this.debug && i.hit('KeyN')) this.weather.cycle();
     if (this.fading) return;
-    if (i.hit('KeyT')) this.transition(() => this.weather.skip());
     if (this.dialogue.open) {
       this.dialogue.move((i.hit('KeyD') || i.hit('ArrowRight') || i.hit('ArrowDown') || i.hit('KeyS') ? 1 : 0) - (i.hit('KeyA') || i.hit('ArrowLeft') || i.hit('ArrowUp') || i.hit('KeyW') ? 1 : 0));
       if (i.hit('KeyE') || i.hit('Space') || i.hit('Enter')) this.dialogue.next();
       return;
     }
     if (i.hit('KeyB') || i.hit('KeyI')) { this.fishing.stop(); this.menus.open('bag'); return; }
+    if (i.hit('KeyO')) { this.fishing.stop(); this.menus.open('options'); return; }
     if (i.hit('KeyJ')) { this.fishing.stop(); this.menus.open('map'); return; }
     if (i.hit('KeyL')) { this.fishing.stop(); this.menus.open('quests'); return; }
     if (i.hit('Escape')) { this.fishing.stop(); this.menus.open(); return; }
@@ -704,7 +723,7 @@ export class Game {
   /** The marker floats over wherever you're going, once it's in view. */
   private pinTo(t: Task | null) {
     if (!t || Number.isNaN(t.x)) { this.hud.setPin(null); return; }
-    const p = new Vector3(t.x, Math.max(this.island.terrain.heightAt(t.x, t.z), t.z > QUAY.z0 && t.z < QUAY.z1 && t.x > QUAY.x0 && t.x < QUAY.x1 ? QUAY.y : 0) + 2.7, t.z).project(this.rig.camera);
+    const p = new Vector3(t.x, Math.max(this.island.terrain.heightAt(t.x, t.z), quayAt(t.x, t.z)?.y ?? 0) + 2.7, t.z).project(this.rig.camera);
     this.hud.setPin(p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 ? { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight } : null);
   }
 

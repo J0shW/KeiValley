@@ -3,14 +3,17 @@ import type { VillagerId } from '../people/cast';
 import type { WeatherKind } from '../world/Weather';
 import type { Deed } from '../story/quests';
 import type { Job } from './Deliveries';
-import { goodIds, isGood, type CropId, type FishId, type GoodId } from './goods';
+import { goodIds, GROWING, isGood, type CropId, type FishId, type GoodId } from './goods';
 
-export interface Plot { crop: CropId; grown: number; watered: boolean }
+/** `grown` and `wet` are hours: how long it has been growing, and how long the water will last. */
+export interface Plot { crop: CropId; grown: number; wet: number }
 export interface Bond { points: number; talked: number; gifted: number; told: number }
 
 /** Everything worth remembering, as plain data. This object is exactly what gets saved. */
 export interface GameState {
   version: 1;
+  /** What shape the save is in, within the version. */
+  rev: number;
   day: number;
   hour: number;
   weather: WeatherKind;
@@ -38,7 +41,7 @@ export interface GameState {
   rod: number;
   /** Longest of each fish, in cm. */
   caught: Partial<Record<FishId, number>>;
-  /** Gathering spots already picked today. */
+  /** Gathering spots picked since they last grew back. */
   picked: number[];
   radio: number;
   /** Title of the quest or job the arrow points to. */
@@ -51,8 +54,9 @@ export interface GameState {
   met: boolean;
 }
 
+const REV = 2;
 const fresh = (): GameState => ({
-  version: 1, day: 1, hour: 7, weather: 'fair', money: 1200, bag: {}, seeds: { tomato: 3, negi: 3 }, store: {}, plots: [], board: [], jobs: [], delivered: 0,
+  version: 1, rev: REV, day: 1, hour: 7, weather: 'fair', money: 1200, bag: {}, seeds: { tomato: 3, negi: 3 }, store: {}, plots: [], board: [], jobs: [], delivered: 0,
   bonds: {}, quests: {}, deeds: {}, learned: [], festival: 0, upgrades: [], owned: ['paint-white'], worn: ['paint-white'], home: [], rod: 0, caught: {}, picked: [], radio: 0, following: '', cargo: null, truck: null, you: null, met: false,
 });
 
@@ -79,8 +83,16 @@ export class State {
       if (!raw || raw.version !== 1 || typeof raw.day !== 'number' || typeof raw.money !== 'number') return false;
       this.s = { ...fresh(), ...raw };
       if (!raw.quests) this.modernise(raw as unknown as Old);
+      if ((raw.rev ?? 1) < 2) this.lengthen();
+      this.s.rev = REV;
       return true;
     } catch { return false; }
+  }
+  /** Saves from when crops counted days, not hours. Anything already asked for has a new way to go, so it goes back on the board. */
+  private lengthen() {
+    const s = this.s;
+    s.plots = s.plots.map((p) => (p ? { crop: p.crop, grown: p.grown * GROWING, wet: (p as unknown as { watered?: boolean }).watered ? GROWING * 2 : 0 } : null));
+    s.board = [];
   }
   /** Saves from before the story: keep the money, friends and truck, and find a fair place to join in. */
   private modernise(old: Old) {

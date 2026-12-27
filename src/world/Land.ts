@@ -1,6 +1,8 @@
 import { CatmullRomCurve3, Color, Vector3 } from 'three';
 import { fbm, lerp, noise, smoothstep } from '../core/math';
-import { HILLS, LANDS, PADDIES, QUAY, ROADS, SITES, TUNNEL_HEIGHT, type Landmass, type Site } from './layout';
+import { HILLS, ISLAND, LANDS, onIsland, PADDIES, QUAY, ROADS, SITES, TUNNEL_HEIGHT, type Box, type Landmass, type Paddy, type Quay, type Site, type SiteKind } from './layout';
+import { built, FRONTAGES, HARBOURS, openness, PADDY_FIELDS, PLOT, RIVERS } from './mainland';
+import { Relief } from './Relief';
 import { Road } from './Road';
 
 /** Metres between points of the finest ground, the one everything stands on. */
@@ -33,7 +35,6 @@ export const MOUTH = 3;
 
 /** A stretch of road that leaves the ground. */
 export interface Span { road: Road; kind: 'bridge' | 'tunnel'; from: number; to: number; box: Box; /** Metres built beyond each end. */ out: number }
-interface Box { x0: number; x1: number; z0: number; z1: number }
 
 /** Signed distance to a rotated rectangle (negative inside). */
 function rectDistance(x: number, z: number, s: Pick<Site, 'x' | 'z' | 'w' | 'd' | 'rot'>) {
@@ -53,8 +54,20 @@ const BUCKET = 64;
 /** Out here the sea bed is flat. */
 const OFFING = -80, SEABED = -9;
 
-const QUAY_RECT = { x: (QUAY.x0 + QUAY.x1) / 2, z: (QUAY.z0 + QUAY.z1) / 2, w: QUAY.x1 - QUAY.x0, d: QUAY.z1 - QUAY.z0, rot: 0 };
-const PADDY_RECTS = PADDIES.map((p) => ({ x: (p.x0 + p.x1) / 2, z: (p.z0 + p.z1) / 2, w: p.x1 - p.x0, d: p.z1 - p.z0, rot: 0, level: p.level }));
+const within = (b: Box, x: number, z: number) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1;
+const rectOf = (b: Box) => ({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, w: b.x1 - b.x0, d: b.z1 - b.z0, rot: 0 });
+/** Every harbour front there is. */
+export const QUAYS: Quay[] = [QUAY, ...HARBOURS];
+/** The harbour front a spot is on, if any. `out` counts that much of the water beyond it too. */
+export const quayAt = (x: number, z: number, out = 0) => QUAYS.find((q) => x > q.x0 - (q.sea === 'west' ? out : 0) && x < q.x1 && z > q.z0 && z < q.z1 + (q.sea === 'west' ? 0 : out));
+
+/** How much ground each of the plainer buildings takes: along the road, and back from it. */
+const PLOTS: Partial<Record<SiteKind, { w: number; d: number; ground: Site['ground'] }>> = {
+  minka: { w: 15, d: 13, ground: 'dirt' }, cottage: { w: 12, d: 11, ground: 'dirt' }, machiya: { w: 8.6, d: 12, ground: 'gravel' }, store: { w: 12, d: 11, ground: 'gravel' }, flats: { w: 14, d: 12, ground: 'gravel' },
+  warehouse: { w: 17, d: 13, ground: 'gravel' }, barnyard: { w: 13, d: 11, ground: 'dirt' },
+};
+/** Steepest a road will climb without being told to. Farm tracks may do as they like. */
+const GRADE = 0.105, TRACK_GRADE = 0.13;
 
 /**
  * The shape of the ground, as a function of the map alone: no scene, no physics, no state. Any
@@ -64,7 +77,14 @@ const PADDY_RECTS = PADDIES.map((p) => ({ x: (p.x0 + p.x1) / 2, z: (p.z0 + p.z1)
 export class Land {
   readonly roads: Road[] = [];
   readonly spans: Span[] = [];
+  /** Every plot on the map: those laid out by hand, then the rows along the mainland's roads. */
+  readonly sites: Site[] = [...SITES];
+  readonly paddies: Paddy[] = [...PADDIES];
+  readonly rivers: Road[] = [];
+  private relief: Relief | null = null;
   private shores: Shore[] = [];
+  /** The shore in lengths, with a circle round each. */
+  private reaches: { x: number; z: number; r: number; run: Shore[] }[] = [];
   private buckets = new Map<string, Bucket>();
   private siteHeights = new Map<Site, number>();
   private known = new Map<number, number>();
@@ -77,8 +97,16 @@ export class Land {
       outline.pop();
       outline.forEach((p, i) => { const q = outline[(i + outline.length - 1) % outline.length]; this.shores.push({ x: p.x, z: p.z, ex: q.x - p.x, ez: q.z - p.z, land }); });
     }
+    for (let i = 0; i < this.shores.length; i += 24) {
+      const run = this.shores.slice(i, i + 24).filter((s) => s.land === this.shores[i].land), mid = run[run.length >> 1];
+      this.reaches.push({ x: mid.x, z: mid.z, r: Math.max(...run.map((s) => Math.max(Math.hypot(s.x - mid.x, s.z - mid.z), Math.hypot(s.x + s.ex - mid.x, s.z + s.ez - mid.z)))), run });
+      i += run.length - 24; // a new coast starts a new run
+    }
     this.layRoads();
-    for (const site of SITES) this.siteHeights.set(site, this.plotHeight(site));
+    this.shape();
+    this.settle();
+    this.terrace();
+    for (const site of this.sites) this.siteHeights.set(site, this.plotHeight(site));
     this.known.clear();
   }
 
@@ -92,14 +120,21 @@ export class Land {
     let b = this.buckets.get(key);
     if (b) return b;
     const cx = (bx + 0.5) * BUCKET, cz = (bz + 0.5) * BUCKET, z0 = bz * BUCKET, z1 = z0 + BUCKET, x0 = bx * BUCKET;
-    const far = this.shores.map((s) => Math.sqrt(shoreDistance(cx, cz, s))), limit = Math.min(...far) + BUCKET * Math.SQRT2 + 0.1;
+    // Whole stretches of coast are too far to matter; skip those first
+    let least = Infinity;
+    const some: Shore[] = [], gaps: number[] = [];
+    for (const r of this.reaches) {
+      if (Math.hypot(r.x - cx, r.z - cz) - r.r > least + BUCKET * Math.SQRT2 + 0.1) continue;
+      for (const s of r.run) { const d = Math.sqrt(shoreDistance(cx, cz, s)); least = Math.min(least, d); some.push(s); gaps.push(d); }
+    }
+    const limit = least + BUCKET * Math.SQRT2 + 0.1;
     const cross = new Map<Landmass, Shore[]>();
     for (const s of this.shores) {
       if (Math.min(s.z, s.z + s.ez) > z1 || Math.max(s.z, s.z + s.ez) < z0 || Math.max(s.x, s.x + s.ex) < x0) continue;
       const list = cross.get(s.land);
       if (list) list.push(s); else cross.set(s.land, [s]);
     }
-    this.buckets.set(key, (b = { near: this.shores.filter((_, i) => far[i] <= limit), cross }));
+    this.buckets.set(key, (b = { near: some.filter((_, i) => gaps[i] <= limit), cross }));
     return b;
   }
 
@@ -121,11 +156,46 @@ export class Land {
 
     let h = lerp(-0.25, 2.3, smoothstep(0, 20, d)) + smoothstep(14, 130, d) * 5;
     h += land.cliff(x, z) * smoothstep(1, 13, d) * (5 + noise(x * 0.05, z * 0.05) * 1.6);
+    if (land.relief && this.relief) { this.country(x, z, d, out); return; }
     let hills = 0;
     for (const k of HILLS) hills += k.h * Math.exp(-((x - k.x) ** 2 + (z - k.z) ** 2) / (2 * k.r * k.r));
     hills *= smoothstep(4, 55, d);
     h += hills * (1 + fbm(x * 0.022, z * 0.022, 4) * 0.35);
     out[0] = h + fbm(x * 0.035 + 40, z * 0.035, 3) * smoothstep(16, 60, d) * 1.3;
+  }
+
+  /** Mainland ground: the relief, roughened up, with rivers cut into it. */
+  private country(x: number, z: number, d: number, out: [number, number]) {
+    const pair = this.pair;
+    this.relief!.at(x, z, pair);
+    const wild = pair[1];
+    let h = lerp(-0.25, 2.3, smoothstep(0, 20, d));
+    h = lerp(h, Math.max(2.4, pair[0]), smoothstep(8, 62, d));
+    if (wild > 0.5) h += (fbm(x * 0.011 + 7, z * 0.011, 5) * wild + fbm(x * 0.05, z * 0.05, 2) * Math.min(3, wild * 0.25)) * smoothstep(8, 62, d);
+    h += fbm(x * 0.035 + 40, z * 0.035, 3) * smoothstep(16, 60, d) * 0.9;
+    for (const r of this.rivers) {
+      const near = r.within(x, z, 46);
+      if (!near) continue;
+      const t = near.dist - r.half, y = near.p.y;
+      h = Math.min(Math.max(h, y + 0.8 * smoothstep(16, 3, t)), y - 1.1 + Math.max(0, t + 1.2) * 0.62 + Math.max(0, t - 12) * 1.2);
+    }
+    out[0] = h;
+  }
+  private pair: [number, number] = [0, 0];
+
+  /** Natural height, straight from the sums. */
+  private ground(x: number, z: number) { const out: [number, number] = [0, 0]; this.natural(x, z, out); return out; }
+
+  /** Is any of the mainland, or a road to it, in a square this wide round here? */
+  mainlandNear(x: number, z: number, wide: number) {
+    return this.relief!.inland(x, z) > -wide || this.roads.some((r) => r.def.mainland && !!r.within(x, z, wide));
+  }
+
+  /** How thickly trees grow on the mainland, 0 to 1. */
+  wood(x: number, z: number, coast: number) {
+    if (coast < 9) return 0;
+    const open = openness(x, z);
+    return open >= 1 ? 0 : smoothstep(-0.62, -0.38, fbm(x * 0.009, z * 0.009, 3)) * smoothstep(9, 24, coast) * (1 - open);
   }
 
   /** Natural height, read off the finest grid. Only used while setting out roads and plots. */
@@ -146,8 +216,8 @@ export class Land {
     for (const def of ROADS) {
       const points = [...def.points];
       if (!def.closed) for (const end of [0, points.length - 1]) for (const parent of this.roads) {
-        const hit = parent.nearest(points[end][0], points[end][1]);
-        if (hit.dist < 9) { points[end] = [hit.p.x, hit.p.z]; break; }
+        const hit = parent.within(points[end][0], points[end][1], 9);
+        if (hit) { points[end] = [hit.p.x, hit.p.z]; break; }
       }
       const road = new Road(def, points);
       this.gradeRoad(road);
@@ -160,16 +230,70 @@ export class Land {
     }
   }
 
+  /** Raise the mainland round its roads, and run the rivers down through it. */
+  private shape() {
+    for (const land of LANDS) {
+      if (!land.relief) continue;
+      this.relief = new Relief(land, this.roads.filter((r) => r.def.mainland), (r, i) => !!spanOf(this.spans, r, i), this.shores.filter((s) => s.land === land));
+    }
+    for (const r of RIVERS) {
+      const river = new Road({ id: r.id, kind: 'gravel', width: r.width, points: r.points.map(([x, z]) => [x, z] as const) });
+      const marks = r.points.map(([x, z, y]) => [river.nearest(x, z).i, y]);
+      for (let i = 0, k = 0; i < river.count; i++) { while (k < marks.length - 2 && i > marks[k + 1][0]) k++; river.pts[i].y = lerp(marks[k][1], marks[k + 1][1], smoothstep(marks[k][0], marks[k + 1][0], i)); }
+      this.rivers.push(river);
+    }
+  }
+
+  /** Put buildings along the mainland's roads, wherever there is room for them. */
+  private settle() {
+    const taken: Site[] = SITES.filter((s) => !onIsland(s));
+    let shuffle = 0;
+    for (const f of FRONTAGES) {
+      const road = this.road(f.road), a = road.nearest(...f.from).i, b = road.nearest(...f.to).i, way = Math.sign(b - a);
+      for (let i = a, k = 0; (b - i) * way > 0;) {
+        const kind = f.kinds[(k + (shuffle++ % 7 === 3 ? 1 : 0)) % f.kinds.length], plot = PLOTS[kind]!, mid = i + way * Math.round(plot.w / 2 / road.step), off = road.half + 1.7 + (f.back ?? 0) + plot.d / 2;
+        if ((b - mid) * way < 0) break;
+        const p = road.side(mid, f.side * off), d = road.dir(mid);
+        // Turned to face the road
+        const site: Site = { kind, x: p.x, z: p.z, w: plot.w, d: plot.d, rot: Math.atan2(d.z * f.side, -d.x * f.side), ground: plot.ground, style: (shuffle * 5 + k) % 12 };
+        if (this.fits(site, road.at(mid).y, taken)) { this.sites.push(site); taken.push(site); i += way * Math.round((plot.w + f.gap) / road.step); k++; } else i += way * 3;
+      }
+    }
+  }
+  private fits(s: Site, level: number, taken: Site[]) {
+    const c = Math.cos(s.rot), n = Math.sin(s.rot), at = (u: number, v: number): [number, number] => [s.x + u * c + v * n, s.z - u * n + v * c], edge: [number, number][] = [];
+    for (const u of [-0.5, 0, 0.5]) for (const v of [-0.5, 0, 0.5]) edge.push(at(u * (s.w + 1), v * (s.d + 1)));
+    for (const [x, z] of edge) {
+      if (this.roads.some((r) => r.def.mainland && r.within(x, z, r.half + 0.9)) || this.rivers.some((r) => r.within(x, z, 14)) || taken.some((o) => Math.hypot(o.x - x, o.z - z) < 28 && rectDistance(x, z, o) < 0.8) || HARBOURS.some((q) => rectDistance(x, z, rectOf(q)) < 1)) return false;
+    }
+    if (taken.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < 9)) return false;
+    return edge.every(([x, z]) => { const [h, d] = this.ground(x, z); return d > 13 && Math.abs(h - level) < 6; });
+  }
+
+  /** Cut the paddies into their slopes, each at the level it finds. */
+  private terrace() {
+    const homes = this.sites.filter((s) => !onIsland(s));
+    for (const f of PADDY_FIELDS) for (let j = 0; j < f.rows; j++) for (let i = 0; i < f.cols; i++) {
+      const x = f.x + (i - (f.cols - 1) / 2) * (PLOT.w + PLOT.gap), z = f.z + (j - (f.rows - 1) / 2) * (PLOT.d + PLOT.gap), spots: [number, number][] = [];
+      for (const u of [-0.5, -0.17, 0.17, 0.5]) for (const v of [-0.5, 0, 0.5]) spots.push([x + u * PLOT.w, z + v * PLOT.d]);
+      if (spots.some(([a, b]) => this.roads.some((r) => r.def.mainland && r.within(a, b, r.half + 4)) || this.rivers.some((r) => r.within(a, b, 13)) || homes.some((s) => Math.hypot(s.x - a, s.z - b) < 32 && rectDistance(a, b, s) < 4))) continue;
+      const hs = spots.map(([a, b]) => this.ground(a, b)[0]), low = Math.min(...hs), high = Math.max(...hs);
+      if (high - low > 3.4) continue;
+      const level = Math.round(this.ground(x, z)[0] * 2.5) / 2.5;
+      this.paddies.push({ x0: x - PLOT.w / 2, x1: x + PLOT.w / 2, z0: z - PLOT.d / 2, z1: z + PLOT.d / 2, level });
+    }
+  }
+
   /** Smooth a road's profile, keeping it level with any road it touches. */
   private gradeRoad(road: Road) {
     const n = road.count, pinned = new Uint8Array(n);
     let y = new Float32Array(n);
     road.pts.forEach((p, i) => {
-      y[i] = Math.max(2.1, this.before(p.x, p.z));
+      if (!road.def.profile) y[i] = Math.max(2.1, this.before(p.x, p.z));
       for (const other of this.roads) {
-        const hit = other.nearest(p.x, p.z);
+        const hit = other.within(p.x, p.z, other.half + 1.2);
         // A road overhead or underneath is not a junction
-        if (hit.dist < other.half + 1.2 && !this.spans.some((s) => s.road === other && hit.i > s.from && hit.i < s.to)) { y[i] = hit.p.y; pinned[i] = 1; }
+        if (hit && !this.spans.some((s) => s.road === other && hit.i > s.from && hit.i < s.to)) { y[i] = hit.p.y; pinned[i] = 1; }
       }
     });
     if (road.def.kind === 'steps') {
@@ -178,45 +302,49 @@ export class Land {
       road.pts.forEach((p, i) => (p.y = lerp(start, top, i / (n - 1))));
       return;
     }
-    if (road.def.profile) { this.setProfile(road, y); return; }
+    if (road.def.profile) { this.setProfile(road, y, pinned); return; }
     const at = (i: number) => road.def.closed ? (i + n) % n : Math.min(n - 1, Math.max(0, i));
     for (let pass = 0; pass < 420; pass++) {
       const next = new Float32Array(n);
       for (let i = 0; i < n; i++) next[i] = pinned[i] ? y[i] : y[i] * 0.5 + (y[at(i - 1)] + y[at(i + 1)]) * 0.25;
       y = next;
     }
+    ease(y, pinned, !!road.def.closed, (road.def.kind === 'paved' ? GRADE : TRACK_GRADE) * road.step);
     road.pts.forEach((p, i) => (p.y = y[i]));
   }
 
   /** Heights drawn on the map: a smooth line through them, meeting other roads level at the ends. */
-  private setProfile(road: Road, ground: Float32Array) {
+  private setProfile(road: Road, ground: Float32Array, pinned: Uint8Array) {
     const n = road.count, marks = road.def.profile!.map(([x, z, y]) => [road.nearest(x, z).i, y]).sort((a, b) => a[0] - b[0]);
-    if (marks[0][0] > 0) marks.unshift([0, ground[0]]);
-    if (marks[marks.length - 1][0] < n - 1) marks.push([n - 1, ground[n - 1]]);
+    const end = (i: number) => (pinned[i] ? ground[i] : Math.max(2.1, this.before(road.pts[i].x, road.pts[i].z)));
+    if (marks[0][0] > 0) marks.unshift([0, end(0)]);
+    if (marks[marks.length - 1][0] < n - 1) marks.push([n - 1, end(n - 1)]);
     let y = new Float32Array(n), k = 0;
     for (let i = 0; i < n; i++) {
       while (k < marks.length - 2 && i > marks[k + 1][0]) k++;
       const [a, ya] = marks[k], [b, yb] = marks[k + 1];
       y[i] = lerp(ya, yb, (i - a) / Math.max(1, b - a));
+      if (road.def.mainland && pinned[i]) y[i] = ground[i];
     }
     // Round off the corners where one slope meets the next
     for (let pass = 0; pass < 160; pass++) {
       const next = y.slice();
-      for (let i = 1; i < n - 1; i++) next[i] = y[i] * 0.5 + (y[i - 1] + y[i + 1]) * 0.25;
+      for (let i = 1; i < n - 1; i++) if (!pinned[i] || !road.def.mainland) next[i] = y[i] * 0.5 + (y[i - 1] + y[i + 1]) * 0.25;
       y = next;
     }
     road.pts.forEach((p, i) => (p.y = y[i]));
   }
 
   private plotHeight(site: Site) {
-    if (site.kind === 'coop' || site.kind === 'restaurant') return QUAY.y;
+    const quay = quayAt(site.x, site.z);
+    if (quay) return quay.y;
     // At the top of the road that leads to it
     if (site.end) { const r = this.road(site.end); return r.at(r.count - 1).y; }
     // Sit level with the road outside when there is one.
-    let near = { dist: 16, y: this.before(site.x, site.z) };
+    let near = { dist: 16, y: site.style !== undefined && !within(ISLAND, site.x, site.z) ? this.ground(site.x, site.z)[0] : this.before(site.x, site.z) };
     for (const road of this.roads) {
-      const hit = road.nearest(site.x + Math.sin(site.rot) * site.d / 2, site.z + Math.cos(site.rot) * site.d / 2);
-      if (hit.dist < near.dist) near = { dist: hit.dist, y: hit.p.y + 0.08 };
+      const hit = road.within(site.x + Math.sin(site.rot) * site.d / 2, site.z + Math.cos(site.rot) * site.d / 2, near.dist);
+      if (hit) near = { dist: hit.dist, y: hit.p.y + 0.08 };
     }
     return near.y;
   }
@@ -263,7 +391,7 @@ export class Land {
         mark(i, p.y + slope * Math.max(-1, Math.min(1, along)), 1 - smoothstep(0, falloff, d - flat), 6);
       }
     }
-    for (const site of SITES) {
+    for (const site of this.sites) {
       const b = box(site, Math.hypot(site.w, site.d) / 2 + 9);
       if (apart(b)) continue;
       const y = this.siteHeight(site);
@@ -273,7 +401,7 @@ export class Land {
         if (d < plot[i]) { plot[i] = d; ground[i] = site; }
       });
     }
-    const wet = PADDY_RECTS.filter((r) => !apart(box(r, Math.hypot(r.w, r.d) / 2 + 12)));
+    const wet = this.paddies.map((p) => ({ ...rectOf(p), level: p.level })).filter((r) => !apart(box(r, Math.hypot(r.w, r.d) / 2 + 12)));
     for (const r of wet) each({ x0: r.x - r.w / 2 - 12, x1: r.x + r.w / 2 + 12, z0: r.z - r.d / 2 - 12, z1: r.z + r.d / 2 + 12 }, (i, x, z) => {
       const d = rectDistance(x, z, r);
       paddy[i] = Math.min(paddy[i], d - 1);
@@ -285,17 +413,20 @@ export class Land {
     for (const r of wet) each({ x0: r.x - r.w / 2 - 4, x1: r.x + r.w / 2 + 4, z0: r.z - r.d / 2 - 4, z1: r.z + r.d / 2 + 4 }, (i, x, z) => {
       if (rectDistance(x, z, r) < 2.1) height[i] = Math.min(height[i], r.level - 0.36);
     });
-    each({ x0: QUAY.x0 - 28, x1: QUAY.x1 + 28, z0: QUAY.z0 - 2, z1: QUAY.z1 + 76 }, (i, x, z) => {
-      const d = rectDistance(x, z, QUAY_RECT);
-      if (d < 1) {
-        height[i] = z > QUAY.z1 - 1.5 ? -2.6 : QUAY.y - 0.12;
-        plot[i] = Math.min(plot[i], d);
-      } else if (z > QUAY.z1) {
-        // Dredged basin, easing up to the natural sea bed either side
-        const w = smoothstep(26, 2, Math.max(QUAY.x0 - x, x - QUAY.x1, 0)) * smoothstep(75, 40, z - QUAY.z1);
-        height[i] = Math.min(height[i], lerp(height[i], -2.6 - (z - QUAY.z1) * 0.06, w));
-      }
-    });
+    for (const q of QUAYS) {
+      const west = q.sea === 'west', rect = rectOf(q), basin = west ? { x0: q.x0 - 76, x1: q.x1 + 2, z0: q.z0 - 28, z1: q.z1 + 28 } : { x0: q.x0 - 28, x1: q.x1 + 28, z0: q.z0 - 2, z1: q.z1 + 76 };
+      if (!apart(basin)) each(basin, (i, x, z) => {
+        const d = rectDistance(x, z, rect), out = west ? q.x0 - x : z - q.z1, past = west ? Math.max(q.z0 - z, z - q.z1, 0) : Math.max(q.x0 - x, x - q.x1, 0);
+        if (d < 1) {
+          height[i] = out > -1.5 ? -2.6 : q.y - 0.12;
+          plot[i] = Math.min(plot[i], d);
+        } else if (out > 0) {
+          // Dredged basin, easing up to the natural sea bed either side
+          const w = smoothstep(26, 2, past) * smoothstep(75, 40, out);
+          height[i] = Math.min(height[i], lerp(height[i], -2.6 - out * 0.06, w));
+        }
+      });
+    }
 
     const holes = this.clearSpans(height, plot, bx, bz, step, W, apart, each);
     const normal = new Float32Array(n * 3), v = new Vector3();
@@ -304,7 +435,7 @@ export class Land {
       v.set(l - r, step * 2, u - d).normalize().toArray(normal, i * 3);
     }
     const p: Patch = { x: x0, z: z0, step, cells, height, coast, paved, gravel, plot, paddy, normal, holes, color: new Float32Array(n * 3), grass: new Float32Array(n) };
-    paint(p, ground);
+    paint(p, ground, (x, z, coast) => this.wood(x, z, coast));
     return p;
   }
 
@@ -354,6 +485,25 @@ export class Land {
   }
 }
 
+/** Shave the steep parts off a profile: no two samples may differ by more than `rise` for each step between them. */
+function ease(y: Float32Array, pinned: Uint8Array, closed: boolean, rise: number) {
+  const n = y.length;
+  /** The highest line through these points that never climbs faster than that. */
+  const under = (from: Float32Array) => {
+    const out = from.slice(), laps = closed ? 2 : 1;
+    for (let k = 1; k < n * laps; k++) out[k % n] = Math.min(out[k % n], out[(k - 1) % n] + rise);
+    for (let k = n * laps - 2; k >= 0; k--) out[k % n] = Math.min(out[k % n], out[(k + 1) % n] + rise);
+    return out;
+  };
+  const flip = (v: Float32Array) => v.map((h) => -h);
+  // Junctions stay where they are, so first bring everything within reach of them
+  const top = under(y.map((h, i) => (pinned[i] ? h : 1e6))), bottom = flip(under(y.map((h, i) => (pinned[i] ? -h : 1e6))));
+  for (let i = 0; i < n; i++) if (!pinned[i]) y[i] = Math.min(top[i], Math.max(bottom[i], y[i]));
+  // Halfway between the gentlest line below and the gentlest above is gentle too
+  const low = under(y), high = flip(under(flip(y)));
+  for (let i = 0; i < n; i++) if (!pinned[i]) y[i] = (high[i] + low[i]) / 2;
+}
+
 const spanOf = (spans: Span[], road: Road, i: number) => spans.find((s) => s.road === road && i >= s.from && i <= s.to);
 
 /**
@@ -390,8 +540,8 @@ const PAL = {
 const WOODED = HILLS.filter((k) => k.h > 10);
 
 /** Colour every point, and say how much grass grows there. */
-function paint(p: Patch, ground: (Site | null)[]) {
-  const W = p.cells + 3, c = new Color();
+function paint(p: Patch, ground: (Site | null)[], forest: (x: number, z: number, coast: number) => number) {
+  const W = p.cells + 3, c = new Color(), quays = QUAYS.filter((q) => p.x < q.x1 + 70 && p.x + p.cells * p.step > q.x0 - 70 && p.z < q.z1 + 70 && p.z + p.cells * p.step > q.z0 - 70);
   for (let i = 0; i < W * W; i++) {
     const x = p.x + ((i % W) - 1) * p.step, z = p.z + (Math.floor(i / W) - 1) * p.step;
     const h = p.height[i], d = p.coast[i], ny = p.normal[i * 3 + 1];
@@ -399,14 +549,19 @@ function paint(p: Patch, ground: (Site | null)[]) {
     const n1 = fbm(x * 0.025, z * 0.025, 4), n2 = noise(x * 0.21, z * 0.21);
     c.copy(PAL.meadow).lerp(PAL.lush, smoothstep(-0.25, 0.35, n1)).lerp(PAL.dry, smoothstep(0.1, 0.55, -n1) * 0.7);
     let wood = 0;
-    for (const g of WOODED) wood = Math.max(wood, smoothstep(g.r * 1.5, g.r * 0.7, Math.hypot(x - g.x, z - g.z)));
+    if (!within(ISLAND, x, z)) wood = forest(x, z, d);
+    else for (const g of WOODED) wood = Math.max(wood, smoothstep(g.r * 1.5, g.r * 0.7, Math.hypot(x - g.x, z - g.z)));
     c.lerp(PAL.forest, wood * 0.75);
     c.multiplyScalar(1 + n2 * 0.06);
     let grass = 1;
 
     const steep = smoothstep(0.84, 0.7, ny + n2 * 0.04);
-    c.lerp(n2 > 0 ? PAL.rock : PAL.rockDark, steep);
+    c.lerp(n2 > 0 ? PAL.rock : PAL.rockDark, steep * (1 - wood * 0.7));
     grass *= 1 - steep;
+
+    // Between the buildings in town it's all yards and parking
+    const town = smoothstep(0.1, 0.7, built(x, z) + n1 * 0.35) * smoothstep(26, 9, p.plot[i]);
+    if (town) { c.lerp(PAL.gravel, town * (0.8 + n2 * 0.12)); grass *= 1 - town * 0.95; }
 
     const beach = smoothstep(17, 9, d + n1 * 9) * smoothstep(3.4, 2, h);
     c.lerp(PAL.sand, beach);
@@ -426,7 +581,7 @@ function paint(p: Patch, ground: (Site | null)[]) {
       if (site.ground !== 'grass') { c.lerp(g, t); grass *= 1 - t; }
     }
     if (p.paddy[i] < 1) { c.lerp(PAL.mud, smoothstep(1, 0, p.paddy[i])); grass *= smoothstep(0, 1, p.paddy[i]); }
-    if (x > QUAY.x0 - 1 && x < QUAY.x1 + 1 && z > QUAY.z0 - 1 && z < QUAY.z1 + 60) grass = 0;
+    if (quays.some((q) => x > q.x0 - (q.sea === 'west' ? 60 : 1) && x < q.x1 + 1 && z > q.z0 - 1 && z < q.z1 + (q.sea === 'west' ? 1 : 60))) grass = 0;
 
     c.toArray(p.color, i * 3);
     p.grass[i] = grass * (h > 0.8 ? 1 : 0) * lerp(1, 0.55, wood);

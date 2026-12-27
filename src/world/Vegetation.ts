@@ -167,12 +167,25 @@ function treeModels() {
   const bamboo = { trunk: (sides: number) => limb([[0, -0.3, 0], [0.05, 3, 0], [0.3, 6, 0], [0.8, 9, 0]], 0.07, 0.025, '#8fa955', sides), cards: bamB };
 
   const leaf = foliageMaterial(round, 0.02), needles = foliageMaterial(needle, 0.012), bam = foliageMaterial(bambooLeaf, 0.045);
-  const make = (m: { trunk: (sides: number) => BufferGeometry; cards: CardBuilder }, mat: Material) =>
-    new Scatter([{ geo: m.trunk(7), far: m.trunk(3), mat: bark, tinted: false }, { geo: m.cards.build(), far: m.cards.build(3), mat, tinted: true }]);
+  const make = (m: { trunk: (sides: number) => BufferGeometry; cards: CardBuilder }, mat: Material): TreeModel =>
+    ({ trunk: { near: m.trunk(7), far: m.trunk(3), mat: bark }, leaves: { near: m.cards.build(), far: m.cards.build(3), mat } });
   return { broad: broad.map((b) => make(b, leaf)), cedar: make(cedar, needles), pine: make(pine, needles), bamboo: make(bamboo, bam), leaf };
 }
+interface Part { near: BufferGeometry; far: BufferGeometry; mat: Material }
+export interface TreeModel { trunk: Part; leaves: Part }
+let grown: ReturnType<typeof treeModels> | null = null;
+/** The trees themselves, shared by everywhere they grow. */
+export const trees = () => (grown ??= treeModels());
 
-const TINTS: Record<TreeKind, string[]> = {
+let bushes: { near: BufferGeometry; far: BufferGeometry; mat: Material } | null = null;
+export function bushModel() {
+  if (bushes) return bushes;
+  const c = new CardBuilder(seeded(107));
+  c.blob(new Vector3(0, 0.45, 0), 0.62, 0.45, 24, 0.7);
+  return (bushes = { near: c.build(), far: c.build(3), mat: trees().leaf });
+}
+
+export const TINTS: Record<TreeKind, string[]> = {
   broadleaf: ['#77904a', '#64803f', '#869453', '#56703c', '#94985a'],
   cedar: ['#4f6a42', '#5b7345', '#46603d'],
   pine: ['#566f3c', '#4c653a'],
@@ -180,7 +193,8 @@ const TINTS: Record<TreeKind, string[]> = {
 };
 
 export function buildVegetation(terrain: Terrain, physics: Physics, parent: Group) {
-  const models = treeModels();
+  const stock = trees(), scatter = (m: TreeModel) => new Scatter([{ geo: m.trunk.near, far: m.trunk.far, mat: m.trunk.mat, tinted: false }, { geo: m.leaves.near, far: m.leaves.far, mat: m.leaves.mat, tinted: true }]);
+  const models = { broad: stock.broad.map(scatter), cedar: scatter(stock.cedar), pine: scatter(stock.pine), bamboo: scatter(stock.bamboo) };
   const r = seeded(2024);
   const placed: { x: number; z: number; gap: number }[] = [];
   const lookout = SITES.find((s) => s.kind === 'lookout')!;
@@ -219,7 +233,7 @@ export function buildVegetation(terrain: Terrain, physics: Physics, parent: Grou
   ] as [TreeKind, number, number, number][]) plant(k, x, z, s);
 
   for (const s of [...models.broad, models.cedar, models.pine, models.bamboo]) s.build(parent);
-  buildShrubs(terrain, parent, models.leaf, r);
+  buildShrubs(terrain, parent, stock.leaf, r);
   buildCrops(terrain, parent, r);
 }
 
@@ -233,11 +247,25 @@ export function smallTree(parent: Group, at: Matrix4[]) {
   for (const m of [leaves, trunks]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; parent.add(m); }
 }
 
+function boulder(w: number, h: number) {
+  const rock = new SphereGeometry(1, w, h), p = rock.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + fbm(x * 1.7 + 5, y * 1.7 + z * 1.9, 3) * 0.55;
+    p.setXYZ(i, x * k, y * k * 0.72, z * k);
+  }
+  rock.computeVertexNormals();
+  return paintGeo(rock, '#ffffff');
+}
+let stones: { near: BufferGeometry; far: BufferGeometry; mat: Material } | null = null;
+export function rockModel() {
+  if (stones) return stones;
+  const map = rockFace();
+  return (stones = { near: boulder(14, 10), far: boulder(7, 5), mat: new MeshStandardMaterial({ vertexColors: true, map, bumpMap: heightOf(map), bumpScale: 8, roughness: 1, envMapIntensity: 0.3 }) });
+}
+
 /** Hydrangeas, roadside bushes and boulders. */
 function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
-  const c = new CardBuilder(seeded(107));
-  c.blob(new Vector3(0, 0.45, 0), 0.62, 0.45, 24, 0.7);
-  const bush = new Scatter([{ geo: c.build(), far: c.build(3), mat: leaf, tinted: true }], true);
+  const bush = new Scatter([{ geo: bushModel().near, far: bushModel().far, mat: leaf, tinted: true }], true);
   const heads = new CardBuilder(seeded(111)), hr = seeded(108);
   for (let i = 0; i < 22; i++) {
     const a = i * 2.4, q = 0.12 + hr() * 0.54;
@@ -248,7 +276,7 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
   const blooms = ['#7f9be0', '#a98be0', '#e39ac8', '#8fb6ec', '#d5dcf0'].map((h) => mute(new Color(h), 0.3));
 
   for (const road of terrain.roads) {
-    if (road.def.kind === 'steps') continue;
+    if (road.def.kind === 'steps' || road.def.mainland) continue;
     for (let i = 6; i < road.count - 6; i++) for (const side of [-1, 1]) {
       const p0 = road.at(i);
       const cluster = fbm(p0.x * 0.045 + side * 9, p0.z * 0.045, 2);
@@ -270,17 +298,7 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
   bloom.build(parent);
 
   // Boulders along the shore and on steep ground
-  const boulder = (w: number, h: number) => {
-    const rock = new SphereGeometry(1, w, h), p = rock.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + fbm(x * 1.7 + 5, y * 1.7 + z * 1.9, 3) * 0.55;
-      p.setXYZ(i, x * k, y * k * 0.72, z * k);
-    }
-    rock.computeVertexNormals();
-    return paintGeo(rock, '#ffffff');
-  };
-  const stoneMap = rockFace();
-  const rocks = new Scatter([{ geo: boulder(14, 10), far: boulder(7, 5), mat: new MeshStandardMaterial({ vertexColors: true, map: stoneMap, bumpMap: heightOf(stoneMap), bumpScale: 8, roughness: 1, envMapIntensity: 0.3 }), tinted: true }]);
+  const rocks = new Scatter([{ geo: rockModel().near, far: rockModel().far, mat: rockModel().mat, tinted: true }]);
   const stone = ['#c2b9aa', '#aaa196', '#cfc6b6'].map((h) => new Color(h));
   for (let i = 0; i < 9800; i++) {
     const x = 78 + (r() - 0.5) * 700, z = -84 + (r() - 0.5) * 680, d = terrain.coastAt(x, z);
@@ -293,21 +311,23 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
   rocks.build(parent);
 }
 
+/** One planting of rice. */
+export function sheaf(blades: number, wide: number) {
+  const pos: number[] = [], nor: number[] = [], col: number[] = [], br = seeded(109);
+  for (let i = 0; i < blades; i++) {
+    const a = (i / blades) * 6.283 + br(), h = 0.4 + br() * 0.3, l = 0.1 + br() * 0.17, px = Math.cos(a + 1.57) * wide, pz = Math.sin(a + 1.57) * wide, x = Math.cos(a), z = Math.sin(a);
+    const pts = [[x * 0.04 - px, 0, z * 0.04 - pz, 0.55], [x * 0.04 + px, 0, z * 0.04 + pz, 0.55], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * 0.04 - px, 0, z * 0.04 - pz, 0.55], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * l * 0.5 - px, h * 0.65, z * l * 0.5 - pz, 0.95], [x * l * 0.5 - px, h * 0.65, z * l * 0.5 - pz, 0.95], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * l * 1.25, h, z * l * 1.25, 1.15]];
+    for (const p of pts) { pos.push(p[0], p[1], p[2]); nor.push(0, 1, 0); col.push(p[3], p[3], p[3] * 0.9); }
+  }
+  const tuft = new BufferGeometry();
+  tuft.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  tuft.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+  tuft.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  return tuft;
+}
+
 /** Rice, vegetable rows and the sunflower field. */
 function buildCrops(terrain: Terrain, parent: Group, r: Rng) {
-  const sheaf = (blades: number, wide: number) => {
-    const pos: number[] = [], nor: number[] = [], col: number[] = [], br = seeded(109);
-    for (let i = 0; i < blades; i++) {
-      const a = (i / blades) * 6.283 + br(), h = 0.4 + br() * 0.3, l = 0.1 + br() * 0.17, px = Math.cos(a + 1.57) * wide, pz = Math.sin(a + 1.57) * wide, x = Math.cos(a), z = Math.sin(a);
-      const pts = [[x * 0.04 - px, 0, z * 0.04 - pz, 0.55], [x * 0.04 + px, 0, z * 0.04 + pz, 0.55], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * 0.04 - px, 0, z * 0.04 - pz, 0.55], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * l * 0.5 - px, h * 0.65, z * l * 0.5 - pz, 0.95], [x * l * 0.5 - px, h * 0.65, z * l * 0.5 - pz, 0.95], [x * l * 0.5 + px, h * 0.65, z * l * 0.5 + pz, 0.95], [x * l * 1.25, h, z * l * 1.25, 1.15]];
-      for (const p of pts) { pos.push(p[0], p[1], p[2]); nor.push(0, 1, 0); col.push(p[3], p[3], p[3] * 0.9); }
-    }
-    const tuft = new BufferGeometry();
-    tuft.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-    tuft.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
-    tuft.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
-    return tuft;
-  };
   const rice = new Scatter([{ geo: sheaf(11, 0.0085), far: sheaf(4, 0.024), mat: foliageMaterial(null, 0.14), tinted: true, shadow: false }]);
   PADDIES.forEach((p, k) => {
     const base = new Color(['#8ba04a', '#7a9443', '#9ba551', '#849c47'][k % 4]);

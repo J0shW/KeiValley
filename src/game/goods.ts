@@ -43,6 +43,8 @@ export const isGood = (kind: string): kind is GoodId => kind in GOODS;
 /** What a full box fetches. Boxes are worth a little more than the same goods loose. */
 export const boxValue = (kind: CargoKind) => (isGood(kind) ? Math.round((GOODS[kind].value * (GOODS[kind].box ?? 0) * 1.15) / 10) * 10 : 0);
 
+/** Hours of growing in a crop's day. One good watering lasts two. */
+export const GROWING = 9;
 export interface Crop { seed: number; days: number; yield: number }
 export const CROPS: Record<CropId, Crop> = {
   negi: { seed: 30, days: 2, yield: 3 },

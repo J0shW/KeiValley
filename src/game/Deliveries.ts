@@ -36,11 +36,11 @@ type Draft = Omit<Job, 'id' | 'reward' | 'tip'> & { fee?: number };
 type Template = (r: Rng) => Draft | null;
 const pick = <T>(r: Rng, from: readonly T[]) => from[Math.floor(r() * from.length)];
 
-/** Standing orders from the island's businesses. */
+/** Standing orders from local businesses. */
 const STANDING: Template[] = [
   (r) => ({ kind: 'standing', title: 'Café vegetables', note: 'For the lunch menu. Whatever is freshest, so long as it is this.', need: { [pick(r, VEG)]: 1 }, to: 'cafe' }),
   (r) => ({ kind: 'standing', title: 'Catch of the day', note: 'Chef Umeda writes the menu after the box arrives.', need: { [pick(r, SEA)]: 1 }, to: 'restaurant' }),
-  () => ({ kind: 'standing', title: 'Stock for the shop', note: 'The ferry left it on the quay. The shop is up the hill. Someone has to.', need: { crate: 2 }, from: 'market', to: 'shop' }),
+  () => ({ kind: 'standing', title: 'Stock for the shop', note: 'The county van got as far as the quay and gave up. The shop is up the hill. Someone has to.', need: { crate: 2 }, from: 'market', to: 'shop' }),
   (r) => ({ kind: 'standing', title: 'Vegetables for the shop', note: 'The stand out front is looking thin.', need: { [pick(r, VEG)]: 1 }, to: 'shop' }),
   () => ({ kind: 'standing', title: 'Rice for the café', note: 'One sack from the farm. Lift with your knees.', need: { rice: 1 }, from: 'farm', to: 'cafe' }),
   () => ({ kind: 'standing', title: 'Rice for the restaurant', note: 'They get through a sack in a week.', need: { rice: 1 }, from: 'farm', to: 'restaurant' }),
@@ -52,16 +52,20 @@ const STANDING: Template[] = [
 
 /** Parcels: the goods are waiting, you bring the truck. */
 const PARCELS: Template[] = [
-  (r) => { const to = pick(r, ['lighthouse', 'farm', 'beach', 'lookout'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'Came in on the morning ferry.', need: { [pick(r, ['parcel', 'parcelSmall'] as const)]: 1 }, from: 'hall', to }; },
+  (r) => { const to = pick(r, ['lighthouse', 'farm', 'beach', 'lookout'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'Came over the bridge this morning, as far as the hall.', need: { [pick(r, ['parcel', 'parcelSmall'] as const)]: 1 }, from: 'hall', to }; },
   (r) => { const to = pick(r, ['haru', 'northhouse', 'easthouse'] as const); return { kind: 'parcel', title: 'Round the village', note: `Two parcels for ${PLACE[to].name}.`, need: { parcel: 1, parcelSmall: 1 }, from: 'hall', to }; },
   () => ({ kind: 'parcel', title: 'Parts for the garage', note: 'Heavy, oily and overdue, says Daigo.', need: { crate: 1 }, from: 'market', to: 'garage' }),
   () => ({ kind: 'parcel', title: 'Timber for the farm', note: 'Long crate. Sits best across the bed, against the cab.', need: { longCrate: 1 }, from: 'market', to: 'farm' }),
   () => ({ kind: 'parcel', title: 'Supplies for the cape', note: 'A crate and a parcel for Mr. Shimizu. The gravel is rough past the turning.', need: { crate: 1, parcel: 1 }, from: 'shop', to: 'lighthouse' }),
-  (r) => { const to = pick(r, ['school', 'observatory', 'boatyard', 'sawmill'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'Over the pass. Take a drink with you.', need: { [pick(r, ['parcel', 'parcelSmall'] as const)]: 1 }, from: 'hall', to }; },
+  (r) => { const to = pick(r, ['school', 'observatory', 'boatyard', 'sawmill'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'A long way round. Take a drink with you.', need: { [pick(r, ['parcel', 'parcelSmall'] as const)]: 1 }, from: 'hall', to }; },
   () => ({ kind: 'parcel', title: 'Cedar for the boatyard', note: 'Two long ones. Kanbe says they are straight. Kanbe says that is all.', need: { longCrate: 2 }, from: 'sawmill', to: 'boatyard' }),
-  () => ({ kind: 'parcel', title: 'Tea for the ferry', note: 'Kiyo\'s best, bound for the mainland. Down on the quay before the boat.', need: { crate: 2 }, from: 'teahouse', to: 'quay' }),
+  () => ({ kind: 'parcel', title: 'Tea for the valley', note: 'Kiyo\'s best, for the roadside station at Nogawa. They keep it by the till and pretend it is for customers.', need: { crate: 2 }, from: 'teahouse', to: 'station' }),
   () => ({ kind: 'parcel', title: 'Laundry for the inn', note: 'Forty towels. They weigh nothing until you stack them.', need: { parcel: 2 }, from: 'market', to: 'onsen' }),
   () => ({ kind: 'parcel', title: 'School supplies', note: 'Chalk, paper, and one football. The football is not on the invoice.', need: { crate: 1, parcelSmall: 1 }, from: 'shop', to: 'school' }),
+  () => ({ kind: 'parcel', title: 'Rice for the market', note: 'Two sacks from Tomoe, for Hamasaki. They sell it by the cup.', need: { rice: 2 }, from: 'farm', to: 'fishhall' }),
+  () => ({ kind: 'parcel', title: 'Ice boxes for the mountains', note: 'Okuyama is a long way from the sea and would like to be reminded of it.', need: { fish: 2 }, from: 'fishhall', to: 'upstore' }),
+  () => ({ kind: 'parcel', title: 'Timber for the valley', note: 'A new roof on somebody\'s barn. Lay it across the bed.', need: { longCrate: 1 }, from: 'depot', to: 'station' }),
+  (r) => { const to = pick(r, ['upstore', 'station', 'fishhall'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'Across the bridge. Riku has written the way on the back.', need: { parcel: 1, parcelSmall: 1 }, from: 'hall', to }; },
   () => ({ kind: 'parcel', title: 'Shrine offerings', note: 'Small parcel. Large number of steps.', need: { parcelSmall: 1 }, from: 'cafe', to: 'shrine' }),
 ];
 
@@ -79,7 +83,7 @@ const ASKS: Ask[] = [
   { who: 'ono', to: 'beach', need: 'cucumber', note: 'Cold cucumber, warm bench. That is a summer.', thanks: 'There. Now I have everything. Sit down, you are blocking the sea.' },
   { who: 'priest', to: 'shrine', need: 'herb', note: 'For tea. The kind you drink slowly on purpose.', thanks: 'I will brew it this evening. The cedar may have a little too.' },
   { who: 'sachiko', to: 'cafe', need: 'loquat', note: 'Loquat cake. I have told people already, so now it has to happen.', thanks: 'You have saved my reputation. There will be a slice with your name on it.' },
-  { who: 'umeda', to: 'restaurant', need: 'seabream', note: 'A wedding party on the mainland boat. They asked for bream. I said of course. I do not have bream.', thanks: 'Beautiful. Look at the eye on it. You have a talent for this.' },
+  { who: 'umeda', to: 'restaurant', need: 'seabream', note: 'A wedding party, driving over from Hamasaki. They asked for bream. I said of course. I do not have bream.', thanks: 'Beautiful. Look at the eye on it. You have a talent for this.' },
   { who: 'daigo', to: 'garage', need: 'eggplant', note: 'I can fix anything on wheels and cook one thing. It needs aubergines.', thanks: 'Great. If you smell smoke later, that is on purpose.' },
   { who: 'hayashi', to: 'shop', need: 'mushroom', note: 'The dried ones come in a packet with a picture of a forest. I would like some from the forest.', thanks: 'Smell that! You cannot put that in a packet.' },
   { who: 'kiyo', to: 'teahouse', need: 'mackerel', note: 'I live on a hill. A beautiful hill. There are no mackerel on it.', thanks: 'Salt, charcoal, second flush. You may stay for that.' },
@@ -91,7 +95,7 @@ const ASKS: Ask[] = [
   { who: 'riku', to: 'hall', need: 'carrot', note: 'The school is making curry on Friday. There are nine children. They count the carrots.', thanks: 'Nine happy children. Well, eight. Kenta does not like carrots.' },
 ];
 
-const NORTH = new Set<PlaceId>(['teahouse', 'boatyard', 'onsen', 'observatory', 'sawmill', 'school', 'whale']);
+const NORTH = new Set<PlaceId>(['teahouse', 'boatyard', 'onsen', 'observatory', 'sawmill', 'school', 'whale', 'station', 'fishhall', 'upstore', 'depot']);
 const FIRST: Draft = { kind: 'parcel', title: 'Round the corner', note: 'One parcel for the garage. Daigo has asked about it four times today.', need: { parcel: 1 }, from: 'hall', to: 'garage' };
 const MAX_JOBS = 4;
 
@@ -118,9 +122,9 @@ export class Deliveries {
       if (!d || taken.has(d.title) || (!this.north() && (NORTH.has(d.to) || (d.from && NORTH.has(d.from))))) return false;
       taken.add(d.title);
       const value = (Object.entries(d.need) as [CargoKind, number][]).reduce((n, [k, c]) => n + (isGood(k) ? boxValue(k) * c : 0), 0);
-      const base = d.from ? this.fares.haul(d.from, d.to, Object.values(d.need).reduce((a, b) => a + b, 0)) : value * (d.kind === 'personal' ? 1.15 : 1.45) + this.fares.effort('home', d.to) * 0.7;
+      const base = d.from ? this.fares.haul(d.from, d.to, Object.values(d.need).reduce((a, b) => a + b, 0)) : value * (d.kind === 'personal' ? 1.15 : 1.45) + this.fares.effort('home', d.to) * 0.15;
       const quick = d.kind !== 'personal' && r() < 0.55;
-      out.push({ ...d, id: `${day}-${out.length}`, reward: tidy(base), ...(quick ? { tip: { by: day + (d.from ? 0 : 3), yen: tidy(base * 0.25) } } : {}) });
+      out.push({ ...d, id: `${day}-${out.length}`, reward: tidy(base), ...(quick ? { tip: { by: Math.floor(day) + (d.from ? 0 : 3), yen: tidy(base * 0.25) } } : {}) });
       return true;
     };
     const some = (from: Template[], n: number) => { for (let tries = 0; n > 0 && tries < 20; tries++) if (push(pick(r, from)(r))) n--; };
@@ -132,6 +136,16 @@ export class Deliveries {
       if (push({ kind: 'personal', title, note: a.note, need: { [a.need]: 1 }, to: a.to, who: a.who, thanks: a.thanks })) n--;
     }
     s.board = out;
+  }
+
+  /** A few more go up in the evening, for anyone who has worked through the morning's. */
+  topUp(day: number) {
+    const s = this.state.s, left = s.board;
+    if (left.length > 4) return 0;
+    this.post(day + 0.5);
+    const have = new Set(left.map((j) => j.title)), more = s.board.filter((j) => !have.has(j.title)).slice(0, 6 - left.length);
+    s.board = [...left, ...more];
+    return more.length;
   }
 
   accept(id: string) {

@@ -9,7 +9,7 @@ const HELLO = [
 ];
 const HORN = ['Yes, yes, I heard you!', 'Beep yourself!', 'Lovely. Do it again.', 'We know. It is the only one.'];
 const JUMP = ['Whoa!', 'Mind my toes!', 'The ROAD is over THERE!', 'Isamu never did that. Often.'];
-const CHAT = ['...and then the cat got in.', 'You are joking.', 'He said that? Out loud?', 'It will rain by Friday.', 'I told her, use less salt.', 'No, the other Tanaka.', 'Have you tried turning it off?', 'Well, that is the ferry for you.', 'Mm. Mm-hm. Mm.', 'So who has the ladder now?', 'They were SO cheap.', 'I heard the truck go by at six.'];
+const CHAT = ['...and then the cat got in.', 'You are joking.', 'He said that? Out loud?', 'It will rain by Friday.', 'I told her, use less salt.', 'No, the other Tanaka.', 'Have you tried turning it off?', 'Well, that is the bridge for you.', 'Mm. Mm-hm. Mm.', 'So who has the ladder now?', 'They were SO cheap.', 'I heard the truck go by at six.'];
 const OWN: Partial<Record<VillagerId, Partial<Record<Bark, string[]>>>> = {
   kanbe: { hello: ['...Hm.', '...Morning.', '...Truck.'], horn: ['...Loud.'], jump: ['...Close.'], chat: ['...Mm.', '...Tree.', '...Yes.'] },
   kenta: { hello: ['TRUCK!', 'Hi hi hi!', 'Are you going fast today?'], horn: ['AGAIN! DO IT AGAIN!', 'BAAARP!'], jump: ['That was AMAZING.'], chat: ['Guess what. GUESS.', 'It was as big as the SCHOOL.'] },

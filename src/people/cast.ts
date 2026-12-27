@@ -35,7 +35,7 @@ export const CAST: VillagerDef[] = [
     chat: [
       'That truck has been running since before my knees gave out. Now it runs better than I do.',
       'If the swallows fly low, bring the washing in. They were low this morning.',
-      'One truck on the whole island, and it lives next door to me. I have always been lucky with neighbours.',
+      'One truck in the whole village, and it lives next door to me. I have always been lucky with neighbours.',
     ],
   },
   {
@@ -44,7 +44,7 @@ export const CAST: VillagerDef[] = [
     rain: 'Everyone wants umbrellas when it rains. I have one left. You are looking at it.',
     night: 'I should have closed hours ago. But then who would you talk to?',
     chat: [
-      'The ferry brings bread on Tuesdays. By Wednesday it is all gone, and it is always Haru.',
+      'The van brings bread over the bridge on Tuesdays. By Wednesday it is all gone, and it is always Haru.',
       'Mind the vending machine. It gives you hot coffee whatever you press.',
       'Before you came, I moved the stock up from the quay by wheelbarrow. We do not talk about that spring.',
     ],
@@ -89,7 +89,7 @@ export const CAST: VillagerDef[] = [
     night: 'There she goes, round and round. Best part of the day, the night.',
     chat: [
       'They automated the light in 1988. I come anyway. Somebody should say good evening to it.',
-      'On a clear day you can see the mainland. On a very clear day you can ignore it.',
+      'On a clear day you can see Minato from the gallery. On a very clear day you can see what Haru has hung out to dry.',
       'Thirty-one ships last night, and one truck. The truck is the only one that waved back.',
     ],
   },
@@ -100,7 +100,7 @@ export const CAST: VillagerDef[] = [
     night: 'I have six blues for this and none of them are right.',
     chat: [
       'I came for one weekend to paint the harbour. That was in April.',
-      'From up here I can always find you. There is only one thing on the island that moves.',
+      'From up here I can always find you. There is only one thing down there that moves.',
       'The light changes every ten minutes. My sandwiches do not last that long.',
     ],
   },
@@ -144,7 +144,7 @@ export const CAST: VillagerDef[] = [
     night: 'I do my best welding at night. The neighbours do their best complaining.',
     chat: [
       'Boats, trucks, one washing machine. If it hums, I will look at it.',
-      'It is the only truck on the island, so officially I am the island\'s truck expert. Unofficially too.',
+      'It is the only truck in Minato, so officially I am the village truck expert. Unofficially too.',
       'Rust is just the sea trying to get its metal back.',
     ],
   },

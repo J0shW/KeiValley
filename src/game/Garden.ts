@@ -7,9 +7,11 @@ import { SITES } from '../world/layout';
 import { foliageMaterial } from '../world/materials';
 import { heightOf, grassDetail } from '../world/textures';
 import type { Terrain } from '../world/Terrain';
-import { count, cropIds, CROPS, GOODS, type CropId } from './goods';
+import { count, cropIds, CROPS, GOODS, GROWING, type CropId } from './goods';
 import type { State } from './State';
 
+/** Hours the ground stays wet after watering. */
+const SOAK = 20;
 const PLOTS = 8, MORE = 4, COLS = 2, STEP = 1.85;
 
 const paint = (g: BufferGeometry, color: string) => {
@@ -51,7 +53,7 @@ function plant(crop: CropId, stage: number) {
   return mergeGeometries(parts)!;
 }
 
-/** The vegetable beds beside the house. Plants drink once a day and never die; they just wait. */
+/** The vegetable beds beside the house. Plants grow by the hour while they're wet, and never die; they just wait. */
 export class Garden {
   readonly group = new Group();
   private beds: { soil: Mesh; plants: InstancedMesh | null; x: number; z: number; key: string }[] = [];
@@ -87,7 +89,8 @@ export class Garden {
 
   get size() { return PLOTS + (this.state.s.home.includes('beds') ? MORE : 0); }
   private seedsLeft() { return cropIds.filter((c) => (this.state.s.seeds[c] ?? 0) > 0); }
-  private days(crop: CropId) { return Math.max(1, CROPS[crop].days - (this.state.s.home.includes('greenhouse') ? 1 : 0)); }
+  /** Hours in wet ground before it's ready. */
+  private needs(crop: CropId) { return Math.max(1, CROPS[crop].days - (this.state.s.home.includes('greenhouse') ? 1 : 0)) * GROWING; }
 
   private prompt(i: number) {
     if (i >= this.size) return null;
@@ -98,8 +101,8 @@ export class Garden {
       if (!have.includes(this.seed)) this.seed = have[0];
       return `Plant ${GOODS[this.seed].name} (${this.state.s.seeds[this.seed]})`;
     }
-    if (p.grown >= this.days(p.crop)) return `Harvest ${GOODS[p.crop].many}`;
-    return p.watered ? null : `Water the ${GOODS[p.crop].many}`;
+    if (p.grown >= this.needs(p.crop)) return `Harvest ${GOODS[p.crop].many}`;
+    return p.wet > 3 ? null : `Water the ${GOODS[p.crop].many}`;
   }
   /** Is there another kind of seed to switch to at this bed? */
   canSwitch(i = 0) { return !this.state.s.plots[i] && this.seedsLeft().length > 1; }
@@ -113,37 +116,40 @@ export class Garden {
     if (!p) {
       if (!s.seeds[this.seed]) return;
       s.seeds[this.seed]!--;
-      s.plots[i] = { crop: this.seed, grown: 0, watered: false };
+      s.plots[i] = { crop: this.seed, grown: 0, wet: 0 };
       this.onWork('plant');
-    } else if (p.grown >= this.days(p.crop)) {
+    } else if (p.grown >= this.needs(p.crop)) {
       const n = CROPS[p.crop].yield, got = this.state.add(p.crop, n);
       if (!got) { this.say('Your bag is full'); return; }
       s.plots[i] = null;
       this.say(`${count(got, p.crop)}, straight from the ground`);
       this.onWork('harvest');
-    } else if (!p.watered) { p.watered = true; this.onWork('water'); }
+    } else if (p.wet <= 3) { p.wet = SOAK; this.onWork('water'); }
   }
 
-  /** Overnight. Watered plants grow. Returns what's become ready. */
-  grow() {
-    const ready = new Set<CropId>();
+  /** Let time pass, a moment or a night. Returns what's become ready. */
+  grow(hours: number) {
+    const ready = new Set<CropId>(), always = this.state.s.home.includes('sprinkler');
     for (const p of this.state.s.plots) {
       if (!p) continue;
-      if (p.watered && ++p.grown === this.days(p.crop)) ready.add(p.crop);
-      p.watered = this.state.s.home.includes('sprinkler');
+      if (always) p.wet = Math.max(p.wet, hours + 1);
+      const need = this.needs(p.crop), was = p.grown;
+      p.grown += Math.min(hours, p.wet);
+      p.wet = Math.max(0, p.wet - hours);
+      if (was < need && p.grown >= need) ready.add(p.crop);
     }
     return [...ready];
   }
-  waterAll() { for (const p of this.state.s.plots) if (p) p.watered = true; }
+  waterAll() { for (const p of this.state.s.plots) if (p) p.wet = SOAK; }
 
   update() {
     for (let i = 0; i < this.beds.length; i++) {
       const b = this.beds[i], p = this.state.s.plots[i] ?? null, open = i < this.size;
       b.soil.visible = open;
-      const stage = !p ? -1 : p.grown >= this.days(p.crop) ? 2 : p.grown > 0 ? 1 : 0, key = `${open}${p?.crop}${stage}${p?.watered}`;
+      const stage = !p ? -1 : p.grown >= this.needs(p.crop) ? 2 : p.grown > GROWING * 0.5 ? 1 : 0, wet = !!p && p.wet > 0, key = `${open}${p?.crop}${stage}${wet}`;
       if (key === b.key) continue;
       b.key = key;
-      b.soil.material = p?.watered ? this.wet : this.dry;
+      b.soil.material = wet ? this.wet : this.dry;
       if (b.plants) { this.group.remove(b.plants); b.plants.dispose(); b.plants = null; }
       if (!p) continue;
       const shape = `${p.crop}${stage}`;

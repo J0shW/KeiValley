@@ -4,9 +4,12 @@ import type { Terrain } from '../world/Terrain';
 
 interface Node { x: number; y: number; z: number; aloft: boolean; to: { n: number; d: number }[] }
 
+const SQUARE = 16, keyOf = (x: number, z: number) => Math.floor(x / SQUARE) * 65536 + Math.floor(z / SQUARE);
+
 /** Where people walk: along the verges of the roads, over the quay, and out to the pier. */
 export class Paths {
   private nodes: Node[] = [];
+  private squares = new Map<number, number[]>();
 
   constructor(terrain: Terrain) {
     const STEP = 7;
@@ -25,10 +28,11 @@ export class Paths {
     }
     // Junctions: wherever two roads come close, you can cross
     const count = this.nodes.length;
-    for (let a = 0; a < count; a++) for (let b = a + 1; b < count; b++) {
+    for (let a = 0; a < count; a++) this.around(this.nodes[a].x, this.nodes[a].z, 1, (b) => {
+      if (b <= a) return;
       const d = Math.hypot(this.nodes[a].x - this.nodes[b].x, this.nodes[a].z - this.nodes[b].z);
       if (d < 7.5 && Math.abs(this.nodes[a].y - this.nodes[b].y) < 2.6) this.join(a, b);
-    }
+    });
     // The quay is one open floor
     const quay: number[] = [];
     for (const z of [QUAY.z0 + 3.4, QUAY.z0 + 10]) for (let x = 40; x < QUAY.x1 - 4; x += 11) if (!(x > 88 && x < 103 && z < 140)) quay.push(this.add(x, z));
@@ -41,7 +45,15 @@ export class Paths {
     for (const a of quay) if (Math.hypot(this.nodes[a].x - PIER.x, this.nodes[a].z - PIER.z0) < 14) this.join(foot, a);
   }
 
-  private add(x: number, z: number, y: number = QUAY.y, aloft = false) { this.nodes.push({ x, y, z, aloft, to: [] }); return this.nodes.length - 1; }
+  private add(x: number, z: number, y: number = QUAY.y, aloft = false) {
+    const n = this.nodes.push({ x, y, z, aloft, to: [] }) - 1, key = keyOf(x, z), list = this.squares.get(key);
+    if (list) list.push(n); else this.squares.set(key, [n]);
+    return n;
+  }
+  /** Everything in the square a point is in and the `rings` of squares about it. */
+  private around(x: number, z: number, rings: number, fn: (n: number) => void) {
+    for (let j = -rings; j <= rings; j++) for (let i = -rings; i <= rings; i++) this.squares.get(keyOf(x + i * SQUARE, z + j * SQUARE))?.forEach(fn);
+  }
   private join(a: number, b: number) {
     if (a === b || this.nodes[a].to.some((t) => t.n === b)) return;
     const d = Math.hypot(this.nodes[a].x - this.nodes[b].x, this.nodes[a].z - this.nodes[b].z);
@@ -49,20 +61,20 @@ export class Paths {
   }
   private nearest(x: number, z: number) {
     let best = 0, bd = Infinity;
-    this.nodes.forEach((n, i) => { if (n.aloft) return; const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = i; } });
+    const look = (i: number) => { const n = this.nodes[i]; if (n.aloft) return; const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = i; } };
+    for (const rings of [1, 4]) { this.around(x, z, rings, look); if (bd <= (rings * SQUARE) ** 2) return best; }
+    this.nodes.forEach((_, i) => look(i));
     return best;
   }
 
   /** The shortest way through the network: how far, and which node each was reached from. */
   private search(from: XZ, to: XZ) {
-    const a = this.nearest(...from), b = this.nearest(...to), N = this.nodes, cost = new Float64Array(N.length).fill(Infinity), via = new Int32Array(N.length).fill(-1), open = new Set([a]), goal = N[b];
-    cost[a] = 0;
+    const a = this.nearest(...from), b = this.nearest(...to), N = this.nodes, cost = new Float64Array(N.length).fill(Infinity), via = new Int32Array(N.length).fill(-1), goal = N[b], open = new Heap();
+    cost[a] = 0; open.push(a, 0);
     while (open.size) {
-      let cur = -1, least = Infinity;
-      for (const n of open) { const f = cost[n] + Math.hypot(N[n].x - goal.x, N[n].z - goal.z); if (f < least) { least = f; cur = n; } }
+      const cur = open.pop();
       if (cur === b) break;
-      open.delete(cur);
-      for (const { n, d } of N[cur].to) if (cost[cur] + d < cost[n]) { cost[n] = cost[cur] + d; via[n] = cur; open.add(n); }
+      for (const { n, d } of N[cur].to) if (cost[cur] + d < cost[n]) { cost[n] = cost[cur] + d; via[n] = cur; open.push(n, cost[n] + Math.hypot(N[n].x - goal.x, N[n].z - goal.z)); }
     }
     return { a, b, via, far: cost[b] };
   }
@@ -84,5 +96,27 @@ export class Paths {
     while (way.length > 1 && Math.hypot(way[1][0] - from[0], way[1][1] - from[1]) < Math.hypot(way[0][0] - way[1][0], way[0][1] - way[1][1])) way.shift();
     while (way.length > 1) { const [p, q] = way.slice(-2); if (Math.hypot(p[0] - to[0], p[1] - to[1]) < Math.hypot(q[0] - p[0], q[1] - p[1])) way.pop(); else break; }
     return [...way, to];
+  }
+}
+
+/** Whatever is cheapest comes out first. */
+class Heap {
+  private items: number[] = [];
+  private costs: number[] = [];
+  get size() { return this.items.length; }
+  push(item: number, cost: number) {
+    const { items, costs } = this;
+    let i = items.length;
+    for (; i > 0; ) { const up = (i - 1) >> 1; if (costs[up] <= cost) break; items[i] = items[up]; costs[i] = costs[up]; i = up; }
+    items[i] = item; costs[i] = cost;
+  }
+  pop() {
+    const { items, costs } = this, top = items[0], item = items.pop()!, cost = costs.pop()!, n = items.length;
+    if (n) {
+      let i = 0;
+      for (;;) { let k = i * 2 + 1; if (k >= n) break; if (k + 1 < n && costs[k + 1] < costs[k]) k++; if (costs[k] >= cost) break; items[i] = items[k]; costs[i] = costs[k]; i = k; }
+      items[i] = item; costs[i] = cost;
+    }
+    return top;
   }
 }

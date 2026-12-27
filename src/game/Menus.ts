@@ -37,7 +37,7 @@ export class Menus {
   // ---- deliveries ----
 
   board = (): View => {
-    const d = this.g.deliveries, kinds = { standing: 'Island business', parcel: 'Parcel', personal: 'Request' };
+    const d = this.g.deliveries, kinds = { standing: 'Standing order', parcel: 'Parcel', personal: 'Request' };
     const offers: Row[] = this.s.board.map((j) => {
       const tip = j.tip ? j.tip.by <= this.s.day ? `, plus ${yen(j.tip.yen)} if it's there today` : `, plus ${yen(j.tip.yen)} within ${j.tip.by - this.s.day} days` : '';
       const from = j.from ? ` from ${PLACE[j.from].name}` : ' that you\'ve grown, caught or picked, and boxed up'
@@ -230,7 +230,12 @@ export class Menus {
       }),
     };
   }
-  private map(): View { return { title: 'Shiomi Island', picture: this.g.drawMap() }; }
+  private map(): View {
+    const whole = this.whole ?? !this.g.onIsland;
+    return { title: whole ? 'Shiomi Bay' : 'Shiomi Island', picture: this.g.drawMap(whole), rows: [{ title: 'Show', pick: ([['The island', false], ['Everywhere', true]] as const).map(([label, on]) => ({ label, on: whole === on, act: () => { this.whole = on; } })) }] };
+  }
+  /** Which map is out. Until you choose, the one you're on. */
+  private whole: boolean | null = null;
   private options(): View {
     const { g } = this, { touch } = g.input;
     return {
@@ -246,8 +251,9 @@ export class Menus {
         this.choose('sound', 'Sound', [[1, 'Full'], [0.45, 'Quiet'], [0, 'Off']]),
         { title: 'The game', head: true },
         { title: 'How to play', detail: 'Boxes, the garden, fishing and friends.', go: () => { this.reading = true; }, buttons: [{ label: 'Read', act: () => { this.reading = true; } }] },
-        { title: 'Skip ahead', detail: 'Let a few hours go by.', buttons: [{ label: 'Skip', act: () => g.skipAhead() }] },
-        { title: 'Start again', detail: 'Puts the island back to the first morning.', buttons: [{ label: this.sure ? 'Really?' : 'New game', act: () => { if (this.sure) g.startAgain(); this.sure = !this.sure; } }] },
+        { title: 'Rest your eyes', detail: 'Until when? Crops keep growing.', pick: ([['Morning', 6], ['Noon', 12], ['Evening', 17], ['Night', 21]] as const).map(([label, h]) => ({ label, act: () => g.rest(h) })) },
+        this.choose('day', 'Length of a day', [['long', 'Long'], ['medium', 'Medium'], ['short', 'Short']], 'About 90, 45 or 20 minutes from one morning to the next.'),
+        { title: 'Start again', detail: 'Puts everything back to the first morning.', buttons: [{ label: this.sure ? 'Really?' : 'New game', act: () => { if (this.sure) g.startAgain(); this.sure = !this.sure; } }] },
       ],
     };
   }
@@ -256,14 +262,14 @@ export class Menus {
     return {
       title: 'How to play', rows: [
         { title: 'Back to options', go: () => { this.reading = false; }, buttons: [{ label: 'Back', act: () => { this.reading = false; } }] },
-        { title: 'You have the only truck', detail: 'So people ask. A red mark over someone\'s head is part of the story, and a white one is a favour. Or read the board outside the community hall. Set the goods down inside the chalk ring and it\'s done. Goods are put out for you when you say yes.' },
+        { title: 'You have the only truck', detail: 'The bridge has just opened, the ferry has stopped, and yours is the only truck in the village. So people ask. A red mark over someone\'s head is part of the story, and a white one is a favour. Or read the board outside the community hall. Set the goods down inside the chalk ring and it\'s done. Goods are put out for you when you say yes.' },
         { title: 'Boxes', detail: 'Six tomatoes make a crate, three mackerel make a box. Box them up from your bag or the shelves at home, then load the truck.' },
-        { title: 'The garden', detail: `Beds beside your house. Plant, water once a day, come back when it's ready.${touch ? '' : ' R switches seeds.'} Nothing dies if you forget.` },
+        { title: 'The garden', detail: `Beds beside your house. Plant, water, and come back later. Things grow by the hour, as long as the ground is wet, and a watering lasts most of a day.${touch ? '' : ' R switches seeds.'} Nothing dies if you forget.` },
         { title: 'Fishing', detail: 'Face the sea, or the pool up on the mountain road, and cast. When the float goes under, pull.' },
         { title: 'Friends', detail: 'A chat a day, a present now and then. People remember.' },
-        { title: 'Home', detail: 'Sleep at your front door to start the next day. The game saves as you go.' },
+        { title: 'Home', detail: 'Sleep at your front door to start the next day, or rest your eyes anywhere from the options page. The game saves as you go.' },
         { title: 'Following a quest', detail: `The arrow and the red marker lead to one quest at a time. ${touch ? 'Tap the note' : 'Press F for the next one, or L'} to pick another.` },
-        ...(touch ? [] : [{ title: 'Other keys', detail: 'Esc menu, L quests, B bag, J map, F next quest, V change view and Q radio (in the truck), M mute, T skip ahead, Tab hide the keys.' }]),
+        ...(touch ? [] : [{ title: 'Other keys', detail: 'Esc menu, L quests, B bag, J map, F next quest, V change view and Q radio (in the truck), M mute, Tab hide the keys.' }]),
       ],
     };
   }

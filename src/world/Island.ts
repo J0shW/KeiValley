@@ -1,20 +1,24 @@
-import { CircleGeometry, Group, Mesh, PlaneGeometry, SphereGeometry, Vector3 } from 'three';
+import { CircleGeometry, Group, InstancedMesh, Mesh, PlaneGeometry, SphereGeometry, Vector3 } from 'three';
 import type { Physics } from '../core/Physics';
 import * as build from './Buildings';
 import * as outer from './OuterBuildings';
-import * as village from './VillageBuildings';
+import { Country } from './Country';
 import { Grass } from './Grass';
 import { buildHarbour, createBoat, type Boat } from './Harbour';
 import { Kit } from './Kit';
 import { Lamps } from './Lamps';
 import { shared } from './materials';
 import { Rain } from './Rain';
-import { PADDIES, SITES, type SiteKind } from './layout';
+import { onIsland, PADDIES, SITES } from './layout';
+import { raise } from './Landmarks';
 import { buildGuardRails, buildPowerLines, buildRoadMeshes, buildSigns } from './Roadside';
-import { buildSpans } from './Spans';
+import { spanFeatures } from './Spans';
 import { Terrain } from './Terrain';
 import { buildVegetation, thinOut } from './Vegetation';
 import { createSea, paddyWaterMaterial } from './Water';
+
+/** Metres at which the air has swallowed everything but the shape of the land. */
+const HAZE = 1250;
 
 /** Assembles the whole island and animates the few things on it that move. */
 export class Island {
@@ -24,6 +28,8 @@ export class Island {
   private boats: Boat[] = [];
   private rain: Rain;
   private lamps: Lamps;
+  readonly country: Country;
+  private parts: Mesh[] = [];
 
   constructor(physics: Physics, lights: number) {
     const terrain = (this.terrain = new Terrain(physics));
@@ -38,7 +44,7 @@ export class Island {
     buildPowerLines(kit, terrain, this.group);
     buildGuardRails(kit, terrain);
     buildSigns(kit, terrain);
-    buildSpans(kit, terrain, physics);
+    for (const s of terrain.land.spans) if (!s.road.def.mainland) for (const f of spanFeatures(terrain, s)) f.build(kit);
     this.roadsideShelters(kit);
     kit.build(this.group);
 
@@ -56,38 +62,20 @@ export class Island {
       this.group.add(group);
       this.boats.push({ group, y: 0.05, phase: x });
     }
+    this.country = new Country(terrain, physics, this.lamps);
+    this.group.add(this.country.group);
+    // What can be left out once the island is only a shape on the horizon
+    for (const o of this.group.children) {
+      if (o === this.country.group || o === terrain.group) continue;
+      o.traverse((m) => { if (!(m instanceof Mesh) || !m.visible || !m.frustumCulled) return; if (m instanceof InstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); } else if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const s = (m instanceof InstancedMesh ? m.boundingSphere : m.geometry.boundingSphere)!; if (s.radius > 0 && s.radius < 700) this.parts.push(m); });
+    }
   }
 
   private buildSites(kit: Kit) {
-    const builders: Partial<Record<SiteKind, (site: (typeof SITES)[number]) => void>> = {
-      home: (s) => { build.house(kit, s, 0); kit.at(3.4, 0, -2.8, 0, () => village.storeShed(kit)); },
-      house: (s) => build.house(kit, s),
-      shop: () => build.shop(kit),
-      coop: () => build.coop(kit),
-      farmhouse: () => build.farmhouse(kit),
-      barn: () => build.barn(kit),
-      greenhouse: () => build.greenhouse(kit),
-      lighthouse: () => build.lighthouse(kit),
-      shrine: () => build.shrine(kit),
-      lookout: () => build.lookout(kit),
-      shed: () => build.shed(kit),
-      hall: () => village.hall(kit),
-      cafe: () => village.cafe(kit),
-      garage: () => village.garage(kit),
-      restaurant: () => village.restaurant(kit),
-      garden: () => village.garden(kit),
-      pond: () => this.buildPool(kit),
-      tea: (s) => outer.teaRows(kit, s.w, s.d),
-      teahouse: () => outer.teahouse(kit),
-      boatyard: () => outer.boatyard(kit),
-      onsen: () => outer.onsen(kit),
-      observatory: () => outer.observatory(kit),
-      sawmill: () => outer.sawmill(kit),
-      school: () => outer.school(kit),
-      playground: () => outer.playground(kit),
-      whale: () => outer.whalePoint(kit),
-    };
-    for (const s of SITES) kit.at(s.x, this.terrain.siteHeight(s), s.z, s.rot, () => builders[s.kind]?.(s));
+    for (const s of SITES) {
+      if (!onIsland(s)) continue; // the mainland is put up as you get to it
+      if (s.kind === 'pond') kit.at(s.x, this.terrain.siteHeight(s), s.z, s.rot, () => this.buildPool(kit)); else raise(kit, s, this.terrain.siteHeight(s));
+    }
 
     kit.at(98, -0.2, -358, 0.1, () => outer.seaGate(kit));
     const spa = SITES.find((s) => s.kind === 'onsen')!, spring = new Mesh(new CircleGeometry(1, 40).rotateX(-Math.PI / 2).scale(3.3, 1, 2.7), paddyWaterMaterial());
@@ -183,6 +171,7 @@ export class Island {
     this.grass.setDensity(k);
     this.rain.setDetail(k);
     this.light = light;
+    this.country.setDetail(light);
     this.lastEye.x = Infinity; // sort the plants again
   }
   private light = false;
@@ -190,12 +179,27 @@ export class Island {
   sheltered = false;
   private lastEye = new Vector3(Infinity, 0, 0);
 
+  /** Drop whatever has gone into the haze. */
+  private hideFar(eye: Vector3) {
+    for (const m of this.parts) {
+      const s = (m instanceof InstancedMesh ? m.boundingSphere : m.geometry.boundingSphere)!, k = m.matrixWorld.elements;
+      const gone = Math.hypot(s.center.x + k[12] - eye.x, s.center.z + k[14] - eye.z) - s.radius > HAZE;
+      m.layers.mask = gone ? 0 : 1;
+    }
+  }
+
+  /** Everything within sight of a spot, straight away. */
+  prepare(at: Vector3) { this.terrain.prepare(at); this.country.prepare(at); }
+  /** Keep the world solid under whatever moves. */
+  support(bodies: { x: number; z: number }[]) { this.terrain.support(bodies); this.country.support(bodies); }
+
   /** People standing in the grass, nearest first. */
   tread(people: Vector3[]) { this.grass.tread(people); }
 
   update(time: number, eye: Vector3, look: Vector3, player: Vector3, dark: number, viewportHeight: number) {
-    if (eye.distanceTo(this.lastEye) > 4) { this.lastEye.copy(eye); thinOut(eye, this.light ? 45 : 95, this.light); }
+    if (eye.distanceTo(this.lastEye) > 4) { this.lastEye.copy(eye); thinOut(eye, this.light ? 45 : 95, this.light); this.hideFar(eye); }
     this.terrain.update(eye);
+    this.country.update(eye);
     // Indoors the rain starts at the tunnel mouth
     this.rain.covered = Math.max(this.sheltered ? 1.1 : 0, this.terrain.indoors(eye.x, eye.y, eye.z));
     this.grass.update(eye.clone().addScaledVector(look, 18));

@@ -50,7 +50,7 @@ export class TouchControls {
 
     // The prompt itself is the interact button.
     // Tapping the clock skips ahead, as T does
-    document.getElementById('clock')!.addEventListener('pointerdown', (e) => { if (this.input.touch) { e.preventDefault(); this.input.tap('KeyT'); } });
+    document.getElementById('clock')!.addEventListener('pointerdown', (e) => { if (this.input.touch) { e.preventDefault(); this.input.tap('KeyO'); } });
     // Tapping the quest note opens the list, to follow another
     document.getElementById('tasks')!.addEventListener('pointerdown', (e) => { if (this.input.touch) { e.preventDefault(); this.input.tap('KeyL'); } });
     prompt.addEventListener('pointerdown', (e) => {

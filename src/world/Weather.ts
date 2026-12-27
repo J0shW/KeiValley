@@ -26,9 +26,8 @@ const NEXT: Record<WeatherKind, [WeatherKind, number][]> = {
 };
 const NAMES: Record<WeatherKind, string> = { fair: 'Fair', cloudy: 'Cloudy', overcast: 'Overcast', rain: 'Rain', storm: 'Storm', mist: 'Mist' };
 
-/** Real seconds per hour on the island: a whole day takes about 22 minutes, nights pass quicker. */
-const HOUR = 60, NIGHT_HOUR = 42;
-const STOPS = [6, 12, 17.6, 21.5];
+/** Real seconds per hour on the long clock: a whole day takes 88 minutes, and nights pass quicker. */
+const HOUR = 240, NIGHT_HOUR = 180;
 
 const NIGHT = { horizon: new Color('#1b2638'), mid: new Color('#0d1626'), zenith: new Color('#050a16'), air: new Color(0.075, 0.1, 0.165) };
 const DAY = { mid: new Color().setRGB(0.25, 0.46, 0.71), zenith: new Color().setRGB(0.07, 0.215, 0.5) };
@@ -39,6 +38,8 @@ const SKY_DAY = new Color('#b9d0e6'), SKY_NIGHT = new Color('#7f9ad6'), SOIL_DAY
 /** The clock and the weather, and all the light that follows from them. */
 export class Weather {
   hour = 8.6;
+  /** How fast the clock runs: 1 for the long day, more for a shorter one. */
+  pace = 1;
   kind: WeatherKind = 'cloudy';
   /** Blended state of the weather right now. */
   readonly now = { sun: 0, sky: 0, light: 0, cover: 0, mist: 0, fog: 0, wind: 0, rain: 0 };
@@ -54,7 +55,7 @@ export class Weather {
 
   private horizon = new Color(KINDS.cloudy.horizon);
   private tone = new Color();
-  private left = 110;
+  private left = 270;
   private rate = 0.11;
   private flash = 0;
   private strike = 6;
@@ -77,12 +78,12 @@ export class Weather {
   /** What a new day looks like. */
   dawn() {
     const r = Math.random();
-    this.set(r < 0.42 ? 'fair' : r < 0.66 ? 'cloudy' : r < 0.78 ? 'overcast' : r < 0.93 ? 'rain' : 'mist', true, 150);
+    this.set(r < 0.42 ? 'fair' : r < 0.66 ? 'cloudy' : r < 0.78 ? 'overcast' : r < 0.93 ? 'rain' : 'mist', true, 300);
   }
 
   set(kind: WeatherKind, instantly = false, hold = 0) {
     this.kind = kind;
-    this.left = hold || 100 + Math.random() * 110;
+    this.left = hold || 240 + Math.random() * 270;
     this.rate = 0.11;
     if (instantly) { this.blend(1); this.wet = this.now.rain > 0 ? 1 : 0; }
   }
@@ -92,8 +93,6 @@ export class Weather {
     this.set(all[(all.indexOf(this.kind) + 1) % all.length]);
     this.rate = 0.5;
   }
-  /** Skip to the next of morning, noon, evening, night. */
-  skip() { this.hour = STOPS.find((h) => h > this.hour + 0.05) ?? STOPS[0]; }
 
   private blend(k: number) {
     const to = KINDS[this.kind];
@@ -109,8 +108,8 @@ export class Weather {
   }
 
   update(dt: number) {
-    this.hour = (this.hour + dt / (this.hour > 20 || this.hour < 4.5 ? NIGHT_HOUR : HOUR)) % 24;
-    this.drift(dt);
+    this.hour = (this.hour + (dt * this.pace) / (this.hour >= 21 || this.hour < 5 ? NIGHT_HOUR : HOUR)) % 24;
+    this.drift(dt * Math.sqrt(this.pace));
     this.blend(damp(this.rate, dt));
     const n = this.now, u = shared;
     this.wet = clamp(this.wet + (n.rain > 0.08 ? n.rain / 22 : -(n.sun * 0.35 + 0.35) / 75) * dt, 0, 1);

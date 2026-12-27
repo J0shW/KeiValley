@@ -1,0 +1,197 @@
+import { Group, TorusGeometry, Vector3 } from 'three';
+import { signFace, bench, vendingMachine } from './Buildings';
+import { Kit, type Mould } from './Kit';
+import type { XZ } from './layout';
+import { registerSign } from './materials';
+import type { Road } from './Road';
+import { hang, utilityPole, type Wire } from './Roadside';
+import { sweep, type Feature } from './Spans';
+import type { Terrain } from './Terrain';
+import { signTexture } from './textures';
+
+/** Everything along the edge of a mainland road: rails, poles, signs, and places to pull in. */
+
+const heading = (d: Vector3) => Math.atan2(d.x, d.z);
+/** A stretch of one road inside one square of the map. */
+export interface Run { road: Road; from: number; to: number }
+
+const POST = 3, moulds = new Map<string, Mould>();
+const mould = (key: string, fn: (kit: Kit) => void) => { let m = moulds.get(key); if (!m) moulds.set(key, (m = Kit.mould(fn))); return m; };
+
+/** Guard rail wherever the ground falls away. */
+export function* rails(kit: Kit, terrain: Terrain, { road, from, to }: Run): Generator<void> {
+  const post = mould('post', (k) => { k.cyl('metal', '#d8dad4', 0.06, 0.06, 1, 0, 0.3, 0, { seg: 6 }); }), home = new Vector3(), a = new Vector3(), b = new Vector3();
+  for (const side of [-1, 1]) {
+    const x = side * (road.half + 0.75), steep: boolean[] = [], first = Math.max(0, from - 9), last = Math.min(road.count - 1, to + 9);
+    for (let i = first; i <= last; i += POST) {
+      road.side(i, side * (road.half + 7), a); road.side(i, x, b);
+      const y = road.at(i).y;
+      steep.push(y - terrain.heightAt(a.x, a.z) > 1.5 && terrain.roadClearance(b.x, b.z) > 0.55 && !terrain.deckAt(b.x, b.z));
+      if (steep.length % 12 === 0) yield;
+    }
+    let start = -1;
+    for (let k = 0; k <= steep.length; k++) {
+      const i = first + k * POST, on = k < steep.length && i >= from && i < to && [k - 2, k - 1, k, k + 1, k + 2].filter((j) => steep[j]).length > 2 && terrain.roadClearance(road.side(i, x, a).x, a.z) > 0.4 && !terrain.deckAt(a.x, a.z);
+      if (on && start < 0) start = i;
+      if (!on && start >= 0) {
+        const end = Math.min(i, road.count - 1);
+        if (end - start >= POST) {
+          const strip = (y: number, h: number, w: number) => sweep(road, start, end, [[x - w, y], [x + w, y], [x + w, y + h], [x - w, y + h], [x - w, y]], home);
+          kit.geo('metal', '#eeeee6', strip(0.5, 0.13, 0.025)); kit.geo('metal', '#eeeee6', strip(0.68, 0.13, 0.025)); kit.geo('metal', '#c9cbc4', strip(0.6, 0.1, 0.012));
+          for (let p = start; p <= end; p += POST) { road.side(p, x, a); kit.stamp(post, a.x, a.y, a.z); }
+          const solid = strip(-0.1, 1.1, 0.08);
+          kit.mesh(solid.attributes.position.array as Float32Array, new Uint32Array(solid.index!.array));
+          solid.dispose();
+        }
+        start = -1;
+        yield;
+      }
+    }
+  }
+}
+
+/** Metres between poles. */
+const SPACING = 34;
+/** Which roads carry the power, and on which side. Lamps on every pole in town, every third outside. */
+const LINES: Record<string, { side: 1 | -1; lamps: number }> = {
+  route: { side: 1, lamps: 2 }, valley27: { side: 1, lamps: 3 }, west: { side: 1, lamps: 5 }, pass: { side: -1, lamps: 6 }, cedar: { side: 1, lamps: 6 }, uptown: { side: 1, lamps: 2 }, harbourside: { side: 1, lamps: 2 }, ginza: { side: 1, lamps: 1 }, schoolway: { side: 1, lamps: 2 }, capeway: { side: -1, lamps: 6 },
+};
+const inTown = (x: number, z: number) => Math.hypot(x - 1740, z + 1250) < 230;
+
+export function* poles(kit: Kit, terrain: Terrain, parent: Group, { road, from, to }: Run): Generator<void> {
+  const line = LINES[road.def.id];
+  if (!line) return;
+  const at = (k: number) => {
+    // Nudged along until it's clear of junctions and front doors
+    for (let n = 0; n < 9; n++) {
+      const i = 12 + k * SPACING + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 2;
+      if (i < 4 || i > road.count - 5) return null;
+      const p = road.side(i, line.side * (road.half + 1.05));
+      if (terrain.roadClearance(p.x, p.z) > 0.7 && !terrain.deckAt(p.x, p.z) && terrain.coastAt(p.x, p.z) > 6) { p.y = terrain.heightAt(p.x, p.z); return { p, ry: heading(road.dir(i)) }; }
+    }
+    return null;
+  };
+  const tops = (q: { p: Vector3; ry: number }) => [[-0.85, 8.15], [0, 8.15], [0.85, 8.15], [-0.5, 6.95]].map(([x, y]) => new Vector3(x * Math.cos(q.ry) + 0.12 * Math.sin(q.ry), y, -x * Math.sin(q.ry) + 0.12 * Math.cos(q.ry)).add(q.p));
+  const wires: Wire[] = [];
+  for (let k = Math.ceil((from - 12) / SPACING); 12 + k * SPACING < to; k++) {
+    const here = at(k), next = at(k + 1);
+    if (!here) continue;
+    const lamp = k % (inTown(here.p.x, here.p.z) ? 1 : line.lamps) === 0 ? line.side : 0, box = k % 4 === 1;
+    kit.stamp(mould(`pole${lamp}${box}`, (m) => utilityPole(m, 0, 0, 0, 0, box, lamp, [])), here.p.x, here.p.y, here.p.z, here.ry);
+    if (next && next.p.distanceTo(here.p) < SPACING * 1.5) { const a = tops(here), b = tops(next); a.forEach((t, i) => wires.push({ a: t, b: b[i], sag: 0.6 + i * 0.07 })); }
+    yield;
+  }
+  if (wires.length) hang(wires, parent);
+}
+
+type Line = [string, string];
+/** Blue boards before each junction: what lies ahead, and how far. */
+const BOARDS: { road: string; at: XZ; back?: boolean; lines: Line[] }[] = [
+  { road: 'bypass', at: [60, -365], lines: [['↑ 潮見大橋', 'Shiomi Bridge'], ['本土 0.6 km', 'Mainland']] },
+  { road: 'bridge', at: [-108, -838], lines: [['← 北浦 1.4 km', 'Kitaura'], ['→ 浜崎 1.9 km', 'Hamasaki'], ['→ 野川 0.7 km', 'Nogawa']] },
+  { road: 'route', at: [128, -921], lines: [['← 野川・奥山', 'Nogawa / Okuyama'], ['↑ 浜崎 1.6 km', 'Hamasaki']] },
+  { road: 'route', at: [262, -933], back: true, lines: [['→ 野川・奥山', 'Nogawa / Okuyama'], ['↑ 潮見島 0.9 km', 'Shiomi Island']] },
+  { road: 'route', at: [-60, -893], back: true, lines: [['← 潮見島', 'Shiomi Island'], ['↑ 北浦 1.4 km', 'Kitaura']] },
+  { road: 'valley27', at: [190, -985], back: true, lines: [['← 浜崎 1.6 km', 'Hamasaki'], ['→ 潮見島 0.9 km', 'Shiomi Island']] },
+  { road: 'valley27', at: [303, -1905], lines: [['↑ 奥山 1.6 km', 'Okuyama'], ['急カーブ 注意', 'Sharp bends']] },
+  { road: 'pass', at: [866, -2536], lines: [['↑ 浜崎 2.4 km', 'Hamasaki'], ['杉街道', 'Cedar Road']] },
+  { road: 'cedar', at: [1040, -2577], back: true, lines: [['↑ 野川 1.8 km', 'Nogawa'], ['奥山峠', 'Okuyama Pass']] },
+  { road: 'cedar', at: [1741, -1440], lines: [['↑ 浜崎 港', 'Hamasaki Harbour'], ['← 日野岬 1.6 km', 'Cape Hino']] },
+  { road: 'route', at: [1690, -1239], lines: [['← 奥山 2.5 km', 'Okuyama'], ['↑ 日野岬 1.6 km', 'Cape Hino']] },
+  { road: 'route', at: [1800, -1234], back: true, lines: [['→ 奥山 2.5 km', 'Okuyama'], ['↑ 潮見島 2.8 km', 'Shiomi Island']] },
+  { road: 'capeway', at: [1950, -1208], back: true, lines: [['↑ 浜崎', 'Hamasaki'], ['潮見島 3.0 km', 'Shiomi Island']] },
+  { road: 'west', at: [-180, -889], back: true, lines: [['→ 潮見島', 'Shiomi Island'], ['↑ 浜崎 1.9 km', 'Hamasaki']] },
+];
+
+function board(kit: Kit, lines: Line[]) {
+  const h = 0.62 * lines.length + 0.2, w = 3, name = `board-${lines.map((l) => l[0]).join()}`, y = 2.5 + h / 2;
+  for (const s of [-1, 1]) kit.cyl('metal', '#c3c8c4', 0.055, 0.055, y + h / 2, s * 1.05, (y + h / 2) / 2, 0, { seg: 8, thin: true });
+  kit.box('plain', '#dfe5e2', w + 0.08, h + 0.08, 0.05, 0, y, 0.06);
+  kit.box('plain', '#1f4f86', w, h, 0.05, 0, y, 0.07);
+  lines.forEach(([jp, en], i) => {
+    const at = y + h / 2 - 0.42 - i * 0.62;
+    signFace(kit, registerSign(`${name}${i}`, signTexture(jp, { bg: '#1f4f86', fg: '#f7f5ee', w: 768, h: 100 })), w - 0.2, 0.37, 0, at + 0.06, 0.1);
+    signFace(kit, registerSign(`${name}${i}e`, signTexture(en, { bg: '#1f4f86', fg: '#cfdcec', w: 768, h: 56 })), w - 0.2, 0.2, 0, at - 0.22, 0.1);
+  });
+}
+
+function mirror(kit: Kit) {
+  kit.cyl('plain', '#ee8a2c', 0.05, 0.05, 2.7, 0, 1.3, 0, { seg: 8, thin: true });
+  kit.geo('plain', '#ee8a2c', new TorusGeometry(0.42, 0.05, 8, 26), 0, 2.75, 0.1);
+  kit.cyl('glass', '#dfeaec', 0.41, 0.41, 0.05, 0, 2.75, 0.08, { rx: Math.PI / 2, seg: 26 });
+}
+/** Black arrows on yellow, round the outside of a tight bend. */
+function chevron(kit: Kit) {
+  kit.cyl('metal', '#c3c8c4', 0.03, 0.03, 1.4, 0, 0.6, 0, { seg: 6, thin: true });
+  kit.box('plain', '#efc23a', 0.62, 0.5, 0.03, 0, 1.2, 0.02);
+  signFace(kit, registerSign('chevron', signTexture('«', { bg: '#efc23a', fg: '#26272a', w: 128, h: 100, size: 120 })), 0.58, 0.46, 0, 1.2, 0.04);
+}
+
+/** Signs, mirrors and bends, worked out from the roads themselves. */
+export function roadFeatures(terrain: Terrain): Feature[] {
+  const out: Feature[] = [], home = terrain.roads.filter((r) => r.def.mainland);
+  const beside = (road: Road, i: number, off: number, back: boolean, build: (kit: Kit) => void) => {
+    const p = road.side(i, off), ry = heading(road.dir(i)) + (back ? 0 : Math.PI);
+    out.push({ x: p.x, z: p.z, build: (kit) => { if (terrain.roadClearance(p.x, p.z) > 0.2 && !terrain.deckAt(p.x, p.z)) kit.at(p.x, terrain.heightAt(p.x, p.z), p.z, ry, () => build(kit)); } });
+  };
+  for (const b of BOARDS) { const road = terrain.road(b.road), i = road.nearest(...b.at).i; beside(road, i, (b.back ? 1 : -1) * (road.half + 1.9), !!b.back, (kit) => board(kit, b.lines)); }
+  for (const road of home) {
+    // The outside of every bend sharp enough to need telling about
+    for (let i = 20; i < road.count - 20; i += 7) {
+      const a = road.dir(i - 8), b = road.dir(i + 8), turn = a.x * b.z - a.z * b.x, bend = Math.asin(Math.max(-1, Math.min(1, turn)));
+      if (Math.abs(bend) < 0.32) continue;
+      const p = road.side(i, -Math.sign(bend) * (road.half + 1.5)), way = heading(road.dir(i));
+      out.push({ x: p.x, z: p.z, build: (kit) => { if (terrain.roadClearance(p.x, p.z) > 0.9) for (const [turned, y] of [[Math.PI, 1], [0, 1]]) kit.stamp(mould('chevron', chevron), p.x, terrain.heightAt(p.x, p.z), p.z, way + turned + Math.sign(bend) * (turned ? 0.35 : -0.35) * y); } });
+    }
+    for (const end of [0, road.count - 1]) if (road.def.kind === 'paved' && road.half < 2.6) beside(road, end ? road.count - 10 : 9, road.half + 0.8, !end, (kit) => kit.stamp(mould('mirror', mirror)));
+  }
+  for (const s of STOPS) {
+    const road = terrain.road(s.road), i = road.nearest(...s.at).i, p = road.side(i, s.side * (road.half + 3.1)), d = road.dir(i), ry = Math.atan2(d.z * s.side, -d.x * s.side);
+    out.push({ x: p.x, z: p.z, build: (kit) => kit.at(p.x, terrain.heightAt(p.x, p.z), p.z, ry, () => s.build(kit)) });
+  }
+  return out;
+}
+
+/** Somewhere to stop for no good reason, every few hundred metres. */
+const STOPS: { road: string; at: XZ; side: 1 | -1; build: (kit: Kit) => void }[] = [
+  { road: 'route', at: [-70, -889], side: 1, build: (k) => { bench(k, -1.4, 0, 0); bench(k, 1.2, 0, 0); viewer(k, 3, 0.8); } },
+  { road: 'route', at: [600, -944], side: 1, build: (k) => { vendingMachine(k, -1.2, -0.6, '#c8372d'); vendingMachine(k, 0, -0.6, '#eef0ee'); bench(k, 2, -0.3, 0); } },
+  { road: 'west', at: [-350, -850], side: -1, build: (k) => { bench(k, 0, 0, 0); viewer(k, 2, 0.8); } },
+  { road: 'west', at: [-700, -930], side: -1, build: shrinelet },
+  { road: 'west', at: [-900, -960], side: -1, build: (k) => { bench(k, 0, 0, 0); } },
+  { road: 'valley27', at: [170, -1130], side: 1, build: jizo }, { road: 'valley27', at: [176, -1690], side: 1, build: shelter }, { road: 'valley27', at: [246, -1400], side: 1, build: shelter },
+  { road: 'pass', at: [405, -2015], side: 1, build: jizo }, { road: 'pass', at: [470, -2281], side: 1, build: (k) => { vendingMachine(k, 0, -0.6, '#2f5f9a'); bench(k, 1.9, -0.3, 0); } }, { road: 'pass', at: [690, -2405], side: -1, build: shrinelet },
+  { road: 'cedar', at: [1320, -2440], side: -1, build: jizo }, { road: 'cedar', at: [1400, -2190], side: 1, build: (k) => { bench(k, 0, 0, 0); } }, { road: 'cedar', at: [1600, -2020], side: 1, build: shrinelet }, { road: 'cedar', at: [1560, -1830], side: 1, build: (k) => { vendingMachine(k, 0, -0.6, '#c8372d'); } },
+  { road: 'capeway', at: [2150, -900], side: 1, build: (k) => { bench(k, 0, 0, 0); viewer(k, 2, 0.8); } }, { road: 'capeway', at: [2390, -640], side: 1, build: shelter }, { road: 'capeway', at: [2420, -440], side: -1, build: jizo }, { road: 'capeway', at: [2556, -318], side: 1, build: (k) => { bench(k, -1, 0, 0); viewer(k, 1.2, 1); } },
+  { road: 'paddies', at: [-52, -1440], side: 1, build: shelter },
+];
+
+/** A penny telescope. */
+function viewer(kit: Kit, x: number, z: number) {
+  kit.cyl('metal', '#5f8f86', 0.06, 0.12, 1.2, x, 0.6, z, { seg: 10, thin: true });
+  kit.cyl('metal', '#5f8f86', 0.13, 0.1, 0.62, x, 1.32, z, { rx: Math.PI / 2 - 0.12, seg: 12 });
+}
+/** Three little stone figures in red bibs, looking after the road. */
+function jizo(kit: Kit) {
+  for (let i = 0; i < 3; i++) kit.at((i - 1) * 0.55, 0, 0, 0, () => {
+    kit.box('stone', '#a5a196', 0.46, 0.2, 0.4, 0, 0.1, 0);
+    kit.cyl('plain', '#b3afa4', 0.12, 0.19, 0.5, 0, 0.44, 0, { seg: 10 }); kit.cyl('plain', '#b3afa4', 0.13, 0.12, 0.22, 0, 0.8, 0, { seg: 10 });
+    kit.cyl('plain', '#cf4434', 0.15, 0.22, 0.2, 0, 0.62, 0.01, { seg: 10 }); kit.cyl('plain', '#cf4434', 0.1, 0.15, 0.1, 0, 0.95, 0, { seg: 10 });
+  });
+}
+/** A red gate, a stone fox-box and a jar for flowers. */
+function shrinelet(kit: Kit) {
+  const red = '#b9402f';
+  for (const s of [-0.9, 0.9]) kit.cyl('plain', red, 0.09, 0.11, 2.5, s, 1.25, 1, { seg: 10, thin: true });
+  kit.box('plain', red, 2.8, 0.14, 0.2, 0, 2.5, 1); kit.box('plain', '#33302c', 3, 0.08, 0.26, 0, 2.62, 1); kit.box('plain', red, 2, 0.12, 0.12, 0, 2.05, 1);
+  kit.box('stone', '#9d998c', 1.3, 0.5, 1, 0, 0.2, -0.6, { solid: true }); kit.box('planks', '#7a5a41', 0.8, 0.75, 0.6, 0, 0.82, -0.6); kit.box('tiles', '#5b6570', 1.2, 0.1, 0.62, 0, 1.33, -0.36, { rx: 0.5 }); kit.box('tiles', '#5b6570', 1.2, 0.1, 0.62, 0, 1.33, -0.84, { rx: -0.5 });
+}
+/** Bus shelter: three walls and a bench. */
+function shelter(kit: Kit) {
+  kit.box('concrete', '#b7b1a4', 3.4, 0.16, 1.9, 0, 0, 0);
+  kit.box('planks', '#7a5f49', 3.2, 2.1, 0.08, 0, 1.15, -0.85, { solid: true });
+  for (const s of [-1, 1]) { kit.box('planks', '#7a5f49', 0.08, 2.1, 1.5, s * 1.58, 1.15, -0.12, { solid: true }); kit.box('timber', '#5f4636', 0.1, 2.3, 0.1, s * 1.58, 1.2, 0.7); }
+  kit.box('corrugated', '#7f9aa3', 3.8, 0.07, 2.4, 0, 2.4, 0, { rx: 0.1 });
+  kit.box('timber', '#8f6c4b', 2.6, 0.08, 0.42, 0, 0.5, -0.55, { solid: true });
+  kit.cyl('metal', '#c9ccc6', 0.03, 0.03, 2.3, 2.3, 1.15, 0.8, { seg: 7, thin: true }); kit.cyl('plain', '#d9d4c4', 0.3, 0.3, 0.04, 2.3, 2.3, 0.8, { rx: Math.PI / 2, seg: 20 });
+}
