@@ -1,3 +1,4 @@
+import { SEASONS, type SeasonId } from '../world/Season';
 import { VIEWS, type DrivingView } from '../camera/CameraRig';
 
 /** How each player likes it. Kept apart from the game itself, so starting again doesn't undo it. */
@@ -9,14 +10,20 @@ export interface Choices {
   sound: number;
   /** How far the view turns for a given swipe. */
   look: number;
+  /** How long a day lasts. */
+  day: 'long' | 'medium' | 'short';
+  /** Let the year go round, or stay in the season you like best. */
+  season: 'auto' | SeasonId;
   /** The list of keys in the corner. */
   guide: boolean;
 }
 
+/** How much faster the clock runs for each length of day: about 88, 44 and 22 minutes. */
+export const PACE = { long: 1, medium: 2, short: 4 };
 const KEY = 'kei-truck-island-settings';
 
 export class Settings {
-  readonly now: Choices = { view: 'close', notes: 'one', sound: 1, look: 1, guide: true };
+  readonly now: Choices = { view: 'close', notes: 'one', sound: 1, look: 1, day: 'long', season: 'auto', guide: true };
   onChange: () => void = () => {};
 
   constructor() {
@@ -24,6 +31,8 @@ export class Settings {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
       for (const k of Object.keys(this.now) as (keyof Choices)[]) if (typeof saved[k] === typeof this.now[k]) Object.assign(this.now, { [k]: saved[k] });
     } catch { /* the usual will do */ }
+    if (!(this.now.day in PACE)) this.now.day = 'long';
+    if (this.now.season !== 'auto' && !SEASONS.includes(this.now.season)) this.now.season = 'auto';
     if (!(this.now.view in VIEWS)) this.now.view = 'close';
   }
 

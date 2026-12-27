@@ -1,19 +1,37 @@
-import { CircleGeometry, Group, Mesh, PlaneGeometry, SphereGeometry, Vector3 } from 'three';
+import { CircleGeometry, Group, InstancedMesh, Mesh, PlaneGeometry, SphereGeometry, Vector3 } from 'three';
 import type { Physics } from '../core/Physics';
 import * as build from './Buildings';
 import * as outer from './OuterBuildings';
-import * as village from './VillageBuildings';
+import { townBuilding } from './TownBuildings';
+import { Country, townKinds } from './Country';
+import { CAST } from '../people/cast';
+import { DAYS } from '../people/days';
+import { edgeLanes } from './Edging';
 import { Grass } from './Grass';
 import { buildHarbour, createBoat, type Boat } from './Harbour';
 import { Kit } from './Kit';
 import { Lamps } from './Lamps';
 import { shared } from './materials';
 import { Rain } from './Rain';
-import { PADDIES, SITES, type SiteKind } from './layout';
+import { Carpet } from './Carpet';
+import { Flurry } from './Flurry';
+import { season, year } from './Season';
+import { by, onIsland, PADDIES, SITES } from './layout';
+import { raise } from './Landmarks';
 import { buildGuardRails, buildPowerLines, buildRoadMeshes, buildSigns } from './Roadside';
+import { spanFeatures } from './Spans';
 import { Terrain } from './Terrain';
 import { buildVegetation, thinOut } from './Vegetation';
+import { ValleyMist } from './ValleyMist';
 import { createSea, paddyWaterMaterial } from './Water';
+
+/** Metres at which the air has swallowed everything but the shape of the land. */
+const HAZE = 1250;
+/** And at which a flowerpot isn't worth drawing. */
+const DOORSTEP = 95;
+
+/** Where people stop, stand and turn round. */
+const KEEP = [{ ...by('hall', -3, 8), r: 4.5 }, { x: 62, z: 128, r: 9 }, { ...by('market', 8, 0), r: 11 }, { ...by('restaurant', 0, -6), r: 6 }];
 
 /** Assembles the whole island and animates the few things on it that move. */
 export class Island {
@@ -22,14 +40,21 @@ export class Island {
   private grass: Grass;
   private boats: Boat[] = [];
   private rain: Rain;
-  private lamps: Lamps;
+  private flurry = new Flurry();
+  private carpet: Carpet;
+  readonly lamps: Lamps;
+  readonly mist: ValleyMist;
+  readonly country: Country;
+  private parts: Mesh[] = [];
+  /** Small things, by the square. */
+  private near: Mesh[] = [];
 
   constructor(physics: Physics, lights: number) {
     const terrain = (this.terrain = new Terrain(physics));
-    this.group.add(terrain.group, createSea(terrain.dataTexture));
+    this.group.add(terrain.group, createSea(terrain.maps));
     buildRoadMeshes(terrain, this.group);
 
-    const kit = new Kit(physics);
+    const kit = new Kit(physics), tiny = kit.split(), dressing = new Group();
     this.buildSites(kit);
     this.buildPaddies(kit);
     this.buildSteps(kit);
@@ -37,15 +62,19 @@ export class Island {
     buildPowerLines(kit, terrain, this.group);
     buildGuardRails(kit, terrain);
     buildSigns(kit, terrain);
+    for (const s of terrain.land.spans) if (!s.road.def.mainland) for (const f of spanFeatures(terrain, s)) f.build(kit);
     this.roadsideShelters(kit);
-    kit.build(this.group);
+    kit.build(this.group); tiny.build(dressing); this.group.add(dressing);
+    this.near = dressing.children as Mesh[];
 
     buildVegetation(terrain, physics, this.group);
     this.grass = new Grass(terrain);
     this.rain = new Rain(terrain);
+    this.carpet = new Carpet(terrain);
     const tower = SITES.find((s) => s.kind === 'lighthouse')!;
     this.lamps = new Lamps(kit.lamps, new Vector3(tower.x, terrain.siteHeight(tower) + 10.35, tower.z), lights);
-    this.group.add(this.grass.mesh, this.rain.group, this.lamps.group);
+    this.mist = new ValleyMist(terrain);
+    this.group.add(this.mist.mesh, this.grass.mesh, this.rain.group, this.flurry.group, this.carpet.mesh, this.lamps.group);
 
     for (const [x, z, ry, style] of [[50, 152.2, Math.PI / 2, 0], [63, 152.4, Math.PI / 2 + 0.05, 1], [79.5, 163, 0.04, 2], [101, 152.5, -Math.PI / 2, 1], [-20, 246, 0.8, 0], [170, 215, 2.4, 2], [84, -354, 0.4, 1], [110, -362, -0.6, 2], [300, 96, 1.2, 0]]) {
       const group = createBoat(physics, style);
@@ -54,38 +83,24 @@ export class Island {
       this.group.add(group);
       this.boats.push({ group, y: 0.05, phase: x });
     }
+    this.country = new Country(terrain, physics, this.lamps);
+    this.group.add(this.country.group);
+    // What can be left out once the island is only a shape on the horizon
+    for (const o of this.group.children) {
+      if (o === this.country.group || o === terrain.group || o === dressing) continue;
+      o.traverse((m) => { if (!(m instanceof Mesh) || !m.visible || !m.frustumCulled) return; if (m instanceof InstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); } else if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const s = (m instanceof InstancedMesh ? m.boundingSphere : m.geometry.boundingSphere)!; if (s.radius > 0 && s.radius < 700) this.parts.push(m); });
+    }
   }
 
   private buildSites(kit: Kit) {
-    const builders: Partial<Record<SiteKind, (site: (typeof SITES)[number]) => void>> = {
-      home: (s) => { build.house(kit, s, 0); kit.at(3.4, 0, -2.8, 0, () => village.storeShed(kit)); },
-      house: (s) => build.house(kit, s),
-      shop: () => build.shop(kit),
-      coop: () => build.coop(kit),
-      farmhouse: () => build.farmhouse(kit),
-      barn: () => build.barn(kit),
-      greenhouse: () => build.greenhouse(kit),
-      lighthouse: () => build.lighthouse(kit),
-      shrine: () => build.shrine(kit),
-      lookout: () => build.lookout(kit),
-      shed: () => build.shed(kit),
-      hall: () => village.hall(kit),
-      cafe: () => village.cafe(kit),
-      garage: () => village.garage(kit),
-      restaurant: () => village.restaurant(kit),
-      garden: () => village.garden(kit),
-      pond: () => this.buildPool(kit),
-      tea: (s) => outer.teaRows(kit, s.w, s.d),
-      teahouse: () => outer.teahouse(kit),
-      boatyard: () => outer.boatyard(kit),
-      onsen: () => outer.onsen(kit),
-      observatory: () => outer.observatory(kit),
-      sawmill: () => outer.sawmill(kit),
-      school: () => outer.school(kit),
-      playground: () => outer.playground(kit),
-      whale: () => outer.whalePoint(kit),
-    };
-    for (const s of SITES) kit.at(s.x, this.terrain.siteHeight(s), s.z, s.rot, () => builders[s.kind]?.(s));
+    for (const s of SITES) {
+      if (!onIsland(s)) continue; // the mainland is put up as you get to it
+      if (s.kind === 'pond') kit.at(s.x, this.terrain.siteHeight(s), s.z, s.rot, () => this.buildPool(kit)); else raise(kit, s, this.terrain.siteHeight(s));
+    }
+
+    for (const s of this.terrain.land.sites) if (townKinds.has(s.kind) && onIsland(s)) kit.stamp(townBuilding(s.kind, s.style ?? 0)!, s.x, this.terrain.siteHeight(s), s.z, s.rot, 0.94 + ((s.style ?? 0) % 4) * 0.04);
+
+    edgeLanes(kit, this.terrain, [...KEEP, ...this.trodden()]);
 
     kit.at(98, -0.2, -358, 0.1, () => outer.seaGate(kit));
     const spa = SITES.find((s) => s.kind === 'onsen')!, spring = new Mesh(new CircleGeometry(1, 40).rotateX(-Math.PI / 2).scale(3.3, 1, 2.7), paddyWaterMaterial());
@@ -97,6 +112,17 @@ export class Island {
     for (let row = 0; row < 12; row++) kit.box('timber', '#7b5a3d', f.w - 1.6, 0.2, 0.75, f.x, y + 0.02, f.z - f.d / 2 + 1.5 + row * 1.75);
     kit.at(f.x + 6, y, f.z + 2.4, 0.4, () => scarecrow(kit));
     kit.at(PADDIES[8].x1 + 0.4, PADDIES[8].level + 0.1, PADDIES[8].z0 + 6, -0.9, () => scarecrow(kit));
+  }
+
+  /** Wherever anyone stands about in the course of a day, and the last few steps from the road to there. */
+  private trodden() {
+    const out: { x: number; z: number; r: number }[] = [];
+    for (const v of CAST) for (const s of [v, ...DAYS[v.id].hours]) {
+      let best: Vector3 | null = null, bd = 30;
+      for (const r of this.terrain.roads) { const hit = r.within(s.x, s.z, bd); if (hit) { best = hit.p; bd = hit.dist; } }
+      const n = best ? Math.ceil(bd / 1.5) : 0; for (let i = 0; i <= n; i++) { const t = n ? i / n : 0; out.push({ x: s.x + ((best?.x ?? s.x) - s.x) * t, z: s.z + ((best?.z ?? s.z) - s.z) * t, r: i ? 1.7 : 2.3 }); }
+    }
+    return out;
   }
 
   /** A pool on the mountain stream, with a little fall at the back. */
@@ -119,7 +145,7 @@ export class Island {
   }
 
   private buildPaddies(kit: Kit) {
-    const water = paddyWaterMaterial();
+    const water = paddyWaterMaterial(true);
     for (const p of PADDIES) {
       const w = p.x1 - p.x0, d = p.z1 - p.z0, cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2;
       const plane = new Mesh(new PlaneGeometry(w + 0.2, d + 0.2).rotateX(-Math.PI / 2), water);
@@ -179,22 +205,49 @@ export class Island {
   /** How much grass and rain, and whether to draw simpler plants from closer by. */
   setDetail(k: number, light: boolean) {
     this.grass.setDensity(k);
-    this.rain.setDetail(k);
+    this.rain.setDetail(k); this.flurry.setDetail(k);
     this.light = light;
+    this.country.setDetail(light);
     this.lastEye.x = Infinity; // sort the plants again
   }
   private light = false;
   /** Keep the rain off someone looking out from under a roof. */
-  set sheltered(on: boolean) { this.rain.covered = on; }
+  sheltered = false;
+  /** How hard it's snowing, and how many fireflies there are about. */
+  snowing = 0; fireflies = 0;
   private lastEye = new Vector3(Infinity, 0, 0);
+
+  /** Drop whatever has gone into the haze. */
+  private hideFar(eye: Vector3) {
+    for (const m of this.near) { const s = m.geometry.boundingSphere!; m.visible = Math.hypot(s.center.x - eye.x, s.center.z - eye.z) - s.radius < DOORSTEP; }
+    for (const m of this.parts) {
+      const s = (m instanceof InstancedMesh ? m.boundingSphere : m.geometry.boundingSphere)!, k = m.matrixWorld.elements;
+      const gone = Math.hypot(s.center.x + k[12] - eye.x, s.center.z + k[14] - eye.z) - s.radius > HAZE;
+      m.layers.mask = gone ? 0 : 1;
+    }
+  }
+
+  /** Everything within sight of a spot, straight away. */
+  prepare(at: Vector3) { this.terrain.prepare(at); this.country.prepare(at); }
+  /** Keep the world solid under whatever moves. */
+  support(bodies: { x: number; z: number }[]) { this.terrain.support(bodies); this.country.support(bodies); }
 
   /** People standing in the grass, nearest first. */
   tread(people: Vector3[]) { this.grass.tread(people); }
 
   update(time: number, eye: Vector3, look: Vector3, player: Vector3, dark: number, viewportHeight: number) {
-    if (eye.distanceTo(this.lastEye) > 4) { this.lastEye.copy(eye); thinOut(eye, this.light ? 45 : 95, this.light); }
+    if (eye.distanceTo(this.lastEye) > 4) { this.lastEye.copy(eye); thinOut(eye, this.light ? 45 : 95, this.light); this.hideFar(eye); }
+    this.terrain.update(eye);
+    this.country.update(eye);
+    // Indoors the rain starts at the tunnel mouth
+    const roof = this.flurry.covered = this.rain.covered = Math.max(this.sheltered ? 1.1 : 0, this.terrain.indoors(eye.x, eye.y, eye.z));
     this.grass.update(eye.clone().addScaledVector(look, 18));
     this.rain.update(eye, look);
+    this.carpet.update(eye);
+    const a = this.flurry.amount, { petals, leaves } = season.falling, still = roof > 4 ? 0 : 0.35 + Math.min(1, shared.uGust.value) * 0.65;
+    a.snow.value = this.snowing; a.petals.value = petals * this.carpet.cherries * still; a.leaves.value = leaves * this.carpet.leaves * still;
+    a.fireflies.value = Math.min(1, this.fireflies * 1.6) * (1 - Math.min(1, year.uCold.value + shared.uRain.value * 3));
+    this.flurry.update(eye, look, a.fireflies.value > 0 ? this.terrain.heightAt(player.x, player.z) : 0);
     this.lamps.update(time, dark, player, viewportHeight);
     const swell = 0.6 + shared.uGust.value * 0.5;
     for (const b of this.boats) {

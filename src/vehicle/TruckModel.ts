@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh,
-  MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Path, Quaternion, Shape, SphereGeometry, SpotLight, TorusGeometry, Vector2, Vector3, type Material,
+  MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, Path, Quaternion, Shape, SphereGeometry, SpotLight, TorusGeometry, Vector2, Vector3, type Material,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
@@ -180,6 +180,15 @@ export class TruckModel {
       const cord = new MeshLambertMaterial({ color: '#3f6a58' });
       add(new CylinderGeometry(0.055, 0.055, 1.16, 12).rotateZ(Math.PI / 2), cord, 0, 1.18, bed.front - 0.035);
       for (const x of [-0.4, 0, 0.4]) add(new TorusGeometry(0.06, 0.009, 6, 14).rotateY(Math.PI / 2), this.black, x, 1.18, bed.front - 0.035);
+    }
+    if (fitted.includes('plough')) { // a curved blade on two arms, set a little to one side
+      const orange = new MeshStandardMaterial({ color: '#d9691f', roughness: 0.5, metalness: 0.2, side: DoubleSide }), flat = new PlaneGeometry(1.56, 1, 1, 12), p = flat.attributes.position;
+      // Hollow towards the road ahead: the edge and the lip both reach forward
+      for (let i = 0; i < p.count; i++) { const k = p.getY(i) + 0.5; p.setXYZ(i, p.getX(i), 0.07 + k * 0.48, 1.86 + (k - 0.5) ** 2 * 0.62); }
+      flat.computeVertexNormals();
+      add(flat, orange, 0, 0, 0);
+      add(this.rounded(1.56, 0.06, 0.022, 0.006), this.steel, 0, 0.085, 2.0);
+      for (const k of [1, -1]) { add(this.rounded(0.05, 0.05, 0.42, 0.01), this.black, k * 0.38, 0.33, 1.7); add(this.rounded(0.012, 0.36, 0.012, 0.004), orange, k * 0.76, 0.7, 2.0); }
     }
     if (this.spots) {
       add(this.rounded(0.96, 0.03, 0.03, 0.01), this.black, 0, ROOF + 0.12, 0.98);

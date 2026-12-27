@@ -7,6 +7,8 @@ import { PIER, QUAY, SITES } from '../world/layout';
 import type { Terrain } from '../world/Terrain';
 import { GOODS, type FishId } from './goods';
 import type { State } from './State';
+import { season } from '../world/Season';
+import { RUN } from './seasonal';
 
 type Water = 'harbour' | 'beach' | 'rocks' | 'pool';
 const SIZE: Record<FishId, [number, number]> = { mackerel: [24, 46], seabream: [26, 62], sardine: [11, 22], squid: [18, 44], trout: [18, 48] };
@@ -82,7 +84,7 @@ export class Fishing {
       this.at.copy(a.at); this.water = a.water;
       this.phase = 'cast'; this.t = 0;
       const quick = (hour > 4.5 && hour < 9) || (hour > 16.5 && hour < 20) || wet ? 0.7 : 1;
-      this.until = (2.6 + Math.random() * 5.5) * quick * this.luck;
+      this.until = (5 + Math.random() * 7.5) * quick * this.luck;
       this.player.carrying = true; // both hands forward
       this.rod.visible = this.float.visible = this.line.visible = true;
     } else if (this.phase === 'bite') this.land(hour, wet);
@@ -90,7 +92,7 @@ export class Fishing {
   }
 
   private land(hour: number, wet: boolean) {
-    const from = shoal(this.water, hour, wet), all = from.reduce((n, [, w]) => n + w, 0);
+    const from = shoal(this.water, hour, wet).map(([k, w]) => [k, w * (RUN[season.id][k] ?? 1)] as [FishId, number]), all = from.reduce((n, [, w]) => n + w, 0);
     let r = Math.random() * all;
     const kind = (from.find(([, w]) => (r -= w) < 0) ?? from[0])[0], [a, b] = SIZE[kind], k = Math.random() ** 1.7;
     const cm = Math.round(a + (b - a) * clamp(k + this.state.s.rod * 0.12, 0, 1)), best = this.state.s.caught[kind] ?? 0;
@@ -147,7 +149,7 @@ export class Fishing {
       if (this.phase === 'wait' && this.t > this.until) { this.phase = 'bite'; this.t = 0; this.onSplash(true); }
       else if (this.phase === 'bite' && this.t > 1.15 + this.state.s.rod * 0.4) {
         this.say('It let go. They do that');
-        this.phase = 'wait'; this.t = 0; this.until = 2 + Math.random() * 4 * this.luck; this.nibble = this.until * 0.5;
+        this.phase = 'wait'; this.t = 0; this.until = 3 + Math.random() * 5 * this.luck; this.nibble = this.until * 0.5;
       }
     }
     const a = this.line.geometry.attributes.position as BufferAttribute, end = this.phase === 'show' && this.caught ? this.caught.position : fl, slack = this.phase === 'wait' ? 0.5 : 0.08;

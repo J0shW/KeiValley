@@ -9,7 +9,8 @@ import { fork } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 import { Vector3 } from 'three';
 import { CAST, YOU } from '../../src/people/cast';
-import { BONES, only, PRINT, STUFF, type Look, type Weights } from '../../src/player/rig';
+import { CROWD } from '../../src/people/crowd';
+import { BONES, hem, only, PRINT, STUFF, trunk, type Look, type Weights } from '../../src/player/rig';
 import { sculpt } from '../../src/player/sculpt';
 import { clothes } from './clothes';
 import { head } from './head';
@@ -17,7 +18,7 @@ import type { Part } from './kinds';
 import { hue, type V3 } from './shapes';
 
 /** Shapes are written with the cells they'd like; cloth can do with rather bigger ones, since the finest detail is drawn per pixel. */
-const OUT = 'src/people/bodies', LEVELS = [1, 2.1], CLOTH = 1.36;
+const OUT = 'src/people/bodies', LEVELS = [1, 2.1], /** For people nobody stops to talk to: across the street, and far down it. */ PASSING = [2.3, 4.4], CLOTH = 1.36;
 interface Raw { pos: number[]; nor: number[]; col: number[]; stuff: number[]; uv: number[]; bone: number[]; weight: number[]; idx: number[] }
 
 function build(look: Look, coarse: number): Raw {
@@ -34,7 +35,7 @@ function build(look: Look, coarse: number): Raw {
   };
   for (const q of parts) {
     const small = Math.min(...[0, 1, 2].map((i) => q.max[i] - q.min[i])) < 0.045; // buttons keep their shape from afar
-    const m = sculpt(q.form, q.min, q.max, q.cell * (q.cell > 0.0056 ? CLOTH : 1) * (small ? Math.min(coarse, 1.5) : coarse)), start = out.pos.length / 3;
+    const m = sculpt(q.form, q.min, q.max, q.cell * (q.cell > 0.0056 ? CLOTH : 1) * (small ? Math.min(coarse, 1.5) : q.bind === hem || q.bind === trunk ? Math.min(coarse, coarse > 3 ? 2 : 1.3) : coarse)), start = out.pos.length / 3;
     for (let i = 0; i < m.pos.length; i += 3) {
       const x = m.pos[i], y = m.pos[i + 1], z = m.pos[i + 2], n: V3 = [m.nor[i], m.nor[i + 1], m.nor[i + 2]], k = typeof q.paint === 'string' ? hue(q.paint) : q.paint(x, y, z);
       push([x, y, z], n, k.clone().convertLinearToSRGB(), q.ghost ? 1 : open(x, y, z, ...n), STUFF[q.stuff] + 16 * PRINT[q.print ?? 'none'], q.uv?.(x, y, z) ?? [0, 0], q.bind(x, y, z));
@@ -94,12 +95,12 @@ function pack(m: Raw): Buffer {
   return gzipSync(Buffer.concat(out), { level: 9 });
 }
 
-const looks: Record<string, Look> = { you: YOU, ...Object.fromEntries(CAST.map((c) => [c.id, c.look])) };
+const looks: Record<string, Look> = { you: YOU, ...Object.fromEntries(CAST.map((c) => [c.id, c.look])), ...Object.fromEntries(Object.entries(CROWD).map(([id, c]) => [id, c.look])) };
 const [flag, ...rest] = process.argv.slice(2);
 if (flag === '--one') {
   const t0 = Date.now(), id = rest[0], said: string[] = [];
   mkdirSync(OUT, { recursive: true });
-  LEVELS.forEach((c, i) => { const m = build(looks[id], c), z = pack(m); writeFileSync(`${OUT}/${id}-${i}.bin`, z); said.push(`${m.pos.length / 3} points ${(z.length / 1024).toFixed(0)} KB`); });
+  LEVELS.forEach((c, i) => { const m = build(looks[id], id in CROWD ? PASSING[i] : c), z = pack(m); writeFileSync(`${OUT}/${id}-${i}.bin`, z); said.push(`${m.pos.length / 3} points ${(z.length / 1024).toFixed(0)} KB`); });
   console.log(id.padEnd(9), said.join(', '), `${((Date.now() - t0) / 1000).toFixed(0)} s`);
 } else {
   const ids = [flag, ...rest].filter(Boolean), todo = ids.length ? ids : Object.keys(looks);

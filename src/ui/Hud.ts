@@ -1,3 +1,4 @@
+import { SEASON_NAMES, type SeasonId } from '../world/Season';
 import type { Action } from '../interaction/Interaction';
 import type { Task } from '../story/Story';
 
@@ -5,16 +6,16 @@ export type Mode = 'walk' | 'carry' | 'drive';
 export type Slip = Task & { distance: number; bearing: number };
 
 const GUIDE: Record<Mode, [string, string][]> = {
-  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['F', 'Next quest'], ['B', 'Notebook'], ['J', 'Map']],
+  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['F', 'Follow next'], ['B', 'Notebook'], ['J', 'Map']],
   carry: [['Mouse', 'Aim'], ['E', 'Set down'], ['R', 'Turn box'], ['WASD', 'Walk']],
-  drive: [['W S', 'Go / brake'], ['A D', 'Steer'], ['Space', 'Handbrake'], ['H', 'Horn'], ['Q', 'Radio'], ['R', 'Reset truck'], ['V', 'Change view'], ['F', 'Next quest'], ['E', 'Get out']],
+  drive: [['W S', 'Go / brake'], ['A D', 'Steer'], ['Space', 'Handbrake'], ['H', 'Horn'], ['Q', 'Radio'], ['C', 'Cruise'], ['R', 'Reset truck'], ['V', 'Change view'], ['F', 'Follow next'], ['E', 'Get out']],
 };
 
 const el = (id: string) => document.getElementById(id)!;
 /** Long shaft, one head: only one way to read it. Swaps to a dot on arrival. */
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 20 11h-5.4v11.5H9.4V11H4z"/><circle cx="12" cy="12" r="5"/></svg>';
 /** Speedometer: 0 to 80 across 240 degrees. */
-const SWEEP = 240, TOP = 80;
+const SWEEP = 240, TOP = 90;
 const DIAL = (() => {
   const at = (v: number, r: number) => { const a = ((-SWEEP / 2 + (v / TOP) * SWEEP) * Math.PI) / 180; return [60 + Math.sin(a) * r, 60 - Math.cos(a) * r]; };
   let marks = '';
@@ -130,7 +131,7 @@ export class Hud {
       if (more) { const p = document.createElement('p'), k = document.createElement('kbd'); k.textContent = 'F'; p.append(k, `${more} more`); this.tasks.append(p); }
     }
     tasks.forEach((t, i) => {
-      const row = this.tasks.children[i] as HTMLElement, far = row.lastElementChild!, known = !Number.isNaN(t.distance), text = !known ? '' : t.distance < 6 ? 'here' : `${Math.round(t.distance / 5) * 5} m`;
+      const row = this.tasks.children[i] as HTMLElement, far = row.lastElementChild!, known = !Number.isNaN(t.distance), text = !known ? '' : t.distance < 6 ? 'here' : t.distance > 950 ? `${(t.distance / 1000).toFixed(1)} km` : `${Math.round(t.distance / 5) * 5} m`;
       if (known) (row.firstElementChild as HTMLElement).style.transform = `rotate(${t.bearing.toFixed(2)}rad)`;
       row.classList.toggle('here', !known || t.distance < 6);
       if (far.textContent !== text) far.textContent = text;
@@ -144,11 +145,13 @@ export class Hud {
   }
 
   /** `night` runs 0 to 1. */
-  setClock(time: string, day: number, weather: string, night: number, rain: boolean) {
-    const [icon, words] = this.clock.children, t = words.children[0], d = words.children[1], text = `Day ${day} · ${weather}`;
+  setClock(time: string, day: number, weather: string, night: number, falling: 'rain' | 'snow' | null, season: SeasonId, day_: number) {
+    const [icon, words] = this.clock.children, t = words.children[0], d = words.children[1], text = `${SEASON_NAMES[season].name} ${day_} · ${weather}`;
     if (t.textContent !== time) t.textContent = time;
     if (d.textContent !== text) d.textContent = text;
-    const look = rain ? 'rain' : night > 0.5 ? 'moon' : 'sun';
+    if (this.clock.dataset.season !== season) this.clock.dataset.season = season;
+    this.clock.title = `Day ${day}`;
+    const look = falling ? falling : night > 0.5 ? 'moon' : 'sun';
     if (icon.className !== look) icon.className = look;
   }
 

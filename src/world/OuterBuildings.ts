@@ -45,7 +45,7 @@ export function teaRows(kit: Kit, w: number, d: number) {
   for (let r = 0; r * 1.75 < d - 1.5; r++) {
     const z = -d / 2 + 1.1 + r * 1.75, long = w - 1.6, n = Math.round(long / 3.4);
     for (let i = 0; i < n; i++) {
-      const x = -long / 2 + (i + 0.5) * (long / n), g = new CapsuleGeometry(0.52, long / n + 0.15, 5, 10).rotateZ(Math.PI / 2).scale(1, 0.86, 1), p = g.attributes.position;
+      const x = -long / 2 + (i + 0.5) * (long / n), g = new CapsuleGeometry(0.52, long / n + 0.15, 3, 8).rotateZ(Math.PI / 2).scale(1, 0.86, 1), p = g.attributes.position;
       for (let k = 0; k < p.count; k++) { const a = p.getX(k) + x, b = p.getZ(k); p.setY(k, p.getY(k) + Math.sin(a * 5 + r) * 0.025 + Math.sin(b * 9 + a * 3) * 0.02); }
       g.computeVertexNormals();
       kit.geo('turf', ['#5d8436', '#6a9140', '#547a33'][(i + r) % 3], g, x, 0.3, z);
@@ -114,6 +114,14 @@ export function onsen(kit: Kit) {
     for (const x of [-3.4, 3.4]) lantern(kit, x, 1.5, -3.7, 0.15, '#ffcf96');
   });
   bench(kit, 1, 5.6, 0); pottedPlants(kit, -10, 1.6, 4); bicycle(kit, -10.6, 4.4, 0.3, '#5a7a58');
+}
+
+/** The top of Mt. Kasumi: two benches and a stone to say how high you are. */
+export function starTop(kit: Kit) {
+  bench(kit, -2, -3, 0); bench(kit, 1.4, -3, 0);
+  kit.box('stone', '#9b978b', 1, 1.5, 0.5, 4.6, 0.7, -3.4, { solid: true }); kit.box('stone', '#a8a498', 1.7, 0.3, 1.1, 4.6, 0.1, -3.4);
+  for (let i = 0; i < 9; i++) kit.box('timber', '#7a6148', 0.12, 1.05, 0.12, -7 + i * 1.75, 0.5, -6.6, { solid: true });
+  for (const y of [0.55, 0.98]) kit.box('timber', '#8a7055', 14.2, 0.09, 0.07, 0, y, -6.6, { solid: true });
 }
 
 /** White dome on a squat drum, with a deck for looking up. */

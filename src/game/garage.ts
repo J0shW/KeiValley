@@ -5,6 +5,8 @@ export interface Upgrade { id: string; name: string; note: string; cost: number 
 /** Things that change how the truck works. */
 export const UPGRADES: Upgrade[] = [
   { id: 'tyres', name: 'Mud and gravel tyres', note: 'Far more grip off the tarmac, and in the wet', cost: 2400 },
+  { id: 'winter', name: 'Winter tyres', note: 'Snow and ice hardly matter. Stays on all year', cost: 1900 },
+  { id: 'plough', name: 'Snow plough', note: 'Goes on by itself when it snows. The hall pays for every road you clear', cost: 2200 },
   { id: 'springs', name: 'New springs', note: 'Soaks up rough roads. The load stays calmer', cost: 2800 },
   { id: 'net', name: 'Cargo net', note: 'Holds the load down through corners and bumps', cost: 1600 },
   { id: 'boards', name: 'Tall side boards', note: 'Doubles the height of the bed, so you can stack', cost: 3600 },

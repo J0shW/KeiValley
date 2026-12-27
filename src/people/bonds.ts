@@ -26,7 +26,7 @@ export const CHARACTER: Record<VillagerId, Character> = {
     stories: [
       ['Your grandfather and I went to school together. All eleven of us in one room.', 'He sat by the window so he could watch the road. There has only ever been one truck on it. You can guess the rest.'],
       ['That truck was bought to carry mikan. The first week, he used it to carry the whole class to the beach.', 'Eleven children and a watermelon. Nobody was sitting on anything you would call a seat.', 'This sat on the dashboard. I kept it safe. It should go home.'],
-      ['When he got too old to drive, he would still go and sit in it. I brought tea out. We talked about where we would go.', 'We never went far. It turns out that was never the point.', 'Keep it running, dear. I like hearing it come up the road.'],
+      ['When the doctor stopped him driving, he would still go and sit in it. I brought tea out. We talked about where we would go.', 'Then one morning he said, if they will not let me drive, I shall walk. And off he went, the old goat. In that hat.', 'Keep it running for him, dear. I like hearing it come up the road.'],
     ],
     present: { owned: 'lucky-cat', says: 'Haru gave you a lucky cat for the dashboard' },
   },
@@ -53,7 +53,7 @@ export const CHARACTER: Record<VillagerId, Character> = {
     stories: [
       ['I retired from farming four years ago. You can see how that is going.', 'I retired from the forms. The rice was never the problem.'],
       ['Every paddy up here has a name. That one is Little Sister. The crooked one is Grandfather\'s Hat.', 'A field with a name gets looked after. Nobody weeds Field Six.', 'Here. Daikon. Slow, stubborn, worth it. Name the bed first.'],
-      ['My children want me to come and live with them. They have an elevator.', 'I said I would think about it. I have been thinking about it since spring, in a field, very slowly.', 'I walk past your garden most mornings. I will see to the watering. Do not argue.'],
+      ['My children want me to come and live with them. They have an elevator.', 'I said I would think about it. I have been thinking about it since last year, in a field, very slowly.', 'I walk past your garden most mornings. I will see to the watering. Do not argue.'],
     ],
     present: { seeds: ['daikon', 6], says: 'Tomoe gave you 6 daikon seeds' }, perk: 'Waters your garden each morning',
   },
@@ -107,7 +107,7 @@ export const CHARACTER: Record<VillagerId, Character> = {
     stories: [
       ['I trained in a kitchen with nineteen chefs and no windows. I can open the back door here and touch my ingredients.'],
       ['A critic came once. He wrote that the soup was "honest". I had it framed.', 'Then Haru read it and said, "Well, what else would it be?" I took it down again.', 'Bream. From this morning. Eat it yourself, do not deliver it to anyone.'],
-      ['I was offered a place in Osaka last year. Forty seats. I went to look at it.', 'I asked where the fish came from. They showed me a phone.', 'I was on the evening ferry.'],
+      ['I was offered a place in Osaka last year. Forty seats. I went to look at it.', 'I asked where the fish came from. They showed me a phone.', 'I was on the evening ferry. The last of them, as it turned out.'],
     ],
     present: { goods: ['seabream', 2], says: 'Chef Umeda gave you 2 sea bream' },
   },
@@ -115,7 +115,7 @@ export const CHARACTER: Record<VillagerId, Character> = {
     loves: ['eggplant', 'mackerel'], likes: ['tomato', 'squid', 'carrot'],
     stories: [
       ['I failed the exam for the shipyard twice. Then I fixed the examiner\'s boat.', 'I did not pass. But he comes here now.'],
-      ['Your truck was the first engine I ever took apart. I was nine. Your grandfather let me.', 'He sat right there and waited while I found out how it went back together. It took until Thursday.', 'These came over from the mainland, off a much nicer truck. They always looked wrong on it.'],
+      ['Your truck was the first engine I ever took apart. I was nine. Your grandfather let me.', 'He sat right there and waited while I found out how it went back together. It took until Thursday.', 'These came over the bridge, off a much nicer truck. They always looked wrong on it.'],
       ['People keep asking when I will get a bigger workshop.', 'Everything I like is within reach of this stool.', 'You pay fifteen in the hundred less from now on. Family rate.'],
     ],
     present: { owned: 'mirrors', says: 'Daigo gave you a pair of chrome mirrors' }, perk: '15% off at the garage',
@@ -133,7 +133,7 @@ export const CHARACTER: Record<VillagerId, Character> = {
     loves: ['mackerel', 'carrot'], likes: ['herb', 'loquat', 'mushroom'],
     stories: [
       ['Forty years I have been picking tea. The first thirty-nine were practice.'],
-      ['Your grandfather asked for the second flush every June, and paid in mikan. We never wrote it down.', 'I have thought about it, and I believe I still owe him a tin.', 'You had better have it.'],
+      ['Your grandfather asks for the second flush every June, and pays in mikan. We never wrote it down.', 'I have thought about it, and I believe I still owe him a tin.', 'You had better have it. He would only drop it down a mountain.'],
       ['People say the mist ruins the view. The mist is the crop. The view is what is left over.', 'Come up at six one morning. I will show you nothing at all. It is lovely.'],
     ],
     present: { goods: ['herb', 5], says: 'Kiyo gave you 5 bunches of mountain herbs' },
@@ -151,8 +151,8 @@ export const CHARACTER: Record<VillagerId, Character> = {
     loves: ['trout', 'flower'], likes: ['daikon', 'mushroom', 'loquat', 'seabream'],
     stories: [
       ['The water has been coming up at forty-two degrees since before there was anyone to complain about it.'],
-      ['We used to be full from October to March. The ferry came twice a day then.', 'Now I make up eleven beds each morning. For the practice. Three were slept in last week.', 'Some bream from the kitchen. It was ordered for guests who missed the boat.'],
-      ['My grandmother said an inn is only a promise that somebody will be there.', 'So I light the lanterns whether anyone is coming or not. You can see them from the valley road. That is what they are for.'],
+      ['We used to be full from October to March. The ferry came twice a day then. Now there is a bridge, and people drive straight past the turning.', 'Now I make up eleven beds each morning. For the practice. Three were slept in last week.', 'Some bream from the kitchen. It was ordered for guests who missed the boat.'],
+      ['My grandmother said an inn is only a promise that somebody will be there.', 'So I light the lanterns whether anyone is coming or not. You can see them right across the bay. That is what they are for.'],
     ],
     present: { goods: ['seabream', 2], says: 'Setsu gave you 2 sea bream' },
   },
@@ -160,7 +160,7 @@ export const CHARACTER: Record<VillagerId, Character> = {
     loves: ['squid', 'loquat'], likes: ['mushroom', 'cucumber', 'shell'],
     stories: [
       ['I came to measure one star. It is taking rather longer than I put on the form.'],
-      ['The mainland sky is orange now. Did you know that? Orange. You could count eight stars.', 'Here I gave up at six thousand and had some soup.', 'I found these on the shore while walking about being pleased.'],
+      ['The city sky is orange now. Did you know that? Orange. You could count eight stars.', 'Here I gave up at six thousand and had some soup.', 'I found these on the shore while walking about being pleased.'],
       ['Every light I look at left before I was born. It is a kind of post, really. Very slow. Never lost.', 'I thought of you, actually. You are quicker.'],
     ],
     present: { goods: ['shell', 6], says: 'Dr. Hoshino gave you 6 shells' },

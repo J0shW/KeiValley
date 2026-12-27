@@ -89,6 +89,7 @@ export class Cargo {
     if (this.tween?.item === item) this.tween = null;
     if (this.held === item) { this.held = null; this.player.carrying = false; }
     this.items.splice(this.items.indexOf(item), 1);
+    this.still.delete(item.body);
     this.seats.delete(item);
     this.speeds.delete(item);
     this.scene.remove(item.model);
@@ -124,6 +125,21 @@ export class Cargo {
   }
   /** The job is off, so its boxes go back where they came from. */
   recall(job: string) { for (const i of this.items.filter((i) => i.job === job && !i.spent)) this.remove(i); }
+
+  /** The ground has changed under them: nothing is left hanging in the air. */
+  wake() { for (const i of this.items) i.body.wakeUp(); }
+  /** Put out something that's been paid for, stacked where a shop puts such things. */
+  setOut(kind: CargoKind, [x, z]: [number, number], ground: (x: number, z: number) => number) {
+    const lift = ground(x, z) - this.terrain.heightAt(x, z), near = this.items.filter((i) => { const t = i.body.translation(); return i !== this.held && Math.hypot(t.x - x, t.z - z) < 3; }), h = CARGO[kind].size[1] + 0.02;
+    // The first gap in two short rows
+    for (let k = 0; ; k++) {
+      const px = x + (k % 3) * 0.95, pz = z, y = Math.floor(k / 3) * h, taken = near.some((i) => { const t = i.body.translation(); return Math.hypot(t.x - px, t.z - pz) < 0.6 && Math.abs(t.y - ground(px, pz) - y - h / 2) < h * 0.8; });
+      if (taken && k < 11) continue;
+      const item = this.spawn(kind, px, pz, 0.05 * (k % 3) - 0.05, lift + y);
+      item.age = 0; item.model.scale.setScalar(0.01);
+      return item;
+    }
+  }
 
   /** Handed over. It stays where it is until nobody is looking. */
   retire(item: CargoItem) { item.spent = true; }
@@ -306,7 +322,19 @@ export class Cargo {
 
   // ---- simulation ----------------------------------------------------------------
 
+  /** Floors and decks are only solid near you, so whatever you leave further off waits, held in place, until you're back. */
+  private still = new Set<RAPIER.RigidBody>();
+  private settleFar() {
+    const me = this.player.position, truck = this.truck.body;
+    for (const b of [truck, ...this.items.map((i) => i.body)]) {
+      const t = b.translation(), far = Math.hypot(t.x - me.x, t.z - me.z), held = this.still.has(b);
+      if (!held && far > 340 && b.isEnabled()) { this.still.add(b); b.setEnabled(false); }
+      else if (held && far < 280) { this.still.delete(b); b.setEnabled(true); }
+    }
+  }
+
   step(dt: number) {
+    this.settleFar();
     const l = new Vector3(), c = new Vector3(), v = new Vector3();
     const truckBody = this.truck.body, tv = new Vector3().copy(truckBody.linvel()), tw = new Vector3().copy(truckBody.angvel());
     const com = new Vector3().copy(truckBody.worldCom()), up = UP.clone().applyQuaternion(this.truck.rotation());
@@ -360,12 +388,12 @@ export class Cargo {
         const depth = clamp((-c.y + item.half.y * 0.5) / (item.half.y * 2), 0, 1);
         if (depth > 0) {
           b.applyImpulse({ x: 0, y: b.mass() * 9.81 * 1.9 * depth * dt, z: 0 }, true);
-          const shore = new Vector3(60 - c.x, 0, -60 - c.z).normalize().multiplyScalar(0.5);
+          const inland = (dx: number, dz: number) => this.terrain.coastAt(c.x + dx, c.z + dz) - this.terrain.coastAt(c.x - dx, c.z - dz), shore = new Vector3(inland(6, 0), 0, inland(0, 6)).normalize().multiplyScalar(0.5);
           b.setLinvel(v.copy(b.linvel()).lerp(shore, 0.03), true);
           b.setAngvel(new Vector3().copy(b.angvel()).multiplyScalar(0.95), true);
         }
       }
-      if (c.y < -12 || Math.max(Math.abs(c.x), Math.abs(c.z)) > 425) {
+      if (c.y < -12) {
         b.setTranslation(item.home.clone().setY(item.home.y + 0.3), true);
         b.setLinvel({ x: 0, y: 0, z: 0 }, true);
         this.physics.snap(b);

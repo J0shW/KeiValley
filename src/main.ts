@@ -1,4 +1,6 @@
 import { Game } from './Game';
+import { FIXES } from './game/fixes';
+import { PLACE } from './game/places';
 import { RAPIER } from './core/Physics';
 import './style.css';
 
@@ -9,7 +11,7 @@ async function boot() {
   const game = new Game(document.getElementById('game') as HTMLCanvasElement);
   await game.meet();
   // `?debug` exposes the game and leaves the loop to the caller (handy for automated tests).
-  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { game });
+  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { game, PLACE, FIXES });
   else game.run();
 }
 

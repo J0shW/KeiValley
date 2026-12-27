@@ -3,7 +3,8 @@ import {
 } from 'three';
 import { seeded } from '../core/math';
 import { patch, shared, unflippedNormals, WIND } from './materials';
-import { HALF, type Terrain } from './Terrain';
+import { SNOW_GLSL, withYear } from './Season';
+import { GROUND_GLSL, type Terrain } from './Terrain';
 
 const COUNT = 60000;
 const PATCH = 76;
@@ -20,7 +21,11 @@ export class Grass {
   private centre = { value: new Vector2() };
   private feet = { value: Array.from({ length: WALKERS }, () => new Vector2(1e4, 1e4)) };
 
-  constructor(terrain: Terrain) {
+  private density = 1;
+  private seen = new Vector2(1e6, 1e6);
+  private age = 0;
+
+  constructor(private terrain: Terrain) {
     const r = seeded(77);
     const g = new InstancedBufferGeometry();
     const pos: number[] = [], nor: number[] = [], tip: number[] = [];
@@ -40,28 +45,33 @@ export class Grass {
     g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
     g.setAttribute('aTip', new BufferAttribute(new Float32Array(tip), 1));
     const seed = new Float32Array(COUNT * 4);
-    for (let i = 0; i < COUNT; i++) seed.set([r() * PATCH, r() * PATCH, r(), r()], i * 4);
+    // Hardiest tufts first, so where nothing grows thickly the rest needn't be drawn
+    for (let i = 0; i < COUNT; i++) seed.set([r() * PATCH, r() * PATCH, i / COUNT, r()], i * 4);
     g.setAttribute('aSeed', new InstancedBufferAttribute(seed, 4));
     g.instanceCount = COUNT;
 
     const m = patch(new MeshLambertMaterial({ side: DoubleSide }), 'grass', (s) => {
       Object.assign(s.uniforms, { uBreeze: shared.uBreeze, uGust: shared.uGust });
+      withYear(s.uniforms);
       s.uniforms.uCentre = this.centre;
       s.uniforms.uFeet = this.feet;
-      s.uniforms.uData = { value: terrain.dataTexture };
-      s.uniforms.uTint = { value: terrain.colorTexture };
+      Object.assign(s.uniforms, terrain.maps);
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>
           ${WIND}
           attribute float aTip; attribute vec4 aSeed;
-          uniform vec2 uCentre; uniform vec2 uFeet[${WALKERS}]; uniform sampler2D uData; uniform sampler2D uTint;
+          uniform vec2 uCentre; uniform vec2 uFeet[${WALKERS}];
+          ${GROUND_GLSL}
+          ${SNOW_GLSL} uniform float uFresh, uStraw;
           varying vec3 vGrass;`)
         .replace('#include <begin_vertex>', `
           vec2 at = uCentre + mod(aSeed.xy - uCentre + ${PATCH / 2}.0, ${PATCH}.0) - ${PATCH / 2}.0;
-          vec2 guv = ((at + ${HALF}.0) / 2.0 + 0.5) / ${HALF + 1}.0;
-          vec4 ground = texture2D(uData, guv);
+          vec2 guv = groundUv(at, uNearAt);
+          vec4 ground = texture2D(uNear, guv);
           float edge = 1.0 - smoothstep(${PATCH * 0.36}, ${PATCH * 0.49}, distance(at, uCentre));
           float grow = step(aSeed.z * 0.95 + 0.04, ground.g) * edge * (0.65 + aSeed.w * 0.75);
+          float deep = snowAt(ground.r);
+          grow *= (1.0 - deep * 0.45 * step(aSeed.w, 0.8)) * (1.0 - deep * 0.5 * step(aSeed.z, 0.7)) * (1.0 - uStraw * 0.12);
           // Trodden down and pushed aside around people's feet
           vec2 aside = vec2(0.0);
           for (int i = 0; i < ${WALKERS}; i++) {
@@ -75,7 +85,10 @@ export class Grass {
           transformed += vec3(at.x, ground.r - 0.03, at.y);
           vec3 tint = mix(texture2D(uTint, guv).rgb, vec3(0.17, 0.23, 0.07), 0.3);
           vGrass = tint * mix(0.52, 1.42, aTip) * (0.88 + 0.24 * aSeed.w);
-          vGrass = mix(vGrass, vGrass * vec3(1.45, 1.18, 0.75), aTip * step(0.68, aSeed.w) * 0.8);`);
+          vGrass = mix(vGrass, vGrass * vec3(1.45, 1.18, 0.75), aTip * step(0.68, aSeed.w) * 0.8);
+          vGrass = mix(vGrass, vGrass * vec3(1.05, 1.28, 0.62), uFresh * 0.6);
+          vGrass = mix(vGrass, dot(vGrass, vec3(0.3, 0.6, 0.1)) * vec3(1.75, 1.25, 0.62), clamp(uStraw * (0.55 + aSeed.w * 0.6), 0.0, 0.95));
+          vGrass = mix(vGrass, vec3(0.80, 0.84, 0.90), deep * smoothstep(0.5, 1.0, aTip + aSeed.w * 0.3) * 0.75);`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vGrass;')
         .replace('#include <color_fragment>', 'diffuseColor.rgb *= vGrass;')
@@ -87,9 +100,16 @@ export class Grass {
   }
 
   /** Fraction of tufts to draw, for slower machines. */
-  setDensity(k: number) { (this.mesh.geometry as InstancedBufferGeometry).instanceCount = Math.round(COUNT * k); }
+  setDensity(k: number) { this.density = k; this.age = 99; }
 
-  update(focus: Vector3) { this.centre.value.set(focus.x, focus.z); }
+  update(focus: Vector3) {
+    const at = this.centre.value.set(focus.x, focus.z);
+    if (++this.age < 20 && at.distanceTo(this.seen) < 4) return;
+    this.age = 0; this.seen.copy(at);
+    const most = Math.min(1, (this.terrain.lushest(at.x, at.y, PATCH / 2 + 6) - 0.03) / 0.95);
+    (this.mesh.geometry as InstancedBufferGeometry).instanceCount = Math.round(COUNT * Math.max(0, Math.min(most, this.density)));
+    this.mesh.visible = most > 0;
+  }
 
   /** Who is standing in it, nearest first. */
   tread(people: Vector3[]) { this.feet.value.forEach((f, i) => { const p = people[i]; if (p) f.set(p.x, p.z); else f.set(1e4, 1e4); }); }

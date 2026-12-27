@@ -292,6 +292,38 @@ export function leafCard(kind: 'round' | 'needle' | 'bamboo') {
   });
 }
 
+let twigs: CanvasTexture | null = null, blossom: CanvasTexture | null = null;
+/** What a spray of leaves is growing on, for when they've gone. */
+export const twigCard = () => (twigs ??= canvasTexture(256, 256, (g, w, h) => {
+  const r = seeded(63);
+  g.clearRect(0, 0, w, h); g.lineCap = 'round';
+  const grow = (x: number, y: number, a: number, l: number, t: number) => {
+    const n = 200 + r() * 55; g.strokeStyle = `rgb(${n},${n},${n})`; g.lineWidth = t;
+    const bend = a + (r() - 0.5) * 0.5, x1 = x + Math.cos(bend) * l, y1 = y + Math.sin(bend) * l;
+    if (Math.hypot(x1 - w / 2, y1 - h / 2) > w * 0.47) return;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x1, y1); g.stroke();
+    if (l < 7) return;
+    grow(x1, y1, a + (r() - 0.5) * 0.4, l * 0.84, t * 0.8); if (r() < 0.85) grow(x1, y1, a + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.5), l * 0.7, t * 0.66);
+  };
+  for (let i = 0; i < 6; i++) grow(w / 2 + (r() - 0.5) * 60, h / 2 + (r() - 0.5) * 60, (i / 6) * 6.283 + r(), 26 + r() * 10, 4.4);
+}));
+/** Cherry blossom, five petals and a notch in each, thick enough to hide the branch. */
+export const blossomCard = () => (blossom ??= canvasTexture(512, 512, (g, w, h) => {
+  const r = seeded(64);
+  g.clearRect(0, 0, w, h);
+  for (let i = 0; i < 620; i++) {
+    const a = r() * 6.283, q = Math.sqrt(r()) * 0.44, t = 178 + (i / 620) * 77, s = 7.4 + r() * 3.4;
+    g.save(); g.translate(w / 2 + Math.cos(a) * q * w, h / 2 + Math.sin(a) * q * h); g.rotate(r() * 6); g.scale(1, 0.62 + r() * 0.38);
+    for (let k = 0; k < 5; k++) {
+      g.rotate(1.2566); g.fillStyle = `rgb(${t},${t * (0.93 + r() * 0.05)},${t * (0.95 + r() * 0.05)})`;
+      g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(s * 0.4, -s * 0.62, s * 1.15, -s * 0.55, s * 0.98, 0); g.bezierCurveTo(s * 1.15, s * 0.55, s * 0.4, s * 0.62, 0, 0); g.fill();
+    }
+    g.fillStyle = `rgb(${t},${t * 0.68},${t * 0.74})`; g.beginPath(); g.arc(0, 0, s * 0.2, 0, 7); g.fill();
+    g.fillStyle = `rgb(${t},${t * 0.92},${t * 0.6})`; for (let k = 0; k < 5; k++) { const b = k * 1.2566 + 0.6; g.beginPath(); g.arc(Math.cos(b) * s * 0.33, Math.sin(b) * s * 0.33, 1.1, 0, 7); g.fill(); }
+    g.restore();
+  }
+}));
+
 /** A mophead of four-petalled florets. */
 export const floretCard = () => canvasTexture(256, 256, (g, w, h) => {
   const r = seeded(61);
@@ -320,3 +352,53 @@ export function signTexture(text: string, o: { bg: string; fg: string; w?: numbe
     else g.fillText(text, w / 2, h / 2 + size * 0.04);
   });
 }
+
+type Lettering = [text: string, bg: string, fg: string, trim?: string];
+/** A sheet of boards: two rows of upright ones, eight of wide ones, a row of door curtains and a row of menus. */
+export const paintedSheet = (S: number, upright: Lettering[], wide: Lettering[], cloths: Lettering[], bills: number) => canvasTexture(S, S, (g) => {
+  const r = seeded(77);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const board = (x: number, y: number, w: number, h: number, [text, bg, fg, trim]: Lettering, down: boolean) => {
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    g.fillStyle = bg; g.fillRect(x, y, w, h);
+    if (trim) { g.strokeStyle = trim; g.lineWidth = 7; g.strokeRect(x + 7, y + 7, w - 14, h - 14); }
+    g.fillStyle = fg;
+    const chars = [...text], size = down ? Math.min(w * 0.76, (h * 0.86) / chars.length / 1.05) : Math.min(h * 0.72, (w * 0.86) / chars.length);
+    g.font = `bold ${size}px ${JP_FONT}`;
+    // Long vowels stand on end when written downwards
+    if (down) chars.forEach((c, i) => { const cy = y + h / 2 + (i - (chars.length - 1) / 2) * size * 1.06; if (c === 'ー') { g.save(); g.translate(x + w / 2, cy); g.rotate(Math.PI / 2); g.scale(1, -1); g.fillText(c, 0, 0); g.restore(); } else g.fillText(c, x + w / 2, cy); });
+    else g.fillText(text, x + w / 2, y + h / 2 + size * 0.04);
+    g.restore();
+  };
+  upright.forEach((b, i) => board((i % 16) * 128, Math.floor(i / 16) * 512, 128, 512, b, true));
+  wide.forEach((b, i) => board((i % 4) * 512, 1024 + Math.floor(i / 4) * 96, 512, 96, b, false));
+  cloths.forEach((b, i) => {
+    const x = i * 256, y = 1792;
+    board(x, y, 256, 96, b, false);
+    g.fillStyle = 'rgba(0,0,0,0.45)'; for (const k of [1, 2, 3]) g.fillRect(x + k * 64 - 1, y + 14, 3, 82); // slits
+    g.fillStyle = 'rgba(0,0,0,0.12)'; for (let k = 0; k < 8; k++) g.fillRect(x + k * 32 + 6, y, 12, 96);
+  });
+  for (let i = 0; i < bills; i++) {
+    const x = i * 128, y = 1888, dark = i % 4 === 0, ink = dark ? '#f1ead6' : ['#7a2a1c', '#23384f', '#2f4a34'][i % 3];
+    g.fillStyle = dark ? '#1f2522' : ['#f3ecd8', '#efe0b6', '#dfe6e2'][i % 3]; g.fillRect(x, y, 128, 160);
+    g.fillStyle = ink; g.font = `bold 26px ${JP_FONT}`; g.fillText(['本日の品', 'おすすめ', '夏祭り', '定食'][i % 4], x + 64, y + 24);
+    if (i % 4 === 2) { g.fillStyle = '#d8553a'; g.beginPath(); g.arc(x + 64, y + 92, 38, 0, 7); g.fill(); g.fillStyle = '#f7e3a4'; g.beginPath(); g.arc(x + 74, y + 84, 14, 0, 7); g.fill(); } else for (let k = 0; k < 6; k++) { g.globalAlpha = 0.75; g.fillRect(x + 14, y + 48 + k * 17, 44 + r() * 30, 6); g.fillRect(x + 94, y + 48 + k * 17, 20, 6); g.globalAlpha = 1; }
+  }
+});
+
+/** Everything that gets painted on tarmac, worn by a few winters. */
+export const roadPaint = () => canvasTexture(1024, 1024, (g, W, H) => {
+  const r = seeded(91); g.clearRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle';
+  ['止まれ', '徐行', '文', '30'].forEach((word, i) => {
+    const chars = i === 3 ? [word] : [...word], x = i * 256 + 128, tall = 480 / chars.length;
+    g.fillStyle = i === 3 ? '#e2a83a' : '#eceadf';
+    // Read from low down, so stretched along the road: the first character is the farthest
+    chars.forEach((c, k) => { g.save(); g.translate(x, 16 + tall * (k + 0.5)); g.font = `bold 200px ${JP_FONT}`; g.scale(i === 3 ? 0.95 : 1.12, tall / 205); g.fillText(c, 0, 0); g.restore(); });
+  });
+  g.fillStyle = '#eceadf'; for (let x = 20; x < W; x += 126) g.fillRect(x, 516, 66, 248);
+  g.fillRect(0, 772, W, 110);
+  g.fillStyle = '#5a5852'; g.beginPath(); g.arc(64, 960, 58, 0, 7); g.fill(); g.strokeStyle = '#86837a'; g.lineWidth = 5; for (const k of [50, 34, 18]) { g.beginPath(); g.arc(64, 960, k, 0, 7); g.stroke(); } for (let k = 0; k < 8; k++) { g.beginPath(); g.moveTo(64, 960); g.lineTo(64 + Math.cos(k * 0.785) * 50, 960 + Math.sin(k * 0.785) * 50); g.stroke(); }
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(0,0,0,${0.2 + r() * 0.6})`; g.fillRect(r() * W, r() * 880, 1 + r() * 4, 1 + r() * 7); }
+  g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(0, 0, W, 884);
+});

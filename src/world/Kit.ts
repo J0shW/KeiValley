@@ -7,6 +7,9 @@ import { buildMaterial, mute, type BuildMaterial } from './materials';
 
 const CHUNK = 80;
 
+/** Somewhere that shines: after dark, or always. */
+export interface Lamp { at: Vector3; power: number; always: boolean }
+
 export interface Place {
   rx?: number; ry?: number; rz?: number;
   /** Also create a matching collider. */
@@ -71,6 +74,15 @@ export function bevelBox(w: number, h: number, d: number, b: number) {
   return g;
 }
 
+/** Something solid, remembered so that copies of it can be put down elsewhere. */
+interface Solid { desc: RAPIER.ColliderDesc; at: Matrix4; thin: boolean }
+/** One building, sign or post, worked out once and then stamped wherever it's wanted. */
+export interface Mould { parts: Part[]; /** Things too small to be worth drawing from down the street. */ fine: Part[]; solids: Solid[]; lamps: Lamp[] }
+interface Part { mat: BuildMaterial; geo: BufferGeometry }
+
+/** Geometry already in place, or a stamp still to be moved to where it goes. */
+interface Piece { geo: BufferGeometry; at?: Matrix4; base?: number; shade?: number }
+
 const BEVELLED = new Set<BuildMaterial>(['plain', 'timber', 'planks', 'plaster', 'concrete', 'block', 'stone', 'metal']);
 
 /**
@@ -78,7 +90,7 @@ const BEVELLED = new Set<BuildMaterial>(['plain', 'timber', 'planks', 'plaster',
  * local frame, then merged per material and map chunk so hundreds of details cost few draw calls.
  */
 export class Kit {
-  private buckets = new Map<string, { mat: BuildMaterial; geos: BufferGeometry[] }>();
+  private buckets = new Map<string, { mat: BuildMaterial; geos: Piece[] }>();
   private frame = new Matrix4();
   private depth = 0;
   /** Ground level of the plot being built, so dirt knows where to splash. */
@@ -86,9 +98,47 @@ export class Kit {
   private col = new Color();
   private parts = 0;
   /** Places that shine after dark. */
-  readonly lamps: { at: Vector3; power: number }[] = [];
+  readonly lamps: Lamp[] = [];
 
-  constructor(private physics: Physics) {}
+  /** Everything solid put down so far, so it can be taken up again. */
+  readonly colliders: RAPIER.Collider[] = [];
+  private solids: Solid[] | null = null;
+
+  /** `chunk` is how wide a piece of map goes into one mesh. */
+  constructor(private physics: Physics | null, private chunk = CHUNK) {}
+
+  /** Build something once, at the origin, to make copies of. */
+  static mould(fn: (kit: Kit) => void): Mould {
+    const kit = new Kit(null, Infinity);
+    kit.solids = [];
+    kit.floor = 0; kit.depth = 1;
+    const tiny = kit.split();
+    fn(kit);
+    const merge = (k: Kit) => [...k.buckets.values()].map(({ mat, geos }): Part => { const geo = mergeGeometries(geos.map((g) => g.geo))!; geos.forEach((g) => g.geo.dispose()); return { mat, geo }; });
+    return { parts: merge(kit), fine: merge(tiny), solids: kit.solids, lamps: kit.lamps };
+  }
+  /** Where small things go, if they are being kept apart to be drawn only from close by. */
+  private tiny: Kit | null = null;
+  private small = false;
+  split() { return (this.tiny ??= new Kit(null, this.chunk)); }
+  /** Everything `fn` makes is small: pots, bottles, bicycles. */
+  fine(fn: () => void) { const was = this.small; this.small = true; fn(); this.small = was; }
+  /** Put down a copy, or only its large or small parts. `shade` lightens or darkens it a little. */
+  stamp(m: Mould, x = 0, y = 0, z = 0, ry = 0, shade = 1, which: 'all' | 'main' | 'fine' = 'all') {
+    const at = new Matrix4().makeRotationY(ry).setPosition(x, y, z).premultiply(this.frame), base = at.elements[13];
+    if (which !== 'main') this.fine(() => { for (const p of m.fine) this.bucket(p.mat, at).geos.push({ geo: p.geo, at, base, shade }); });
+    if (which === 'fine') return;
+    for (const p of m.parts) this.bucket(p.mat, at).geos.push({ geo: p.geo, at, base, shade });
+    for (const s of m.solids) this.settle(s.desc, at.clone().multiply(s.at), s.thin);
+    for (const l of m.lamps) this.lamps.push({ ...l, at: l.at.clone().applyMatrix4(at) });
+  }
+  private bucket(mat: BuildMaterial, m: Matrix4): { mat: BuildMaterial; geos: Piece[] } {
+    if (this.small && this.tiny) return this.tiny.bucket(mat, m);
+    const key: string = this.chunk === Infinity ? mat : `${mat}|${Math.floor(m.elements[12] / this.chunk)}|${Math.floor(m.elements[14] / this.chunk)}`;
+    let b = this.buckets.get(key);
+    if (!b) this.buckets.set(key, (b = { mat, geos: [] }));
+    return b;
+  }
 
   /** Run `fn` with the local origin moved to x,y,z and turned by ry. */
   at(x: number, y: number, z: number, ry: number, fn: () => void) {
@@ -100,7 +150,7 @@ export class Kit {
     this.floor = floor; this.depth--;
   }
 
-  lamp(x: number, y: number, z: number, power = 1) { this.lamps.push({ at: this.toWorld(x, y, z), power }); }
+  lamp(x: number, y: number, z: number, power = 1, always = false) { this.lamps.push({ at: this.toWorld(x, y, z), power, always }); }
 
   toWorld(x: number, y: number, z: number) { return new Vector3(x, y, z).applyMatrix4(this.frame); }
 
@@ -122,15 +172,12 @@ export class Kit {
     g.setAttribute('color', new BufferAttribute(c, 3));
     g.setAttribute('aBase', new BufferAttribute(new Float32Array(n).fill(this.floor), 1));
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color', 'aBase'].includes(k)) g.deleteAttribute(k);
-    const key = `${mat}|${Math.floor(m.elements[12] / CHUNK)}|${Math.floor(m.elements[14] / CHUNK)}`;
-    let b = this.buckets.get(key);
-    if (!b) this.buckets.set(key, (b = { mat, geos: [] }));
-    b.geos.push(g);
+    this.bucket(mat, m).geos.push({ geo: g });
   }
 
   box(mat: BuildMaterial, color: string, w: number, h: number, d: number, x: number, y: number, z: number, p: Place = {}) {
     const least = Math.min(w, h, d), most = Math.max(w, h, d);
-    const g = BEVELLED.has(mat) && least > 0.028 ? bevelBox(w, h, d, Math.min(least * 0.2, 0.004 + most * 0.012, 0.03)) : metreBox(w, h, d);
+    const g = BEVELLED.has(mat) && least > (this.solids ? 0.085 : 0.028) ? bevelBox(w, h, d, Math.min(least * 0.2, 0.004 + most * 0.012, 0.03)) : metreBox(w, h, d);
     if (mat === 'timber') { // grain runs along the longest side
       const uv = g.attributes.uv as BufferAttribute, pos = g.attributes.position, long = most === w ? 0 : most === h ? 1 : 2, off = (this.parts * 0.37) % 7;
       for (let i = 0; i < uv.count; i++) { const v = [pos.getX(i), pos.getY(i), pos.getZ(i)], l = v[long]; v[long] = 0; uv.setXY(i, v[0] + v[1] + v[2] + off, l + off * 3); }
@@ -151,21 +198,68 @@ export class Kit {
     this.collide(RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2), x, y, z, p);
   }
 
-  private collide(desc: RAPIER.ColliderDesc, x: number, y: number, z: number, p: Place) {
-    const pos = new Vector3(), q = new Quaternion();
-    this.matrix(x, y, z, p).decompose(pos, q, new Vector3());
-    this.physics.addStatic(desc.setTranslation(pos.x, pos.y, pos.z).setRotation(q), p.thin);
+  /** A solid of any shape, given in world coordinates. */
+  mesh(points: Float32Array, index: Uint32Array) {
+    this.colliders.push(this.physics!.addStatic(RAPIER.ColliderDesc.trimesh(points, index, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)));
   }
 
-  build(parent: Group) {
+  private collide(desc: RAPIER.ColliderDesc, x: number, y: number, z: number, p: Place) {
+    const at = this.matrix(x, y, z, p);
+    if (this.solids) this.solids.push({ desc, at, thin: !!p.thin }); else this.settle(desc, at, !!p.thin);
+  }
+  private settle(desc: RAPIER.ColliderDesc, at: Matrix4, thin: boolean) {
+    const pos = new Vector3(), q = new Quaternion();
+    at.decompose(pos, q, new Vector3());
+    this.colliders.push(this.physics!.addStatic(desc.setTranslation(pos.x, pos.y, pos.z).setRotation(q), thin));
+  }
+
+  build(parent: Group) { for (const _ of this.assemble(parent)); }
+
+  /** The same, stopping for breath every so often. */
+  *assemble(parent: Group): Generator<void> {
     for (const { mat, geos } of this.buckets.values()) {
-      const merged = mergeGeometries(geos)!;
+      const merged = geos.every((g) => !g.at) ? mergeGeometries(geos.map((g) => g.geo))! : yield* join(geos);
+      merged.computeBoundingSphere();
       const mesh = new Mesh(merged, buildMaterial(mat));
-      mesh.castShadow = mat !== 'glow';
+      mesh.castShadow = mat !== 'glow' && mat !== 'lit';
       mesh.receiveShadow = true;
       parent.add(mesh);
-      geos.forEach((g) => g.dispose());
+      for (const g of geos) if (!g.at) g.geo.dispose();
+      yield;
     }
     this.buckets.clear();
   }
+}
+
+/** Copy pieces into one geometry, moving the stamps into place on the way. */
+function* join(pieces: Piece[]): Generator<void, BufferGeometry> {
+  let verts = 0, tris = 0;
+  for (const { geo } of pieces) { verts += geo.attributes.position.count; tris += geo.index!.count; }
+  const pos = new Float32Array(verts * 3), nor = new Float32Array(verts * 3), uv = new Float32Array(verts * 2), col = new Float32Array(verts * 3), base = new Float32Array(verts), idx = new Uint32Array(tris);
+  let v = 0, t = 0, since = 0;
+  for (const { geo, at, base: floor, shade } of pieces) {
+    const A = geo.attributes, n = A.position.count, P = A.position.array, N = A.normal.array, C = A.color.array, I = geo.index!.array;
+    if (at) {
+      const e = at.elements, k = shade ?? 1;
+      for (let i = 0, a = 0, o = v * 3; i < n; i++, a += 3, o += 3) {
+        const x = P[a], y = P[a + 1], z = P[a + 2], p = N[a], q = N[a + 1], r = N[a + 2];
+        pos[o] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+        nor[o] = e[0] * p + e[4] * q + e[8] * r; nor[o + 1] = e[1] * p + e[5] * q + e[9] * r; nor[o + 2] = e[2] * p + e[6] * q + e[10] * r;
+        col[o] = C[a] * k; col[o + 1] = C[a + 1] * k; col[o + 2] = C[a + 2] * k;
+        base[v + i] = A.aBase.array[i] + floor!;
+      }
+    } else { pos.set(P, v * 3); nor.set(N, v * 3); col.set(C, v * 3); base.set(A.aBase.array, v); }
+    uv.set(A.uv.array, v * 2);
+    for (let i = 0; i < I.length; i++) idx[t + i] = I[i] + v;
+    v += n; t += I.length;
+    if ((since += n) > 6000) { since = 0; yield; }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setAttribute('normal', new BufferAttribute(nor, 3));
+  g.setAttribute('uv', new BufferAttribute(uv, 2));
+  g.setAttribute('color', new BufferAttribute(col, 3));
+  g.setAttribute('aBase', new BufferAttribute(base, 1));
+  g.setIndex(new BufferAttribute(idx, 1));
+  return g;
 }

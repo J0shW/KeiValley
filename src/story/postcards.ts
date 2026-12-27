@@ -1,0 +1,13 @@
+import { QUESTS } from './quests';
+
+/** What comes through the letterbox while he's away, and how much of the ledger has to be done first. */
+export interface Postcard { jp: string; from: string; lines: string[]; done: number }
+export const POSTCARDS: Postcard[] = [
+  { jp: '一番札所', from: 'Temple 1, Naruto', done: 2, lines: ['Dear you,', 'They sell you a stick, a white coat and a hat like a lampshade. I look like a mushroom that has made a decision.', 'Eighty-seven to go. Is the house still standing? Do not trust the third stair.', 'Grandpa'] },
+  { jp: '十二番札所', from: 'Temple 12, up a mountain', done: 5, lines: ['Dear you,', 'This one is at the top of a very steep hill, and they do not tell you until you are half way.', 'Haru writes that you came down to the harbour in white shoes. I have not laughed so much since the ferry hit the pier.', 'Have you learned second gear yet? It is in there somewhere.', 'Grandpa'] },
+  { jp: '二十四番札所', from: 'Temple 24, Cape Muroto', done: 8, lines: ['Dear you,', 'Three days along the sea without a single bend. You would like it. I kept reaching for the gear stick.', 'A lady gave me a rice ball for no reason at all. That is how it works here. You carry it for a while, and then you give somebody else one.', 'Grandpa'] },
+  { jp: '三十八番札所', from: 'Temple 38, Cape Ashizuri', done: 11, lines: ['Dear you,', 'So you have done my last page. Genzo rang the temple. The TEMPLE. They brought me the telephone on a cushion.', 'He did not say very much. He said "hm". I had to sit down.', 'Grandpa'] },
+  { jp: '五十一番札所', from: 'Temple 51, Matsuyama', done: 14, lines: ['Dear you,', 'There is a bath here three thousand years old, and so was the man next to me. He drove a truck too. We compared knees.', 'They tell me you have been over the pass, and that Nagi asked after me. Tell her I said the cleats were the easy part.', 'Grandpa'] },
+  { jp: '六十六番札所', from: 'Temple 66, in the clouds', done: 17, lines: ['Dear you,', 'The highest one. There was a cable car. I will not be taking questions.', 'You can see right across the water from here. I waved, about where you would be. If you were on the coast road at ten past four, that was me.', 'Grandpa'] },
+  { jp: '八十八番札所', from: 'Temple 88', done: QUESTS.length, lines: ['Dear you,', 'That is the last one. You are meant to leave your stick here. I have left it. My legs feel very strange about it.', 'The custom is to walk back to the first temple and say thank you, so that it makes a circle. I may be some time. I have found I like the pace.', 'Do not go rushing back to the city on my account. I hear you wave at people now.', 'Grandpa'] },
+];

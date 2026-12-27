@@ -10,6 +10,8 @@ export interface Spot {
   /** What E would do right now, or null for nothing. */
   prompt(): string | null;
   use(): void;
+  /** Everything is ready for it, so it comes before picking things up. */
+  keen?(): boolean;
   /** What R would do here, if anything. */
   alt?(): void;
 }

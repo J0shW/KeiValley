@@ -1,0 +1,159 @@
+import { Group, type Mesh, type Scene, Vector3 } from 'three';
+import type { Cargo, CargoItem } from '../cargo/Cargo';
+import { howMany, type CargoKind } from '../cargo/CrateModels';
+import type { Physics } from '../core/Physics';
+import type { Spots } from '../interaction/Spots';
+import type { Paths } from '../people/Paths';
+import type { VillagerId } from '../people/cast';
+import type { Truck } from '../vehicle/Truck';
+import { Kit, type Lamp } from '../world/Kit';
+import type { Lamps } from '../world/Lamps';
+import type { Task } from '../story/Story';
+import { chalkRing, setDown } from './drops';
+import { FIX_MODELS } from './fixModels';
+import { FIXES, type Fix, type Need, type Stage } from './fixes';
+import { tidy, type Fares } from './fares';
+import { nearestSeller, SELLERS, yours, type Ware } from './market';
+import { PLACE } from './places';
+import type { State } from './State';
+
+/** How close to the job the materials have to be. */
+const REACH = 3.4;
+/** How many goes with the hammer. */
+const SWINGS = 4;
+/** Beyond this nobody can see whether it's been mended. */
+const SEEN = 260;
+
+interface Shown { group: Group; kit: Kit; key: string }
+
+/**
+ * Handyman work. You notice something, or somebody asks; you fetch what it takes, set it down, and
+ * put it right with your own hands. The place looks different from then on.
+ */
+export class Works {
+  private shown = new Map<string, Shown>();
+  private rings = new Map<string, Mesh>();
+  private swings = new Map<string, number>();
+  /** Someone wants to look at one of these. */
+  onLook: (f: Fix) => void = () => {};
+  onSwing: (f: Fix, at: Vector3) => void = () => {};
+  onStage: (f: Fix, stage: Stage, earned: number, done: boolean) => void = () => {};
+
+  constructor(private state: State, private scene: Scene, private cargo: Cargo, private truck: Truck, private physics: Physics, private lamps: Lamps, spots: Spots, private ground: (x: number, z: number) => number, private fares: Fares, private paths: Paths) {
+    for (const f of FIXES) spots.add({ x: f.at.x, z: f.at.z, r: 2.6, prompt: () => this.prompt(f), keen: () => this.status(f) === 'on' && !this.here(f).missing.length, use: () => this.use(f) });
+  }
+
+  // ---- where things stand ----
+  status(f: Fix) { return this.state.s.fixes[f.id]; }
+  isDone(id: string) { return this.state.s.fixes[id] === 'done'; }
+  /** How many rounds of it are finished. */
+  built(f: Fix) { return this.isDone(f.id) ? f.stages.length : this.state.s.built[f.id] ?? 0; }
+  stage(f: Fix) { return f.stages[Math.min(this.built(f), f.stages.length - 1)]; }
+  get agreed() { return FIXES.filter((f) => this.status(f) === 'on'); }
+  get noticed() { return FIXES.filter((f) => this.status(f) === 'seen'); }
+  /** Is it something this person would bring up, now they know you this well? */
+  askFrom(id: VillagerId, tier: number) { return FIXES.find((f) => f.who === id && (f.tier ?? 0) <= tier && (this.status(f) === undefined || this.status(f) === 'seen')); }
+
+  here(f: Fix) {
+    const { need } = this.stage(f), all = setDown(this.cargo, this.truck, { ...f.at, r: REACH }, (k) => k in need).filter((i) => !i.job), use: CargoItem[] = [], missing: { kind: CargoKind; n: number }[] = [];
+    for (const [kind, n] of Object.entries(need) as [CargoKind, number][]) {
+      const got = all.filter((i) => i.kind === kind).slice(0, n);
+      use.push(...got);
+      if (got.length < n) missing.push({ kind, n: n - got.length });
+    }
+    return { use, missing };
+  }
+  static list(need: Need | { kind: CargoKind; n: number }[]) {
+    const parts = (Array.isArray(need) ? need : (Object.entries(need) as [CargoKind, number][]).map(([kind, n]) => ({ kind, n }))).map((m) => howMany(m.kind, m.n));
+    return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? '';
+  }
+  /** Materials at cost, and the trip, and something for your trouble. */
+  pay(f: Fix, stage = this.stage(f)) {
+    const list = Object.entries(stage.need) as [Ware, number][], from = nearestSeller(list[0][0], [f.at.x, f.at.z], (p) => PLACE[p].drop);
+    const cost = list.reduce((sum, [ware, n]) => sum + n * Math.min(...SELLERS.filter((s) => s.ware === ware).map((s) => s.price)), 0), n = list.reduce((sum, [, k]) => sum + k, 0);
+    return tidy(cost * 1.05 + this.fares.haul(from.place, [f.at.x, f.at.z], n) + (f.kind === 'project' ? 0 : 260));
+  }
+
+  notice(f: Fix) { this.state.s.fixes[f.id] ??= 'seen'; }
+  agree(f: Fix) { if (!this.isDone(f.id)) { this.state.s.fixes[f.id] = 'on'; this.ring(f); } }
+  /** Changed your mind. It will still be there. */
+  leave(f: Fix) { if (this.status(f) === 'on') { this.state.s.fixes[f.id] = 'seen'; this.unring(f.id); } }
+
+  // ---- doing it ----
+  private prompt(f: Fix) {
+    if (this.isDone(f.id)) return null;
+    if (this.status(f) === 'on' && !this.here(f).missing.length) { const k = this.swings.get(f.id) ?? 0; return k ? `Keep going (${k} of ${SWINGS})` : this.stage(f).verb; }
+    return `Look at ${f.sight}`;
+  }
+  private use(f: Fix) {
+    if (this.status(f) !== 'on') { this.notice(f); this.onLook(f); return; }
+    const { use, missing } = this.here(f);
+    if (missing.length) { this.onLook(f); return; }
+    const k = (this.swings.get(f.id) ?? 0) + 1;
+    this.onSwing(f, new Vector3(f.at.x, this.ground(f.at.x, f.at.z), f.at.z));
+    if (k < SWINGS) { this.swings.set(f.id, k); return; }
+    this.swings.delete(f.id);
+    const stage = this.stage(f), earned = this.pay(f, stage), n = this.built(f) + 1, done = n >= f.stages.length;
+    for (const i of use) this.cargo.remove(i);
+    this.state.s.built[f.id] = n;
+    if (done) { this.state.s.fixes[f.id] = 'done'; this.unring(f.id); }
+    this.state.s.money += earned;
+    this.show(f, true);
+    this.onStage(f, stage, earned, done);
+  }
+
+  private ring(f: Fix) { if (this.rings.has(f.id)) return; const r = chalkRing({ ...f.at, r: REACH }, this.ground); this.rings.set(f.id, r); this.scene.add(r); }
+  private unring(id: string) { const r = this.rings.get(id); if (r) { this.scene.remove(r); r.geometry.dispose(); this.rings.delete(id); } }
+
+  /** Make the world match the saved state. */
+  restore() {
+    for (const id of [...this.rings.keys()]) this.unring(id);
+    for (const f of this.agreed) this.ring(f);
+    this.swings.clear();
+    this.eye.x = Infinity;
+  }
+
+  // ---- what it looks like ----
+  private eye = new Vector3(Infinity, 0, 0);
+  update(eye: Vector3) {
+    if (eye.distanceTo(this.eye) < 15) return;
+    this.eye.copy(eye);
+    for (const f of FIXES) if (Math.hypot(f.at.x - eye.x, f.at.z - eye.z) < (f.seen ?? SEEN)) this.show(f); else this.hide(f.id);
+  }
+  private show(f: Fix, fresh = false) {
+    const key = `${this.built(f)}${this.isDone(f.id)}`, was = this.shown.get(f.id);
+    if (was?.key === key) return;
+    if (was) this.hide(f.id);
+    const kit = new Kit(this.physics, Infinity), group = new Group();
+    FIX_MODELS[f.id]?.(kit, this.built(f), this.isDone(f.id), this.ground);
+    kit.build(group);
+    this.scene.add(group);
+    this.lamps.add(kit.lamps as Lamp[]);
+    this.shown.set(f.id, { group, kit, key });
+    if (fresh) this.cargo.wake();
+  }
+  private hide(id: string) {
+    const s = this.shown.get(id);
+    if (!s) return;
+    this.scene.remove(s.group);
+    s.group.traverse((o) => (o as Mesh).geometry?.dispose());
+    for (const c of s.kit.colliders) this.physics.world.removeCollider(c, true);
+    this.lamps.remove(s.kit.lamps as Lamp[]);
+    this.shown.delete(id);
+  }
+
+  // ---- for the notebook ----
+  tasks(): Task[] {
+    return this.agreed.map((f) => {
+      const { missing } = this.here(f), title = f.title, round = f.stages.length > 1 ? ` (${this.built(f) + 1} of ${f.stages.length})` : '';
+      if (!missing.length) return { title, detail: this.stage(f).verb + round, ready: true, ...f.at };
+      // Bought already, and somewhere about? Then it's a matter of getting it there
+      const have = (m: { kind: CargoKind; n: number }) => yours(this.cargo.items, null, null, 0, (k) => k === m.kind).length >= m.n, buy = missing.find((m) => !have(m));
+      if (!buy) return { title, detail: `Take ${Works.list(missing)} to ${f.where}${round}`, ready: false, ...f.at };
+      const from = nearestSeller(buy.kind, [f.at.x, f.at.z], (p) => PLACE[p].drop), at = PLACE[from.place].drop;
+      return { title, detail: `Buy ${Works.list([buy])} at ${PLACE[from.place].name}`, ready: false, x: at.x, z: at.z };
+    });
+  }
+  /** Metres by road, for anyone deciding whether it's worth it. */
+  far(f: Fix, from: { x: number; z: number }) { return this.paths.distance([from.x, from.z], [f.at.x, f.at.z]); }
+}

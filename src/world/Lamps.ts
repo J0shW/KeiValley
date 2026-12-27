@@ -2,7 +2,8 @@ import {
   AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, DoubleSide, Group, Mesh, MeshLambertMaterial, PointLight, Points, ShaderMaterial, Vector3,
 } from 'three';
 import { smoothstep } from '../core/math';
-import { buildMaterial, shared } from './materials';
+import type { Lamp } from './Kit';
+import { buildMaterial, hasSheet, LAMPS, shared } from './materials';
 
 /**
  * Everything that comes on after dark. Every lamp has a halo, but only the nearest few cast real
@@ -15,30 +16,34 @@ export class Lamps {
   private beam = new Group();
   private beamMaterial: ShaderMaterial;
 
-  constructor(private lamps: { at: Vector3; power: number }[], beacon: Vector3, count: number) {
+  private lamps: Lamp[] = [];
+  private points: Points;
+  private beacon: Lamp;
+  /** How well the lighthouse is doing, 0 to 1. */
+  brightness = 0.12;
+
+  constructor(lamps: Lamp[], beacon: Vector3, count: number) {
+    this.beacon = { at: beacon, power: 5, always: false };
     this.lights = Array.from({ length: count }, () => new PointLight('#ffc27a', 0, 26, 1.6));
     this.group.add(...this.lights);
 
-    const g = new BufferGeometry();
-    const all = [...lamps, { at: beacon, power: 5 }];
-    g.setAttribute('position', new BufferAttribute(new Float32Array(all.flatMap((l) => l.at.toArray())), 3));
-    g.setAttribute('power', new BufferAttribute(new Float32Array(all.map((l) => l.power)), 1));
     this.halos = new ShaderMaterial({
       transparent: true, depthWrite: false, blending: AdditiveBlending,
       uniforms: { uMist: shared.uMist, uRain: shared.uRain, uFog: shared.uFog, uOn: { value: 0 }, uScale: { value: 600 } },
-      vertexShader: `attribute float power; varying float vA; uniform float uOn; uniform float uScale; uniform float uMist; uniform float uRain; uniform float uFog;
+      vertexShader: `attribute float power; attribute float always; varying float vA; uniform float uOn; uniform float uScale; uniform float uMist; uniform float uRain; uniform float uFog;
         void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); float d = length(p.xyz);
-          vA = uOn * exp(-pow(d * uFog * 0.7, 2.0)); p.xyz *= 1.0 - 0.3 / d;
+          vA = max(uOn, always) * exp(-pow(d * uFog * 0.7, 2.0)); p.xyz *= 1.0 - 0.3 / d;
           gl_Position = projectionMatrix * p; gl_PointSize = clamp((0.9 + (uMist + uRain) * 0.9) * sqrt(power) * uScale / max(0.5, -p.z), 3.0, 260.0); }`,
       fragmentShader: `varying float vA; void main() { float d = length(gl_PointCoord - 0.5) * 2.0, k = max(0.0, 1.0 - d);
         gl_FragColor = vec4(vec3(1.0, 0.66, 0.32), vA * (k * k * k * 0.55 + smoothstep(0.86, 1.0, k) * 0.6));
         #include <colorspace_fragment>
       }`,
     });
-    const halos = new Points(g, this.halos);
-    halos.frustumCulled = false;
-    halos.renderOrder = 19;
-    this.group.add(halos);
+    this.points = new Points(new BufferGeometry(), this.halos);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 19;
+    this.group.add(this.points);
+    this.add(lamps);
 
     // Lighthouse: two opposed shafts of light
     this.beamMaterial = new ShaderMaterial({
@@ -60,23 +65,56 @@ export class Lamps {
     this.group.add(this.beam);
   }
 
+  /** New lamps in the lighthouse, or old ones. */
+  setBeacon(k: number) { if (k === this.brightness) return; this.brightness = k; this.beacon.power = 0.6 + 4.4 * k; this.stale = true; }
+  add(more: Lamp[]) { this.lamps.push(...more); this.stale = true; }
+  remove(some: Lamp[]) { const gone = new Set(some); this.lamps = this.lamps.filter((l) => !gone.has(l)); this.stale = true; }
+  private stale = false;
+  private gather() {
+    this.stale = false;
+    const all = [...this.lamps, this.beacon], g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(all.flatMap((l) => l.at.toArray())), 3));
+    g.setAttribute('power', new BufferAttribute(new Float32Array(all.map((l) => l.power)), 1));
+    g.setAttribute('always', new BufferAttribute(new Float32Array(all.map((l) => (l.always ? 0.7 : 0))), 1));
+    this.points.geometry.dispose();
+    this.points.geometry = g;
+  }
+
+  /** Lamps that are going somewhere. */
+  moving: Lamp[] = [];
+
   update(time: number, dark: number, focus: Vector3, viewportHeight: number) {
+    if (this.stale) this.gather();
     const on = smoothstep(0.36, 0.64, dark);
     (buildMaterial('glow') as MeshLambertMaterial).emissiveIntensity = 0.12 + on * 0.85;
+    if (hasSheet()) (buildMaterial('sign:town-lit') as MeshLambertMaterial).emissiveIntensity = 0.08 + on * 0.8;
     this.halos.uniforms.uOn.value = on;
     this.halos.uniforms.uScale.value = viewportHeight;
     this.beam.rotation.y = time * 0.42;
     this.beam.visible = on > 0;
-    this.beamMaterial.uniforms.uOn.value = on * (0.1 + shared.uMist.value * 0.16 + shared.uRain.value * 0.06);
+    this.beamMaterial.uniforms.uOn.value = on * this.brightness * (0.1 + shared.uMist.value * 0.16 + shared.uRain.value * 0.06);
 
-    const n = this.lights.length, near: { d: number; i: number }[] = [];
-    this.lamps.forEach((l, i) => near.push({ d: l.at.distanceToSquared(focus), i }));
-    near.sort((a, b) => a.d - b.d);
+    const all = this.moving.length && on > 0 ? [...this.lamps, ...this.moving] : this.lamps;
+    const n = this.lights.length, want = Math.max(n, LAMPS), near: { d: number; i: number }[] = [];
+    all.forEach((l, i) => {
+      const d = l.at.distanceToSquared(focus);
+      if (near.length > want && d >= near[want].d) return;
+      let k = near.length;
+      while (k && near[k - 1].d > d) k--;
+      near.splice(k, 0, { d, i });
+      if (near.length > want + 1) near.pop();
+    });
+    // What shows in the wet, from further off than the light itself carries
+    const edge = Math.min(150, Math.sqrt(near[want]?.d ?? 1e6));
+    shared.uLamps.value.forEach((v, k) => {
+      const q = near[k]; if (!q) { v.w = 0; return; }
+      const l = all[q.i]; v.set(l.at.x, l.at.y, l.at.z, (l.always ? 1 : on) * Math.min(1.2, l.power) * (1 - smoothstep(edge * 0.75, edge, Math.sqrt(q.d))));
+    });
     const cut = Math.min(48, Math.sqrt(near[n]?.d ?? 1e6));
     this.lights.forEach((light, k) => {
-      const l = this.lamps[near[k].i], d = Math.sqrt(near[k].d);
+      const l = all[near[k].i], d = Math.sqrt(near[k].d);
       light.position.copy(l.at);
-      light.intensity = on * 17 * l.power * (1 - smoothstep(cut * 0.72, cut, d));
+      light.intensity = (l.always ? 1 : on) * 17 * l.power * (1 - smoothstep(cut * 0.72, cut, d));
     });
   }
 }

@@ -1,0 +1,172 @@
+import type { CargoKind } from '../cargo/CrateModels';
+import type { VillagerId } from '../people/cast';
+import { by } from '../world/layout';
+
+export type Need = Partial<Record<CargoKind, number>>;
+/** One round of work: what it takes, and what your hands are doing. */
+export interface Stage { need: Need; verb: string; says?: string }
+export interface Fix {
+  id: string;
+  title: string;
+  /** Things that wanted fitting, mending or furnishing, or something the whole place takes on together. */
+  kind: 'fit' | 'repair' | 'furnish' | 'project';
+  /** Where you stand to do it, and where the materials go. */
+  at: { x: number; z: number };
+  /** In a sentence: "the lighthouse". */
+  where: string;
+  /** What you'd stop to look at. */
+  sight: string;
+  /** What you make of it, walking up unasked. */
+  notice: string[];
+  /** Whoever would ask, and how well they'd have to know you first. */
+  who?: VillagerId; tier?: number;
+  ask?: string[];
+  thanks: string[];
+  stages: Stage[];
+  /** Metres it can be seen from, when it's a big one. */
+  seen?: number;
+  /** Everyone who will remember it, for projects. */
+  all?: VillagerId[];
+  /** What it changes, for the notebook. */
+  after: string;
+}
+
+/** Things that need doing. Every one of them stays done. */
+export const FIXES: Fix[] = [
+  // ---- Minato ----
+  {
+    id: 'cafeseats', title: 'Somewhere to sit', kind: 'furnish', at: by('cafe', 4.4, 5.4), where: 'the café', sight: 'the empty terrace', who: 'sachiko', tier: 0,
+    notice: ['A gravel terrace in the sun, and nowhere on it to sit.', 'Some timber and a pot of paint would make two good tables.'],
+    ask: ['Can I ask you something practical? People keep standing up to drink their coffee.', 'There is a perfectly good terrace out there with nothing on it. If somebody with a truck fetched timber and paint, I know how to hold a paintbrush.'],
+    thanks: ['Oh, look at it. It looks like a place.', 'You get the first coffee. You have to sit down for it. That is the rule now.'],
+    stages: [{ need: { lumber: 1, paint: 1 }, verb: 'Build the tables' }], after: 'Two tables on the café terrace, and people at them.',
+  },
+  {
+    id: 'hallroof', title: 'The hall roof', kind: 'repair', at: by('hall', 6.2, 2.4), where: 'the community hall', sight: 'the tarpaulin on the roof', who: 'riku', tier: 0,
+    notice: ['A blue tarpaulin, tied down with rope and hope.', 'Two stacks of tiles ought to do it.'],
+    ask: ['You have seen the hall roof. Everyone has seen the hall roof.', 'It has been under that tarpaulin since the typhoon, the year before last. Two stacks of tiles from the building yard in Hamasaki, and it is a roof again. The hall fund will pay you back, and then some.'],
+    thanks: ['It is a roof! I can put the bucket away!', 'I am keeping the bucket nearby. But I am putting it away.'],
+    stages: [{ need: { tiles: 2 }, verb: 'Lay the tiles' }], after: 'The tarpaulin is gone from the hall.',
+  },
+  {
+    id: 'quaylight', title: 'Lights on the quay', kind: 'fit', at: { x: 59.5, z: 135.6 }, where: 'the quay', sight: 'the dark lamps', who: 'genzo', tier: 0,
+    notice: ['A row of lamp posts along the front, and every one of them dead.', 'One box of lamps would do the lot.'],
+    ask: ['See those posts? Lamps. They were lamps.', 'I have tied up in the dark for three winters. I know where the edge is. I found it twice. One box, from the yard in Hamasaki. If you are going that way.'],
+    thanks: ['Hm. I can see my own boat.', 'Needs painting. I was happier before.'],
+    stages: [{ need: { bulbs: 1 }, verb: 'Change the lamps' }], after: 'The quay is lit after dark.',
+  },
+  {
+    id: 'farmfence', title: 'Tomoe\'s fence', kind: 'repair', at: by('farm', 1, 13.6), where: "Tomoe's farm", sight: 'the broken fence', who: 'tomoe', tier: 1,
+    notice: ['Half of it is fence. The other half is an idea the wild boar had.', 'Two bundles of timber would mend it.'],
+    ask: ['A boar came through the front fence. Straight through. He did not even look sorry.', 'I need two bundles of timber, and Kanbe has the good stuff up at the sawmill. Could you?'],
+    thanks: ['That is a proper fence. Let him try it now.', 'He will, you know. But he will have to think about it first.'],
+    stages: [{ need: { lumber: 2 }, verb: 'Mend the fence' }], after: 'A new fence along the front of the farm.',
+  },
+  {
+    id: 'busstop', title: 'The West Beach stop', kind: 'furnish', at: { x: -202.6, z: 19.2 }, where: 'the West Beach bus stop', sight: 'the empty flower boxes', who: 'ono', tier: 1,
+    notice: ['The bench is fine. Everything round it has given up.', 'Timber for the planters, and some paint.'],
+    ask: ['It is a good bench. But a bench likes company.', 'Isamu and I always meant to put flowers either side. Some timber, some paint. I would do it myself, but then I would have to stand up.'],
+    thanks: ['Well now. That is what we meant.', 'The bus driver will want to stop. She will not have to. But she will want to.'],
+    stages: [{ need: { lumber: 1, paint: 1 }, verb: 'Build the planters' }], after: 'Flowers either side of the bench at West Beach.',
+  },
+  {
+    id: 'goals', title: 'Two goals', kind: 'furnish', at: by('playground', 0.5, 8.4), where: 'the school', sight: 'the two pairs of shoes', who: 'aoi', tier: 0,
+    notice: ['Two pairs of shoes on the ground, with a football between them.', 'Timber and a bundle of net would make real goals.'],
+    ask: ['We have a football now. What we do not have is anything to kick it at.', 'At the moment it is two pairs of shoes, and then nobody can find their shoes. Some timber and some net? Nagi has nets, over in Kitaura.'],
+    thanks: ['Real goals. With nets. I may have to sit down.', 'Kenta has scored eleven times already. There is nobody in the other goal, but he has asked me not to write that down.'],
+    stages: [{ need: { lumber: 1, net: 1 }, verb: 'Put up the goals' }], after: 'Proper goals on the school field.',
+  },
+  {
+    id: 'shrinelights', title: 'Lanterns for the shrine', kind: 'fit', at: by('shrine', 3.4, 9), where: 'the shrine', sight: 'the bare posts', who: 'priest', tier: 1,
+    notice: ['Eight bare posts, where lanterns used to hang.', 'Some timber for the frames, and a box of lamps.'],
+    ask: ['There were lanterns up here once. You could see them from the boats.', 'The frames went first, and then the wiring, and then the habit. Timber and a box of lamps would bring all three back. There are still forty-one steps, I am afraid.'],
+    thanks: ['Come back after dark, and look up from the harbour.', 'You will not need me to say anything then. It is a great relief, in my profession.'],
+    stages: [{ need: { lumber: 1, bulbs: 1 }, verb: 'Hang the lanterns' }], after: 'Lanterns at the shrine, seen from the sea.',
+  },
+  // ---- over the bridge ----
+  {
+    id: 'lamp', title: 'The big lamp', kind: 'fit', at: by('lighthouse', 0, 5), where: 'the lighthouse', sight: 'the tired light', who: 'keeper', tier: 0,
+    notice: ['The light is on, just about. It would not guide a moth.', 'It wants a new box of lamps.'],
+    ask: ['You will have noticed the light. Or rather, you will not have.', 'It has been fading since March. It needs new lamps, from the yard in Hamasaki. They are fragile, and the cape road is not. I would be very glad of them.'],
+    thanks: ['Stand here. Wait for it to come round. There.', 'Twenty miles, on a clear night. Somebody out there has just stopped worrying.'],
+    stages: [{ need: { bulbs: 1 }, verb: 'Carry the lamps up and fit them' }], after: 'The light at Cape Hino can be seen for twenty miles.',
+  },
+  {
+    id: 'skiff', title: 'A small boat', kind: 'repair', at: by('boatyard', -11.6, 1.6), where: 'the Kitaura boatyard', sight: 'the upturned skiff', who: 'nagi', tier: 1,
+    notice: ['A little boat, upside down, with daylight coming through it.', 'Two bundles of timber and some paint, and she would float.'],
+    ask: ['That skiff was the first boat I ever built. It shows.', 'I would like to put her right. Two bundles from Kanbe, and some paint. It would be nice to finish something for once.'],
+    thanks: ['She floats! I mean, she would. She will. I am so pleased.', 'I am going to name her after the truck. Does the truck have a name?'],
+    stages: [{ need: { lumber: 2, paint: 1 }, verb: 'Plank and paint the skiff' }], after: 'Nagi\'s first boat, as good as new.',
+  },
+  {
+    id: 'upstoreroof', title: 'The Okuyama store roof', kind: 'repair', at: by('upstore', 5.8, 5.4), where: 'the Okuyama store', sight: 'the note on the roof tarpaulin', 
+    notice: ['There is a note: "Roof leaks. We know. Tiles are down in Hamasaki, and so is the last person who said they would bring them."', 'Two stacks would cover it.'],
+    thanks: ['The note has gone. There is a new one: "Roof does not leak. Thank you, whoever you are, with the little truck."'],
+    stages: [{ need: { tiles: 2 }, verb: 'Lay the tiles' }], after: 'The store in Okuyama is dry.',
+  },
+  {
+    id: 'stationseats', title: 'Shade at the station', kind: 'furnish', at: by('station', -7, 6.4), where: 'Nogawa roadside station', sight: 'the note on the forecourt',
+    notice: ['There is a note: "Seats and shade wanted. We have the ice cream. We do not have the seats."', 'Two bundles of timber and some paint.'],
+    thanks: ['Somebody has already sat down. They have ice cream, and they are not getting up.'],
+    stages: [{ need: { lumber: 2, paint: 1 }, verb: 'Build the seats' }], after: 'Benches and parasols at the roadside station.',
+  },
+  {
+    id: 'foxgate', title: 'The fox shrine gates', kind: 'repair', at: by('foxshrine', 3.2, 5.6), where: 'the fox shrine on the pass', sight: 'the faded gates',
+    notice: ['The gates have gone the colour of old tea, and one has lost its top.', 'Some timber and some red paint. Nobody has asked. It just seems wrong to drive past.'],
+    thanks: ['There is a rice cake on the step that was not there before. Nobody is about.'],
+    stages: [{ need: { lumber: 1, paint: 1 }, verb: 'Mend and paint the gates' }], after: 'The gates on the pass are red again.',
+  },
+  {
+    id: 'passrail', title: 'The rail at the viewpoint', kind: 'repair', at: by('passview', 5.6, -1), where: 'the viewpoint on the pass', sight: 'the rope across the gap',
+    notice: ['A piece of rope, where some railing used to be. It is a long way down.', 'One bundle of timber would close it.'],
+    thanks: ['You can lean on it now. It is the best place on the whole road to lean on something.'],
+    stages: [{ need: { lumber: 1 }, verb: 'Mend the rail' }], after: 'A new rail and a bench at the top of the pass.',
+  },
+  {
+    id: 'beachhut', title: 'The beach hut', kind: 'repair', at: by('beachstop', -4.6, 3.4), where: 'the beach on the cape road', sight: 'the note on the old hut',
+    notice: ['A note on a hut with no roof: "Shaved ice, every summer since 1968." Someone has crossed out "every".', 'Two bundles of timber and some paint.'],
+    thanks: ['By the afternoon there was a flag out: 氷. Ice.'],
+    stages: [{ need: { lumber: 2, paint: 1 }, verb: 'Put the hut back together' }], after: 'Shaved ice at the beach, every summer.',
+  },
+  {
+    id: 'grocer', title: 'The empty greengrocer', kind: 'repair', at: by('grocer', 0, 5.6), where: 'the shopping street in Hamasaki', sight: 'the note on the shutter',
+    notice: ['A shutter, and a note: "Closed. I would open again tomorrow, if there were shelves, and light, and anything to sell."', 'Shelves and light can be arranged. Two bundles of timber, some paint and a box of lamps. The rest grows.'],
+    thanks: ['The shutter went up at four o\'clock. She cried, and then she charged somebody for a cabbage.', 'She will take vegetables from you, whenever you have them, and she pays better than the market.'],
+    stages: [{ need: { lumber: 2, paint: 1, bulbs: 1 }, verb: 'Fit out the shop' }], after: 'The greengrocer in Hamasaki is open, and buying.',
+  },
+  // ---- Things a whole place takes on together, a bit at a time ----
+  {
+    id: 'seagarden', title: 'A garden by the harbour', kind: 'project', at: { x: -4, z: 137 }, where: 'the empty ground by the harbour', sight: 'the pegs and string', who: 'riku', tier: 1, all: ['riku', 'haru', 'genzo', 'mika', 'sachiko', 'umeda'],
+    notice: ['Pegs, string, and a drawing of a garden in felt-tip. Somebody has a plan.', 'It would want three loads: timber for the beds, then benches and paint, then lights.'],
+    ask: ['The ferry queue used to stand on that bit of ground past the hall. Forty years of people standing on it. Now there is nobody to stand there.', 'We voted. It is going to be a garden. Everyone will plant. Nobody can carry timber.'],
+    thanks: ['Look at it. LOOK at it.', 'They used to stand there waiting to leave. Now they sit there. I am going to need a minute.'],
+    stages: [
+      { need: { lumber: 2 }, verb: 'Build the beds', says: 'Four beds, and Haru has already planted one of them. She did not wait. Benches next, and paint.' },
+      { need: { lumber: 1, paint: 1 }, verb: 'Build the benches and the arch', says: 'It has an arch! People keep walking through it for no reason. All it wants now is light.' },
+      { need: { bulbs: 1 }, verb: 'Hang the lights' },
+    ], after: 'A garden by the harbour, with lights in the evening.',
+  },
+  {
+    id: 'landslip', title: 'The landslip on the bay road', kind: 'project', at: { x: 553.6, z: -1360.7 }, where: 'the bay road, past the hot spring', sight: 'the landslip', who: 'setsu', tier: 0, seen: 420, all: ['setsu', 'tomoe', 'umeda', 'kiyo'],
+    notice: ['Half the hillside came down in the rain, and most of it is still in the road.', 'Shore up the bank, clear what is left, then a rail and lamps. Three loads, and the valley and the town are neighbours again.'],
+    ask: ['My guests from the valley drive all the way round by the big bridge. Eleven years I have been on a through road, and since the rains I have been on a dead end.', 'It came down just past the last bend, going up. The county sent a man to look at it. He looked at it. If somebody brought timber, the farmers would dig.'],
+    thanks: ['A car came past this morning. From the left! I waved. They must have thought I was mad.', 'It is a road again. Thank you. The bath is yours whenever you like it.'],
+    stages: [
+      { need: { lumber: 2 }, verb: 'Shore up the bank', says: 'That will hold it. The farmers have dug one side out. Two more bundles for the wall, and the rest can go.' },
+      { need: { lumber: 2 }, verb: 'Build the wall and clear the road', says: 'It is open! The bay road is open, all the way from Nogawa to Hamasaki. It could do with a rail and a lamp or two before somebody finds the edge.' },
+      { need: { paint: 1, bulbs: 1 }, verb: 'Fit the rail and the lamps' },
+    ], after: 'The bay road runs all the way through, from Nogawa to Hamasaki.',
+  },
+  {
+    id: 'paddylights', title: 'Lanterns through the paddies', kind: 'project', at: { x: -29.6, z: -1321.4 }, where: 'the paddy road at Nogawa', sight: 'the bare posts', who: 'tomoe', tier: 1, seen: 480, all: ['tomoe', 'kiyo', 'haru', 'hoshino', 'aoi'],
+    notice: ['There used to be lanterns along here, all the way round the paddies. You can see where the posts stood.', 'Timber for posts, then paper and paint, then lamps. Three loads.'],
+    ask: ['When I was small there were lanterns all round the paddies at Nogawa. You could see them in the water. Twice as many lanterns as there were lanterns.', 'My cousins still farm there, and they would put them back up tomorrow if anyone brought the posts.'],
+    thanks: ['Drive it at night. Slowly, with the window down.', 'I had forgotten how they look in the water. I thought I had made it up.'],
+    stages: [
+      { need: { lumber: 2 }, verb: 'Set the posts', says: 'Posts all the way round. The herons are using them already. Paint and a little more timber, and there can be lanterns.' },
+      { need: { lumber: 1, paint: 1 }, verb: 'Make the lanterns', says: 'Forty-one paper lanterns, and every child in the valley painted one. Two of them are dogs. Now they need lamps in them.' },
+      { need: { bulbs: 1 }, verb: 'Light them' },
+    ], after: 'Lanterns all round the paddies, and again in the water.',
+  },
+];
+export const fixOf = (id: string) => FIXES.find((f) => f.id === id)!;

@@ -1,5 +1,6 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, type Material, type MeshStandardMaterial } from 'three';
 import { patch, shared } from './materials';
+import { SNOW_GLSL, year } from './Season';
 
 /**
  * What thirty years of salt air does to a building, worked out per pixel. The static scenery gets
@@ -125,16 +126,19 @@ const HOW: Record<Surface, string> = {
     float peel = smoothstep(0.80, 0.82, b.r * 0.5 + c.g * 0.3 + a.g * 0.3); col = mix(col, vec3(0.36, 0.30, 0.23), peel * 0.8);`,
 };
 
+/** How thickly snow settles on each. What stands under a roof is left alone, since a shader can't tell. */
+const HOLDS: Partial<Record<Surface, number>> = { tiles: 1, corrugated: 1, thatch: 1, turf: 1, concrete: 0.55, stone: 0.8, block: 0.8 };
+
 export function aged(m: MeshStandardMaterial, kind: Surface): MeshStandardMaterial;
 export function aged<T extends Material>(m: T, kind: Surface): T {
   return patch(m, `aged-${kind}`, (s) => {
-    s.uniforms.uWet = shared.uWet;
+    s.uniforms.uWet = shared.uWet; s.uniforms.uSnow = year.uSnow; s.uniforms.uCold = year.uCold; s.uniforms.uStraw = year.uStraw;
     s.uniforms.uNoise = { value: noiseTexture() };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aBase; varying vec3 vPlace; varying vec2 vGrain; varying float vUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position; vGrain = uv; vUp = position.y - aBase;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPlace; varying vec2 vGrain; varying float vUp; uniform float uWet; uniform sampler2D uNoise;\nfloat aRough = 0.9, aLift = 0.0, aNear = 0.0;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPlace; varying vec2 vGrain; varying float vUp; uniform float uWet, uStraw; uniform sampler2D uNoise;\nfloat aRough = 0.9, aLift = 0.0, aNear = 0.0;\n' + SNOW_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
           vec3 face = abs(cross(dFdx(vPlace), dFdy(vPlace)));
@@ -150,6 +154,12 @@ export function aged<T extends Material>(m: T, kind: Surface): T {
           vec3 col = diffuseColor.rgb; float rough = roughness, lift = 0.0;
           ${HOW[kind]}
           col *= 1.0 - uWet * (0.2 + b.r * 0.2);
+          ${kind === 'turf' ? 'col = mix(col, dot(col, vec3(0.3, 0.6, 0.1)) * vec3(1.62, 1.2, 0.62), uStraw * 0.8);' : ''}
+          ${HOLDS[kind] ? `float deep = snowAt(vPlace.y) * ${HOLDS[kind]!.toFixed(2)};
+          if (deep > 0.005) {
+            float up = (vec4(normalize(vNormal), 0.0) * viewMatrix).y, lies = smoothstep(0.52, 0.72, up) * smoothstep(0.0, 0.3, deep * 1.3 - b.r * 0.42 - c.g * 0.12);
+            col = mix(col, mix(vec3(0.76, 0.81, 0.89), vec3(0.89, 0.91, 0.94), a.r), lies); rough = mix(rough, 0.92, lies); lift = mix(lift, b.r * 0.02, lies);
+          }` : ''}
           diffuseColor.rgb = col; aRough = rough * (1.0 - uWet * 0.45); aLift = lift;
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(aRough, 0.05, 1.0);')

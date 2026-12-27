@@ -3,14 +3,18 @@ import type { VillagerId } from '../people/cast';
 import type { WeatherKind } from '../world/Weather';
 import type { Deed } from '../story/quests';
 import type { Job } from './Deliveries';
-import { goodIds, isGood, type CropId, type FishId, type GoodId } from './goods';
+import type { Order } from './market';
+import { goodIds, GROWING, isGood, type CropId, type FishId, type GoodId } from './goods';
 
-export interface Plot { crop: CropId; grown: number; watered: boolean }
+/** `grown` and `wet` are hours: how long it has been growing, and how long the water will last. */
+export interface Plot { crop: CropId; grown: number; wet: number; /** Planted at a good time of year, or a bad one. */ luck?: 1 | -1 }
 export interface Bond { points: number; talked: number; gifted: number; told: number }
 
 /** Everything worth remembering, as plain data. This object is exactly what gets saved. */
 export interface GameState {
   version: 1;
+  /** What shape the save is in, within the version. */
+  rev: number;
   day: number;
   hour: number;
   weather: WeatherKind;
@@ -26,6 +30,16 @@ export interface GameState {
   /** Story quests: the step you're on, or done. */
   quests: Record<string, number | 'done'>;
   deeds: Partial<Record<Deed, number>>;
+  /** What's on whose shelves, in boxes. */
+  stock: Record<string, number>;
+  /** Handyman work: heard about, agreed to, or done for good. */
+  fixes: Record<string, 'seen' | 'on' | 'done'>;
+  /** Rounds of work finished on each of those. */
+  built: Record<string, number>;
+  /** Small things by the road you've stopped to look at. */
+  found: string[];
+  orders: Order[];
+  stall: { boxes: CargoKind[]; cash: number; clock: number };
   /** Hints that have done their job. */
   learned: string[];
   /** The day the harbour festival was held, or 0. */
@@ -38,10 +52,10 @@ export interface GameState {
   rod: number;
   /** Longest of each fish, in cm. */
   caught: Partial<Record<FishId, number>>;
-  /** Gathering spots already picked today. */
+  /** Gathering spots picked since they last grew back. */
   picked: number[];
   radio: number;
-  /** Title of the quest or job the arrow points to. */
+  /** Title of whatever the arrow points to. Empty for nothing at all. */
   following: string;
   cargo: { kind: CargoKind; p: number[]; q: number[]; job?: string; held?: boolean }[] | null;
   truck: number[] | null;
@@ -49,11 +63,16 @@ export interface GameState {
   you: { p: number[]; yaw: number; driving: boolean } | null;
   /** The welcome has been read. */
   met: boolean;
+  /** Roads cleared of snow today. */
+  ploughed?: { day: number; done: string[] };
+  /** How many of Grandpa's postcards have been read. */
+  cards: number;
 }
 
+const REV = 2;
 const fresh = (): GameState => ({
-  version: 1, day: 1, hour: 7, weather: 'fair', money: 1200, bag: {}, seeds: { tomato: 3, negi: 3 }, store: {}, plots: [], board: [], jobs: [], delivered: 0,
-  bonds: {}, quests: {}, deeds: {}, learned: [], festival: 0, upgrades: [], owned: ['paint-white'], worn: ['paint-white'], home: [], rod: 0, caught: {}, picked: [], radio: 0, following: '', cargo: null, truck: null, you: null, met: false,
+  version: 1, rev: REV, day: 1, hour: 7, weather: 'fair', money: 1200, bag: {}, seeds: { tomato: 3, negi: 3 }, store: {}, plots: [], board: [], jobs: [], delivered: 0,
+  bonds: {}, quests: {}, deeds: {}, stock: {}, fixes: {}, built: {}, found: [], orders: [], stall: { boxes: [], cash: 0, clock: 0 }, learned: [], festival: 0, upgrades: [], owned: ['paint-white'], worn: ['paint-white'], home: [], rod: 0, caught: {}, picked: [], radio: 0, following: '', cargo: null, truck: null, you: null, met: false, cards: 0,
 });
 
 type Old = Omit<GameState, 'cargo'> & { favours?: Record<string, string>; cargo: { kind: CargoKind; p: number[]; q: number[]; lent?: boolean }[] | null };
@@ -79,8 +98,16 @@ export class State {
       if (!raw || raw.version !== 1 || typeof raw.day !== 'number' || typeof raw.money !== 'number') return false;
       this.s = { ...fresh(), ...raw };
       if (!raw.quests) this.modernise(raw as unknown as Old);
+      if ((raw.rev ?? 1) < 2) this.lengthen();
+      this.s.rev = REV;
       return true;
     } catch { return false; }
+  }
+  /** Saves from when crops counted days, not hours. Anything already asked for has a new way to go, so it goes back on the board. */
+  private lengthen() {
+    const s = this.s;
+    s.plots = s.plots.map((p) => (p ? { crop: p.crop, grown: p.grown * GROWING, wet: (p as unknown as { watered?: boolean }).watered ? GROWING * 2 : 0 } : null));
+    s.board = [];
   }
   /** Saves from before the story: keep the money, friends and truck, and find a fair place to join in. */
   private modernise(old: Old) {

@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, Uint16BufferAttribute } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Uint16BufferAttribute } from 'three';
+import { STUFF } from './rig';
 
 /** Sculpted ahead of time by `npm run people`, in two finenesses each: up close, and from afar. */
 const files = import.meta.glob<string>('../people/bodies/*.bin', { eager: true, query: '?url', import: 'default' });
@@ -10,7 +11,9 @@ async function unzip(data: ArrayBuffer): Promise<Uint8Array> {
 }
 
 /** Someone's body, fetched the first time it's wanted. */
-export function bodyOf(id: string, level: 0 | 1) {
+export function bodyOf(id: string, level: 0 | 1): Promise<BufferGeometry> {
+  const [who, change] = id.split('~');
+  if (change) { const key = `${id}-${level}`; let p = held.get(key); if (!p) { held.set(key, (p = bodyOf(who, level).then((g) => redress(g, +change)))); p.catch(() => held.delete(key)); } return p; }
   const key = `${id}-${level}`;
   let p = held.get(key);
   if (!p) {
@@ -22,6 +25,21 @@ export function bodyOf(id: string, level: 0 | 1) {
     p.catch(() => held.delete(key)); // worth another try later
   }
   return p;
+}
+
+/** The same person's cut of clothes in another cloth: everything but the colours is shared. */
+function redress(from: BufferGeometry, n: number) {
+  const g = new BufferGeometry(), src = from.attributes.color.array as Uint8Array, out = src.slice(), stuff = from.attributes.aStuff, c = new Color(), hsl = { h: 0, s: 0, l: 0 };
+  for (const k in from.attributes) if (k !== 'color') g.setAttribute(k, from.attributes[k]);
+  for (let i = 0; i < stuff.count; i++) {
+    const what = stuff.getX(i) % 16; if (what !== STUFF.cloth && what !== STUFF.knit && what !== STUFF.hair) continue;
+    c.setRGB(src[i * 4] / 255, src[i * 4 + 1] / 255, src[i * 4 + 2] / 255).getHSL(hsl);
+    if (what === STUFF.hair) c.setHSL(hsl.h, hsl.s * 0.8, Math.min(0.8, hsl.l * (n % 2 ? 1.9 : 0.6)));
+    else c.setHSL((hsl.h + 0.31 + n * 0.23) % 1, Math.min(0.42, hsl.s * 0.9), Math.max(0.12, Math.min(0.86, hsl.l > 0.7 ? hsl.l - 0.16 : hsl.l < 0.35 ? hsl.l + 0.13 : hsl.l)));
+    out[i * 4] = c.r * 255; out[i * 4 + 1] = c.g * 255; out[i * 4 + 2] = c.b * 255;
+  }
+  g.setAttribute('color', new BufferAttribute(out, 4, true)); g.setIndex(from.index); g.boundingSphere = from.boundingSphere;
+  return g;
 }
 
 /** The other half of `pack` in tools/people/bake.ts. */

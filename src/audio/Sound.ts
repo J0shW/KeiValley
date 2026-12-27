@@ -2,6 +2,22 @@ import { Music } from './Music';
 import { clamp, damp, lerp } from '../core/math';
 
 /** Everything you hear is synthesised: no audio files to load. M toggles mute. */
+/** Eleven seconds of rice-field frogs, each with its own pitch and its own idea of when to start. */
+function chorus(ctx: AudioContext) {
+  const rate = ctx.sampleRate, n = Math.floor(rate * 11), out = ctx.createBuffer(1, n, rate), d = out.getChannelData(0);
+  for (let frog = 0; frog < 9; frog++) {
+    const pitch = 1050 + ((frog * 377) % 1300), near = 0.25 + ((frog * 7) % 9) / 12, beat = 0.34 + ((frog * 5) % 7) * 0.03;
+    for (let at = (frog * 1.37) % 3; at < 10.4; at += 2.2 + ((frog * 3 + Math.floor(at)) % 5) * 0.5) for (let k = 0; k < 4 + (frog % 4); k++) {
+      const from = Math.floor((at + k * beat) * rate), long = Math.floor(0.2 * rate);
+      for (let i = 0; i < long && from + i < n; i++) {
+        const t = i / rate, rasp = Math.max(0, Math.sin(t * 6.283 * (30 + frog))) ** 3, shape = Math.sin((i / long) * Math.PI) ** 0.6;
+        d[from + i] += (Math.sin(t * 6.283 * pitch) + 0.45 * Math.sin(t * 6.283 * pitch * 2.02)) * rasp * shape * near * 0.2;
+      }
+    }
+  }
+  return out;
+}
+
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -10,8 +26,15 @@ export class Sound {
   private road!: { gain: GainNode; filter: BiquadFilterNode };
   private sea!: GainNode;
   private cicada!: GainNode;
+  private frogs!: GainNode;
   private insects!: { filter: BiquadFilterNode; trem: OscillatorNode };
   private rain!: { gain: GainNode; filter: BiquadFilterNode };
+  private tyres!: { gain: GainNode; filter: BiquadFilterNode };
+  private spray!: { gain: GainNode; filter: BiquadFilterNode };
+  /** Sound coming back off the walls of a tunnel. */
+  private echo!: GainNode;
+  private others!: { gain: GainNode; filter: BiquadFilterNode };
+  private gear = 1;
   private wind!: { gain: GainNode; filter: BiquadFilterNode };
   private rpm = 0;
   private muted = false;
@@ -64,8 +87,18 @@ export class Sound {
     cic.gain.disconnect(); cic.gain.connect(cOut).connect(this.master); trem.connect(td).connect(cOut.gain); trem.start();
     this.cicada = cic.gain;
     this.insects = { filter: cic.filter, trem };
+    const pond = ctx.createBufferSource(); pond.buffer = chorus(ctx); pond.loop = true; this.frogs = ctx.createGain(); this.frogs.gain.value = 0;
+    pond.connect(this.frogs).connect(this.master); pond.start();
     this.rain = loop('lowpass', 5000, 0.2);
     this.wind = loop('bandpass', 380, 0.9);
+    this.tyres = loop('bandpass', 1050, 5);
+    this.spray = loop('highpass', 2600, 0.3);
+    this.others = loop('lowpass', 500, 0.8);
+    this.echo = ctx.createGain(); this.echo.gain.value = 0;
+    const late = ctx.createDelay(0.5), again = ctx.createGain(), dull = ctx.createBiquadFilter();
+    late.delayTime.value = 0.13; again.gain.value = 0.52; dull.type = 'lowpass'; dull.frequency.value = 1500;
+    this.engine.gain.connect(this.echo); this.road.gain.connect(this.echo); this.spray.gain.connect(this.echo);
+    this.echo.connect(late).connect(dull).connect(this.master); dull.connect(again).connect(late);
     this.music = new Music(ctx, this.master);
   }
 
@@ -77,7 +110,7 @@ export class Sound {
   /** Quieter while the game waits. */
   hush(on: boolean) { if (on !== this.hushed) { this.hushed = on; this.adjust(); } }
 
-  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; station: number }) {
+  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; season: number; rice: number; station: number; slip: number; wet: number; gear: number; inside: number; passing: { near: number; speed: number; big: number } }) {
     if (!this.ctx) return;
     this.music?.update(dt, s.station, s.driving);
     const t = this.ctx.currentTime, v = Math.abs(s.speed);
@@ -89,6 +122,15 @@ export class Sound {
     this.engine.gain.gain.setTargetAtTime(s.driving ? 0.15 + s.load * 0.07 : 0, t, 0.12);
     this.road.gain.gain.setTargetAtTime(clamp(v / 17, 0, 1) * (0.09 + s.rough * 9), t, 0.1);
     this.road.filter.frequency.setTargetAtTime(300 + v * 28 + s.rough * 26000, t, 0.1);
+    this.tyres.gain.gain.setTargetAtTime(clamp(s.slip * 1.6 - 0.15, 0, 1) * clamp(v / 9, 0, 1) * (s.rough ? 0.02 : 0.16) * (1 - s.wet * 0.7), t, 0.05);
+    this.tyres.filter.frequency.setTargetAtTime(820 + v * 22, t, 0.1);
+    this.spray.gain.gain.setTargetAtTime(s.inside || s.rough ? 0 : s.wet * clamp(v / 16, 0, 1) * 0.075, t, 0.2);
+    this.echo.gain.setTargetAtTime(clamp(s.inside / 12, 0, 1) * 0.75, t, 0.25);
+    // Somebody going the other way
+    this.others.gain.gain.setTargetAtTime(s.passing.near * (0.16 + s.passing.big * 0.03), t, 0.07);
+    this.others.filter.frequency.setTargetAtTime(240 + s.passing.speed * (46 - s.passing.big * 7) + s.wet * 700, t, 0.1);
+    if (s.driving && s.gear !== this.gear) this.burst(170, 0.07, 0.11);
+    this.gear = s.gear;
     this.sea.gain.setTargetAtTime(0.2 * clamp(1 - s.coast / 85, 0.04, 1), t, 0.6);
     // Drumming on the cab roof is duller than rain in the open
     this.rain.gain.gain.setTargetAtTime(s.rain * (s.driving ? 0.17 : 0.13), t, 0.8);
@@ -98,7 +140,12 @@ export class Sound {
     // Cicadas by day, crickets by night, nobody in the rain
     this.insects.filter.frequency.setTargetAtTime(s.night > 0.5 ? 4100 : 5200, t, 1);
     this.insects.trem.frequency.setTargetAtTime(s.night > 0.5 ? 11 : 23, t, 1);
-    this.cicada.gain.setTargetAtTime((s.night > 0.5 ? 0.06 : 0.085) * (1 - clamp(s.rain * 3, 0, 1)) * clamp((s.coast - 25) / 60, 0.12, 1) * (s.driving ? 0.6 : 1), t, 0.8);
+    const T = s.season, near = (a: number, w: number) => Math.max(0, 1 - Math.abs(((T - a + 6) % 4) - 2) / w);
+    // Cicadas are a summer thing, and crickets take over from them; snow leaves nothing to hear at all
+    const chorus = clamp((s.night > 0.5 ? near(1.9, 1.15) : near(1.5, 0.75)) * 1.6, 0, 1), croak = clamp(near(1.05, 0.95) * 1.8, 0, 1);
+    this.cicada.gain.setTargetAtTime((s.night > 0.5 ? 0.06 : 0.085) * chorus * (1 - clamp(s.rain * 3, 0, 1)) * clamp((s.coast - 25) / 60, 0.12, 1) * (s.driving ? 0.6 : 1) * (1 - s.rice * s.night * 0.7), t, 0.8);
+    // Frogs in the rice from dusk, and all day when it's wet
+    this.frogs.gain.setTargetAtTime(croak * s.rice ** 1.4 * Math.max(clamp(s.night * 1.6, 0, 1), clamp(s.rain * 1.2 + s.wet * 0.5, 0, 0.7)) * (s.driving ? 0.2 : 0.3), t, 0.7);
   }
 
   private burst(freq: number, length: number, volume: number, type: BiquadFilterType = 'lowpass') {
@@ -116,14 +163,22 @@ export class Sound {
     g.gain.setValueAtTime(0.0008, t); g.gain.exponentialRampToValueAtTime(volume, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0008, t + length);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + length + 0.05);
   }
+  /** Both axles over a gap in the road. */
+  joint(speed: number) { const k = clamp(speed / 16, 0.2, 1); this.burst(190, 0.09, 0.2 * k); setTimeout(() => this.burst(170, 0.09, 0.17 * k), 1900 / speed); }
   coin() { this.chirp(1320, 1318, 0.16, 0.1); this.chirp(1760, 1757, 0.34, 0.1, 0.075); }
   /** Something finished, and somebody pleased about it. */
   done() { [523, 659, 784, 1047].forEach((f, i) => this.chirp(f, f * 0.999, 0.5, 0.09, i * 0.09)); }
   paper() { this.burst(3800, 0.1, 0.12, 'highpass'); }
   rustle() { this.burst(2400, 0.16, 0.14, 'bandpass'); setTimeout(() => this.burst(3000, 0.12, 0.09, 'bandpass'), 90); }
+  /** Hammer on wood. */
+  knock() { this.burst(1250, 0.05, 0.3); this.burst(330, 0.09, 0.28); setTimeout(() => { this.burst(1350, 0.05, 0.24); this.burst(350, 0.08, 0.22); }, 210); }
   dig() { this.burst(520, 0.16, 0.2); setTimeout(() => this.burst(700, 0.1, 0.12), 150); }
   pour() { this.burst(1700, 0.7, 0.13, 'bandpass'); }
   splash(big: boolean) { this.burst(big ? 1300 : 2100, big ? 0.5 : 0.22, big ? 0.24 : 0.12, 'bandpass'); }
+  /** The evening cicada: a long falling run, like somebody winding down a very small clock. */
+  higurashi() { const f = 4000 + Math.random() * 500, far = 0.3 + Math.random() * 0.7; for (let i = 0; i < 17; i++) this.chirp(f * (1 - i * 0.006), f * (0.94 - i * 0.006), 0.1, 0.02 * far * Math.min(1, (i + 2) / 5) * (1 - i / 22), i * (0.115 + i * 0.0035)); }
+  /** The bush warbler, who means it is spring: one long note, and then a flourish. */
+  warbler() { const f = 1850 + Math.random() * 250; this.chirp(f, f * 1.01, 0.85, 0.02); this.chirp(f * 1.35, f * 1.9, 0.11, 0.03, 0.92); this.chirp(f * 1.9, f * 1.3, 0.13, 0.03, 1.04); this.chirp(f * 1.5, f * 1.45, 0.24, 0.026, 1.18); }
   /** Two small birds, heard now and then. */
   birds() { const f = 2300 + Math.random() * 900; for (let i = 0; i < 3 + Math.random() * 3; i++) this.chirp(f * (1 + Math.random() * 0.2), f * (0.8 + Math.random() * 0.5), 0.09, 0.022, i * 0.13); }
   step(soft: boolean) { this.burst(soft ? 420 : 900, 0.09, soft ? 0.13 : 0.1); }
@@ -143,6 +198,13 @@ export class Sound {
     }, delay * 1000);
   }
   door() { this.burst(520, 0.12, 0.3); setTimeout(() => this.thud(2.4), 320); }
+
+  /** Somebody else's horn: short, and rather apologetic. */
+  toot(near: number) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const f of [392, 494]) { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.05 * near, t); g.gain.setTargetAtTime(0, t + 0.16, 0.03); o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.4); }
+  }
 
   setHorn(on: boolean) {
     if (!this.ctx || on === !!this.horn) return;

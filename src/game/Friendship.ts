@@ -1,6 +1,8 @@
 import { CHARACTER, tierOf, TIER_NAMES, type Present } from '../people/bonds';
 import { CAST, type VillagerId } from '../people/cast';
 import { GOODS, type GoodId } from './goods';
+import { season } from '../world/Season';
+import { TALK } from './seasonal';
 import type { Bond, State } from './State';
 
 const THANKS = {
@@ -44,6 +46,7 @@ export class Friendship {
     const b = this.bond(id), def = CAST.find((c) => c.id === id)!, first = b.talked !== this.state.s.day;
     if (first) { b.talked = this.state.s.day; this.add(id, 2); }
     const n = this.state.s.day + (first ? 0 : 1) + Math.floor(b.points / 7);
+    if (first && !mood && (this.state.s.day + id.charCodeAt(0) + id.length) % 3 === 0) return TALK[season.id][(this.state.s.day * 2 + id.charCodeAt(1)) % TALK[season.id].length];
     return mood && n % 2 === 0 ? def[mood] : def.chat[n % def.chat.length];
   }
 

@@ -9,6 +9,8 @@ export type { Look } from './rig';
 
 export interface Pose {
   speed: number; grounded: boolean; rising: number; carrying: boolean; seated: boolean; steer: number;
+  /** Sitting on something with a leg either side, 0 to 1. */
+  astride?: number;
   /** 0..1, hands moving as they speak. */
   talking?: number;
   /** Turn of the head relative to the body. */
@@ -138,6 +140,9 @@ export class CharacterModel {
     // Long tools take both hands, so the hands follow the tool and not the other way about
     if (what) (what.userData.long ? this.group : what.userData.left ? this.bones.handL : this.bones.handR).add(what);
   }
+
+  /** Something on their head, over whatever's there already. */
+  wear(what: Group) { this.bones.head.add(what); }
 
   /** Empty hands and no umbrella, for having their likeness taken. */
   pose(sitting: boolean) { for (const o of [this.brolly, this.prop]) if (o) { if (sitting) { o.userData.was = o.visible; o.visible = false; } else o.visible = o.userData.was; } }
@@ -282,12 +287,13 @@ export class CharacterModel {
       // Knees lead when running: thigh up in front, heel up behind, and never quite straight
       const f = i ? 1 : -1, swing = s * f, lift = Math.max(0, Math.cos(this.phase - 0.5 * sprint) * f), amp = 0.44 + sprint * 0.34, jump = i ? -0.8 : -0.05;
       const front = Math.max(0, swing), give = Math.max(0, -c * f) * 0.16 + 0.05;
-      const ux = lerp(lerp((-swing * amp - front * 0.26 * sprint - give * 0.5) * walk - bounce * 0.2, jump * (p.rising > 0 ? 1 : 0.6), this.air), -1.45, this.sit);
-      const lx = lerp(lerp((lift * (0.92 + sprint * 0.75) + front * 0.42 * sprint + give) * walk + bounce * 0.4, i ? 1.15 : 0.7, this.air), 1.3, this.sit);
+      const over = p.astride ?? 0;
+      const ux = lerp(lerp((-swing * amp - front * 0.26 * sprint - give * 0.5) * walk - bounce * 0.2, jump * (p.rising > 0 ? 1 : 0.6), this.air), -1.45 + over * 0.4, this.sit);
+      const lx = lerp(lerp((lift * (0.92 + sprint * 0.75) + front * 0.42 * sprint + give) * walk + bounce * 0.4, i ? 1.15 : 0.7, this.air), 1.3 + over * 0.42, this.sit);
       leg.upper.rotation.x = ux; leg.lower.rotation.x = lx;
-      leg.upper.rotation.z = lerp(leg.side * (0.035 - 0.05 * walk) - shift * 0.03, leg.side * 0.13, this.sit);
-      leg.upper.rotation.y = leg.side * 0.1;
-      leg.foot.rotation.x = lerp(clamp(-(ux + lx) * 0.75, -0.5, 0.5) + Math.max(0, -swing) * lift * 0.3 * walk + this.air * 0.35, 0.1, this.sit);
+      leg.upper.rotation.z = lerp(leg.side * (0.035 - 0.05 * walk) - shift * 0.03, leg.side * (0.13 + over * 0.17), this.sit);
+      leg.upper.rotation.y = leg.side * 0.1 * (1 - over);
+      leg.foot.rotation.x = lerp(clamp(-(ux + lx) * 0.75, -0.5, 0.5) + Math.max(0, -swing) * lift * 0.3 * walk + this.air * 0.35, 0.1 - over * 0.5, this.sit);
     });
     this.plant(dt, (1 - this.sit) * (1 - this.air), sprint * 0.7);
     this.legs.forEach(({ upper, lower, seat, knee }) => {

@@ -1,17 +1,36 @@
 import {
-  Color, DoubleSide, Material, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Texture, Vector3,
+  Color, DoubleSide, Material, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Texture, Vector3, Vector4,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { aged, noiseTexture, windowGlass, type Surface } from './ageing';
+import { SNOW_GLSL, withYear } from './Season';
+import { TRACKS_GLSL, tracks } from './Tracks';
 import * as tex from './textures';
 
 /** Uniforms shared by every animated shader. Weather sets all but the time. */
+/** How many lamps can be seen in wet ground at once. */
+export const LAMPS = 10;
+/** Lamps standing on their heads in something shiny: narrow side to side, and drawn out towards you. */
+export const LAMPLIGHT = `
+  uniform vec4 uLamps[${LAMPS}];
+  float lamplight(vec3 at, vec3 view, float width, float reach) {
+    vec3 r = vec3(-view.x, view.y, -view.z); float sum = 0.0; vec2 ahead = normalize(r.xz + 1e-5);
+    for (int i = 0; i < ${LAMPS}; i++) {
+      vec4 l = uLamps[i]; if (l.w <= 0.001) continue;
+      vec3 d = l.xyz - at; float far = length(d); d /= far;
+      float across = ahead.x * d.z - ahead.y * d.x, up = d.y - r.y;
+      sum += l.w * step(0.0, dot(ahead, d.xz)) * exp(-across * across / (width * width)) * exp(-up * up / (reach * reach)) / (1.0 + far * far * 0.0009);
+    }
+    return sum;
+  }`;
 export const shared = {
   uTime: { value: 0 },
   /** Wind: accumulated phase, strength, and accumulated cloud drift. */
   uBreeze: { value: 0 }, uGust: { value: 1 }, uDrift: { value: 0 },
   uWet: { value: 0 }, uRain: { value: 0 }, uMist: { value: 0 }, uFog: { value: 0.0016 }, uCover: { value: 0 }, uFlash: { value: 0 },
   uNight: { value: 0 }, uDusk: { value: 0 },
+  /** The nearest few lamps, for shining in wet roads and flooded fields: where, and how brightly. */
+  uLamps: { value: Array.from({ length: LAMPS }, () => new Vector4()) },
   uSunDir: { value: new Vector3(0, 1, 0) }, uMoonDir: { value: new Vector3(0, -1, 0) },
   /** Whichever of sun and moon is lighting the scene. */
   uLightDir: { value: new Vector3(0, 1, 0) }, uLightCol: { value: new Color() },
@@ -55,12 +74,12 @@ export const terrainMaterial = () => once('terrain', () => {
   const m = new MeshLambertMaterial({ vertexColors: true, map: tex.grassDetail() });
   return patch(m, 'terrain', (s) => {
     s.uniforms.uRock = { value: tex.rockFace() }; s.uniforms.uNoise = { value: noiseTexture() };
-    s.uniforms.uWet = shared.uWet;
+    s.uniforms.uWet = shared.uWet; withYear(s.uniforms); Object.assign(s.uniforms, tracks.uniforms);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGround; varying vec3 vUpish;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position; vUpish = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vGround; varying vec3 vUpish; uniform sampler2D uRock, uNoise; uniform float uWet; float gLift = 0.0;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vGround; varying vec3 vUpish; uniform sampler2D uRock, uNoise; uniform float uWet, uFresh, uStraw, uTurn; float gLift = 0.0;\n${NOISE}\n${SNOW_GLSL}\n${TRACKS_GLSL}`)
       .replace('#include <map_fragment>', `
         // Turf at two rotated scales hides the tiling; a third, broad one breaks up large areas.
         float near = exp(-length(vViewPosition) * 0.022);
@@ -85,6 +104,21 @@ export const terrainMaterial = () => once('terrain', () => {
         diffuseColor.rgb = mix(diffuseColor.rgb, earth, soil);
         gLift = mix(turf * 0.030, clod * 0.026 + grit * 0.004, soil) * near * (1.0 - steep) + steep * crag * 0.12 * near;
         diffuseColor.rgb *= 1.0 - uWet * 0.36;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        // Turf greens up in spring and goes to straw by winter
+        float grassy = (1.0 - steep) * smoothstep(0.03, -0.02, vColor.r - vColor.g);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.02, 1.2, 0.72), uFresh * 0.65 * grassy);
+        float grey = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+        diffuseColor.rgb = mix(diffuseColor.rgb, grey * vec3(1.62, 1.18, 0.58), clamp(uStraw * (0.62 + broad * 0.55), 0.0, 0.95) * grassy);
+        float deep = snowAt(vGround.y);
+        if (deep > 0.005) {
+          float trod = pressed(vGround.xz), hold = smoothstep(0.50, 0.78, normalize(vUpish).y + (crag - 0.5) * 0.25);
+          float lies = smoothstep(0.0, 0.42, deep * 1.25 - (1.0 - turf) * 0.42 - broad * 0.3 + 0.06) * hold * smoothstep(0.25, 0.75, vGround.y);
+          vec3 snow = mix(vec3(0.62, 0.68, 0.79), vec3(0.82, 0.85, 0.89), broad * 0.75 + turf * 0.4);
+          snow = mix(snow, vec3(0.36, 0.40, 0.49), smoothstep(0.08, 0.7, trod) * 0.85);
+          diffuseColor.rgb = mix(diffuseColor.rgb, snow, lies * (1.0 - smoothstep(0.55, 1.0, trod) * 0.8));
+          gLift = mix(gLift, (turf * 0.012 + broad * 0.06 - trod * 0.09) * near, lies);
+        }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
@@ -94,7 +128,7 @@ export const terrainMaterial = () => once('terrain', () => {
   });
 });
 
-type SurfaceName = 'plain' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'block' | 'stone' | 'glass' | 'glow' | 'metal' | 'thatch' | 'turf';
+type SurfaceName = 'plain' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'block' | 'stone' | 'glass' | 'glow' | 'lit' | 'metal' | 'thatch' | 'turf';
 export type BuildMaterial = SurfaceName | `sign:${string}`;
 
 const signs = new Map<string, Texture>();
@@ -104,8 +138,12 @@ export function registerSign(name: string, texture: Texture): BuildMaterial {
   return `sign:${name}`;
 }
 
+/** Have the street signs been painted yet? */
+export const hasSheet = () => signs.has('town');
+
 /** Materials used by the static scenery. All of them multiply by vertex colour. */
 export const buildMaterial = (name: BuildMaterial): Material => once(`build:${name}`, () => {
+  if (name === 'sign:town-lit') { const map = signs.get('town')!; return new MeshLambertMaterial({ vertexColors: true, map, emissiveMap: map, emissive: new Color('#ffe2b8'), emissiveIntensity: 0.1 }); }
   if (name.startsWith('sign:')) return aged(new MeshStandardMaterial({ vertexColors: true, map: signs.get(name.slice(5))!, roughness: 0.75, envMapIntensity: 0.4 }), 'sign');
   const rough = (kind: Surface, map: ReturnType<typeof tex.plaster>, bumpScale: number, roughness = 0.92) =>
     aged(new MeshStandardMaterial({ vertexColors: true, map, bumpMap: tex.heightOf(map), bumpScale, roughness, envMapIntensity: 0.4 }), kind);
@@ -121,6 +159,7 @@ export const buildMaterial = (name: BuildMaterial): Material => once(`build:${na
     case 'stone': return rough('stone', tex.stoneWall(), 5);
     case 'glass': return windowGlass(new MeshStandardMaterial({ vertexColors: true, roughness: 0.05, envMapIntensity: 1.5 }));
     case 'metal': return aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45, envMapIntensity: 0.8 }), 'metal');
+    case 'lit': return new MeshLambertMaterial({ vertexColors: true, emissive: new Color('#ffc987'), emissiveIntensity: 1 });
     case 'glow': return new MeshLambertMaterial({ vertexColors: true, emissive: new Color('#ffbe72'), emissiveIntensity: 0.12 });
     case 'timber': return aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.35 }), 'timber');
     default: return aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.6 }), 'plain');
@@ -130,24 +169,37 @@ export const buildMaterial = (name: BuildMaterial): Material => once(`build:${na
 /** Tarmac and gravel: dark when wet, with standing water in the hollows. */
 export function roadMaterial(m: MeshStandardMaterial, paved: boolean) {
   return patch(m, `road${paved}`, (s) => {
-    s.uniforms.uWet = shared.uWet; s.uniforms.uMid = shared.uMid; s.uniforms.uHorizon = shared.uHorizon;
+    s.uniforms.uWet = shared.uWet; s.uniforms.uMid = shared.uMid; s.uniforms.uHorizon = shared.uHorizon; s.uniforms.uLamps = shared.uLamps; withYear(s.uniforms); Object.assign(s.uniforms, tracks.uniforms);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPlace; varying float vAcross;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position; vAcross = uv.x;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; uniform float uWet; uniform vec3 uMid; uniform vec3 uHorizon;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; varying float vAcross; uniform float uWet; ${SNOW_GLSL}\n${TRACKS_GLSL}\nuniform vec3 uMid; uniform vec3 uHorizon;\n${NOISE}\n${LAMPLIGHT}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float hollow = gNoise(vPlace.xz * 0.55) * 0.6 + gNoise(vPlace.xz * 2.1 + 5.0) * 0.4;
         float puddle = smoothstep(${paved ? '0.58, 0.74' : '0.54, 0.7'}, hollow + (uWet - 1.0) * 0.4) * step(0.01, uWet);
-        diffuseColor.rgb *= mix(1.0 - uWet * 0.42, 0.42, puddle);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor * (1.0 - uWet * 0.5), 0.07, puddle);')
+        diffuseColor.rgb *= mix(1.0 - uWet * 0.42, 0.42, puddle);
+        float deep = snowAt(vPlace.y), white = 0.0;
+        if (deep > 0.005) {
+          // Everybody else has been along here too: two worn lines each way, more of them where there's traffic
+          float lane = abs(abs(vAcross - 0.5) - 0.25), rut = 1.0 - smoothstep(0.03, 0.07, abs(lane - 0.115)), busy = step(vPlace.z, -460.0);
+          float trod = max(pressed(vPlace.xz), rut * mix(0.06, ${paved ? '0.95' : '0.6'}, busy) * smoothstep(0.12, 0.62, gNoise(vPlace.xz * 1.7) * 0.6 + hollow * 0.55));
+          white = smoothstep(0.05, 0.6, deep * 1.15 - gNoise(vPlace.xz * 0.9) * 0.3 - gNoise(vPlace.xz * 5.0) * 0.14 + 0.12) * (1.0 - trod * 0.88);
+          diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - deep * 0.35), mix(vec3(0.60, 0.64, 0.71), vec3(0.84, 0.87, 0.92), hollow * 0.7 + 0.2) * (1.0 - trod * 0.3), white);
+        }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor * (1.0 - uWet * 0.5), 0.07, puddle), 0.85, white);')
       .replace('#include <normal_fragment_maps>', `vec3 flatNormal = normal;
         #include <normal_fragment_maps>
-        normal = normalize(mix(normal, flatNormal, max(puddle, uWet * 0.4)));`)
+        normal = normalize(mix(normal, flatNormal, max(max(puddle, uWet * 0.4), white * 0.75)));`)
       .replace('#include <opaque_fragment>', `
         { // Sky in the puddles, and a sheen on the rest at a glancing angle
           float graze = pow(1.0 - clamp(dot(normalize(vViewPosition), flatNormal), 0.0, 1.0), 4.0);
           outgoingLight = mix(outgoingLight, mix(uMid, uHorizon, 0.35 + graze * 0.65), clamp(graze * uWet * 0.45 + puddle * (0.12 + graze * 0.65), 0.0, 0.85));
+          if (uWet > 0.03) {
+            vec3 view = normalize(vViewPosition) * mat3(viewMatrix), at = cameraPosition - vViewPosition * mat3(viewMatrix);
+            float broken = 0.55 + hollow * 0.9;
+            outgoingLight += vec3(1.0, 0.6, 0.27) * uWet * broken * (lamplight(at, view, 0.055 - puddle * 0.02, 0.26 - puddle * 0.12) * (0.5 + puddle * 0.8));
+          }
         }
         #include <opaque_fragment>`);
   });
@@ -161,20 +213,81 @@ const WIND = `
     return vec3(gust * 0.7 + 0.25 + flutter * 0.22, flutter * 0.08, gust * 0.4 - flutter * 0.18) * amount * (0.25 + uGust * 0.75);
   }`;
 
+/**
+ * What the year does to a plant. `leaf` turns and falls, except for the third of them that are evergreen;
+ * `cherry` flowers first; `rice` is planted, ripens and is cut; `green` only collects snow. Or it's a flower,
+ * which comes out and goes over with one of the numbers in Season.
+ */
+export type Habit = 'leaf' | 'cherry' | 'rice' | 'green' | 'bush' | 'uHydrangea' | 'uSunflower' | 'uRape' | 'uLily';
+const flower = (h: Habit) => h[0] === 'u';
+const TURNING = `
+  vec3 autumn(float who, vec2 at) {
+    // Whole hillsides lean one way or another, and no two trees agree exactly
+    float k = fract(who * 7.31 + sin(at.x * 0.013) * 0.35 + cos(at.y * 0.017) * 0.35 + 1.0);
+    return k < 0.3 ? vec3(0.72, 0.42, 0.055) : k < 0.55 ? vec3(0.60, 0.21, 0.035) : k < 0.8 ? vec3(0.45, 0.075, 0.03) : vec3(0.34, 0.17, 0.06);
+  }`;
+/** Colour by the time of year, worked out once for each corner. Leaves `vBare` at how much this tree has dropped. */
+const YEARLY: Record<'leaf' | 'cherry' | 'rice' | 'green' | 'bush' | 'flower', string> = {
+  leaf: `
+    float keeps = step(who, 0.3), lum = vColor.g * 1.12;
+    vColor.rgb = mix(vColor.rgb, vColor.rgb * vec3(1.32, 1.36, 0.72), uFresh * (1.0 - keeps * 0.75));
+    vColor.rgb = mix(vColor.rgb, autumn(who, root.xz) * lum * 5.2, smoothstep(who * 0.45, who * 0.45 + 0.5, uTurn) * (1.0 - keeps));
+    vBare = smoothstep(who * 0.4, who * 0.4 + 0.6, uBare) * (1.0 - keeps);`,
+  cherry: `
+    float lum = vColor.g * 1.1;
+    vBloom = smoothstep(who * 0.25, who * 0.25 + 0.7, uBloom);
+    vColor.rgb = mix(mix(vColor.rgb, vColor.rgb * vec3(1.3, 1.3, 0.8), uFresh), mix(vec3(0.62, 0.17, 0.04), vec3(0.5, 0.08, 0.035), who) * lum * 5.0, smoothstep(who * 0.3, who * 0.3 + 0.5, uTurn));
+    vColor.rgb = mix(vColor.rgb, mix(vec3(0.96, 0.70, 0.76), vec3(0.98, 0.84, 0.86), who) * (0.42 + aShade * 0.62), vBloom);
+    vBare = smoothstep(who * 0.4, who * 0.4 + 0.6, uBare) * (1.0 - vBloom);`,
+  rice: `
+    vColor.rgb = mix(vColor.rgb, vec3(0.62, 0.43, 0.13) * (0.45 + aShade * 0.75) * (0.86 + who * 0.3), uRice.y);
+    vColor.rgb = mix(vColor.rgb, vec3(0.42, 0.33, 0.17) * (0.5 + aShade * 0.6), uRice.y * (1.0 - smoothstep(0.2, 0.32, uRice.x)));`,
+  green: '',
+  bush: `vColor.rgb = mix(vColor.rgb, mix(vec3(0.72, 0.09, 0.26), vec3(0.80, 0.34, 0.52), fract(who * 5.0)) * (0.35 + aShade * 0.8), uAzalea * step(who, 0.34) * smoothstep(0.62, 0.86, aShade));`,
+  flower: '',
+};
+
 /** Alpha-tested foliage that sways. `sway` is metres of movement per metre of height. */
-export function foliageMaterial(map: Texture | null, sway: number) {
-  const m = new MeshLambertMaterial({ map, alphaTest: map ? 0.42 : 0, side: DoubleSide, vertexColors: true });
-  return patch(m, `foliage${sway}${!!map}`, (s) => {
-    Object.assign(s.uniforms, { uBreeze: shared.uBreeze, uGust: shared.uGust });
+export function foliageMaterial(map: Texture | null, sway: number, habit: Habit = 'green') {
+  const m = new MeshLambertMaterial({ map, alphaTest: map ? 0.42 : 0, side: DoubleSide, vertexColors: true }), kind = flower(habit) ? 'flower' : (habit as keyof typeof YEARLY), sheds = habit === 'leaf' || habit === 'cherry';
+  return patch(m, `foliage${sway}${!!map}${habit}`, (s) => {
+    Object.assign(s.uniforms, { uBreeze: shared.uBreeze, uGust: shared.uGust }); withYear(s.uniforms);
+    if (sheds && map) { s.uniforms.uTwigs = { value: tex.twigCard() }; if (habit === 'cherry') s.uniforms.uBlossom = { value: tex.blossomCard() }; }
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\n${WIND}`)
+      .replace('#include <common>', `#include <common>\n${WIND}\n${SNOW_GLSL}
+        uniform float uBloom, uFresh, uTurn, uBare, uAzalea${flower(habit) ? `, ${habit}` : ''}; uniform vec2 uRice; varying float vBare, vBloom, vWhite;
+        ${TURNING}`)
+      .replace('#include <color_vertex>', `#include <color_vertex>
+        vBare = 0.0; vBloom = 0.0;
+        {
+          #ifdef USE_INSTANCING
+            vec3 root = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+          #else
+            vec3 root = modelMatrix[3].xyz;
+          #endif
+          float who = fract(sin(dot(floor(root.xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453), aShade = color.g;
+          ${YEARLY[kind]}
+          ${sheds && !map ? 'vColor.rgb = mix(vColor.rgb, vec3(0.17, 0.145, 0.135) * (0.6 + aShade), vBare * 0.95);' : ''}
+          vWhite = snowAt(root.y) * smoothstep(0.05, 0.85, normal.y) * (0.62 + 0.25 * who) * (1.0 - vBare * 0.75);
+          vColor.rgb = mix(vColor.rgb, vec3(0.80, 0.84, 0.90), vWhite);
+        }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+        ${habit === 'rice' ? 'transformed *= vec3(0.6 + 0.4 * uRice.x, uRice.x, 0.6 + 0.4 * uRice.x); transformed.xz *= step(0.01, uRice.x);' : flower(habit) ? `transformed *= smoothstep(0.0, 1.0, ${habit});` : ''}
         #ifdef USE_INSTANCING
           vec3 windAt = (instanceMatrix * vec4(position, 1.0)).xyz;
         #else
           vec3 windAt = position;
         #endif
         transformed += windSway(windAt, max(position.y, 0.0) * ${sway.toFixed(4)});`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying float vBare, vBloom, vWhite;${sheds && map ? ` uniform sampler2D uTwigs;${habit === 'cherry' ? ' uniform sampler2D uBlossom;' : ''}` : ''}`);
+    if (sheds && map) s.fragmentShader = s.fragmentShader
+      .replace('#include <map_fragment>', `
+        vec4 leaf = texture2D(map, vMapUv);
+        ${habit === 'cherry' ? 'if (vBloom > 0.02) { vec4 bloom = texture2D(uBlossom, vMapUv); leaf = mix(leaf, bloom, step(fract(bloom.b * 9.0 + leaf.g * 5.0), vBloom)); }' : ''}
+        // Leaves let go one spray at a time, and leave the twigs they were on
+        if (vBare > 0.01) { float spray = fract(sin(dot(floor(vMapUv * 5.0), vec2(12.9, 78.2))) * 43758.5); leaf.a *= step(vBare * 1.02, spray); vec4 twig = texture2D(uTwigs, vMapUv); if (leaf.a < 0.42) { leaf = twig; diffuseColor.rgb = mix(vec3(0.20, 0.155, 0.125), vec3(0.8, 0.84, 0.9), vWhite) * (0.7 + vColor.g * 0.5) / max(vColor.rgb, vec3(0.02)); } }
+        diffuseColor *= leaf;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <normal_fragment_begin>', unflippedNormals)
       // Sun glowing through leaves when looking towards it.
@@ -185,6 +298,29 @@ export function foliageMaterial(map: Texture | null, sway: number) {
         #endif
         #include <opaque_fragment>`);
   });
+}
+
+const casts = new Map<string, Material>();
+/** The same leaves as the light sees them, so that bare trees throw bare shadows. */
+export function foliageShadow(map: Texture, habit: 'leaf' | 'cherry') {
+  let m = casts.get(habit);
+  if (!m) casts.set(habit, (m = patch(new MeshDepthMaterial({ map, alphaTest: 0.42, side: DoubleSide }), `cast${habit}`, (s) => {
+    withYear(s.uniforms); s.uniforms.uTwigs = { value: tex.twigCard() };
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uBare, uBloom; varying float vBare;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vBare = 0.0;
+        #ifdef USE_INSTANCING
+          float who = fract(sin(dot(floor((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453);
+          vBare = smoothstep(who * 0.4, who * 0.4 + 0.6, uBare) * ${habit === 'leaf' ? '(1.0 - step(who, 0.3))' : '(1.0 - uBloom)'};
+        #endif`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uTwigs; varying float vBare;')
+      .replace('#include <map_fragment>', `vec4 leaf = texture2D(map, vMapUv);
+        if (vBare > 0.01) { float spray = fract(sin(dot(floor(vMapUv * 5.0), vec2(12.9, 78.2))) * 43758.5); leaf.a = max(leaf.a * step(vBare * 1.02, spray), texture2D(uTwigs, vMapUv).a); }
+        diffuseColor *= leaf;`);
+  })));
+  return m;
 }
 
 export { WIND };

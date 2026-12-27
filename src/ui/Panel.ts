@@ -84,7 +84,6 @@ export class Panel {
     }
     this.root.classList.toggle('book', !!v.tabs);
     const rows = make('div', 'rows');
-    if (v.picture) rows.append(v.picture);
     for (const r of v.rows ?? []) {
       if (r.head) { rows.append(make('h3', '', r.title)); continue; }
       const row = make('div', 'row'), text = make('div', 'text'), name = make('b', '', r.title);
@@ -109,6 +108,7 @@ export class Panel {
       }
       rows.append(row);
     }
+    if (v.picture) rows.append(v.picture);
     if (!v.rows?.length && v.empty) rows.append(make('p', 'empty', v.empty));
     parts.push(rows);
     this.root.replaceChildren(...parts);
