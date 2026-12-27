@@ -27,14 +27,19 @@ const STREETS: Street[] = [
   { road: 'west', from: [-1121, -1195], to: [-1110, -1305], most: 3, who: ['worker', 'elder'] },
   { road: 'coast', from: [-66, 158], to: [162, 112], most: 1, who: ['elder', 'worker', 'visitor', 'shopper'], minato: true },
 ];
+/** For people who only came out for a minute. */
+const INDOORS: Street = { road: '', from: [0, 0], to: [0, 0], most: 0, who: [] };
 const HOURS: Record<Role, [from: number, to: number][]> = { pupil: [[7, 8.6], [14.8, 18]], worker: [[6.6, 22]], shopper: [[9, 18.8]], elder: [[5.6, 17.6]], keeper: [[7.5, 20]], visitor: [[9.5, 21.5]] };
 const about = (r: Role, h: number) => HOURS[r].some(([a, b]) => h >= a && h < b);
 
 interface Ahead { x: number; z: number; r: number }
 export interface Scene { eye: Vector3; look: Vector3; hour: number; rain: number; truck: Vector3; truckVelocity: { x: number; z: number }; you: Vector3 | null }
 
+/** Called away from whatever they were doing: somewhere to be, straight there, and what to do on arrival. */
+export interface Errand { to: Vector3; pace: number; /** What to look at once they're there. */ face: Vector3 | null; doing: Doing; hold: (() => Group) | null }
+
 /** One of them, for as long as they're needed. */
-class Someone {
+export class Someone {
   readonly model: CharacterModel;
   readonly position = new Vector3();
   on = false;
@@ -48,15 +53,27 @@ class Someone {
   private doing: Doing = 'idle';
   private next = 5;
   private body: RAPIER.RigidBody;
+  private shape: RAPIER.Collider;
+  /** Somebody leaning on the side of a truck mustn't push it down the road. */
+  private lean(on: boolean) { this.shape.setCollisionGroups(groups(Layer.Thin, on ? ALL & ~Layer.Truck : ALL)); }
   private owed = 0;
   private held: Doing | null = null;
   private dodge = 0;
   private shaded = true;
+  private task: Errand | null = null;
+  /** While there is one, the street has no say. */
+  get errand() { return this.task; }
+  set errand(e: Errand | null) { if (e && !this.leaning) this.lean((this.leaning = true)); this.task = e; }
+  /** Until they're well clear of it again. */
+  private leaning = false;
+  private inHand: Errand['hold'] = null;
+  readonly talking = false; readonly indoors = false;
+  get tall() { return 1.72 * (this.who.look.height ?? 1) * (this.who.look.child ? 0.74 : 1); }
 
   constructor(readonly id: string, readonly who: Passer, physics: Physics, private ground: (x: number, z: number, near?: number) => number, private parent: Group) {
     this.model = new CharacterModel(id, who.look); this.model.lead = true; // their nearer body is a simple one already
     this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
-    physics.world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(groups(Layer.Thin, ALL)), this.body);
+    this.shape = physics.world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(groups(Layer.Thin, ALL)), this.body);
     this.body.setEnabled(false);
   }
 
@@ -71,7 +88,31 @@ class Someone {
     this.yaw = this.want();
     this.parent.add(this.model.group);
   }
-  leave() { this.on = false; this.friend = null; this.model.group.removeFromParent(); this.body.setEnabled(false); }
+  /** Turn up at a door, on an errand, and not on any street in particular. */
+  stepOut(at: Vector3, yaw: number, errand: Errand, street: Street, road: Road) {
+    void this.model.sketch();
+    this.street = street; this.road = road; this.on = true; this.friend = null; this.dodge = this.pause = this.speed = 0; this.errand = errand;
+    this.position.copy(at); this.yaw = yaw; this.owed = 1;
+    this.parent.add(this.model.group);
+  }
+  /** Back to walking up and down, from wherever that has left them. */
+  resume(hold: Errand['hold'] = null) {
+    const { i, p } = this.road.nearest(this.position.x, this.position.z), d = this.road.dir(i), across = -d.z * (this.position.x - p.x) + d.x * (this.position.z - p.z);
+    this.i = i; this.side = across < 0 ? -1 : 1; this.off = Math.abs(across) - this.road.half; this.errand = null; this.pause = 0; this.next = 8; this.carry(hold);
+  }
+  private carry(hold: Errand['hold']) { if (hold !== this.inHand) { this.inHand = hold; this.held = null; this.model.hold(hold?.() ?? null); } }
+  private run(dt: number, s: Scene, e: Errand) {
+    const away = this.position.distanceTo(s.eye), near = away < 34, dx = e.to.x - this.position.x, dz = e.to.z - this.position.z, gap = Math.hypot(dx, dz), there = gap < 0.12;
+    if (near !== this.body.isEnabled()) this.body.setEnabled(near);
+    this.speed += ((there ? 0 : Math.min(e.pace, gap * 2.5)) - this.speed) * damp(there ? 12 : 6, dt);
+    if (!there) { const k = Math.min(1, (this.speed * dt) / gap); this.position.x += dx * k; this.position.z += dz * k; }
+    this.position.y += (this.ground(this.position.x, this.position.z, this.position.y) - this.position.y) * damp(14, dt);
+    const f = e.face, want = !there && gap > 0.3 ? Math.atan2(dx, dz) : f ? Math.atan2(f.x - this.position.x, f.z - this.position.z) : this.yaw;
+    this.yaw += angleDelta(this.yaw, want) * damp(7, dt);
+    this.carry(e.hold);
+    this.pose(dt, away, near, s.rain > 0.15 && !e.hold, there || (e.hold && this.speed < 0.2) ? e.doing : 'idle', 0);
+  }
+  leave() { this.errand = null; this.carry(null); this.on = false; this.friend = null; this.model.group.removeFromParent(); this.body.setEnabled(false); }
   private place() { const y = this.position.y; const lo = Math.floor(this.i), t = this.i - lo, d = this.road.dir(lo), e = this.road.dir(lo + 1), a = this.road.at(lo), b = this.road.at(lo + 1), out = this.side * (this.road.half + this.off); this.position.set(a.x + (b.x - a.x) * t - (d.z + (e.z - d.z) * t) * out, y, a.z + (b.z - a.z) * t + (d.x + (e.x - d.x) * t) * out); }
   private want() {
     const d = this.road.dir(Math.round(this.i));
@@ -80,6 +121,8 @@ class Someone {
   }
 
   update(dt: number, s: Scene, ends: [number, number], others: Someone[]) {
+    if (this.errand) { this.run(dt, s, this.errand); return; }
+    if (this.leaning && Math.hypot(s.truck.x - this.position.x, s.truck.z - this.position.z) > 3.6) this.lean((this.leaning = false));
     const away = this.position.distanceTo(s.eye), near = away < 34;
     if (near !== this.body.isEnabled()) this.body.setEnabled(near);
     if (this.shaded !== away < 30) this.model.shadows = this.shaded = away < 30;
@@ -119,18 +162,20 @@ class Someone {
       }
     }
     this.yaw += angleDelta(this.yaw, this.want() + (go && Math.abs(step) > 0.2 * dt ? Math.max(-0.7, Math.min(0.7, (step / dt) * 0.4)) * -this.side * this.way : 0)) * damp(5, dt);
+    const wet = s.rain > 0.15, still = this.pause > 0 && !this.friend, doing: Doing = still && !(wet && this.doing !== 'drink') ? this.doing : 'idle', need = still && ['sweep', 'drink', 'write'].includes(doing) ? doing : null;
+    if (need !== this.held && !this.inHand) { this.held = need; this.model.hold(need ? propFor(need) : null); }
+    const talks = this.friend && Math.floor(performance.now() / 2900) % 2 === (this.id < this.friend.id ? 0 : 1);
+    this.pose(dt, away, near, wet, doing, talks ? 1 : 0);
+  }
+  private pose(dt: number, away: number, near: boolean, umbrella: boolean, doing: Doing, talking: number) {
     const g = this.model.group; g.position.copy(this.position); g.rotation.y = this.yaw;
     if (near) this.body.setNextKinematicTranslation({ x: this.position.x, y: this.position.y + HALF + RADIUS, z: this.position.z });
-
     // Far off, a few poses a second are plenty
     this.owed += dt;
     if (this.owed < (away < 28 ? 0 : away < 60 ? 0.03 : 0.07)) return;
-    const wet = s.rain > 0.15, still = this.pause > 0 && !this.friend, doing: Doing = still && !(wet && this.doing !== 'drink') ? this.doing : 'idle', need = still && ['sweep', 'drink', 'write'].includes(doing) ? doing : null;
-    if (need !== this.held) { this.held = need; this.model.hold(need ? propFor(need) : null); }
-    const talks = this.friend && Math.floor(performance.now() / 2900) % 2 === (this.id < this.friend.id ? 0 : 1);
     if (away < 40 && !this.model.finished) void this.model.refine();
     this.model.detail(away < CLEAR ? 0 : 20);
-    this.model.update(Math.min(0.1, this.owed), { speed: this.speed, grounded: true, rising: 0, carrying: false, seated: false, steer: 0, doing, talking: talks ? 1 : 0, umbrella: wet, gaze: 0 });
+    this.model.update(Math.min(0.1, this.owed), { speed: this.speed, grounded: true, rising: 0, carrying: false, seated: false, steer: 0, doing, talking, umbrella, gaze: 0 });
     this.owed = 0;
   }
 }
@@ -151,19 +196,27 @@ export class Passersby {
   get out() { return this.cast.filter((p) => p.on); }
   get group() { return this.parent; }
 
+  /** Somebody comes out of a door, if there's anybody spare. */
+  callOut(at: Vector3, yaw: number, errand: Errand, road: Road, hour: number, pick: number): Someone | null {
+    const free = this.cast.filter((p) => !p.on && p.who.role !== 'visitor' && (p.who.role !== 'pupil' || (hour > 14 && hour < 20))); if (!free.length) return null;
+    const p = free[Math.floor(pick * free.length)];
+    p.stepOut(at, yaw, errand, INDOORS, road);
+    return p;
+  }
+
   /** Fill the streets at once, for when you've only just got here. */
   jump(s: Scene) { for (const p of this.cast) if (p.on) p.leave(); for (let k = 0; k < 90; k++) this.fill(s, true); }
 
   update(dt: number, s: Scene) {
     if ((this.wait -= dt) < 0) { this.wait = 0.35; this.fill(s, false); }
-    for (const p of this.cast) if (p.on) { const q = this.streets.find((r) => r.street === p.street)!; p.update(dt, s, [q.a, q.b], this.cast); }
+    for (const p of this.cast) if (p.on) { const q = this.streets.find((r) => r.street === p.street); p.update(dt, s, q ? [q.a, q.b] : [0, 0], this.cast); }
   }
 
   private seen(x: number, z: number, s: Scene) { const dx = x - s.eye.x, dz = z - s.eye.z, d = Math.hypot(dx, dz); return dx * s.look.x + dz * s.look.z > d * 0.35; }
 
   private fill(s: Scene, sudden: boolean) {
     for (const p of this.cast) {
-      if (!p.on) continue;
+      if (!p.on || p.errand) continue;
       const d = p.position.distanceTo(s.eye), seen = this.seen(p.position.x, p.position.z, s);
       if (d > GO || (!seen && d > 74) || (!seen && d > 60 && ![p.who.role, ...(p.who.also ?? [])].some((r) => about(r, s.hour))) || (this.light && !seen && d > 40)) p.leave();
     }

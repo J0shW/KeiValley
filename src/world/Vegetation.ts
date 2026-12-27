@@ -214,10 +214,13 @@ export const TINTS: Record<TreeKind | 'cherry', string[]> = {
   bamboo: ['#96a654', '#84984b', '#a5ac60'],
 };
 
+/** Every tree on the island, for working out what is in the shade of what. */
+export const TREES: { x: number; y: number; z: number; r: number; h: number }[] = [];
+
 export function buildVegetation(terrain: Terrain, physics: Physics, parent: Group) {
   const stock = trees(), scatter = (m: TreeModel, sheds?: 'leaf' | 'cherry') => new Scatter([{ geo: m.trunk.near, far: m.trunk.far, mat: m.trunk.mat, tinted: false }, { geo: m.leaves.near, far: m.leaves.far, mat: m.leaves.mat, tinted: true, cast: m.cast, sheds }]);
   const models = { broad: stock.broad.map((m) => scatter(m, 'leaf')), cherry: scatter(stock.cherry, 'cherry'), cedar: scatter(stock.cedar), pine: scatter(stock.pine), bamboo: scatter(stock.bamboo) };
-  const r = seeded(2024);
+  let r = seeded(2024);
   const placed: { x: number; z: number; gap: number }[] = [];
   const lookout = SITES.find((s) => s.kind === 'lookout')!;
 
@@ -231,6 +234,7 @@ export function buildVegetation(terrain: Terrain, physics: Physics, parent: Grou
     if (cherry) { r(); models.cherry.add(x, y, z, scale, ry, tint); }
     else if (kind === 'broadleaf') models.broad[r() < 0.5 ? 0 : 1].add(x, y, z, scale, ry, tint);
     else models[kind].add(x, y, z, scale, ry, tint);
+    TREES.push({ x, y, z, r: { broadleaf: 3, cedar: 2, pine: 2.6, bamboo: 1.3 }[kind] * s, h: { broadleaf: 6.4, cedar: 10, pine: 6, bamboo: 7 }[kind] * s });
     const rad = { broadleaf: 0.26, cedar: 0.25, pine: 0.3, bamboo: 0.08 }[kind] * s;
     physics.addStatic(RAPIER.ColliderDesc.cylinder(1.6, rad).setTranslation(x, y + 1.4, z), true);
   };
@@ -263,6 +267,19 @@ export function buildVegetation(terrain: Terrain, physics: Physics, parent: Grou
       if (terrain.clearance(p.x, p.z) < 2.3 || terrain.coastAt(p.x, p.z) < 7 || terrain.slopeAt(p.x, p.z) > 0.7 || placed.some((o) => (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < 22)) continue;
       placed.push({ x: p.x, z: p.z, gap }); plant('cherry', p.x, p.z, 0.95);
     }
+  }
+
+  // The long way round by the east shore, where the woods have closed over the road: cool all day, with the sea between the trunks
+  {
+    const rest = r, road = terrain.road('coast'), [a, b] = road.between([40, -206], [205, 20]), lo = Math.min(a, b), n = Math.abs(b - a);
+    r = seeded(515);
+    for (const side of [-1, 1]) for (let i = side > 0 ? 0 : 3; i < n; i += Math.round((4.6 + r() * 1.8) / road.step)) {
+      const p = road.side(lo + i, side * (road.half + 2.9 + r() * 0.8)), size = 1.25 + r() * 0.3;
+      if (terrain.clearance(p.x, p.z) < 2.6 || terrain.coastAt(p.x, p.z) < 7 || terrain.slopeAt(p.x, p.z) > 0.9) continue;
+      if (placed.some((o) => (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < 11)) continue;
+      placed.push({ x: p.x, z: p.z, gap: 4 }); plant('broadleaf', p.x, p.z, size);
+    }
+    r = rest;
   }
 
   for (const s of [...models.broad, models.cherry, models.cedar, models.pine, models.bamboo]) s.build(parent);
@@ -298,6 +315,8 @@ export function rockModel() {
 
 /** Where Minato's bus will stop one day. Nothing grows in front of it. */
 const STOP = { x: 62.5, z: 124 };
+/** And nothing in front of the ice house, where the blocks are put out. */
+const ICE_YARD = { x: 6.6, z: -213, r: 9 };
 /** Hydrangeas, roadside bushes and boulders. */
 function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
   const bush = new Scatter([{ geo: bushModel().near, far: bushModel().far, mat: leaf, tinted: true }], true);
@@ -321,6 +340,7 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
       const s = 0.8 + r() * 0.7, y = terrain.heightAt(p.x, p.z) - 0.05, ry = r() * 6.28;
       const tint = greens[Math.floor(r() * 3)];
       if (Math.abs(p.x - STOP.x) < 6 && Math.abs(p.z - STOP.z) < 5) continue;
+      if (Math.hypot(p.x - ICE_YARD.x, p.z - ICE_YARD.z) < ICE_YARD.r) continue;
       bush.add(p.x, y, p.z, s, ry, tint);
       if (cluster > 0.2) bloom.add(p.x, y, p.z, s, ry, blooms[Math.floor(Math.abs(Math.sin(p0.x * 0.04)) * 5) % 5]);
     }

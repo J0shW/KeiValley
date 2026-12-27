@@ -74,10 +74,13 @@ export class Hud {
     title.classList.add('ready');
   }
 
-  setMode(mode: Mode) {
-    if (mode === this.mode) return;
-    this.mode = mode;
-    this.guide.innerHTML = GUIDE[mode].map(([k, v]) => `<div><kbd>${k}</kbd><span>${v}</span></div>`).join('') + '<div class="dim"><kbd>Tab</kbd><span>Hide</span></div>';
+  private oven = false;
+  /** `oven` when there's a song to put on. */
+  setMode(mode: Mode, oven = false) {
+    if (mode === this.mode && oven === this.oven) return;
+    this.mode = mode; this.oven = oven;
+    const keys = [...GUIDE[mode]]; if (oven && mode === 'drive') keys.splice(4, 0, ['T', 'Song']);
+    this.guide.innerHTML = keys.map(([k, v]) => `<div><kbd>${k}</kbd><span>${v}</span></div>`).join('') + '<div class="dim"><kbd>Tab</kbd><span>Hide</span></div>';
     this.speed.classList.toggle('on', mode === 'drive');
   }
 

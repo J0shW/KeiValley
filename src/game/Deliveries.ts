@@ -92,7 +92,7 @@ const SEASONAL: Record<SeasonId, Template[]> = {
     () => ({ kind: 'parcel', title: 'Planting week', note: 'The whole of Nogawa is planting rice. Forty people in the mud, all of them hungry.', need: { rice: 2 }, from: 'farm', to: 'station' }),
   ],
   summer: [
-    () => ({ kind: 'parcel', title: 'Ice for the beach', note: 'Ono has a shaved ice machine now. Nobody knows how. Quickly, please.', need: { fish: 1 }, from: 'market', to: 'beach' }),
+    () => ({ kind: 'parcel', title: 'Syrup for the beach', note: 'Ono has a shaved ice machine now. Nobody knows how. Red, green, and a blue one nobody asked for.', need: { parcelSmall: 2 }, from: 'market', to: 'beach' }),
     () => ({ kind: 'parcel', title: 'Fireworks, probably', note: 'It says STATIONERY on the side in Genzo\'s handwriting. Keep it level.', need: { crate: 1, parcel: 1 }, from: 'fishhall', to: 'market' }),
     () => ({ kind: 'parcel', title: 'Fans for the inn', note: 'Every one they have at Hamasaki. Setsu says the guests are melting into the good cushions.', need: { crate: 2 }, from: 'depot', to: 'onsen' }),
   ],

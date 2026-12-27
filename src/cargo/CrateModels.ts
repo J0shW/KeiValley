@@ -1,12 +1,12 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshLambertMaterial, SphereGeometry, type Material, type Texture,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshLambertMaterial, MeshStandardMaterial, SphereGeometry, type Material, type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeByMaterial } from '../core/merge';
 import { canvasTexture, crateWood, JP_FONT } from '../world/textures';
 
-export type CargoKind = 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice'
+export type CargoKind = 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice' | 'ice'
   | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'mushroom' | 'loquat' | 'flower' | 'herb' | 'shoot' | 'chestnut' | 'persimmon' | 'yuzu'
   | 'lumber' | 'tiles' | 'paint' | 'bulbs' | 'net' | 'tea' | 'diesel';
 
@@ -41,6 +41,7 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   chestnut: { size: [0.5, 0.26, 0.38], mass: 7, label: 'basket of chestnuts' },
   persimmon: { size: [0.5, 0.26, 0.38], mass: 8, label: 'basket of persimmons' },
   yuzu: { size: [0.5, 0.26, 0.38], mass: 7, label: 'basket of yuzu' },
+  ice: { size: [0.54, 0.3, 0.34], mass: 20, label: 'block of ice' },
   // Bought by the bundle, for building with or selling on
   lumber: { size: [0.42, 0.24, 1.7], mass: 24, label: 'bundle of timber' },
   tiles: { size: [0.46, 0.3, 0.46], mass: 26, label: 'stack of tiles' },
@@ -251,6 +252,14 @@ export function createCargoModel(kind: CargoKind) {
       group.add(new Mesh(mergeGeometries([...parts, ...ice])!, plain), new Mesh(heap([w, h - 0.01, d], nx, nz, '#dcebf0', () => fishParts(kind)), plain));
       bothSides(() => label(kind, [{ mackerel: 'サバ', seabream: 'タイ', sardine: 'イワシ', squid: 'イカ', trout: 'マス' }[kind]], '#2a6a9c', null, 0.26, 0.16));
       break;
+    }
+    case 'ice': {
+      // Clear at the edges, cloudy in the middle, and one group so that it can shrink where it sits
+      const clear = new MeshStandardMaterial({ color: '#cfeaf4', roughness: 0.08, metalness: 0.05, transparent: true, opacity: 0.68, envMapIntensity: 1.3 }), body = new Group();
+      const core = new Mesh(new RoundedBoxGeometry(w * 0.8, h * 0.62, d * 0.66, 4, 0.075), new MeshStandardMaterial({ color: '#f3fbfd', roughness: 0.9, transparent: true, opacity: 0.4 })), block = new Mesh(new RoundedBoxGeometry(w, h, d, 3, 0.035), clear);
+      core.renderOrder = 1; block.renderOrder = 2; block.castShadow = true;
+      body.add(core, block); group.add(body);
+      return group;
     }
     case 'diesel': {
       // On a pallet, strapped down, with everything that sticks out sticking out

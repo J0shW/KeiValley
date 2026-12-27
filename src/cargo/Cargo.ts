@@ -19,6 +19,8 @@ export interface CargoItem {
   spent?: boolean;
   /** The job or quest it belongs to. Without one, you packed it yourself and it's yours to sell. */
   job?: string;
+  /** Ice only: how much hasn't melted, 1 to 0. */
+  left?: number;
   /** Seconds since it was put out, while it's still popping into place. */
   age?: number;
 }
@@ -345,7 +347,7 @@ export class Cargo {
     if (surge.length() > grip) surge.set(0, 0, 0);
     // Likewise hold against the pull of gravity along a sloping bed.
     surge.addScaledVector(UP, 9.81 * dt);
-    this.truck.payload = 0;
+    this.truck.payload = this.truck.ballast;
     for (const item of this.items) {
       const b = item.body;
       if (!b.isEnabled()) continue;

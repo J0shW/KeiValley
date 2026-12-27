@@ -209,6 +209,56 @@ export class Sound {
     for (const f of [392, 494]) { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.05 * near, t); g.gain.setTargetAtTime(0, t + 0.16, 0.03); o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.4); }
   }
 
+  private stall: { out: GainNode; until: number; steam: GainNode } | null = null;
+  /**
+   * The sweet potato song, off a loudspeaker on the roof: "ishi ya-ki imo", three notes and a good
+   * deal of patience. A reedy voice through two moving vowels, squashed into a tin horn.
+   */
+  setSong(on: boolean, close: number) {
+    if (!this.ctx) return;
+    const c = this.ctx, now = c.currentTime;
+    if (!on) {
+      if (this.stall) { const s = this.stall; this.stall = null; s.out.gain.setTargetAtTime(0, now, 0.05); s.steam.gain.setTargetAtTime(0, now, 0.05); setTimeout(() => { s.out.disconnect(); s.steam.disconnect(); }, 500); }
+      return;
+    }
+    if (!this.stall) {
+      // The boiler's little whistle never quite stops
+      const out = c.createGain(), steam = c.createGain(), src = c.createBufferSource(), f = c.createBiquadFilter();
+      out.gain.value = 0; out.connect(this.master); steam.gain.value = 0; steam.connect(this.master);
+      src.buffer = this.noise; src.loop = true; f.type = 'bandpass'; f.frequency.value = 2350; f.Q.value = 38; src.connect(f).connect(steam); src.start(); src.stop(now + 3600);
+      this.stall = { out, steam, until: now + 0.25 };
+    }
+    this.stall.out.gain.setTargetAtTime(1.25 * close, now, 0.15); this.stall.steam.gain.setTargetAtTime(0.05 * close, now, 0.3);
+    if (now > this.stall.until - 0.2) this.stall.until = this.verse(this.stall.out, Math.max(now + 0.05, this.stall.until)) + 2.4;
+  }
+  /** One time through. Returns when it ends. */
+  private verse(out: GainNode, from: number) {
+    const c = this.ctx!, A = 294, note = (n: number) => A * 2 ** (n / 12), V: Record<string, [number, number]> = { a: [760, 1250], i: [320, 2250], o: [470, 880], e: [480, 1850] };
+    // [vowel, semitones, seconds, breath before it]
+    const SONG: [string, number, number, number?][] = [
+      ['i', 5, 0.62], ['i', 5, 0.3], ['a', 7, 1.25], ['i', 7, 0.28], ['i', 5, 0.42], ['o', 5, 0.3], ['o', 2, 1.55],
+      ['o', 0, 0.3, 0.55], ['i', 2, 0.3], ['o', 5, 1.5], ['a', 7, 0.34, 0.5], ['i', 7, 0.3], ['a', 5, 0.34], ['e', 2, 1.6],
+    ];
+    const o = c.createOscillator(), buzz = c.createOscillator(), env = c.createGain(), mix = c.createGain(), shake = c.createOscillator(), depth = c.createGain(), tin = c.createBiquadFilter(), thin = c.createBiquadFilter();
+    o.type = 'sawtooth'; buzz.type = 'sawtooth'; buzz.detune.value = 8; shake.frequency.value = 5.3; depth.gain.value = 16; mix.gain.value = 1;
+    shake.connect(depth); depth.connect(o.detune); depth.connect(buzz.detune);
+    env.gain.value = 0; tin.type = 'highpass'; tin.frequency.value = 420; thin.type = 'peaking'; thin.frequency.value = 1700; thin.gain.value = 7; thin.Q.value = 1.1;
+    o.connect(env); buzz.connect(env);
+    const mouth = [0, 1].map((k) => { const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.Q.value = k ? 9 : 6; g.gain.value = k ? 0.75 : 1; env.connect(f).connect(g).connect(mix); return f; });
+    mix.connect(tin).connect(thin).connect(out);
+    let t = from;
+    for (const [v, n, long, breath = 0] of SONG) {
+      t += breath;
+      const f = note(n);
+      for (const w of [o, buzz]) { w.frequency.setTargetAtTime(f, t, long > 1 ? 0.075 : 0.035); if (long > 1) w.frequency.setTargetAtTime(f * 0.972, t + long - 0.22, 0.09); } // each long note sags at the end
+      mouth.forEach((m, k) => m.frequency.setTargetAtTime(V[v][k], t, 0.03));
+      env.gain.setTargetAtTime(0.36, t, breath ? 0.05 : 0.02); env.gain.setTargetAtTime(long > 1 ? 0 : 0.2, t + long - (long > 1 ? 0.12 : 0.05), 0.04);
+      t += long;
+    }
+    for (const w of [o, buzz, shake]) { w.start(from); w.stop(t + 0.4); }
+    return t;
+  }
+
   setHorn(on: boolean) {
     if (!this.ctx || on === !!this.horn) return;
     if (!on) {

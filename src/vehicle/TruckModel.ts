@@ -1,13 +1,14 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh,
-  MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, Path, Quaternion, Shape, SphereGeometry, SpotLight, TorusGeometry, Vector2, Vector3, type Material,
+  MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, Path, Quaternion, Shape, SphereGeometry, SpotLight, TorusGeometry, Vector2, Vector3, type Material, type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { mergeByMaterial } from '../core/merge';
-import { canvasTexture, JP_FONT } from '../world/textures';
+import { canvasTexture, JP_FONT, signTexture } from '../world/textures';
+import { buildOven, OVEN } from './oven';
 import { wear } from './wear';
 
 /**
@@ -64,6 +65,9 @@ const grow = (pts: number[][], d: number) => {
 type V3 = [number, number, number];
 
 /** The truck's visual. Replace with a glTF later by providing the same few animated handles. */
+let flagArt: Texture | null = null;
+const iceFlag = () => (flagArt ??= signTexture('氷', { bg: '#f7fbfb', fg: '#d5402f', border: '#3a86b8', w: 128, h: 160, size: 92 }));
+
 export class TruckModel {
   readonly group = new Group();
   private wheels: { steer: Group; spin: Group; y: number }[] = [];
@@ -189,6 +193,17 @@ export class TruckModel {
       add(flat, orange, 0, 0, 0);
       add(this.rounded(1.56, 0.06, 0.022, 0.006), this.steel, 0, 0.085, 2.0);
       for (const k of [1, -1]) { add(this.rounded(0.05, 0.05, 0.42, 0.01), this.black, k * 0.38, 0.33, 1.7); add(this.rounded(0.012, 0.36, 0.012, 0.004), orange, k * 0.76, 0.7, 2.0); }
+    }
+    if (fitted.includes('oven')) { const o = buildOven(); o.position.set(0, bed.floor, bed.front - OVEN.half[2] - 0.02); g.add(o); }
+    if (fitted.includes('icebed')) { // a zinc tray over the whole bed, straw quilts rolled at the front, and the flag that says why
+      const zinc = new MeshStandardMaterial({ color: '#b9c2c4', roughness: 0.38, metalness: 0.65 }), straw = new MeshStandardMaterial({ color: '#cbb273', roughness: 1 }), cord = new MeshLambertMaterial({ color: '#6b5232' });
+      add(new BoxGeometry(hw * 2 - 0.02, 0.006, len - 0.02), zinc, 0, bed.floor + 0.004, mid);
+      for (let i = 0; i < 9; i++) add(new BoxGeometry(hw * 2 - 0.06, 0.006, 0.02), zinc, 0, bed.floor + 0.007, bed.rear + 0.14 + i * 0.21);
+      for (const k of [1, -1]) add(new BoxGeometry(0.008, 0.15, len - 0.02), zinc, k * (hw - 0.006), bed.floor + 0.08, mid);
+      add(new CylinderGeometry(0.09, 0.09, 1.1, 14).rotateZ(Math.PI / 2), straw, 0, 1.22, bed.front - 0.05); add(new CylinderGeometry(0.075, 0.075, 1.02, 14).rotateZ(Math.PI / 2), straw, 0, 1.375, bed.front - 0.045);
+      for (const x of [-0.4, 0, 0.4]) add(new TorusGeometry(0.092, 0.007, 6, 16).rotateY(Math.PI / 2), cord, x, 1.22, bed.front - 0.05);
+      const flag = new MeshStandardMaterial({ map: iceFlag(), roughness: 0.9, side: DoubleSide });
+      add(new CylinderGeometry(0.01, 0.01, 0.62, 8), this.steel, -hw + 0.03, 1.36, bed.front - 0.05); add(new PlaneGeometry(0.26, 0.33), flag, -hw + 0.17, 1.52, bed.front - 0.16, 0, 0.18);
     }
     if (this.spots) {
       add(this.rounded(0.96, 0.03, 0.03, 0.01), this.black, 0, ROOF + 0.12, 0.98);

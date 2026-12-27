@@ -58,7 +58,7 @@ export interface GameState {
   radio: number;
   /** Title of whatever the arrow points to. Empty for nothing at all. */
   following: string;
-  cargo: { kind: CargoKind; p: number[]; q: number[]; job?: string; held?: boolean }[] | null;
+  cargo: { kind: CargoKind; p: number[]; q: number[]; job?: string; held?: boolean; left?: number }[] | null;
   truck: number[] | null;
   /** Where you were, and whether that was behind the wheel. Missing from older saves. */
   you: { p: number[]; yaw: number; driving: boolean } | null;
@@ -66,6 +66,10 @@ export interface GameState {
   met: boolean;
   /** Roads cleared of snow today. */
   ploughed?: { day: number; done: string[] };
+  /** Today's ice: which orders are done, and which one is out. */
+  ice?: { day: number; done: number[]; on: number | null };
+  /** Today's sweet potatoes: how many are left, what they've made, and who has had one. `off` when the oven is at home. */
+  oven?: { day: number; left: number; took: number; served: string[]; off?: boolean };
   /** How many things have changed in Minato, and how many of them you've been to see. */
   town?: number;
   townSeen?: number;

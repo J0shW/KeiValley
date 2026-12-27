@@ -254,6 +254,9 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #touch .brake { right: calc(var(--r) + 86px); bottom: var(--b); width: 74px; height: 80px; border-radius: 20px; font-size: 15px; }
 #touch .c { right: calc(var(--r) + 94px); bottom: calc(var(--b) + 90px); width: 58px; height: 58px; font-size: 12px; }
 #touch .cruise { right: var(--r); bottom: calc(var(--b) + 114px); width: 74px; height: 42px; border-radius: 21px; font-size: 13px; }
+#touch .song { visibility: hidden; right: calc(var(--r) + 164px); bottom: calc(var(--b) + 98px); width: 74px; height: 42px; border-radius: 21px; font-size: 13px; }
+.oven #touch .song { visibility: visible; }
+.singing #touch .song { background: #d9562f; color: #fff; }
 .cruising #touch .cruise { background: #d9562f; color: #fff; }
 #touch .top1, #touch .top2, #touch .top3 { top: calc(var(--t) + 58px); height: 42px; width: 62px; border-radius: 21px; }
 #touch .top1 { right: var(--r); }

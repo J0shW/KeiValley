@@ -28,9 +28,9 @@ export const about = (id: string, s: SeasonId) => !(id in FOUND && !FOUND[id as 
 /** A page for each turn of the year. */
 export const TURNS: Record<SeasonId, { lines: string[]; news: string }> = {
   spring: { lines: ['The cherries have come out overnight, all of them at once, as if somebody had rung a bell.', 'Bamboo shoots are up behind the farm, and the sea bream have come in close. Carrots and green onions like it now.'], news: 'Bamboo shoots, sea bream, and blossom to sit under' },
-  summer: { lines: ['The rains, and then the heat. The cicadas start at five in the morning and do not take breaks.', 'Tomatoes, cucumbers and aubergines will do well. Look along the lanes for loquats, and by the paddies after dark.'], news: 'Tomatoes and cucumbers do best. Loquats along the lanes' },
+  summer: { lines: ['The rains, and then the heat. The cicadas start at five in the morning and do not take breaks.', 'Tomatoes, cucumbers and aubergines will do well. Look along the lanes for loquats, and by the paddies after dark.', 'Everybody wants ice. There is some, in the old ice house in the north, and Daigo has a tray for carrying it.'], news: 'Tomatoes and cucumbers do best. Daigo has a tray for hauling ice' },
   autumn: { lines: ['The hills have turned. The rice is in, and hung up in rows to dry.', 'Mushrooms and chestnuts in the woods, persimmons on the bare trees, and mackerel off the quay. Time to put daikon in.'], news: 'Chestnuts, mushrooms and mackerel. Time for daikon' },
-  winter: { lines: ['It snowed in the night. Nobody has driven anywhere yet.', 'Snow is slippery, so leave room to stop. Daigo fits winter tyres, and he has a plough blade at the back of the garage. The hall pays for cleared roads.', 'Yuzu are ripe. Tomatoes will grow, slowly, and fetch a silly price.'], news: 'Slippery roads. Daigo has winter tyres and a plough blade' },
+  winter: { lines: ['It snowed in the night. Nobody has driven anywhere yet.', 'Snow is slippery, so leave room to stop. Daigo fits winter tyres, and he has a plough blade at the back of the garage. The hall pays for cleared roads. Under a sheet behind that, there is a sweet potato oven.', 'Yuzu are ripe. Tomatoes will grow, slowly, and fetch a silly price.'], news: 'Slippery roads. Daigo has winter tyres, a plough blade and a sweet potato oven' },
 };
 
 /** Something anybody might say about it. */

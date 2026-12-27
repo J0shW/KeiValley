@@ -4,6 +4,7 @@ import { ALL, groups, Layer, Physics, RAPIER, SOLID } from '../core/Physics';
 import type { Surface, Terrain } from '../world/Terrain';
 import { Engine } from './Engine';
 import { tracks } from '../world/Tracks';
+import { OVEN } from './oven';
 import { TRUCK, TruckModel } from './TruckModel';
 
 /** Everything you'd want to tweak about how it drives. */
@@ -69,7 +70,10 @@ export class Truck {
   private lastSafe = { p: new Vector3(), yaw: 0 };
   private safeTimer = 0;
   private lastVelocity = new Vector3();
-  private boards: RAPIER.Collider[] = [];
+  /** Solid parts of whatever has been bolted on. */
+  private bolted = new Map<string, RAPIER.Collider[]>();
+  /** What those weigh. */
+  ballast = 0;
 
   // Scratch
   private q = new Quaternion();
@@ -125,15 +129,18 @@ export class Truck {
   /** Fit whatever has been bought: looks go on the model, side boards also need to be solid. */
   fit(upgrades: string[], worn: string[], paint: string) {
     this.model.dress(upgrades, worn, paint);
-    if (upgrades.includes('boards') === this.boards.length > 0) return;
-    for (const c of this.boards) this.physics.world.removeCollider(c, true);
-    this.boards = [];
-    if (!upgrades.includes('boards')) return;
-    const { bed } = TRUCK, mid = (bed.front + bed.rear) / 2, len = (bed.front - bed.rear) / 2, y = bed.floor + bed.gate + 0.15;
-    const add = (hx: number, hz: number, x: number, z: number) => this.boards.push(this.physics.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(hx, 0.16, hz).setTranslation(x, y, z).setDensity(0).setFriction(0.35).setCollisionGroups(groups(Layer.Truck, ALL)), this.body));
-    for (const k of [1, -1]) add(0.03, len, k * (bed.halfWidth + 0.03), mid);
-    add(bed.halfWidth, 0.03, 0, bed.rear - 0.03);
+    const { bed } = TRUCK, mid = (bed.front + bed.rear) / 2, len = (bed.front - bed.rear) / 2, [ow, oh, ol] = OVEN.half, side = bed.floor + bed.gate + 0.15;
+    const SOLID: Record<string, [hx: number, hy: number, hz: number, x: number, y: number, z: number][]> = {
+      boards: [...[1, -1].map((k): [number, number, number, number, number, number] => [0.03, 0.16, len, k * (bed.halfWidth + 0.03), side, mid]), [bed.halfWidth, 0.16, 0.03, 0, side, bed.rear - 0.03]],
+      oven: [[ow, oh, ol, 0, bed.floor + oh, bed.front - ol - 0.02]],
+    };
+    for (const [id, boxes] of Object.entries(SOLID)) {
+      if (upgrades.includes(id) === this.bolted.has(id)) continue;
+      for (const c of this.bolted.get(id) ?? []) this.physics.world.removeCollider(c, true);
+      this.bolted.delete(id);
+      if (upgrades.includes(id)) this.bolted.set(id, boxes.map(([hx, hy, hz, x, y, z]) => this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setDensity(0).setFriction(0.35).setCollisionGroups(groups(Layer.Truck, ALL)), this.body)));
+    }
+    this.ballast = upgrades.includes('oven') ? 85 : 0;
   }
 
   // ---- queries ---------------------------------------------------------------

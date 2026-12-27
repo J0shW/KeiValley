@@ -6,15 +6,18 @@ const DEAD = 0.12;
 const RUN = 0.93; // pushing the stick to its edge runs
 const LOOK_GAIN = 2.1;
 
+/** Where a left thumb rests: the bottom left corner. Everywhere else looks around. */
+const inCorner = (x: number, y: number) => x < Math.min(innerWidth * 0.46, 250) && y > innerHeight - Math.min(innerHeight * 0.55, 270);
+
 /** [key it stands in for, label, style] */
 const BUTTONS: Record<Mode, [string, string, string][]> = {
   walk: [['Space', 'Jump', 'a'], ['KeyR', 'Switch seed', 'b swap'], ['Escape', 'Menu', 'top1'], ['KeyB', 'Bag', 'top2']],
   carry: [['Space', 'Jump', 'a'], ['KeyR', 'Turn box', 'b'], ['Escape', 'Menu', 'top1']],
-  drive: [['KeyW', 'Go', 'gas'], ['KeyS', 'Brake', 'brake'], ['Space', 'Hand-brake', 'c'], ['Escape', 'Menu', 'top1'], ['KeyV', 'View', 'top2'], ['KeyH', 'Horn', 'top3'], ['KeyC', 'Cruise', 'cruise']],
+  drive: [['KeyW', 'Go', 'gas'], ['KeyS', 'Brake', 'brake'], ['Space', 'Hand-brake', 'c'], ['Escape', 'Menu', 'top1'], ['KeyV', 'View', 'top2'], ['KeyH', 'Horn', 'top3'], ['KeyC', 'Cruise', 'cruise'], ['KeyT', 'Song', 'song']],
 };
 
 /**
- * On-screen controls for phones and tablets: a floating stick under the left thumb, drag
+ * On-screen controls for phones and tablets: a floating stick in the bottom left corner, drag
  * anywhere else to look, and buttons that stand in for keys. They appear on the first touch and
  * step aside again if a keyboard is used.
  */
@@ -101,7 +104,7 @@ export class TouchControls {
   private begin(e: PointerEvent) {
     if (e.pointerType !== 'touch') return;
     e.preventDefault();
-    if (this.stickId === null && e.clientX < innerWidth * 0.45) {
+    if (this.stickId === null && inCorner(e.clientX, e.clientY)) {
       this.stickId = e.pointerId;
       this.origin = { x: e.clientX, y: e.clientY };
       this.stick.classList.add('on');

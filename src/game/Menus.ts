@@ -1,7 +1,7 @@
 import { season } from '../world/Season';
 import { sulks, thrives } from './seasonal';
 import type { Game } from '../Game';
-import { CARGO, type CargoKind } from '../cargo/CrateModels';
+import { CARGO, howMany, type CargoKind } from '../cargo/CrateModels';
 import { CHARACTER, TIERS } from '../people/bonds';
 import { CAST, type VillagerId } from '../people/cast';
 import { VIEWS, type DrivingView } from '../camera/CameraRig';
@@ -173,6 +173,22 @@ export class Menus {
       return { title: u.name, detail: u.note, buttons: [{ label: have ? 'Fitted' : yen(cost), off: have || this.s.money < cost, act: () => this.buy(cost, () => { owned.push(u.id); apply(); }) }] };
     });
   }
+
+  /** The slate by the ice house door. */
+  ice = (): View => {
+    const run = this.g.iceRun, on = run.current;
+    return {
+      title: 'The ice house', aside: 'You are paid for what gets there',
+      rows: [
+        ...(on ? [{ title: on.title, stamp: '氷', detail: `${howMany('ice', on.n).replace(/^./, (c) => c.toUpperCase())}, out by the door. Trees, tunnels, cloud and cool hours all help.`, buttons: [{ label: 'Put it back', act: () => this.g.returnIce() }] }] : []),
+        ...run.orders.filter((o) => o.i !== on?.i).map((o): Row => ({
+          title: o.title, quiet: o.done, detail: `${o.note}\n${cap(howMany('ice', o.n))} to ${PLACE[o.to].name}. ${yen(o.pay)} if none of it melts.`,
+          buttons: [{ label: o.done ? 'Done' : 'Take it', off: o.done || !!on || !run.open, act: () => this.g.takeIce(o.i) }],
+        })),
+        ...(run.open ? [] : [{ title: 'Shut for the day', detail: 'New orders go up on the slate at six in the morning.' }]),
+      ],
+    };
+  };
 
   garage = (): View => {
     const part = (c: Cosmetic): Row => {

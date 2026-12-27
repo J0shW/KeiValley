@@ -18,7 +18,9 @@ import { Fishing } from './game/Fishing';
 import { Friendship } from './game/Friendship';
 import { COSMETICS, tune } from './game/garage';
 import { Garden } from './game/Garden';
+import { IceRun } from './game/IceRun';
 import { Plough } from './game/Plough';
+import { ROUND, SweetPotato } from './game/SweetPotato';
 import { about, TURNS } from './game/seasonal';
 import { Gathering } from './game/Gathering';
 import { goodIds, GOODS, yen, type CropId, type GoodId } from './game/goods';
@@ -313,6 +315,18 @@ export class Game {
     this.garden = new Garden(this.state, this.scene, t, this.spots);
     this.plough = new Plough(this.state, t, this.truck);
     this.plough.onDone = (title, pay) => { this.hud.toast(`${title}: ${yen(pay)}`, '済'); this.sound.done(); this.friends.add('riku', 2); };
+    this.ice = new IceRun(this.state, this.physics, t, this.truck, this.cargo, this.weather, this.scene, this.island.lamps, this.spots, floor, fares, () => this.iceHouse());
+    this.ice.onDone = (title, pay, left, thanks) => { this.hud.toast(`${title}: ${Math.round(left * 100)}% of it got here. ${yen(pay)}`, '済'); this.hud.toast(thanks); this.sound.done(); if (this.state.s.following === title) this.follow(''); this.save(); };
+    this.ice.onLost = (title) => { this.hud.toast(`${title}: nothing left but a wet truck`); if (this.state.s.following === title) this.follow(''); };
+    this.ice.onDrip = (at) => this.dust.emit(at.clone().add(new Vector3((Math.random() - 0.5) * 0.5, -0.1, (Math.random() - 0.5) * 0.4)), new Vector3(0, -0.6, 0), '#cfe6ee', 0.07, 0.55, 0.5);
+    this.potato = new SweetPotato(this.state, t, this.truck, this.cargo, this.life.walkers, this.scene, this.spots, floor);
+    this.potato.onSay = (who, text) => this.bubbles.say(who, text);
+    this.potato.onSold = () => this.sound.coin();
+    this.potato.onOut = (took) => { this.hud.toast(`Sold out. ${yen(took)} today, and the whole truck smells of it`, '芋'); this.sound.done(); if (this.state.s.following === ROUND) this.follow(''); this.save(); };
+    this.potato.onVillager = (v) => { this.friends.add(v.def.id, 2); this.bubbles.say(v, 'One for me, please. Hot, hot, hot.'); };
+    this.potato.onSmoke = (at) => this.dust.emit(at, new Vector3((Math.random() - 0.5) * 0.15, 0.55, (Math.random() - 0.5) * 0.15), '#d9d9d6', 0.17, 0.2, 2.2);
+    this.potato.onFit = () => { this.applyTruck(); this.sound.thud(2.2); this.save(); };
+    this.potato.onBlocked = () => this.hud.toast('Clear the front of the bed first. It goes behind the cab');
     this.scene.add((this.seasonal = new Seasonal(t)).group);
     for (const p of PICNICS) this.spots.add({ ...p, r: 2.2, prompt: () => (year.uBloom.value > 0.5 ? 'Sit a while under the blossom' : null), use: () => this.hanami() });
     this.gathering = new Gathering(this.state, this.island.group, t, this.spots);
@@ -414,7 +428,7 @@ export class Game {
     let held: CargoItem | null = null;
     if (s.cargo) for (const c of s.cargo) {
       const item = this.cargo.create(c.kind, new Vector3(...c.p), new Quaternion(...c.q));
-      item.job = c.job;
+      item.job = c.job; item.left = c.left;
       if (c.held && !driving) held = item;
     }
     this.told = season.id;
@@ -423,6 +437,8 @@ export class Game {
     if (!s.board.length && !s.jobs.length && !s.delivered) this.deliveries.post(s.day);
     this.deliveries.restore();
     this.works.restore();
+    this.ice.restore();
+    this.potato.reset();
     this.town.restore();
     this.applyWorks();
     if (!s.met && !s.following) s.following = this.story.offers()[0]?.title ?? '';
@@ -438,8 +454,8 @@ export class Game {
     tune(s.upgrades);
     this.cargo.netted = s.upgrades.includes('net');
     this.truck.studded = s.upgrades.includes('winter');
-    const blade = (this.plough.fitted = s.upgrades.includes('plough') && season.is('winter'));
-    this.truck.fit(s.upgrades.filter((u) => u !== 'plough' || blade), s.worn, COSMETICS.find((c) => c.slot === 'paint' && s.worn.includes(c.id))?.color ?? '#eceae2');
+    const winter = season.is('winter'), on: Record<string, boolean> = { plough: (this.plough.fitted = s.upgrades.includes('plough') && winter), oven: this.potato.fit(winter), icebed: (this.ice.fitted = s.upgrades.includes('icebed') && season.is('summer')) };
+    this.truck.fit(s.upgrades.filter((u) => on[u] ?? true), s.worn, COSMETICS.find((c) => c.slot === 'paint' && s.worn.includes(c.id))?.color ?? '#eceae2');
   }
   /** Is the bay road still blocked? */
   private landslid = true;
@@ -481,7 +497,7 @@ export class Game {
     s.you = { p: [f.x, f.y, f.z], yaw: this.player.yaw, driving: this.driving };
     s.cargo = this.cargo.items.filter((i) => !i.spent).map((i) => {
       const held = i === this.cargo.held, a = held ? f : i.body.translation(), r = held ? { x: 0, y: 0, z: 0, w: 1 } : i.body.rotation();
-      return { kind: i.kind, p: [a.x, a.y + (held ? 0.6 : 0), a.z], q: [r.x, r.y, r.z, r.w], ...(i.job ? { job: i.job } : {}), ...(held ? { held } : {}) };
+      return { kind: i.kind, p: [a.x, a.y + (held ? 0.6 : 0), a.z], q: [r.x, r.y, r.z, r.w], ...(i.job ? { job: i.job } : {}), ...(i.left !== undefined ? { left: +i.left.toFixed(3) } : {}), ...(held ? { held } : {}) };
     });
     return this.state.save();
   }
@@ -529,7 +545,7 @@ export class Game {
     const from = this.weather.hour;
     let hours = (until - from + 24) % 24 || 24;
     if (overnight && intoDay(from) + hours < 24) hours += 24;
-    this.market.pass(hours); this.market.tend(hours);
+    this.market.pass(hours); this.market.tend(hours); this.ice.wait(hours);
     const ready = this.garden.grow(hours), dawn = intoDay(from) + hours >= 24;
     if (!dawn && intoDay(from) < EVENING && intoDay(from) + hours >= EVENING) this.evening();
     this.weather.hour = this.lastHour = until;
@@ -581,7 +597,7 @@ export class Game {
   tasks(): Task[] {
     const story = this.story.tasks();
     const orders: Task[] = this.market.due().map((o) => { const p = PLACE[BUYERS[o.buyer].place]; return { title: `Regular order: ${BUYERS[o.buyer].title}`, detail: `${o.left} ${o.left > 1 ? 'boxes' : 'box'} of ${LINES[o.line]}, whenever it suits`, ready: false, x: p.drop.x, z: p.drop.z }; });
-    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...orders, ...story.filter((t) => t.lead)];
+    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.ice.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...story.filter((t) => t.lead)];
   }
   /** The one the marker points to, if you've asked to follow anything. */
   tracked(tasks = this.tasks()): Task | undefined { const { following } = this.state.s; return following ? tasks.find((t) => t.title === following) : undefined; }
@@ -603,6 +619,23 @@ export class Game {
   private get free() { return this.playing && !this.fading && !this.panel.open && !this.dialogue.open && !this.card.open; }
 
   private plough!: Plough;
+  private ice!: IceRun;
+  private potato!: SweetPotato;
+  /** What there is to see through the ice house door. */
+  private iceHouse() {
+    if (!season.is('summer')) { this.dialogue.start('The ice house', season.is('winter') ? ['Half full of snow already, stamped down hard and covered in straw.', 'It will still be here in August. That is the whole idea.'] : ['Dark, and colder than it has any right to be. Straw up to the rafters, and under it last winter.', 'Nobody needs it yet. When it gets hot, they will.']); return; }
+    if (!this.ice.fitted) { this.dialogue.start('The ice house', ['Dark, and cold enough to make your teeth hurt. Blocks of it, under the straw, and a slate by the door with the day\'s orders on.', 'In a bare truck bed it would be soup before the first bend. Daigo fits a tray and quilts for exactly this.']); return; }
+    this.panel.show(this.menus.ice);
+  }
+  takeIce(i: number) { this.panel.close(); this.ice.take(i); const w = this.ice.current; if (w) this.follow(w.title); this.sound.thud(1.6); this.save(); }
+  returnIce() { this.ice.putBack(); this.sound.thud(1.2); }
+  get iceRun() { return this.ice; }
+  private song() {
+    const why = this.potato.toggle(this.weather.hour);
+    if (why) { this.hud.toast(why); return; }
+    this.sound.paper(); this.cruise = null;
+    if (this.potato.singing) { this.follow(ROUND); this.hud.toast(this.input.touch ? 'Song on. Cruise now holds a walking pace' : 'Song on. C now holds a walking pace'); }
+  }
   private seasonal!: Seasonal;
   /** An hour well spent. */
   private hanami() {
@@ -726,6 +759,7 @@ export class Game {
     this.updateVillagers(dt);
     this.life.update(dt, this.driving ? truckAt : this.player.position);
     this.island.lamps.moving = this.boat.afloat ? [...this.life.traffic.lamps, ...this.boat.lamps] : this.life.traffic.lamps;
+    if (this.potato.aboard) this.island.lamps.moving = [...this.island.lamps.moving, ...this.potato.lamps];
     this.watchGrandpa(dt);
     this.island.moor(this.town.has('boats')); this.life.walkers.town = this.town.count; this.town.hush = this.festival.visible;
     this.town.update(dt, this.rig.camera.position, this.driving ? truckAt : this.player.position, this.weather.hour, this.weather.raining);
@@ -747,7 +781,7 @@ export class Game {
     this.festival.userData.glow.emissiveIntensity = 0.25 + this.weather.dark * 0.4;
     this.announcePlaces(focus);
     const mode = this.driving ? 'drive' : this.cargo.held ? 'carry' : 'walk';
-    this.hud.setMode(mode);
+    this.hud.setMode(mode, this.potato.aboard && this.potato.left > 0);
     this.touch.setMode(mode);
     if (this.driving) this.hud.setSpeed(this.truck.speed);
     this.input.endFrame();
@@ -758,10 +792,10 @@ export class Game {
   /** Your foot, or the cruise control's. Touching the brake hands it back. */
   private holdSpeed(pedal: number, busy: boolean) {
     const t = this.truck;
-    if (this.cruise !== null && (!this.driving || busy || pedal < 0 || this.input.held('Space') || t.speed < 2 || t.impact > 2)) this.cruise = null;
+    if (this.cruise !== null && (!this.driving || busy || pedal < 0 || this.input.held('Space') || t.speed < (this.potato.singing ? 0.4 : 2) || t.impact > 2)) this.cruise = null;
     document.body.classList.toggle('cruising', this.cruise !== null);
     if (this.cruise === null) return pedal;
-    if (pedal > 0) { this.cruise = Math.max(this.cruise, t.speed); return pedal; }
+    if (pedal > 0) { this.cruise = this.potato.singing ? this.cruise : Math.max(this.cruise, t.speed); return pedal; }
     return Math.max(0, Math.min(1, 0.3 + (this.cruise - t.speed) * 0.9));
   }
 
@@ -782,6 +816,11 @@ export class Game {
     this.gathering.update(this.rig.camera.position);
     this.seasonal.update();
     this.plough.update(this.driving, this.weather.snow > 0.2);
+    this.ice.update(dt, this.rig.camera.position);
+    { const at = this.truck.model.group.position, far = at.distanceTo(this.rig.camera.position), p = this.potato;
+      p.update(dt, { driving: this.driving, hour: this.weather.hour, cold: this.weather.snow > 0.2 || this.weather.night > 0.5 ? 1 : 0, villagers: this.villagers.values(), near: far < 90 });
+      this.sound.setSong(p.singing, (this.driving ? 0.8 : 1) / (1 + (far / 14) ** 2));
+      document.body.classList.toggle('oven', p.aboard && p.left > 0); document.body.classList.toggle('singing', p.singing); }
     this.deliveries.update(dt);
     this.fishing.luck = this.friends.tier('genzo') >= 3 ? 0.6 : 1;
     this.fishing.update(dt, this.time);
@@ -832,7 +871,8 @@ export class Game {
       return;
     }
     if (i.hit('KeyB') || i.hit('KeyI')) { this.fishing.stop(); this.menus.open('bag'); return; }
-    if (this.driving && i.hit('KeyC')) { this.cruise = this.cruise === null && this.truck.speed > 4 ? this.truck.speed : null; this.sound.paper(); }
+    if (this.driving && i.hit('KeyT') && this.potato.aboard) this.song();
+    if (this.driving && i.hit('KeyC')) { const slow = this.potato.singing; this.cruise = this.cruise === null && this.truck.speed > (slow ? 0.5 : 4) ? (slow ? 2.8 : this.truck.speed) : null; this.sound.paper(); }
     if (i.hit('KeyO')) { this.fishing.stop(); this.menus.open('options'); return; }
     if (i.hit('KeyJ')) { this.fishing.stop(); this.menus.open('map'); return; }
     if (i.hit('KeyL')) { this.fishing.stop(); this.menus.open('quests'); return; }
