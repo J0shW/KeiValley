@@ -28,6 +28,8 @@ function surfaceOf({ kind, width, look = width, centre }: RoadDef, rank: number)
   return coat;
 }
 
+/** Roughly how far above the ground a road is drawn. */
+export const ROAD_LIFT = 0.07;
 /** A length of road draped over the terrain. */
 export function roadRibbon(terrain: Terrain, road: Road, rank: number, from: number, to: number) {
   const { width } = road.def, kind = road.paved(from) ? 'paved' : 'gravel', across = 6, n = road.count;

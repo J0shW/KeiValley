@@ -155,11 +155,14 @@ export class Player {
   get footing() { return this.grounded && this.p1.y > 0.4 ? this.p1 : this.lastDry; }
   washAshore() { this.teleport(this.lastDry.clone().setY(this.lastDry.y + 0.1)); }
 
+  /** How far above the ground the surface is drawn here. */
+  raise: (x: number, z: number) => number = () => 0;
   /** `alpha` is how far we are between physics steps. */
   update(dt: number, alpha: number) {
     if (!this.active) return;
     this.position.lerpVectors(this.p0, this.p1, alpha);
     this.model.group.position.copy(this.position);
+    if (this.grounded) this.model.group.position.y += this.raise(this.position.x, this.position.z);
     this.model.group.rotation.set(0, this.yaw, 0);
     this.model.update(dt, { speed: this.speed, grounded: this.grounded, rising: this.fall, carrying: this.carrying, seated: false, steer: 0 });
   }

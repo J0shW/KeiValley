@@ -39,6 +39,8 @@ interface Wheel {
   front: boolean; hard: Vector3; length: number; compression: number; spin: number;
   grounded: boolean; surface: Surface; contact: Vector3; slip: number;
 }
+/** Metres the truck may sink into the ground. The springs feel from 0.55 up, so from here they still find it. */
+const DEEPEST = 0.3;
 
 /**
  * Ray-cast vehicle: four springs hold up a rigid chassis, and tyre forces are applied as
@@ -326,6 +328,23 @@ export class Truck {
     this.steer = 0;
     this.physics.snap(b);
   }
+
+  /**
+   * The ground has no thickness, so a hard enough knock can leave the truck part way through it, or inside a
+   * bridge, where the springs find nothing to push on. It is never let further in than they can lift it out of.
+   * Run after each physics step; returns how far it had to be lifted.
+   */
+  surface() {
+    const b = this.body, p = b.translation(), sunk = this.terrain.topAt(p.x, p.z, p.y) - DEEPEST - p.y;
+    if (sunk <= 0) return 0;
+    const v = b.linvel();
+    b.setTranslation({ x: p.x, y: p.y + sunk, z: p.z }, true);
+    b.setLinvel({ x: v.x, y: Math.max(0, v.y), z: v.z }, true);
+    return sunk;
+  }
+
+  /** How far forward a load can go, with an oven or anything else bolted in. */
+  get bedFront() { return TRUCK.bed.front - (this.bolted.has('oven') ? OVEN.half[2] * 2 + 0.04 : 0); }
 
   /** Per-frame visuals. */
   update(dt: number) {

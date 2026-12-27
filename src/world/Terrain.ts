@@ -157,6 +157,12 @@ export class Terrain {
     if (deck.kind === 'bridge') return y > deck.y - 1.6 ? Math.max(deck.y, ground) : ground;
     return y < deck.y + TUNNEL_HEIGHT + 0.4 ? deck.y : ground;
   }
+  /** The surface something at height `y` belongs on top of, even when it has sunk into it. Banks beside a bridge don't count as bridge. */
+  topAt(x: number, z: number, y: number) {
+    const quay = quayAt(x, z), deck = this.deckAt(x, z);
+    if (quay) return quay.y;
+    return deck && !deck.on ? (deck.kind === 'bridge' ? this.heightAt(x, z) : -Infinity) : this.groundAt(x, z, y);
+  }
   /** Metres in from the nearer mouth of a tunnel, or 0 out in the open. */
   indoors(x: number, y: number, z: number) {
     const deck = this.deckAt(x, z);

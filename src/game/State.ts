@@ -58,7 +58,7 @@ export interface GameState {
   radio: number;
   /** Title of whatever the arrow points to. Empty for nothing at all. */
   following: string;
-  cargo: { kind: CargoKind; p: number[]; q: number[]; job?: string; held?: boolean; left?: number }[] | null;
+  cargo: { kind: CargoKind; p: number[]; q: number[]; job?: string; held?: boolean; /** Of the truck's load, on it or fallen off it. */ off?: boolean; left?: number }[] | null;
   truck: number[] | null;
   /** Where you were, and whether that was behind the wheel. Missing from older saves. */
   you: { p: number[]; yaw: number; driving: boolean } | null;

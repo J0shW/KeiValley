@@ -29,7 +29,8 @@ import { Menus } from './game/Menus';
 import { State } from './game/State';
 import { Spots, type Spot } from './interaction/Spots';
 import { TIER_NAMES } from './people/bonds';
-import { damp } from './core/math';
+import { clamp, damp } from './core/math';
+import { ROAD_LIFT } from './world/Roadside';
 import { Life } from './Life';
 import { ALL, groups, Layer, Physics, RAPIER } from './core/Physics';
 import { findAction, type Action } from './interaction/Interaction';
@@ -218,7 +219,9 @@ export class Game {
       if (hit && hit.timeOfImpact > 0) return Math.max(under, near + 0.4 - hit.timeOfImpact);
       return Math.abs(under - near) < 0.4 ? under : near;
     };
-    this.player.model.floor = floor;
+    // The surface of a road is drawn a little above the ground it lies on, and shoes belong on top of it
+    this.player.raise = (x, z) => clamp(-t.roadClearance(x, z) / 0.3, 0, 1) * ROAD_LIFT;
+    this.player.model.floor = (x, z, near) => floor(x, z, near) + this.player.raise(x, z);
     const paths = (this.paths = new Paths(t));
     for (const def of CAST) {
       const v = new Villager(def, this.physics, floor, paths);
@@ -428,7 +431,7 @@ export class Game {
     let held: CargoItem | null = null;
     if (s.cargo) for (const c of s.cargo) {
       const item = this.cargo.create(c.kind, new Vector3(...c.p), new Quaternion(...c.q));
-      item.job = c.job; item.left = c.left;
+      item.job = c.job; item.left = c.left; if (c.off) this.cargo.own(item);
       if (c.held && !driving) held = item;
     }
     this.told = season.id;
@@ -497,7 +500,7 @@ export class Game {
     s.you = { p: [f.x, f.y, f.z], yaw: this.player.yaw, driving: this.driving };
     s.cargo = this.cargo.items.filter((i) => !i.spent).map((i) => {
       const held = i === this.cargo.held, a = held ? f : i.body.translation(), r = held ? { x: 0, y: 0, z: 0, w: 1 } : i.body.rotation();
-      return { kind: i.kind, p: [a.x, a.y + (held ? 0.6 : 0), a.z], q: [r.x, r.y, r.z, r.w], ...(i.job ? { job: i.job } : {}), ...(i.left !== undefined ? { left: +i.left.toFixed(3) } : {}), ...(held ? { held } : {}) };
+      return { kind: i.kind, p: [a.x, a.y + (held ? 0.6 : 0), a.z], q: [r.x, r.y, r.z, r.w], ...(i.job ? { job: i.job } : {}), ...(i.left !== undefined ? { left: +i.left.toFixed(3) } : {}), ...(held ? { held } : {}), ...(this.cargo.owns(i) ? { off: true } : {}) };
     });
     return this.state.save();
   }
@@ -735,7 +738,7 @@ export class Game {
       this.truck.step(step);
       this.cargo.step(step);
       this.player.step(step, move);
-    }, () => this.cargo.contain());
+    }, () => { this.cargo.surface(); this.cargo.contain(); });
     this.boat.update(dt);
     if (voyage) this.sail(dt);
     document.body.classList.toggle('sailing', !!this.boat.voyage);
