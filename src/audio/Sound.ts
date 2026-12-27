@@ -12,6 +12,11 @@ export class Sound {
   private cicada!: GainNode;
   private insects!: { filter: BiquadFilterNode; trem: OscillatorNode };
   private rain!: { gain: GainNode; filter: BiquadFilterNode };
+  private tyres!: { gain: GainNode; filter: BiquadFilterNode };
+  private spray!: { gain: GainNode; filter: BiquadFilterNode };
+  /** Sound coming back off the walls of a tunnel. */
+  private echo!: GainNode;
+  private gear = 1;
   private wind!: { gain: GainNode; filter: BiquadFilterNode };
   private rpm = 0;
   private muted = false;
@@ -66,6 +71,13 @@ export class Sound {
     this.insects = { filter: cic.filter, trem };
     this.rain = loop('lowpass', 5000, 0.2);
     this.wind = loop('bandpass', 380, 0.9);
+    this.tyres = loop('bandpass', 1050, 5);
+    this.spray = loop('highpass', 2600, 0.3);
+    this.echo = ctx.createGain(); this.echo.gain.value = 0;
+    const late = ctx.createDelay(0.5), again = ctx.createGain(), dull = ctx.createBiquadFilter();
+    late.delayTime.value = 0.13; again.gain.value = 0.52; dull.type = 'lowpass'; dull.frequency.value = 1500;
+    this.engine.gain.connect(this.echo); this.road.gain.connect(this.echo); this.spray.gain.connect(this.echo);
+    this.echo.connect(late).connect(dull).connect(this.master); dull.connect(again).connect(late);
     this.music = new Music(ctx, this.master);
   }
 
@@ -77,7 +89,7 @@ export class Sound {
   /** Quieter while the game waits. */
   hush(on: boolean) { if (on !== this.hushed) { this.hushed = on; this.adjust(); } }
 
-  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; station: number }) {
+  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; station: number; slip: number; wet: number; gear: number; inside: number }) {
     if (!this.ctx) return;
     this.music?.update(dt, s.station, s.driving);
     const t = this.ctx.currentTime, v = Math.abs(s.speed);
@@ -89,6 +101,12 @@ export class Sound {
     this.engine.gain.gain.setTargetAtTime(s.driving ? 0.15 + s.load * 0.07 : 0, t, 0.12);
     this.road.gain.gain.setTargetAtTime(clamp(v / 17, 0, 1) * (0.09 + s.rough * 9), t, 0.1);
     this.road.filter.frequency.setTargetAtTime(300 + v * 28 + s.rough * 26000, t, 0.1);
+    this.tyres.gain.gain.setTargetAtTime(clamp(s.slip * 1.6 - 0.15, 0, 1) * clamp(v / 9, 0, 1) * (s.rough ? 0.02 : 0.16) * (1 - s.wet * 0.7), t, 0.05);
+    this.tyres.filter.frequency.setTargetAtTime(820 + v * 22, t, 0.1);
+    this.spray.gain.gain.setTargetAtTime(s.inside || s.rough ? 0 : s.wet * clamp(v / 16, 0, 1) * 0.075, t, 0.2);
+    this.echo.gain.setTargetAtTime(clamp(s.inside / 12, 0, 1) * 0.75, t, 0.25);
+    if (s.driving && s.gear !== this.gear) this.burst(170, 0.07, 0.11);
+    this.gear = s.gear;
     this.sea.gain.setTargetAtTime(0.2 * clamp(1 - s.coast / 85, 0.04, 1), t, 0.6);
     // Drumming on the cab roof is duller than rain in the open
     this.rain.gain.gain.setTargetAtTime(s.rain * (s.driving ? 0.17 : 0.13), t, 0.8);
@@ -116,6 +134,8 @@ export class Sound {
     g.gain.setValueAtTime(0.0008, t); g.gain.exponentialRampToValueAtTime(volume, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0008, t + length);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + length + 0.05);
   }
+  /** Both axles over a gap in the road. */
+  joint(speed: number) { const k = clamp(speed / 16, 0.2, 1); this.burst(190, 0.09, 0.2 * k); setTimeout(() => this.burst(170, 0.09, 0.17 * k), 1900 / speed); }
   coin() { this.chirp(1320, 1318, 0.16, 0.1); this.chirp(1760, 1757, 0.34, 0.1, 0.075); }
   /** Something finished, and somebody pleased about it. */
   done() { [523, 659, 784, 1047].forEach((f, i) => this.chirp(f, f * 0.999, 0.5, 0.09, i * 0.09)); }

@@ -10,13 +10,15 @@ export const HANDLING = {
   mass: 740,
   driver: 65,
   centreOfMass: 0.42,
-  maxSpeed: 17.5,        // m/s, about 63 km/h
+  maxSpeed: 20,          // m/s, about 72 km/h
   reverseSpeed: 5.5,
   braking: 8.2,
   coast: 0.75,
   steerLow: 0.62,        // radians of lock when crawling
-  steerHigh: 0.115,      // and flat out
+  steerHigh: 0.092,      // and flat out
   steerRate: 5.5,
+  /** How firmly it runs straight at speed, per second. */
+  settle: 1.6,
   suspension: { rest: 0.34, top: 0.55, travel: 0.13, stiffness: 21000, damping: 1750 },
   /** Grip coefficient, rolling drag and roughness for each surface. */
   surfaces: {
@@ -249,6 +251,11 @@ export class Truck {
       b.applyImpulseAtPoint(J.copy(side).multiplyScalar(sideJ).addScaledVector(dir, driveJ), at, true);
     });
 
+    // On an open road it tracks true: any turning the wheels haven't asked for dies away
+    if (grounded >= 3 && abs > 8 && !input.handbrake) {
+      const av = b.angvel(), asked = (this.speed * Math.tan(this.steer)) / (TRUCK.frontAxle - TRUCK.rearAxle), k = damp(H.settle * clamp((abs - 8) / 8, 0, 1), dt);
+      b.setAngvel({ x: av.x, y: lerp(av.y, asked, k), z: av.z }, true);
+    }
     this.holdWhenParked(input, grounded, dt, up);
     this.rememberSafeSpot(grounded, dt);
   }

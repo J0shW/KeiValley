@@ -50,6 +50,25 @@ export function* rails(kit: Kit, terrain: Terrain, { road, from, to }: Run): Gen
   }
 }
 
+/** White posts that catch the light, closer together and orange on the outside of a bend. */
+export function* reflectors(kit: Kit, terrain: Terrain, { road, from, to }: Run): Generator<void> {
+  const p = new Vector3();
+  for (let i = Math.ceil(from / 6) * 6; i < to; i += 6) {
+    if (i < 14 || i > road.count - 14) continue;
+    const a = road.dir(i - 12), b = road.dir(i + 12), turn = Math.atan2(a.z * b.x - a.x * b.z, a.x * b.x + a.z * b.z), sharp = Math.abs(turn) > 0.22, gap = sharp ? 12 : 48;
+    if (i % gap) continue;
+    // Turning one way puts the outside of the bend on the other
+    const side = sharp ? -Math.sign(turn) : -1;
+    road.side(i, side * (road.half + 0.5), p);
+    if (terrain.roadClearance(p.x, p.z) < 0.3 || terrain.deckAt(p.x, p.z) || inTown(p.x, p.z)) continue;
+    kit.stamp(mould(`eye${sharp}`, (k) => {
+      k.box('plain', '#ecebe3', 0.1, 0.86, 0.06, 0, 0.4, 0); k.box('plain', '#33383a', 0.105, 0.2, 0.065, 0, 0.68, 0);
+      for (const s of [-1, 1]) k.box('glow', sharp ? '#ff9a2e' : '#fff3d8', 0.07, 0.12, 0.02, 0, 0.68, s * 0.035);
+    }), p.x, terrain.heightAt(p.x, p.z), p.z, heading(road.dir(i)));
+    yield;
+  }
+}
+
 /** Metres between poles. */
 const SPACING = 34;
 /** Which roads carry the power, and on which side. Lamps on every pole in town, every third outside. */

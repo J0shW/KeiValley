@@ -89,6 +89,7 @@ export class Cargo {
     if (this.tween?.item === item) this.tween = null;
     if (this.held === item) { this.held = null; this.player.carrying = false; }
     this.items.splice(this.items.indexOf(item), 1);
+    this.still.delete(item.body);
     this.seats.delete(item);
     this.speeds.delete(item);
     this.scene.remove(item.model);
@@ -306,7 +307,19 @@ export class Cargo {
 
   // ---- simulation ----------------------------------------------------------------
 
+  /** Floors and decks are only solid near you, so whatever you leave further off waits, held in place, until you're back. */
+  private still = new Set<RAPIER.RigidBody>();
+  private settleFar() {
+    const me = this.player.position, truck = this.truck.body;
+    for (const b of [truck, ...this.items.map((i) => i.body)]) {
+      const t = b.translation(), far = Math.hypot(t.x - me.x, t.z - me.z), held = this.still.has(b);
+      if (!held && far > 340 && b.isEnabled()) { this.still.add(b); b.setEnabled(false); }
+      else if (held && far < 280) { this.still.delete(b); b.setEnabled(true); }
+    }
+  }
+
   step(dt: number) {
+    this.settleFar();
     const l = new Vector3(), c = new Vector3(), v = new Vector3();
     const truckBody = this.truck.body, tv = new Vector3().copy(truckBody.linvel()), tw = new Vector3().copy(truckBody.angvel());
     const com = new Vector3().copy(truckBody.worldCom()), up = UP.clone().applyQuaternion(this.truck.rotation());
@@ -360,12 +373,12 @@ export class Cargo {
         const depth = clamp((-c.y + item.half.y * 0.5) / (item.half.y * 2), 0, 1);
         if (depth > 0) {
           b.applyImpulse({ x: 0, y: b.mass() * 9.81 * 1.9 * depth * dt, z: 0 }, true);
-          const shore = new Vector3(60 - c.x, 0, -60 - c.z).normalize().multiplyScalar(0.5);
+          const inland = (dx: number, dz: number) => this.terrain.coastAt(c.x + dx, c.z + dz) - this.terrain.coastAt(c.x - dx, c.z - dz), shore = new Vector3(inland(6, 0), 0, inland(0, 6)).normalize().multiplyScalar(0.5);
           b.setLinvel(v.copy(b.linvel()).lerp(shore, 0.03), true);
           b.setAngvel(new Vector3().copy(b.angvel()).multiplyScalar(0.95), true);
         }
       }
-      if (c.y < -12 || Math.max(Math.abs(c.x), Math.abs(c.z)) > 425) {
+      if (c.y < -12) {
         b.setTranslation(item.home.clone().setY(item.home.y + 0.3), true);
         b.setLinvel({ x: 0, y: 0, z: 0 }, true);
         this.physics.snap(b);

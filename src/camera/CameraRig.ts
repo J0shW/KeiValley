@@ -55,6 +55,11 @@ export class CameraRig {
   private smoothSpeed = 0;
   private shake = 0;
   private shoulder = 0;
+  /** Rises on a long easy stretch: the view drops back and takes it in. */
+  private calm = 0;
+  /** How far the view has turned into the bend. */
+  private bend = 0;
+  private lastYaw = 0;
   private ready = false;
   /** 0 behind the truck, 1 riding on it. */
   private aboard = 0;
@@ -114,17 +119,21 @@ export class CameraRig {
         else this.offset = clamp(this.offset, -this.mount.turn, this.mount.turn);
         this.pitch = clamp(this.pitch, LEVEL - 0.6, LEVEL + 0.7);
       }
-      this.yaw += angleDelta(this.yaw, s.truckYaw + this.offset) * (moved ? 1 : damp(lerp(1.6, 5, m), dt));
+      const turning = clamp(angleDelta(this.lastYaw, s.truckYaw) / Math.max(dt, 1e-3), -1, 1), easy = Math.abs(this.smoothSpeed) > 9 && Math.abs(turning) < 0.16 && this.lookIdle > 3;
+      this.calm = clamp(this.calm + (easy ? dt / 6 : -dt / 2.2), 0, 1);
+      this.bend = lerp(this.bend, clamp(turning * 0.34, -0.2, 0.2) * smoothstep(5, 11, Math.abs(this.smoothSpeed)) * smoothstep(0.8, 2, this.lookIdle), damp(1.8, dt));
+      this.yaw += angleDelta(this.yaw, s.truckYaw + this.offset + (riding ? 0 : this.bend)) * (moved ? 1 : damp(lerp(1.6, 5, m), dt));
     } else {
       this.yaw -= look.x * SENSITIVITY;
       // Entering the truck should start from wherever we're looking now.
       this.offset = angleDelta(s.truckYaw, this.yaw);
       this.lookIdle = 10;
-      this.smoothSpeed = 0;
+      this.smoothSpeed = this.calm = this.bend = 0;
     }
+    this.lastYaw = s.truckYaw;
 
     const speedK = m * clamp(Math.abs(this.smoothSpeed) / 17, 0, 1);
-    const goal = s.walker.clone().setY(s.walker.y + WALK.height).lerp(s.truck.clone().setY(s.truck.y + this.chase.height), m);
+    const goal = s.walker.clone().setY(s.walker.y + WALK.height).lerp(s.truck.clone().setY(s.truck.y + this.chase.height + smoothstep(0, 1, this.calm) * 0.3), m);
     this.shoulder = lerp(this.shoulder, s.aiming && !s.driving ? 1 : 0, damp(5, dt));
     goal.x -= Math.cos(this.yaw) * this.shoulder * 0.62;
     goal.z += Math.sin(this.yaw) * this.shoulder * 0.62;
@@ -135,7 +144,7 @@ export class CameraRig {
     this.focus.z = lerp(this.focus.z, goal.z, damp(lerp(22, 30, m), dt));
     this.focus.y = lerp(this.focus.y, goal.y, damp(lerp(12, 9, m), dt));
 
-    const want = lerp(WALK.dist, this.chase.dist + speedK * 0.5, m) * this.zoom;
+    const want = lerp(WALK.dist, this.chase.dist + speedK * 0.5 + smoothstep(0, 1, this.calm) * 1.5, m) * this.zoom;
     const cp = Math.cos(this.pitch), back = new Vector3(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
     const clear = this.clearDistance(back, want);
     // Snap in when something blocks the view, drift back out afterwards.

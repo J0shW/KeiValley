@@ -512,7 +512,7 @@ export class Game {
 
     const busy = !this.playing || this.dialogue.open || this.panel.open || this.card.open || this.fishing.busy;
     const move = { x: busy ? 0 : this.input.moveX, y: busy ? 0 : this.input.moveY, yaw: this.rig.heading, sprint: this.input.sprint, jump: false };
-    this.truck.input = { throttle: move.y, steer: -move.x, handbrake: !busy && this.input.held('Space') };
+    this.truck.input = { throttle: this.holdSpeed(move.y, busy), steer: -move.x, handbrake: !busy && this.input.held('Space') };
     this.island.support([this.truck.body.translation(), this.player.position, ...this.cargo.items.map((i) => i.body.translation())]);
     this.physics.update(dt, (step) => {
       this.truck.step(step);
@@ -559,6 +559,18 @@ export class Game {
     this.input.endFrame();
   }
 
+  /** The speed being held, in m/s, or null. */
+  private cruise: number | null = null;
+  /** Your foot, or the cruise control's. Touching the brake hands it back. */
+  private holdSpeed(pedal: number, busy: boolean) {
+    const t = this.truck;
+    if (this.cruise !== null && (!this.driving || busy || pedal < 0 || this.input.held('Space') || t.speed < 2 || t.impact > 2)) this.cruise = null;
+    document.body.classList.toggle('cruising', this.cruise !== null);
+    if (this.cruise === null) return pedal;
+    if (pedal > 0) { this.cruise = Math.max(this.cruise, t.speed); return pedal; }
+    return Math.max(0, Math.min(1, 0.3 + (this.cruise - t.speed) * 0.9));
+  }
+
   private liveDay(dt: number) {
     const h = this.weather.hour;
     const was = intoDay(this.lastHour), now = intoDay(h), ready = this.garden.grow(Math.max(0, (h - this.lastHour + 24) % 24));
@@ -603,6 +615,7 @@ export class Game {
       return;
     }
     if (i.hit('KeyB') || i.hit('KeyI')) { this.fishing.stop(); this.menus.open('bag'); return; }
+    if (this.driving && i.hit('KeyC')) { this.cruise = this.cruise === null && this.truck.speed > 4 ? this.truck.speed : null; this.sound.paper(); }
     if (i.hit('KeyO')) { this.fishing.stop(); this.menus.open('options'); return; }
     if (i.hit('KeyJ')) { this.fishing.stop(); this.menus.open('map'); return; }
     if (i.hit('KeyL')) { this.fishing.stop(); this.menus.open('quests'); return; }
@@ -826,6 +839,7 @@ export class Game {
     }
   }
 
+  private sinceJoint = 0;
   private effects(dt: number) {
     const t = this.truck, speed = Math.abs(t.speed), wheel = t.wheels[2];
     if (this.driving) {
@@ -843,6 +857,9 @@ export class Game {
       }
       if (t.impact > 1.3) { this.rig.kick(Math.min(0.6, t.impact * 0.12)); this.sound.thud(t.impact); t.impact = 0; }
     }
+    // Joints between the slabs of a long bridge
+    const p = t.model.group.position, deck = this.driving && speed > 3 && this.island.terrain.deckAt(p.x, p.z);
+    if (deck && deck.kind === 'bridge') { this.sinceJoint += speed * dt; if (this.sinceJoint > 14) { this.sinceJoint -= 14; this.sound.joint(speed); } }
     this.dust.update(dt, this.renderer.domElement.height * 0.9);
 
     const m = this.player.model;
@@ -859,6 +876,7 @@ export class Game {
     this.sound.update(dt, {
       driving: this.driving, speed: this.driving ? t.speed : 0, revs: t.engine.revs, load: t.engine.load,
       rough: HANDLING.surfaces[wheel.surface].rough, coast: this.island.terrain.coastAt(at.x, at.z), altitude: at.y, rain: this.weather.now.rain, wind: this.weather.now.wind, night: this.weather.night, station: this.state.s.radio,
+      slip: this.driving ? Math.max(...t.wheels.map((w) => w.slip)) : 0, wet: this.weather.wet, gear: t.engine.gear, inside: this.island.terrain.indoors(at.x, at.y, at.z),
     });
   }
 }

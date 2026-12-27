@@ -16,7 +16,7 @@ import { spanFeatures, type Feature } from './Spans';
 import type { Terrain } from './Terrain';
 import { townBuilding } from './TownBuildings';
 import { bushModel, rockModel, sheaf, TINTS, trees } from './Vegetation';
-import { poles, rails, roadFeatures, type Run } from './Verge';
+import { poles, rails, reflectors, roadFeatures, type Run } from './Verge';
 import { paddyWaterMaterial } from './Water';
 
 /** Scenery comes and goes in the same squares as the ground. */
@@ -262,7 +262,7 @@ export class Country {
   private *trim(c: Cell, l: Layer): Generator<void> {
     const { terrain } = this, kit = new Kit(this.physics, Infinity), x0 = c.ix * TILE, z0 = c.iz * TILE, r = seeded(c.ix * 31 + c.iz * 977 + 5);
     l.lamps = kit.lamps; l.colliders = kit.colliders;
-    for (const run of c.runs) { yield* rails(kit, terrain, run); yield* poles(kit, terrain, l.group, run); }
+    for (const run of c.runs) { yield* rails(kit, terrain, run); yield* reflectors(kit, terrain, run); yield* poles(kit, terrain, l.group, run); }
     yield* kit.assemble(l.group);
     this.own(l);
 
