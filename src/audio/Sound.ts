@@ -141,6 +141,8 @@ export class Sound {
   done() { [523, 659, 784, 1047].forEach((f, i) => this.chirp(f, f * 0.999, 0.5, 0.09, i * 0.09)); }
   paper() { this.burst(3800, 0.1, 0.12, 'highpass'); }
   rustle() { this.burst(2400, 0.16, 0.14, 'bandpass'); setTimeout(() => this.burst(3000, 0.12, 0.09, 'bandpass'), 90); }
+  /** Hammer on wood. */
+  knock() { this.burst(1250, 0.05, 0.3); this.burst(330, 0.09, 0.28); setTimeout(() => { this.burst(1350, 0.05, 0.24); this.burst(350, 0.08, 0.22); }, 210); }
   dig() { this.burst(520, 0.16, 0.2); setTimeout(() => this.burst(700, 0.1, 0.12), 150); }
   pour() { this.burst(1700, 0.7, 0.13, 'bandpass'); }
   splash(big: boolean) { this.burst(big ? 1300 : 2100, big ? 0.5 : 0.22, big ? 0.24 : 0.12, 'bandpass'); }

@@ -1,0 +1,141 @@
+import type { CargoItem } from '../cargo/Cargo';
+import type { CargoKind } from '../cargo/CrateModels';
+import type { VillagerId } from '../people/cast';
+import { by, type XZ } from '../world/layout';
+import { boxValue, GOODS, isGood, type GoodId } from './goods';
+import type { PlaceId } from './places';
+import type { State } from './State';
+
+/** The heading something is sold under. Shelves fill and empty by the line. */
+export type Line = 'veg' | 'fish' | 'wild' | 'rice' | 'tea' | 'lumber' | 'net';
+export const LINES: Record<Line, string> = { veg: 'vegetables', fish: 'fish', wild: 'wild things', rice: 'rice', tea: 'tea', lumber: 'timber', net: 'nets' };
+/** Boxes that are bought by the box, for selling on or for building with. What one is usually worth. */
+export const WARES = { rice: 560, tea: 520, lumber: 420, net: 520, tiles: 400, paint: 300, bulbs: 640 } satisfies Partial<Record<CargoKind, number>>;
+export type Ware = keyof typeof WARES;
+const isWare = (k: CargoKind): k is Ware => k in WARES;
+
+export const lineOf = (kind: CargoKind): Line | null => (isGood(kind) ? GOODS[kind].group : isWare(kind) && kind in LINES ? (kind as Line) : null);
+export const worth = (kind: CargoKind) => (isGood(kind) ? boxValue(kind) : isWare(kind) ? WARES[kind] : 0);
+
+export type BuyerId = 'shop' | 'cafe' | 'restaurant' | 'market' | 'station' | 'fishhall' | 'upstore' | 'onsen' | 'boatyard' | 'depot' | 'grocer';
+export interface Buyer {
+  title: string;
+  /** Where the counter is. */
+  place: PlaceId;
+  who?: VillagerId;
+  /** What it takes, and how dearly: fish is worth most where there is no sea. */
+  takes: Partial<Record<Line, number>>;
+  /** Boxes of each line it has room for. */
+  shelf: number;
+  /** Closed until this has been put right. */
+  after?: string;
+  /** A trestle table outside, showing how things stand. */
+  table?: { x: number; z: number; yaw: number };
+}
+
+export const BUYERS: Record<BuyerId, Buyer> = {
+  shop: { title: 'Minato Shop', place: 'shop', who: 'hayashi', takes: { veg: 1, wild: 1, rice: 1 }, shelf: 4, table: by('shop', 4.6, 6.2, 0) },
+  market: { title: 'Minato fish market', place: 'market', who: 'genzo', takes: { fish: 0.92, net: 1 }, shelf: 4 },
+  cafe: { title: 'Café Minato', place: 'cafe', who: 'sachiko', takes: { veg: 1.06, wild: 1.15, tea: 1.1 }, shelf: 3 },
+  restaurant: { title: 'Shiokaze', place: 'restaurant', who: 'umeda', takes: { fish: 1.08, veg: 1.05, rice: 1.05 }, shelf: 3 },
+  station: { title: 'Nogawa roadside station', place: 'station', takes: { fish: 1.2, wild: 1.1, tea: 1.15 }, shelf: 5, table: by('station', 6.4, 1.6, 0) },
+  fishhall: { title: 'Hamasaki market', place: 'fishhall', takes: { veg: 1.2, fish: 1.05, rice: 1.18, wild: 1.1 }, shelf: 6, table: by('fishhall', 8, 7.2, 0) },
+  upstore: { title: 'Okuyama store', place: 'upstore', takes: { fish: 1.38, rice: 1.3, tea: 1.25, veg: 1.15 }, shelf: 4, table: by('upstore', -6.4, 4.6, 0.2) },
+  onsen: { title: 'Hot spring inn', place: 'onsen', who: 'setsu', takes: { fish: 1.12, veg: 1.08, tea: 1.05 }, shelf: 3 },
+  boatyard: { title: 'Kitaura boatyard', place: 'boatyard', who: 'nagi', takes: { lumber: 1.25, wild: 0.9 }, shelf: 3 },
+  depot: { title: 'Hamasaki building yard', place: 'depot', takes: { lumber: 0.68 }, shelf: 6 },
+  grocer: { title: 'Arcade greengrocer', place: 'grocer', takes: { veg: 1.3, wild: 1.3, tea: 1.2 }, shelf: 4, after: 'grocer' },
+};
+export const buyerIds = Object.keys(BUYERS) as BuyerId[];
+
+/** Where boxes can be bought, and for how much. Always cheapest where they're made. */
+export const SELLERS: { place: PlaceId; ware: Ware; price: number; who?: VillagerId }[] = [
+  { place: 'depot', ware: 'lumber', price: 400 }, { place: 'depot', ware: 'tiles', price: 380 }, { place: 'depot', ware: 'paint', price: 280 }, { place: 'depot', ware: 'bulbs', price: 600 },
+  { place: 'sawmill', ware: 'lumber', price: 270, who: 'kanbe' }, { place: 'farm', ware: 'rice', price: 420, who: 'tomoe' }, { place: 'station', ware: 'rice', price: 400 },
+  { place: 'teahouse', ware: 'tea', price: 360, who: 'kiyo' }, { place: 'boatyard', ware: 'net', price: 360, who: 'nagi' }, { place: 'fishhall', ware: 'net', price: 440 },
+];
+
+/** A regular order. Missing one costs nothing; they buy elsewhere until the next. */
+export interface Order { buyer: BuyerId; line: Line; n: number; left: number; due: number }
+export const EVERY = 3;
+const BONUS = 0.3;
+
+const FULL = 0.7, EMPTY = 1.4, RECOVER = 30;
+const key = (b: BuyerId, l: Line) => `${b}:${l}`;
+/** A steady number for a buyer, a line and a day, 0 to 1. */
+const luck = (b: BuyerId, l: Line, day: number) => { let h = day * 374761393; for (const c of key(b, l)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+
+/** Who wants what, and what they'll give for it. Filling a shelf brings the price down; time brings it back. */
+export class Market {
+  constructor(private state: State, private friendly: (id: VillagerId) => number) {}
+
+  open(b: BuyerId) { const { after } = BUYERS[b]; return !after || this.state.s.fixes[after] === 'done'; }
+  lines(b: BuyerId) { return Object.keys(BUYERS[b].takes) as Line[]; }
+  /** What other people have brought in by now. */
+  private usual(b: BuyerId, l: Line) { const k = luck(b, l, Math.floor(this.state.s.day / 2)); return k < 0.3 ? 0 : 0.1 + k * 0.55; }
+  /** How full, 0 to 1. */
+  level(b: BuyerId, l: Line) { return (this.state.s.stock[key(b, l)] ??= this.usual(b, l) * BUYERS[b].shelf) / BUYERS[b].shelf; }
+  pass(hours: number) {
+    const k = 1 - Math.exp(-hours / RECOVER), s = this.state.s;
+    for (const b of buyerIds) for (const l of this.lines(b)) { const now = this.level(b, l) * BUYERS[b].shelf; s.stock[key(b, l)] = now + (this.usual(b, l) * BUYERS[b].shelf - now) * k; }
+    for (const o of s.orders) if (s.day >= o.due + EVERY) { o.due = s.day; o.left = o.n; }
+  }
+  /** Everywhere that has run out of something, emptiest first. */
+  short() {
+    return buyerIds.filter((b) => this.open(b)).flatMap((b) => this.lines(b).map((line) => ({ buyer: b, line, level: this.level(b, line) }))).filter((q) => q.level < 0.16).sort((a, b) => a.level - b.level || (BUYERS[b.buyer].takes[b.line]! - BUYERS[a.buyer].takes[a.line]!));
+  }
+
+  /** Price against the usual, averaged over what's being added to the shelf. */
+  private rate(b: BuyerId, l: Line, boxes: number) {
+    const from = this.level(b, l), mid = Math.min(1, from + boxes / BUYERS[b].shelf / 2), who = BUYERS[b].who;
+    return (EMPTY + (FULL - EMPTY) * mid) * BUYERS[b].takes[l]! * (who ? 1 + 0.03 * this.friendly(who) : 1);
+  }
+  box(b: BuyerId, kind: CargoKind) { const l = lineOf(kind); return l && BUYERS[b].takes[l] ? Math.round((worth(kind) * this.rate(b, l, 1) * (this.order(b, l) ? 1 + BONUS : 1)) / 10) * 10 : 0; }
+  loose(b: BuyerId, id: GoodId, n: number) { const g = GOODS[id]; return BUYERS[b].takes[g.group] ? Math.round((g.value * n * this.rate(b, g.group, n / (g.box ?? 6))) / 10) * 10 : 0; }
+  sold(b: BuyerId, l: Line, boxes: number) {
+    this.state.s.stock[key(b, l)] = Math.min(BUYERS[b].shelf * 1.05, this.level(b, l) * BUYERS[b].shelf + boxes);
+  }
+  /** In words, for the counter. */
+  mood(b: BuyerId, l: Line) { const k = this.level(b, l); return k < 0.16 ? 'none left' : k < 0.4 ? 'running low' : k < 0.75 ? 'enough for now' : 'plenty already'; }
+
+  // ---- regular orders ----
+  /** One that's waiting to be filled. */
+  order(b: BuyerId, l: Line) { return this.state.s.orders.find((o) => o.buyer === b && o.line === l && o.left > 0 && this.state.s.day >= o.due); }
+  due() { return this.state.s.orders.filter((o) => o.left > 0 && this.state.s.day >= o.due); }
+  /** Would this person like something regularly? Friends only, one each. */
+  offer(id: VillagerId): Order | null {
+    const b = buyerIds.find((k) => BUYERS[k].who === id);
+    if (!b || this.friendly(id) < 2 || this.state.s.orders.some((o) => o.buyer === b)) return null;
+    const lines = this.lines(b).filter((l) => l !== 'net'), line = lines[Math.floor(luck(b, lines[0], this.state.s.day) * lines.length)];
+    return { buyer: b, line, n: 2, left: 2, due: this.state.s.day };
+  }
+  /** A box went over the counter. True if that filled an order. */
+  filled(b: BuyerId, l: Line) {
+    const o = this.order(b, l);
+    if (!o || --o.left > 0) return false;
+    o.due = this.state.s.day + EVERY; o.left = o.n;
+    return true;
+  }
+
+  // ---- your stall at the roadside station ----
+  static readonly STALL = 6;
+  /** Hours it takes to sell one box. */
+  static readonly PACE = 2.2;
+  stallPrice(kind: CargoKind) { return Math.round((worth(kind) * 1.02) / 10) * 10; }
+  tend(hours: number) {
+    const s = this.state.s.stall;
+    if (!s.boxes.length) { s.clock = 0; return 0; }
+    s.clock += hours;
+    let n = 0;
+    while (s.clock >= Market.PACE && s.boxes.length) { s.clock -= Market.PACE; s.cash += this.stallPrice(s.boxes.shift()!); n++; }
+    return n;
+  }
+}
+
+/** Boxes that are yours to sell or build with, within reach of a spot. */
+export const yours = (items: CargoItem[], held: CargoItem | null, at: { x: number; z: number } | null, r: number, want: (k: CargoKind) => boolean) => items.filter((i) => {
+  if (i.spent || i.job || i === held || !want(i.kind)) return false;
+  const t = i.body.translation();
+  return !at || Math.hypot(t.x - at.x, t.z - at.z) < r;
+});
+export const nearestSeller = (ware: CargoKind, from: XZ, where: (p: PlaceId) => { x: number; z: number }) => SELLERS.filter((s) => s.ware === ware).sort((a, b) => Math.hypot(where(a.place).x - from[0], where(a.place).z - from[1]) - Math.hypot(where(b.place).x - from[0], where(b.place).z - from[1]))[0];

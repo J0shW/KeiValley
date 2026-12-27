@@ -7,7 +7,8 @@ import { mergeByMaterial } from '../core/merge';
 import { canvasTexture, crateWood, JP_FONT } from '../world/textures';
 
 export type CargoKind = 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice'
-  | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'mushroom' | 'loquat' | 'flower' | 'herb';
+  | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'mushroom' | 'loquat' | 'flower' | 'herb'
+  | 'lumber' | 'tiles' | 'paint' | 'bulbs' | 'net' | 'tea';
 
 export interface CargoSpec { size: [number, number, number]; mass: number; label: string }
 
@@ -36,6 +37,13 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   loquat: { size: [0.5, 0.26, 0.38], mass: 8, label: 'basket of loquats' },
   flower: { size: [0.46, 0.4, 0.38], mass: 5, label: 'basket of flowers' },
   herb: { size: [0.5, 0.26, 0.38], mass: 5, label: 'basket of herbs' },
+  // Bought by the bundle, for building with or selling on
+  lumber: { size: [0.42, 0.24, 1.7], mass: 24, label: 'bundle of timber' },
+  tiles: { size: [0.46, 0.3, 0.46], mass: 26, label: 'stack of tiles' },
+  paint: { size: [0.5, 0.26, 0.34], mass: 11, label: 'tray of paint' },
+  bulbs: { size: [0.44, 0.34, 0.44], mass: 6, label: 'box of lamps' },
+  net: { size: [0.62, 0.3, 0.5], mass: 12, label: 'bundle of nets' },
+  tea: { size: [0.46, 0.4, 0.4], mass: 9, label: 'chest of tea' },
 };
 
 /** The way you'd say it: "a crate", "two boxes of fish". */
@@ -235,6 +243,42 @@ export function createCargoModel(kind: CargoKind) {
       bothSides(() => label(kind, [{ mackerel: 'サバ', seabream: 'タイ', sardine: 'イワシ', squid: 'イカ', trout: 'マス' }[kind]], '#2a6a9c', null, 0.26, 0.16));
       break;
     }
+    case 'lumber': {
+      const parts = [];
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) parts.push(box(w / 3 - 0.008, h / 4 - 0.006, d - ((r * 5 + c * 3) % 4) * 0.02, (c - 1) * (w / 3), (r - 1.5) * (h / 4), 0, ['#d9b27c', '#cda268', '#e2bf8c'][(r + c) % 3]));
+      for (const z of [-0.5, 0.5]) parts.push(box(w + 0.006, h + 0.006, 0.03, 0, 0, z, '#3f6f8a'));
+      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, wood()));
+      break;
+    }
+    case 'tiles': {
+      const parts = [box(w, 0.05, d, 0, -h / 2 + 0.025, 0, '#b18d5e')];
+      for (let i = 0; i < 6; i++) for (const s of [-1, 1]) parts.push(box(w / 2 - 0.02, 0.028, d - 0.04, (s * w) / 4, -h / 2 + 0.075 + i * 0.038, 0, i % 2 ? '#56616a' : '#636e76'));
+      for (const x of [-0.11, 0.11]) parts.push(box(0.02, h + 0.004, d + 0.004, x, 0, 0, '#e9e4d4'));
+      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
+      break;
+    }
+    case 'paint': {
+      const parts = [box(w, 0.09, d, 0, -h / 2 + 0.045, 0, '#c9a468')], tops = ['#c7392c', '#3f7fa0', '#efe9da', '#5d8f3c', '#efc23a', '#d9782f'];
+      for (let i = 0; i < 6; i++) { const x = ((i % 3) - 1) * 0.158, z = (Math.floor(i / 3) - 0.5) * 0.162; parts.push(tint(new CylinderGeometry(0.072, 0.072, h - 0.05, 16).translate(x, 0.02, z), '#d3d7d6'), tint(new CylinderGeometry(0.073, 0.073, 0.09, 16).translate(x, 0, z), tops[i]), tint(new CylinderGeometry(0.062, 0.062, 0.012, 16).translate(x, h / 2 - 0.004, z), '#aeb4b3')); }
+      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
+      break;
+    }
+    case 'bulbs':
+      group.add(new Mesh(tint(new RoundedBoxGeometry(w, h, d, 2, 0.008), '#d6b483'), plain), new Mesh(box(w + 0.003, h + 0.003, 0.05, 0, 0, 0, '#c8412e'), plain));
+      bothSides(() => label('bulbs', ['電球', '取扱注意'], '#7a2c20', null, 0.3, 0.19));
+      break;
+    case 'net': {
+      const parts = [];
+      for (let i = 0; i < 9; i++) parts.push(tint(new SphereGeometry(0.13, 9, 6).scale(1, 0.72, 1).translate(((i % 3) - 1) * 0.18, -h / 2 + 0.09 + (i % 2) * 0.02, (Math.floor(i / 3) - 1) * 0.12), ['#4f7d72', '#3f6b62', '#5d8a7e'][i % 3]));
+      for (let i = 0; i < 4; i++) parts.push(tint(new SphereGeometry(0.12, 9, 6).scale(1, 0.72, 1).translate(((i % 2) - 0.5) * 0.24, 0.02, (Math.floor(i / 2) - 0.5) * 0.18), '#4a756b'));
+      for (let i = 0; i < 5; i++) parts.push(tint(new SphereGeometry(0.045, 8, 6).translate(((i * 37) % 50) / 100 - 0.22, 0.09 + (i % 2) * 0.02, ((i * 23) % 34) / 100 - 0.16), '#e08a3c'));
+      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
+      break;
+    }
+    case 'tea':
+      group.add(new Mesh(slattedCrate(size, '#a9764a', false), wood()));
+      bothSides(() => label('tea', ['霞茶'], '#f1ead4', '#3f6b46', 0.22, 0.14));
+      break;
     case 'rice': {
       const g = new RoundedBoxGeometry(w, h, d, 6, 0.085), p = g.attributes.position;
       for (let i = 0; i < p.count; i++) { // slump the middle outwards

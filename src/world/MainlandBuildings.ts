@@ -1,5 +1,5 @@
 import { SphereGeometry } from 'three';
-import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, torii, vendingMachine, WOOD } from './Buildings';
+import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, vendingMachine, WOOD } from './Buildings';
 import { bicycle, downpipe, gasBottles, weeds, woodpile } from './Details';
 import type { Kit } from './Kit';
 import { registerSign } from './materials';
@@ -15,7 +15,7 @@ export function board(kit: Kit, name: string, text: string, x: number, y: number
   signFace(kit, s, w, h, x, y, z + 0.05);
 }
 const VEG = ['#d8452f', '#5d8f3c', '#5a3a6e', '#e2812f', '#efeee2', '#efc23a'];
-function crates(kit: Kit, x: number, z: number, n: number, ry = 0) {
+export function crates(kit: Kit, x: number, z: number, n: number, ry = 0) {
   kit.at(x, 0, z, ry, () => {
     kit.box('planks', '#a97d55', n * 0.62 + 0.2, 0.62, 0.86, 0, 0.31, 0, { solid: true });
     for (let i = 0; i < n; i++) {
@@ -163,9 +163,8 @@ export function upStore(kit: Kit) {
   woodpile(kit, 5.4, -1.6, 0.05, 14); vendingMachine(kit, 5.4, 2.2, '#2f5f9a', -0.2); bench(kit, 1.2, 2.5, 0); gasBottles(kit, -6.2); weeds(kit, -5.6, 4, -5.8, 77);
 }
 
-/** A row of red gates in the cedars, and two foxes at the end of it. */
+/** Two foxes in the cedars. The row of gates in front of them is something to mend, so it's drawn with the rest of those. */
 export function foxShrine(kit: Kit) {
-  for (let i = 0; i < 9; i++) kit.at(Math.sin(i * 0.5) * 0.25, 0, 5.6 - i * 1.05, Math.sin(i * 0.8) * 0.04, () => torii(kit, 0.86, i % 3 === 1 ? '#a93a28' : '#c8412e'));
   for (let i = 0; i < 9; i++) kit.box('stone', i % 2 ? '#a29d90' : '#8f8b80', 1.3, 0.12, 0.8, Math.sin(i) * 0.12, 0.02, 5.6 - i * 1.1);
   kit.at(0, 0, -5.2, 0, () => {
     kit.box('stone', '#98948a', 3, 0.7, 2.2, 0, 0.3, 0, { solid: true }); kit.box('planks', '#7a4a34', 1.7, 1.4, 1.2, 0, 1.35, -0.1, { solid: true }); sash(kit, 0.9, 0.8, 0, 1.4, 0.52, { panes: 2, shoji: true });
@@ -182,8 +181,9 @@ export function foxShrine(kit: Kit) {
 /** Where the road comes over the top: a rail, a map board and the whole valley. */
 export function passView(kit: Kit) {
   kit.box('concrete', '#b1ab9d', 16, 0.3, 6, 0, -0.12, 2.6, { solid: true }); bays(kit, 2.4, 3, 3, 4.4);
-  for (let i = -4; i <= 4; i++) kit.cyl('timber', '#8a6a4c', 0.08, 0.09, 1.1, i * 1.9, 0.5, -4.8, { seg: 7 });
-  for (const y of [0.5, 0.95]) kit.box('timber', '#a07c58', 15.6, 0.11, 0.08, 0, y, -4.8); kit.solid(15.6, 1.2, 0.2, 0, 0.6, -4.8);
+  // Most of the rail. The far end is somebody's job, some day
+  for (let i = -4; i <= 2; i++) kit.cyl('timber', '#8a6a4c', 0.08, 0.09, 1.1, i * 1.9, 0.5, -4.8, { seg: 7 });
+  for (const y of [0.5, 0.95]) kit.box('timber', '#a07c58', 11.6, 0.11, 0.08, -2, y, -4.8); kit.solid(15.6, 1.2, 0.2, 0, 0.6, -4.8);
   bench(kit, -3.4, -2.6, Math.PI); bench(kit, 3.4, -2.6, Math.PI);
   kit.at(-6.4, 0, 1.2, 0.5, () => { for (const x of [-1, 1]) kit.box('timber', WOOD, 0.12, 2, 0.12, x, 1, 0, { thin: true }); board(kit, 'passview', '奥山峠 展望台', 0, 1.6, 0.06, 2.1, '#4a5a3c'); });
   vendingMachine(kit, 7, -0.4, '#c8372d', -0.3);
@@ -198,6 +198,17 @@ export function beachStop(kit: Kit) {
   });
   vendingMachine(kit, 0, -0.4, '#2f7d9a'); kit.cyl('metal', '#c9ccc6', 0.05, 0.05, 2.2, 7, 1.1, -1, { seg: 8, thin: true });
   for (let i = 0; i < 3; i++) kit.geo('plain', ['#e8743b', '#3f9bb0', '#f2ede0'][i], new SphereGeometry(1, 14, 8).scale(0.26, 1.3, 0.05), -7 + i * 0.6, 1.25, -2.4, { rx: -0.12 });
+}
+
+/** A greengrocer's on the shopping street. Whether it's open is up to you. */
+export function grocer(kit: Kit) {
+  const w = 8.4, d = 7, h = 3, z = -1;
+  kit.box('concrete', '#bdb6a8', w + 0.2, 0.7, d + 0.4, 0, -0.2, z, { solid: true });
+  kit.box('plaster', '#d8cfba', w, h, 0.2, 0, 0.15 + h / 2, z - d / 2 + 0.1, { solid: true }); for (const s of [-1, 1]) kit.box('plaster', '#d8cfba', 0.2, h, d, (s * w) / 2, 0.15 + h / 2, z, { solid: true });
+  kit.box('plain', '#4b423a', w - 0.4, h, 0.04, 0, 0.15 + h / 2, z - d / 2 + 0.23); kit.box('concrete', '#a7a194', w + 0.1, 0.2, d, 0, h + 0.2, z, { solid: true });
+  kit.box('plaster', '#cfc4a8', w - 0.2, 2.5, d - 1, 0, h + 1.5, z - 0.3); for (const x of [-2, 2]) sash(kit, 2.2, 1.15, x, h + 1.7, z + d / 2 - 0.76, { panes: 2 });
+  kit.at(0, 0, z - 0.3, 0, () => gable(kit, { w: w - 0.2, d: d - 1, y: h + 2.75, rise: 1.6, over: 0.5, tile: TILE.brown, wallColor: '#cfc4a8' }));
+  board(kit, 'grocer', '八百屋 まる新', 0, h + 0.62, z + d / 2 + 0.06, 6.4, '#3f6b46', '#f6f1e2', 0.7);
 }
 
 /** The old harbour light: a stone lantern as tall as a house, from before there was a lighthouse. */

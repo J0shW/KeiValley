@@ -8,13 +8,17 @@ import { STATIONS } from './audio/Music';
 import { Deliveries } from './game/Deliveries';
 import { Fares } from './game/fares';
 import { PACE, Settings, type Choices } from './game/Settings';
-import { PLACE } from './game/places';
+import { PLACE, type PlaceId } from './game/places';
+import { BUYERS, buyerIds, EVERY, lineOf, LINES, Market, nearestSeller, type BuyerId } from './game/market';
+import { Shelves } from './game/Shelves';
+import { Works } from './game/Works';
+import type { Fix } from './game/fixes';
 import { Fishing } from './game/Fishing';
 import { Friendship } from './game/Friendship';
 import { COSMETICS, tune } from './game/garage';
 import { Garden } from './game/Garden';
 import { Gathering } from './game/Gathering';
-import { GOODS, yen, type CropId, type GoodId } from './game/goods';
+import { goodIds, GOODS, yen, type CropId, type GoodId } from './game/goods';
 import { HomeYard } from './game/HomeYard';
 import { Menus } from './game/Menus';
 import { State } from './game/State';
@@ -49,7 +53,7 @@ import { TRUCK } from './vehicle/TruckModel';
 import { Dust } from './world/Dust';
 import { Island } from './world/Island';
 import { quayAt } from './world/Land';
-import { by, onIsland, PLACES, SITES } from './world/layout';
+import { by, onIsland, PLACES, SITES, type SiteId } from './world/layout';
 import { BOARD_AT } from './world/VillageBuildings';
 import { shared } from './world/materials';
 import { Sky } from './world/Sky';
@@ -109,6 +113,9 @@ export class Game {
   readonly spots = new Spots();
   readonly friends = new Friendship(this.state);
   readonly deliveries: Deliveries;
+  readonly market = new Market(this.state, (id) => this.friends.tier(id));
+  readonly works: Works;
+  private shelves: Shelves;
   readonly garden: Garden;
   readonly gathering: Gathering;
   readonly fishing: Fishing;
@@ -196,14 +203,17 @@ export class Game {
     const fares = new Fares(paths, floor);
     this.story = new Story(this.state, this.scene, this.cargo, this.truck, floor, (id) => this.villagers.get(id)!.position, fares);
     this.story.onPaid = (_, earned) => { this.hud.toast(`For the delivery: ${yen(earned)}`); this.sound.coin(); };
+    this.floor = floor;
     this.story.onDone = (q) => {
+      // The first chapter shows you round; after that, what to follow is up to you
+      if (this.story.chapter === 0 && this.state.s.following === q.title) this.follow(this.story.offers()[0]?.title ?? '');
       this.hud.toast(q.title, '済');
       this.sound.done();
       for (const id of new Set([q.from, ...q.steps.flatMap((s) => ('who' in s ? [s.who] : []))])) { this.friends.add(id, id === q.from ? 8 : 12); this.villagers.get(id)!.cheer(); }
       this.save();
     };
     this.story.onStep = (q) => {
-      this.follow(q.title);
+      if (!this.state.s.quests[q.id] && this.story.chapter === 0) this.follow(q.title);
       this.sound.paper();
       const s = this.story.step(q);
       if (q.id === 'garden' && s.kind === 'do' && s.deed === 'plant' && (['tomato', 'negi', 'cucumber', 'carrot'] as const).reduce((n, c) => n + (this.state.s.seeds[c] ?? 0), 0) < 3) this.state.s.seeds.tomato = (this.state.s.seeds.tomato ?? 0) + 3;
@@ -215,11 +225,16 @@ export class Game {
     this.scene.add(this.festival);
 
     this.deliveries = new Deliveries(this.state, this.scene, this.cargo, this.truck, floor, fares);
-    this.deliveries.north = () => this.story.isDone('north');
+    this.deliveries.short = () => this.market.short().filter((q) => q.line !== 'net' && q.line !== 'lumber' && q.line !== 'rice' && q.line !== 'tea').map(({ buyer, line }) => {
+      const to = BUYERS[buyer].place, all = goodIds.filter((g) => GOODS[g].group === line && GOODS[g].box && g !== 'trout'), kind = all[(this.state.s.day * 7 + buyer.length * 3) % all.length] as CargoKind;
+      return { to, kind, title: `${LINES[line][0].toUpperCase()}${LINES[line].slice(1)} for ${PLACE[to].name.replace(/^the /, '')}`, note: 'The shelf is empty, and people have started to notice.' };
+    });
     this.deliveries.onAccept = () => { this.story.deed('accept'); };
     this.deliveries.onDone = (job, earned) => {
       this.hud.toast(`${job.title}: ${yen(earned)}`, '済');
       this.story.deed('deliver');
+      const buyer = buyerIds.find((b) => BUYERS[b].place === job.to);
+      if (buyer) for (const [k, n] of Object.entries(job.need) as [CargoKind, number][]) { const l = lineOf(k); if (l && BUYERS[buyer].takes[l]) this.market.sold(buyer, l, n); }
       this.sound.done();
       const who = job.who ?? PLACE[job.to].who;
       if (who) this.friends.add(who, job.who ? 12 : 4);
@@ -228,6 +243,22 @@ export class Game {
     this.friends.onTier = (id, tier) => this.hud.toast(`${this.villagers.get(id)!.def.name}: ${TIER_NAMES[tier].toLowerCase()}`);
     this.friends.onPresent = (p) => { this.hud.toast(p.says); this.sound.done(); this.applyTruck(); };
 
+    this.works = new Works(this.state, this.scene, this.cargo, this.truck, this.physics, this.island.lamps, this.spots, floor, fares, paths);
+    this.shelves = new Shelves(this.scene, this.market, this.state, floor);
+    this.works.onLook = (f) => this.lookAt(f);
+    this.works.onSwing = (_, at) => { this.sound.knock(); for (let i = 0; i < 5; i++) this.dust.emit(at.clone().add(new Vector3(Math.random() - 0.5, 0.2, Math.random() - 0.5)), new Vector3(0, 0.5, 0), '#cbb994', 0.3, 0.4, 0.9); };
+    this.works.onStage = (f, stage, earned, done) => {
+      this.sound.done(); this.sound.coin();
+      this.hud.toast(`${f.title}: ${yen(earned)}`, done ? '直' : undefined);
+      if (f.who) { this.friends.add(f.who, 18); if (done) this.villagers.get(f.who)!.cheer(); }
+      for (const id of f.all ?? []) this.friends.add(id, 6);
+      if (done && this.state.s.following === f.title) this.follow('');
+      const v = f.who && this.villagers.get(f.who), near = v && !v.indoors && v.position.distanceTo(this.player.position) < 25;
+      const says = done ? f.thanks : stage.says ? [stage.says] : [];
+      if (says.length) setTimeout(() => { if (near && v) { this.speaker = v; v.talking = true; this.speak(v, says); } else this.dialogue.start(f.title, says); }, 900);
+      this.applyWorks();
+      this.save();
+    };
     this.garden = new Garden(this.state, this.scene, t, this.spots);
     this.gathering = new Gathering(this.state, this.island.group, t, this.spots);
     this.fishing = new Fishing(this.state, this.scene, this.player, t);
@@ -279,6 +310,9 @@ export class Game {
     this.spots.add({ ...by('home', -0.5, 1.2), y, r: 1.9, prompt: () => 'Sleep until morning', use: () => this.sleep() });
     this.spots.add({ ...by('home', 3.4, -2), y, r: 1.7, prompt: () => 'Open the storage', use: () => this.panel.show(this.menus.store) });
     const c = Math.cos(hall.rot), s = Math.sin(hall.rot);
+    const counter = (place: PlaceId, x: number, z: number, prompt: string) => this.spots.add({ ...by(place as SiteId, x, z), r: 2.6, prompt: () => (place !== 'grocer' || this.market.open('grocer') ? prompt : null), use: () => this.panel.show(this.menus.trade(place)) });
+    counter('station', -2, -0.6, 'Go up to the counter'); counter('fishhall', -4, 5, 'Talk to the market'); counter('depot', 2, 1.6, 'Go up to the counter'); counter('upstore', -2.2, 1.6, 'Go up to the counter'); counter('grocer', 0, 2.2, 'Talk to the greengrocer');
+    this.spots.add({ ...by('station', 11.6, -1.8), r: 2.2, prompt: () => (this.state.s.stall.cash ? 'See how your stall has done' : 'Set up your stall'), use: () => this.panel.show(this.menus.stall) });
     this.spots.add({ x: hall.x + BOARD_AT.x * c + BOARD_AT.z * s, z: hall.z - BOARD_AT.x * s + BOARD_AT.z * c, y: T.siteHeight(hall), r: 2.2, prompt: () => 'Read the delivery board', use: () => this.panel.show(this.menus.board) });
   }
 
@@ -315,6 +349,9 @@ export class Game {
     this.coach.reset();
     if (!s.board.length && !s.jobs.length && !s.delivered) this.deliveries.post(s.day);
     this.deliveries.restore();
+    this.works.restore();
+    this.applyWorks();
+    if (!s.met && !s.following) s.following = this.story.offers()[0]?.title ?? '';
     if (held && this.cargo.items.includes(held)) this.cargo.pickUp(held);
     this.applyTruck();
     this.applyHome();
@@ -328,6 +365,25 @@ export class Game {
     this.cargo.netted = s.upgrades.includes('net');
     this.truck.fit(s.upgrades, s.worn, COSMETICS.find((c) => c.slot === 'paint' && s.worn.includes(c.id))?.color ?? '#eceae2');
   }
+  /** Things that change elsewhere because of what's been put right. */
+  private applyWorks() { this.island.lamps.setBeacon(this.works.isDone('lamp') ? 1 : 0.12); }
+  /** Stand and look at something that wants doing. */
+  private lookAt(f: Fix) {
+    const { missing } = this.works.here(f);
+    if (this.works.status(f) === 'on') {
+      const from = nearestSeller(missing[0].kind, [f.at.x, f.at.z], (p) => PLACE[p].drop);
+      this.dialogue.start(f.title, [`Still wants ${Works.list(missing)}. Set ${missing.reduce((n, m) => n + m.n, 0) > 1 ? 'them' : 'it'} down inside the chalk, and then get to work.`, `The nearest place to buy that is ${PLACE[from.place].name}.`]);
+      return;
+    }
+    this.dialogue.start(f.title, [...f.notice, `It takes ${Works.list(this.works.stage(f).need)}. The work pays ${yen(this.works.pay(f))}, materials included.`], undefined, [
+      { label: 'I can put that right', act: () => { this.works.agree(f); this.sound.paper(); this.hud.toast(f.title, '受'); } }, { label: 'Another day' },
+    ]);
+  }
+  /** Something bought over a counter, put out by the door. */
+  setOut(kind: CargoKind, place: PlaceId) { this.cargo.setOut(kind, PLACE[place].pickup!, this.floor); this.sound.thud(1.2); }
+  /** A regular order, filled in full. */
+  orderFilled(b: BuyerId) { const { who, title } = BUYERS[b]; if (who) this.friends.add(who, 8); this.hud.toast(`${title}: order filled. Same again in ${EVERY} days`, '済'); }
+  private floor: (x: number, z: number, near?: number) => number = () => 0;
   applyHome() { this.yard.show(this.state.s.home); }
 
   private save() {
@@ -375,6 +431,7 @@ export class Game {
     const from = this.weather.hour;
     let hours = (until - from + 24) % 24 || 24;
     if (overnight && intoDay(from) + hours < 24) hours += 24;
+    this.market.pass(hours); this.market.tend(hours);
     const ready = this.garden.grow(hours), dawn = intoDay(from) + hours >= 24;
     if (!dawn && intoDay(from) < EVENING && intoDay(from) + hours >= EVENING) this.evening();
     this.weather.hour = this.lastHour = until;
@@ -404,7 +461,7 @@ export class Game {
 
   // ---- used by the menus ----
   get canPack() { return !this.cargo.held && !this.cargo.busy && !this.driving && !this.fishing.busy; }
-  pack(id: GoodId) { this.panel.close(); this.cargo.hand(id as CargoKind); this.sound.step(true); }
+  pack(id: CargoKind | GoodId) { this.panel.close(); this.cargo.hand(id as CargoKind); this.sound.step(true); }
   give(id: VillagerId, good: GoodId) {
     const line = this.friends.gift(id, good), v = this.villagers.get(id)!;
     this.panel.close();
@@ -421,17 +478,19 @@ export class Game {
   }
   tasks(): Task[] {
     const story = this.story.tasks();
-    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...story.filter((t) => t.lead)];
+    const orders: Task[] = this.market.due().map((o) => { const p = PLACE[BUYERS[o.buyer].place]; return { title: `Regular order: ${BUYERS[o.buyer].title}`, detail: `${o.left} ${o.left > 1 ? 'boxes' : 'box'} of ${LINES[o.line]}, whenever it suits`, ready: false, x: p.drop.x, z: p.drop.z }; });
+    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...orders, ...story.filter((t) => t.lead)];
   }
-  /** The one the marker points to: whatever was picked last, or the first in line. */
-  tracked(tasks = this.tasks()): Task | undefined { return tasks.find((t) => t.title === this.state.s.following) ?? tasks[0]; }
+  /** The one the marker points to, if you've asked to follow anything. */
+  tracked(tasks = this.tasks()): Task | undefined { const { following } = this.state.s; return following ? tasks.find((t) => t.title === following) : undefined; }
   following(t: Task) { return this.tracked()?.title === t.title; }
   follow(title: string) { this.state.s.following = title; }
   /** Point the arrow at the next one along. */
   private followNext() {
-    const all = this.tasks(), at = all.indexOf(this.tracked(all)!);
-    if (all.length < 2) return;
-    this.follow(all[(at + 1) % all.length].title);
+    // Round everything in turn, and then nothing at all
+    const all = this.tasks(), on = this.tracked(all), at = on ? all.indexOf(on) : -1;
+    if (!all.length) return;
+    this.follow(all[at + 1]?.title ?? '');
     this.sound.paper();
   }
   get onIsland() { return onIsland(this.driving ? this.truck.model.group.position : this.player.position); }
@@ -573,7 +632,11 @@ export class Game {
 
   private liveDay(dt: number) {
     const h = this.weather.hour;
-    const was = intoDay(this.lastHour), now = intoDay(h), ready = this.garden.grow(Math.max(0, (h - this.lastHour + 24) % 24));
+    const was = intoDay(this.lastHour), now = intoDay(h), hours = Math.max(0, (h - this.lastHour + 24) % 24), ready = this.garden.grow(hours);
+    this.market.pass(hours);
+    if (this.market.tend(hours) && !this.state.s.stall.boxes.length) this.hud.toast(`Your stall at Nogawa has sold out. ${yen(this.state.s.stall.cash)} in the box`);
+    this.works.update(this.rig.camera.position);
+    this.shelves.update(this.rig.camera.position);
     if (now < was - 0.01) this.newDay(ready); else { this.ripe(ready); if (was < EVENING && now >= EVENING) this.evening(); }
     this.lastHour = h;
     if (this.weather.now.rain > 0.25) this.garden.waterAll();
@@ -687,12 +750,31 @@ export class Game {
       ]);
       return;
     }
+    const fix = this.refused.has(id) ? undefined : this.works.askFrom(id, this.friends.tier(id));
+    if (fix) {
+      this.works.notice(fix);
+      this.speak(v, [...fix.ask!, `It takes ${Works.list(this.works.stage(fix).need)}, and I would pay you ${yen(this.works.pay(fix))} for the lot.`], undefined, [
+        { label: 'Leave it with me', act: () => { this.works.agree(fix); this.sound.paper(); this.hud.toast(fix.title, '受'); this.refused.add(id); } },
+        { label: 'Another time', act: () => { this.refused.add(id); } },
+      ]);
+      return;
+    }
+    const order = this.refused.has(id) ? null : this.market.offer(id);
+    if (order) {
+      this.speak(v, ['I have been thinking. You turn up when you say you will. That is worth something.', `Could you bring me ${order.n} boxes of ${LINES[order.line]}, every third day or so? I would pay a little over the usual. If you miss one, you miss one.`], undefined, [
+        { label: 'You can count on it', act: () => { this.state.s.orders.push(order); this.friends.add(id, 6); this.sound.paper(); this.hud.toast(`Regular order: ${BUYERS[order.buyer].title}`, '受'); } },
+        { label: 'Let me think', act: () => { this.refused.add(id); } },
+      ]);
+      return;
+    }
     const story = this.friends.storyFor(id);
     if (story) { this.speak(v, story.lines, story.after); return; }
     const mood = this.weather.now.rain > 0.12 ? 'rain' : this.weather.night > 0.6 ? 'night' : null;
-    const line = part ? part.lines : [this.friends.smallTalk(id, mood)];
+    const line = part ? part.lines : [this.gossip(id) ?? this.friends.smallTalk(id, mood)];
     const counters: Partial<Record<VillagerId, [string, () => void]>> = {
-      hayashi: ['See the shop', () => this.panel.show(this.menus.shop)], tomoe: ['Buy seeds', () => this.panel.show(this.menus.seeds)], genzo: ['Sell fish', () => this.panel.show(this.menus.fish)],
+      hayashi: ['See the shop', () => this.panel.show(this.menus.shop)], tomoe: ['Buy seeds', () => this.panel.show(this.menus.seeds)], genzo: ['Sell fish', () => this.panel.show(this.menus.trade('market'))],
+      sachiko: ['Sell something', () => this.panel.show(this.menus.trade('cafe'))], umeda: ['Sell something', () => this.panel.show(this.menus.trade('restaurant'))], setsu: ['Sell something', () => this.panel.show(this.menus.trade('onsen'))],
+      nagi: ['Buy and sell', () => this.panel.show(this.menus.trade('boatyard'))], kiyo: ['Buy tea', () => this.panel.show(this.menus.trade('teahouse'))], kanbe: ['Buy timber', () => this.panel.show(this.menus.trade('sawmill'))],
       daigo: ['Look round the garage', () => this.panel.show(this.menus.garage)], riku: ['Read the board', () => this.panel.show(this.menus.board)],
     };
     const counter = v.atWork ? counters[id] : undefined, choices = [
@@ -700,6 +782,16 @@ export class Game {
       ...(this.friends.canGive(id) && State.total(this.state.s.bag) ? [{ label: 'Give something', act: () => this.panel.show(this.menus.gift(id)) }] : []),
     ];
     this.speak(v, line, undefined, choices.length ? [...choices, { label: 'Goodbye' }] : []);
+  }
+
+  /** Word gets round when somewhere runs out of something. */
+  private gossip(id: VillagerId): string | null {
+    const b = this.friends.bond(id), short = this.market.short();
+    if (b.talked !== this.state.s.day || !short.length || (this.state.s.day + id.length) % 2) return null; // the first chat of the day is their own
+    const own = short.find((q) => BUYERS[q.buyer].who === id);
+    if (own) return `We have no ${LINES[own.line]} left at all. Whoever turns up with a box can more or less name their price.`;
+    const q = short[(this.state.s.day + id.length * 3) % Math.min(3, short.length)];
+    return `I hear they have run out of ${LINES[q.line]} at ${PLACE[BUYERS[q.buyer].place].name}. If you happen to be going that way.`;
   }
 
   private updateVillagers(dt: number) {
@@ -726,12 +818,12 @@ export class Game {
       return { ...t, distance: Math.hypot(dx, dz), bearing: this.rig.yaw - Math.atan2(dx, dz) };
     }), first = this.tracked(tasks), i = first ? tasks.indexOf(first) : -1;
     if (i > 0) slips.unshift(...slips.splice(i, 1));
-    const { notes } = this.settings.now, shown = slips.slice(0, notes === 'none' ? 0 : notes === 'one' ? 1 : this.input.touch ? 3 : 5);
-    this.hud.setTasks(shown, notes === 'none' ? 0 : slips.length - shown.length);
+    const { notes } = this.settings.now, shown = slips.slice(0, notes === 'none' ? 0 : notes === 'one' ? (first ? 1 : 0) : this.input.touch ? 3 : 5);
+    this.hud.setTasks(shown, notes === 'none' || !shown.length ? 0 : slips.length - shown.length);
     this.pinTo(first && shown.length && slips[0].distance > 5 ? first : null);
   }
   /** Has a delivery to ask about. */
-  private wants(id: VillagerId) { return !this.refused.has(id) && !!this.deliveries.askFrom(id); }
+  private wants(id: VillagerId) { return !this.refused.has(id) && (!!this.deliveries.askFrom(id) || !!this.works.askFrom(id, this.friends.tier(id)) || !!this.market.offer(id)); }
 
   /** The marker floats over wherever you're going, once it's in view. */
   private pinTo(t: Task | null) {

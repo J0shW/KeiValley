@@ -3,6 +3,7 @@ import type { VillagerId } from '../people/cast';
 import type { WeatherKind } from '../world/Weather';
 import type { Deed } from '../story/quests';
 import type { Job } from './Deliveries';
+import type { Order } from './market';
 import { goodIds, GROWING, isGood, type CropId, type FishId, type GoodId } from './goods';
 
 /** `grown` and `wet` are hours: how long it has been growing, and how long the water will last. */
@@ -29,6 +30,14 @@ export interface GameState {
   /** Story quests: the step you're on, or done. */
   quests: Record<string, number | 'done'>;
   deeds: Partial<Record<Deed, number>>;
+  /** What's on whose shelves, in boxes. */
+  stock: Record<string, number>;
+  /** Handyman work: heard about, agreed to, or done for good. */
+  fixes: Record<string, 'seen' | 'on' | 'done'>;
+  /** Rounds of work finished on each of those. */
+  built: Record<string, number>;
+  orders: Order[];
+  stall: { boxes: CargoKind[]; cash: number; clock: number };
   /** Hints that have done their job. */
   learned: string[];
   /** The day the harbour festival was held, or 0. */
@@ -44,7 +53,7 @@ export interface GameState {
   /** Gathering spots picked since they last grew back. */
   picked: number[];
   radio: number;
-  /** Title of the quest or job the arrow points to. */
+  /** Title of whatever the arrow points to. Empty for nothing at all. */
   following: string;
   cargo: { kind: CargoKind; p: number[]; q: number[]; job?: string; held?: boolean }[] | null;
   truck: number[] | null;
@@ -57,7 +66,7 @@ export interface GameState {
 const REV = 2;
 const fresh = (): GameState => ({
   version: 1, rev: REV, day: 1, hour: 7, weather: 'fair', money: 1200, bag: {}, seeds: { tomato: 3, negi: 3 }, store: {}, plots: [], board: [], jobs: [], delivered: 0,
-  bonds: {}, quests: {}, deeds: {}, learned: [], festival: 0, upgrades: [], owned: ['paint-white'], worn: ['paint-white'], home: [], rod: 0, caught: {}, picked: [], radio: 0, following: '', cargo: null, truck: null, you: null, met: false,
+  bonds: {}, quests: {}, deeds: {}, stock: {}, fixes: {}, built: {}, orders: [], stall: { boxes: [], cash: 0, clock: 0 }, learned: [], festival: 0, upgrades: [], owned: ['paint-white'], worn: ['paint-white'], home: [], rod: 0, caught: {}, picked: [], radio: 0, following: '', cargo: null, truck: null, you: null, met: false,
 });
 
 type Old = Omit<GameState, 'cargo'> & { favours?: Record<string, string>; cargo: { kind: CargoKind; p: number[]; q: number[]; lent?: boolean }[] | null };

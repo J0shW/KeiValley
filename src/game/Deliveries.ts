@@ -95,7 +95,6 @@ const ASKS: Ask[] = [
   { who: 'riku', to: 'hall', need: 'carrot', note: 'The school is making curry on Friday. There are nine children. They count the carrots.', thanks: 'Nine happy children. Well, eight. Kenta does not like carrots.' },
 ];
 
-const NORTH = new Set<PlaceId>(['teahouse', 'boatyard', 'onsen', 'observatory', 'sawmill', 'school', 'whale', 'station', 'fishhall', 'upstore', 'depot']);
 const FIRST: Draft = { kind: 'parcel', title: 'Round the corner', note: 'One parcel for the garage. Daigo has asked about it four times today.', need: { parcel: 1 }, from: 'hall', to: 'garage' };
 const MAX_JOBS = 4;
 
@@ -108,8 +107,8 @@ export class Deliveries {
   private settle = new Map<string, number>();
   onDone: (job: Job, earned: number) => void = () => {};
   onAccept: () => void = () => {};
-  /** The north only comes into it once somebody has driven there. */
-  north = () => true;
+  /** Who has run out of what, emptiest first. */
+  short: () => { to: PlaceId; kind: CargoKind; note: string; title: string }[] = () => [];
 
   constructor(private state: State, private scene: Scene, private cargo: Cargo, private truck: Truck, private ground: (x: number, z: number) => number, private fares: Fares) {}
 
@@ -119,10 +118,10 @@ export class Deliveries {
   post(day: number) {
     const s = this.state.s, r = seeded(day * 7919 + 13), taken = new Set(s.jobs.map((j) => j.title)), out: Job[] = [];
     const push = (d: Draft | null) => {
-      if (!d || taken.has(d.title) || (!this.north() && (NORTH.has(d.to) || (d.from && NORTH.has(d.from))))) return false;
+      if (!d || taken.has(d.title)) return false;
       taken.add(d.title);
       const value = (Object.entries(d.need) as [CargoKind, number][]).reduce((n, [k, c]) => n + (isGood(k) ? boxValue(k) * c : 0), 0);
-      const base = d.from ? this.fares.haul(d.from, d.to, Object.values(d.need).reduce((a, b) => a + b, 0)) : value * (d.kind === 'personal' ? 1.15 : 1.45) + this.fares.effort('home', d.to) * 0.15;
+      const base = d.from ? this.fares.haul(d.from, d.to, Object.values(d.need).reduce((a, b) => a + b, 0)) : value * (d.kind === 'personal' ? 1.15 : 1.3) + this.fares.effort('home', d.to) * 0.1;
       const quick = d.kind !== 'personal' && r() < 0.55;
       out.push({ ...d, id: `${day}-${out.length}`, reward: tidy(base), ...(quick ? { tip: { by: Math.floor(day) + (d.from ? 0 : 3), yen: tidy(base * 0.25) } } : {}) });
       return true;
@@ -130,7 +129,9 @@ export class Deliveries {
     const some = (from: Template[], n: number) => { for (let tries = 0; n > 0 && tries < 20; tries++) if (push(pick(r, from)(r))) n--; };
     if (day === 1) push(FIRST); // something close to home to start with
     some(PARCELS, day === 1 ? 1 : 2);
-    some(STANDING, 2);
+    // Whatever is really missing from the shelves comes first; there's always something else
+    for (const q of this.short().slice(0, 6).sort(() => r() - 0.5).slice(0, 2)) push({ kind: 'standing', title: q.title, note: q.note, need: { [q.kind]: 1 }, to: q.to });
+    some(STANDING, 1);
     for (let tries = 0, n = day === 1 ? 1 : 2; n > 0 && tries < 20; tries++) {
       const a = pick(r, ASKS), title = `A request from ${NAMES[a.who]}`;
       if (push({ kind: 'personal', title, note: a.note, need: { [a.need]: 1 }, to: a.to, who: a.who, thanks: a.thanks })) n--;

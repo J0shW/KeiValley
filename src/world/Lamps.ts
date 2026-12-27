@@ -19,6 +19,8 @@ export class Lamps {
   private lamps: Lamp[] = [];
   private points: Points;
   private beacon: Lamp;
+  /** How well the lighthouse is doing, 0 to 1. */
+  brightness = 0.12;
 
   constructor(lamps: Lamp[], beacon: Vector3, count: number) {
     this.beacon = { at: beacon, power: 5, always: false };
@@ -63,6 +65,8 @@ export class Lamps {
     this.group.add(this.beam);
   }
 
+  /** New lamps in the lighthouse, or old ones. */
+  setBeacon(k: number) { if (k === this.brightness) return; this.brightness = k; this.beacon.power = 0.6 + 4.4 * k; this.stale = true; }
   add(more: Lamp[]) { this.lamps.push(...more); this.stale = true; }
   remove(some: Lamp[]) { const gone = new Set(some); this.lamps = this.lamps.filter((l) => !gone.has(l)); this.stale = true; }
   private stale = false;
@@ -84,7 +88,7 @@ export class Lamps {
     this.halos.uniforms.uScale.value = viewportHeight;
     this.beam.rotation.y = time * 0.42;
     this.beam.visible = on > 0;
-    this.beamMaterial.uniforms.uOn.value = on * (0.1 + shared.uMist.value * 0.16 + shared.uRain.value * 0.06);
+    this.beamMaterial.uniforms.uOn.value = on * this.brightness * (0.1 + shared.uMist.value * 0.16 + shared.uRain.value * 0.06);
 
     const n = this.lights.length, near: { d: number; i: number }[] = [];
     this.lamps.forEach((l, i) => {

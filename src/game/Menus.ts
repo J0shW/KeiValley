@@ -1,5 +1,5 @@
 import type { Game } from '../Game';
-import type { CargoItem } from '../cargo/Cargo';
+import { CARGO, type CargoKind } from '../cargo/CrateModels';
 import { CHARACTER, TIERS } from '../people/bonds';
 import { CAST, type VillagerId } from '../people/cast';
 import { VIEWS, type DrivingView } from '../camera/CameraRig';
@@ -10,12 +10,19 @@ import type { Task } from '../story/Story';
 import { Deliveries, NAMES } from './Deliveries';
 import { COSMETICS, HOME, UPGRADES, type Cosmetic, type Upgrade } from './garage';
 import type { Choices } from './Settings';
-import { boxValue, count, cropIds, CROPS, GOODS, goodIds, isGood, yen, type CropId, type GoodId } from './goods';
-import { PLACE } from './places';
+import { FIXES } from './fixes';
+import { BUYERS, buyerIds, lineOf, LINES, Market, SELLERS, worth, yours, type BuyerId, type Line, type Ware } from './market';
+import { Works } from './Works';
+import { count, cropIds, CROPS, GOODS, goodIds, isGood, yen, type CropId, type GoodId } from './goods';
+import { PLACE, type PlaceId } from './places';
 import { State } from './State';
 
 type Tab = 'quests' | 'map' | 'bag' | 'people' | 'ledger' | 'options';
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+/** One of each, for quoting a price. */
+const SAMPLE: Record<Line, CargoKind> = { veg: 'tomato', fish: 'mackerel', wild: 'mushroom', rice: 'rice', tea: 'tea', lumber: 'lumber', net: 'net' };
+const WARE_COLOR: Record<Ware, string> = { rice: '#e8dcbc', tea: '#3f6b46', lumber: '#d9b27c', net: '#4f7d72', tiles: '#636e76', paint: '#c7392c', bulbs: '#f2d48a' };
+const WARE_NOTE: Record<Ware, string> = { rice: 'New rice. Hamasaki and the mountains pay well for it.', tea: 'Second flush, straight off the hill.', lumber: 'For building with. Lay it along the bed.', net: 'For fishing, or for goals.', tiles: 'For roofs. Heavy.', paint: 'Six colours to a tray.', bulbs: 'For anything that ought to shine. Drive gently.' };
 const SOLD_FROM = 16; // metres: near enough to carry in
 
 /** What's written on every counter, board and notebook page. Pure descriptions; Panel draws them. */
@@ -36,9 +43,10 @@ export class Menus {
 
   // ---- deliveries ----
 
+  /** What nobody has asked you about in person. Anything personal, people keep for when they see you. */
   board = (): View => {
-    const d = this.g.deliveries, kinds = { standing: 'Standing order', parcel: 'Parcel', personal: 'Request' };
-    const offers: Row[] = this.s.board.map((j) => {
+    const d = this.g.deliveries, kinds = { standing: 'Wanted', parcel: 'Parcel', personal: 'Request' };
+    const offers: Row[] = this.s.board.filter((j) => j.kind !== 'personal').map((j) => {
       const tip = j.tip ? j.tip.by <= this.s.day ? `, plus ${yen(j.tip.yen)} if it's there today` : `, plus ${yen(j.tip.yen)} within ${j.tip.by - this.s.day} days` : '';
       const from = j.from ? ` from ${PLACE[j.from].name}` : ' that you\'ve grown, caught or picked, and boxed up'
       return {
@@ -48,10 +56,20 @@ export class Menus {
     });
     return {
       title: 'Delivery board', aside: `${this.s.jobs.length} of 4 in hand`,
-      rows: [...(offers.length ? [{ title: 'Pinned up today', head: true }, ...offers] : []), ...this.inHand()],
+      rows: [...(offers.length ? [{ title: 'Pinned up today', head: true }, ...offers] : []), ...this.wanted(), ...this.inHand()],
       empty: 'All done for today. New notes go up every morning.',
     };
   };
+  /** Work that needs doing somewhere, with nobody in particular to ask. */
+  private wanted(): Row[] {
+    const { works } = this.g, open = FIXES.filter((f) => !f.who && f.kind !== 'project' && works.status(f) === undefined), day = this.s.day;
+    if (!open.length) return [];
+    const some = [...new Set([open[day % open.length], open[(day * 3 + 1) % open.length]])];
+    return [{ title: 'Handy with a hammer?', head: true }, ...some.map((f) => ({
+      title: f.title, stamp: '直', detail: `${cap(f.where)} could use somebody with a truck. It takes ${Works.list(works.stage(f).need)}.\nPays ${yen(works.pay(f))}, materials included.`,
+      buttons: [{ label: 'Take it on', act: () => { works.agree(f); this.g.follow(f.title); this.g.sound.paper(); } }],
+    }))];
+  }
   private inHand(): Row[] {
     const d = this.g.deliveries;
     if (!this.s.jobs.length) return [];
@@ -63,22 +81,52 @@ export class Menus {
 
   // ---- buying and selling ----
 
-  /** Loose goods and nearby boxes that this counter takes. */
-  private selling(groups: string[], at: { x: number; z: number }): Row[] {
-    const takes = (id: GoodId) => groups.includes(GOODS[id].group), rows: Row[] = [];
-    for (const id of goodIds) {
-      const n = this.g.state.has(id);
-      if (n && takes(id)) rows.push({ title: cap(count(n, id)), detail: `${yen(GOODS[id].value)} each`, color: GOODS[id].color, buttons: [{ label: `Sell ${yen(n * GOODS[id].value)}`, act: () => { if (this.g.state.take(id, n)) this.earn(n * GOODS[id].value); } }] });
+  /** Loose goods and nearby boxes that this counter takes, and how badly they're wanted. */
+  private selling(b: BuyerId): Row[] {
+    const { market } = this.g, at = PLACE[BUYERS[b].place].drop, rows: Row[] = [];
+    const sold = (l: Line, boxes: number, price: number) => { market.sold(b, l, boxes); this.earn(price); };
+    for (const i of yours(this.g.cargo.items, this.g.cargo.held, at, SOLD_FROM, (k) => !!market.box(b, k))) {
+      const l = lineOf(i.kind)!, price = market.box(b, i.kind), due = market.order(b, l);
+      rows.push({ title: cap(this.g.cargo.label(i)), color: isGood(i.kind) ? GOODS[i.kind].color : '#b98d60', detail: due ? `For the regular order. ${due.left} to go` : 'Outside, ready to hand over', buttons: [{ label: `Sell ${yen(price)}`, act: () => {
+        this.g.cargo.remove(i); sold(l, 1, price);
+        if (due && market.filled(b, l)) this.g.orderFilled(b);
+      } }] });
     }
-    const boxes = this.g.cargo.items.filter((i) => {
-      if (i.spent || i.job || i === this.g.cargo.held || !isGood(i.kind) || !takes(i.kind)) return false;
-      const t = i.body.translation();
-      return Math.hypot(t.x - at.x, t.z - at.z) < SOLD_FROM;
-    });
-    for (const i of boxes) rows.push({ title: cap(this.g.cargo.label(i)), detail: 'Outside. A full box fetches a little more', color: GOODS[i.kind as GoodId].color, buttons: [{ label: `Sell ${yen(boxValue(i.kind))}`, act: () => this.sellBox(i) }] });
-    return rows.length ? [{ title: 'Sell', head: true }, ...rows] : [];
+    for (const id of goodIds) {
+      const n = this.g.state.has(id), price = n ? market.loose(b, id, n) : 0;
+      if (price) rows.push({ title: cap(count(n, id)), detail: `Loose, from your bag. About ${yen(price / n)} each`, color: GOODS[id].color, buttons: [{ label: `Sell ${yen(price)}`, act: () => { if (this.g.state.take(id, n)) sold(GOODS[id].group, n / (GOODS[id].box ?? 6), price); } }] });
+    }
+    const wants = market.lines(b).map((l) => { const due = market.order(b, l); return { title: cap(LINES[l]), quiet: market.level(b, l) > 0.75, detail: `${cap(market.mood(b, l))}. A box fetches about ${Math.round(market.box(b, SAMPLE[l]) / worth(SAMPLE[l]) * 100)}% of the usual.${due ? ` Your regular order: ${due.left} ${due.left > 1 ? 'boxes' : 'box'}, a little extra for each.` : ''}` }; });
+    return [...(rows.length ? [{ title: 'Sell', head: true }, ...rows] : []), { title: 'On the shelves', head: true }, ...wants];
   }
-  private sellBox(i: CargoItem) { this.earn(boxValue(i.kind)); this.g.cargo.remove(i); }
+  /** Boxes to buy, for building with or selling on. */
+  private buying(place: PlaceId): Row[] {
+    const list = SELLERS.filter((s) => s.place === place);
+    if (!list.length) return [];
+    return [{ title: 'Buy', head: true }, ...list.map((s) => {
+      const price = s.who ? this.off(s.who, s.price) : s.price, needed = this.g.works.agreed.filter((f) => s.ware in this.g.works.stage(f).need).map((f) => f.title);
+      return { title: cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed.length ? ` Wanted for: ${needed.join(', ')}.` : ''}`, buttons: [{ label: yen(price), off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
+    })];
+  }
+  /** Any counter where things change hands. */
+  trade = (place: PlaceId) => (): View => {
+    const b = buyerIds.find((k) => BUYERS[k].place === place && this.g.market.open(k));
+    return { title: b ? BUYERS[b].title : cap(PLACE[place].name), aside: this.purse, rows: [...(b ? this.selling(b) : []), ...this.buying(place)], empty: 'Closed.' };
+  };
+  /** Your own table at the roadside station. */
+  stall = (): View => {
+    const { stall } = this.s, { market } = this.g, full = stall.boxes.length >= Market.STALL;
+    const near = yours(this.g.cargo.items, this.g.cargo.held, PLACE.station.drop, SOLD_FROM, (k) => !!lineOf(k) && lineOf(k) !== 'lumber' && lineOf(k) !== 'net');
+    return {
+      title: 'Your stall', aside: `${stall.boxes.length} of ${Market.STALL}`,
+      rows: [
+        ...(stall.cash ? [{ title: 'In the honesty box', detail: 'Everybody has paid. Somebody has also left a sweet.', buttons: [{ label: `Take ${yen(stall.cash)}`, act: () => { this.earn(stall.cash); stall.cash = 0; } }] }] : []),
+        ...(near.length ? [{ title: 'Set out', head: true }, ...near.map((i) => ({ title: cap(this.g.cargo.label(i)), color: isGood(i.kind) ? GOODS[i.kind as GoodId].color : '#b98d60', detail: `Sells for ${yen(market.stallPrice(i.kind))} while you're elsewhere`, buttons: [{ label: 'Set out', off: full, act: () => { stall.boxes.push(i.kind); this.g.cargo.remove(i); this.g.sound.step(true); } }] }))] : []),
+        ...(stall.boxes.length ? [{ title: 'On the table', head: true }, ...stall.boxes.map((k, n) => ({ title: cap(CARGO[k].label), detail: yen(market.stallPrice(k)), buttons: [{ label: 'Take back', off: !this.g.canPack, act: () => { stall.boxes.splice(n, 1); this.g.pack(k); } }] }))] : []),
+      ],
+      empty: 'A table, some shade and an honesty box. Bring anything you have boxed up, set it out, and come back later for the money. A box sells every couple of hours.',
+    };
+  };
 
   private seedRows(from: VillagerId): Row[] {
     return cropIds.map((c) => {
@@ -95,15 +143,14 @@ export class Menus {
     return {
       title: 'Minato Shop', aside: this.purse,
       rows: [
-        ...this.selling(['veg', 'wild'], PLACE.shop.drop),
+        ...this.selling('shop'),
         { title: 'Seeds', head: true }, ...this.seedRows('hayashi'),
         ...(rods ? [{ title: 'Fishing', head: true }, { title: rods.name, detail: rods.note, buttons: [{ label: yen(this.off('hayashi', rods.cost)), off: this.s.money < this.off('hayashi', rods.cost), act: () => this.buy(this.off('hayashi', rods.cost), () => { this.s.rod++; }) }] }] : []),
         { title: 'For the house', head: true }, ...this.fittings(HOME, this.s.home, 'hayashi', () => this.g.applyHome()),
       ],
     };
   };
-  seeds = (): View => ({ title: "Tomoe's seeds", aside: this.purse, rows: [...this.selling(['veg'], PLACE.farm.drop), { title: 'Seeds', head: true }, ...this.seedRows('tomoe')] });
-  fish = (): View => ({ title: 'Fish market', aside: this.purse, rows: this.selling(['fish'], PLACE.market.drop), empty: 'Nothing to sell yet. Cast a line off the quay, the beach or the rocks, and bring what you catch.' });
+  seeds = (): View => ({ title: "Tomoe's seeds", aside: this.purse, rows: [{ title: 'Seeds', head: true }, ...this.seedRows('tomoe'), ...this.buying('farm')] });
 
   private fittings(list: Upgrade[], owned: string[], from: VillagerId, apply: () => void): Row[] {
     return list.map((u) => {
@@ -163,7 +210,7 @@ export class Menus {
   open(tab: Tab = 'quests') { this.tab = tab; this.reading = this.sure = false; this.g.panel.show(this.notebook, true); }
 
   private notebook = (): View => {
-    const tabs = ([['quests', 'Quests'], ['map', 'Map'], ['bag', 'Bag'], ['people', 'People'], ['ledger', 'Ledger'], ['options', 'Options']] as [Tab, string][]).map(([id, label]) => ({ label, icon: id, on: this.tab === id, go: () => { this.tab = id; this.reading = this.sure = false; } }));
+    const tabs = ([['quests', 'Notes'], ['map', 'Map'], ['bag', 'Bag'], ['people', 'People'], ['ledger', 'Ledger'], ['options', 'Options']] as [Tab, string][]).map(([id, label]) => ({ label, icon: id, on: this.tab === id, go: () => { this.tab = id; this.reading = this.sure = false; } }));
     return { tabs, ...(this.reading ? this.help() : this[this.tab]()) };
   };
 
@@ -181,27 +228,29 @@ export class Menus {
     const { settings } = this.g;
     return { title, detail, pick: from.map(([value, label]) => ({ label, on: settings.now[key] === value, act: () => settings.set(key, value) })) };
   }
-  /** Everything there is to do. The one being followed is the one on screen, with the arrow. */
+  /** What you've agreed to and what you've noticed. The arrow only follows something if you ask it to. */
   private quests(): View {
-    const { g } = this, all = g.tasks();
+    const { g } = this, all = g.tasks(), { works, market } = g;
     const row = (t: Task): Row => {
-      const on = g.following(t), job = this.s.jobs.find((j) => j.title === t.title), far = g.away(t), show = () => { if (!on) { g.follow(t.title); g.sound.paper(); } };
+      const on = g.following(t), job = this.s.jobs.find((j) => j.title === t.title), fix = works.agreed.find((f) => f.title === t.title), far = g.away(t), flip = () => { g.follow(on ? '' : t.title); g.sound.paper(); };
       return {
-        title: t.title, on, go: show,
-        detail: `${cap(t.detail)}.${Number.isNaN(far) ? '' : far < 6 ? ' Right here.' : ` ${Math.round(far / 5) * 5} m away.`}${job ? ` Pays ${yen(job.reward)}.` : ''}`,
-        buttons: [{ label: on ? 'Following' : 'Follow', off: on, act: show }, ...(job ? [{ label: 'Hand back', act: () => g.deliveries.handBack(job.id) }] : [])],
+        title: t.title, on, go: flip,
+        detail: `${cap(t.detail)}.${Number.isNaN(far) ? '' : far < 6 ? ' Right here.' : ` ${far > 950 ? `${(far / 1000).toFixed(1)} km` : `${Math.round(far / 5) * 5} m`} away.`}${job ? ` Pays ${yen(job.reward)}.` : fix ? ` Pays ${yen(works.pay(fix))}, materials included.` : ''}`,
+        buttons: [{ label: on ? 'Stop following' : 'Follow', act: flip }, ...(job ? [{ label: 'Hand back', act: () => g.deliveries.handBack(job.id) }] : fix ? [{ label: 'Not now', act: () => works.leave(fix) }] : [])],
       };
     };
-    const now = all.filter((t) => !t.lead), later = all.filter((t) => t.lead);
+    const now = all.filter((t) => !t.lead), later = all.filter((t) => t.lead), seen = works.noticed, short = market.short().slice(0, 4), done = FIXES.filter((f) => works.isDone(f.id));
     return {
-      title: 'Quests', aside: `Day ${this.s.day} · ${this.s.delivered} delivered`,
-      rows: all.length ? [
-        ...(now.length ? [{ title: 'In hand', head: true }, ...now.map(row)] : []),
-        ...(later.length ? [{ title: 'Asking for you', head: true }, ...later.map(row)] : []),
+      title: 'Notebook', aside: `Day ${this.s.day} · ${this.purse}`,
+      rows: [
+        ...(now.length ? [{ title: 'Agreed', head: true }, ...now.map(row)] : []),
+        ...(seen.length ? [{ title: 'Noticed', head: true }, ...seen.map((f) => ({ title: f.title, detail: `${cap(f.where)}. Takes ${Works.list(works.stage(f).need)}, and pays ${yen(works.pay(f))}.`, buttons: [{ label: 'Take it on', act: () => { works.agree(f); g.sound.paper(); } }] }))] : []),
+        ...(short.length ? [{ title: 'Running low', head: true }, ...short.map((q) => ({ title: `${cap(LINES[q.line])} at ${PLACE[BUYERS[q.buyer].place].name}`, detail: `${cap(market.mood(q.buyer, q.line))}. A box would fetch about ${yen(market.box(q.buyer, SAMPLE[q.line]))}.` }))] : []),
+        ...(later.length ? [{ title: 'Somebody would like a word', head: true }, ...later.map(row)] : []),
+        ...(done.length ? [{ title: 'Put right', head: true }, ...done.map((f) => ({ title: f.title, detail: f.after, stamp: '直' }))] : []),
         { title: 'On screen', head: true },
-        this.choose('notes', 'Quest notes', [['one', 'Just this one'], ['all', 'All'], ['none', 'None']]),
-      ] : [],
-      empty: 'Nothing on. Try the board outside the community hall, or talk to someone who looks like they want to ask you something.',
+        this.choose('notes', 'Notes', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]),
+      ],
     };
   }
   /** Grandpa's delivery ledger, which is also the story so far. */
@@ -245,7 +294,7 @@ export class Menus {
         { title: 'Radio', pick: STATIONS.map((label, n) => ({ label, on: this.s.radio === n, act: () => { this.s.radio = n; } })) },
         { title: 'The truck', detail: 'Stuck somewhere? The load comes too.', buttons: [{ label: 'Back to the road', act: () => g.toRoad() }] },
         { title: 'Screen and sound', head: true },
-        this.choose('notes', 'Quest notes', [['one', 'One'], ['all', 'All'], ['none', 'None']]),
+        this.choose('notes', 'Notes on screen', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]),
         ...(touch ? [] : [this.choose('guide', 'Keys in the corner', [[true, 'Show'], [false, 'Hide']])]),
         this.choose('look', 'Looking around', [[0.6, 'Slow'], [1, 'Normal'], [1.6, 'Fast']]),
         this.choose('sound', 'Sound', [[1, 'Full'], [0.45, 'Quiet'], [0, 'Off']]),
@@ -262,14 +311,16 @@ export class Menus {
     return {
       title: 'How to play', rows: [
         { title: 'Back to options', go: () => { this.reading = false; }, buttons: [{ label: 'Back', act: () => { this.reading = false; } }] },
-        { title: 'You have the only truck', detail: 'The bridge has just opened, the ferry has stopped, and yours is the only truck in the village. So people ask. A red mark over someone\'s head is part of the story, and a white one is a favour. Or read the board outside the community hall. Set the goods down inside the chalk ring and it\'s done. Goods are put out for you when you say yes.' },
+        { title: 'You have the only truck', detail: 'The bridge has just opened, the ferry has stopped, and yours is the only truck in the village. So people ask. A red mark over someone\'s head is part of the story, and a white one is a favour. Nothing has to be done first, or by any particular day. Set the goods down inside the chalk ring and it\'s done. Goods are put out for you when you say yes.' },
+        { title: 'Putting things right', detail: 'A dark lamp, a tarpaulin on a roof, a note on a door: walk up and look. Buy what it takes, mostly at the building yard in Hamasaki or the sawmill, set it down in the chalk ring, and get to work. It stays mended.' },
+        { title: 'Buying and selling', detail: 'Every shop has its own shelves. The emptier they are, the more a box fetches, and it fetches least where everybody already has some. Fish is worth most up in the mountains. Your stall at the Nogawa roadside station sells while you are away.' },
         { title: 'Boxes', detail: 'Six tomatoes make a crate, three mackerel make a box. Box them up from your bag or the shelves at home, then load the truck.' },
         { title: 'The garden', detail: `Beds beside your house. Plant, water, and come back later. Things grow by the hour, as long as the ground is wet, and a watering lasts most of a day.${touch ? '' : ' R switches seeds.'} Nothing dies if you forget.` },
         { title: 'Fishing', detail: 'Face the sea, or the pool up on the mountain road, and cast. When the float goes under, pull.' },
         { title: 'Friends', detail: 'A chat a day, a present now and then. People remember.' },
         { title: 'Home', detail: 'Sleep at your front door to start the next day, or rest your eyes anywhere from the options page. The game saves as you go.' },
-        { title: 'Following a quest', detail: `The arrow and the red marker lead to one quest at a time. ${touch ? 'Tap the note' : 'Press F for the next one, or L'} to pick another.` },
-        ...(touch ? [] : [{ title: 'Other keys', detail: 'Esc menu, L quests, B bag, J map, F next quest, V change view and Q radio (in the truck), M mute, Tab hide the keys.' }]),
+        { title: 'The arrow', detail: `It leads to whatever you follow in the notebook, one thing at a time, or nothing at all. ${touch ? 'Tap the note' : 'Press F for the next one, or L'} to pick another.` },
+        ...(touch ? [] : [{ title: 'Other keys', detail: 'Esc menu, L notebook, B bag, J map, F next thing to follow, V change view and Q radio (in the truck), M mute, Tab hide the keys.' }]),
       ],
     };
   }

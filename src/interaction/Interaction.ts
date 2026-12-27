@@ -40,6 +40,7 @@ export function findAction(player: Player, truck: Truck, cargo: Cargo, villagers
   if (near) return { type: 'talk', villager: near, prompt: `Talk to ${near.def.name}` };
 
   const spot = spots.nearest(player.position, fwd), target = cargo.findTarget(eye, look);
+  if (spot?.spot.keen?.()) return { type: 'use', spot: spot.spot, prompt: spot.prompt };
   const local = truck.toLocal(player.position.clone().setY(player.position.y + 0.8));
   // Either door will do; distance is measured to the side of the cab.
   const dx = Math.max(0, Math.abs(local.x) - 0.74), dz = Math.max(0, Math.abs(local.z - 0.95) - 0.5);

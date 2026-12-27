@@ -113,6 +113,7 @@ export const MAINLAND_SITES: Site[] = [
   { id: 'petrol', kind: 'petrol', x: 1553.5, z: -1241.6, w: 22, d: 17, rot: 0.158, ground: 'gravel' },
   { id: 'konbini', kind: 'konbini', x: 1396.8, z: -1204.7, w: 20, d: 16, rot: 0.24, ground: 'gravel' },
   { id: 'upstore', kind: 'upstore', x: 928, z: -2559.9, w: 16, d: 14, rot: 0.202, ground: 'gravel' },
+  { id: 'grocer', kind: 'grocer', x: 1661.8, z: -1310, w: 11, d: 11, rot: -Math.PI / 2, ground: 'gravel' },
   { id: 'sawmill', kind: 'sawmill', x: 1249.4, z: -2236.3, w: 26, d: 22, rot: -0.945, ground: 'dirt' },
   { id: 'foxshrine', kind: 'foxshrine', x: 631.8, z: -2337.8, w: 14, d: 14, rot: 0.812, ground: 'grass' },
   { id: 'passview', kind: 'passview', x: 735.3, z: -2473.3, w: 20, d: 14, rot: 0.679, ground: 'gravel' },

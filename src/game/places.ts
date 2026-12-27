@@ -2,7 +2,7 @@ import { by, near } from '../world/layout';
 import type { VillagerId } from '../people/cast';
 
 export type PlaceId = 'home' | 'hall' | 'cafe' | 'shop' | 'garage' | 'restaurant' | 'market' | 'farm' | 'shrine' | 'lighthouse' | 'lookout' | 'beach' | 'haru' | 'northhouse' | 'easthouse'
-  | 'station' | 'fishhall' | 'depot' | 'upstore' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'whale' | 'quay';
+  | 'station' | 'fishhall' | 'depot' | 'upstore' | 'grocer' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'whale' | 'quay';
 
 export interface Destination {
   name: string;
@@ -39,6 +39,7 @@ export const PLACE: Record<PlaceId, Destination> = {
   fishhall: { name: 'Hamasaki fish market', drop: { ...by('fishhall', -6, 7.4), r: 2.8 }, pickup: near('fishhall', 3, 6.6) },
   depot: { name: 'the building yard in Hamasaki', drop: { ...by('depot', 2, 3.6), r: 2.8 }, pickup: near('depot', -4, 3) },
   upstore: { name: 'the Okuyama store', drop: { ...by('upstore', -2.4, 5), r: 2.8 }, pickup: near('upstore', 2.6, 4.4) },
+  grocer: { name: 'the greengrocer in Hamasaki', drop: { ...by('grocer', -2, 4.6), r: 2.6 } },
   quay: { name: 'the quay by the pier', drop: { x: 72, z: 140, r: 5 } },
   easthouse: { name: 'the east house', drop: { ...by('easthouse', -0.347, 7.739), r: 2.6 } },
 };

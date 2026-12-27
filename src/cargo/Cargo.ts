@@ -126,6 +126,21 @@ export class Cargo {
   /** The job is off, so its boxes go back where they came from. */
   recall(job: string) { for (const i of this.items.filter((i) => i.job === job && !i.spent)) this.remove(i); }
 
+  /** The ground has changed under them: nothing is left hanging in the air. */
+  wake() { for (const i of this.items) i.body.wakeUp(); }
+  /** Put out something that's been paid for, stacked where a shop puts such things. */
+  setOut(kind: CargoKind, [x, z]: [number, number], ground: (x: number, z: number) => number) {
+    const lift = ground(x, z) - this.terrain.heightAt(x, z), near = this.items.filter((i) => { const t = i.body.translation(); return i !== this.held && Math.hypot(t.x - x, t.z - z) < 3; }), h = CARGO[kind].size[1] + 0.02;
+    // The first gap in two short rows
+    for (let k = 0; ; k++) {
+      const px = x + (k % 3) * 0.95, pz = z, y = Math.floor(k / 3) * h, taken = near.some((i) => { const t = i.body.translation(); return Math.hypot(t.x - px, t.z - pz) < 0.6 && Math.abs(t.y - ground(px, pz) - y - h / 2) < h * 0.8; });
+      if (taken && k < 11) continue;
+      const item = this.spawn(kind, px, pz, 0.05 * (k % 3) - 0.05, lift + y);
+      item.age = 0; item.model.scale.setScalar(0.01);
+      return item;
+    }
+  }
+
   /** Handed over. It stays where it is until nobody is looking. */
   retire(item: CargoItem) { item.spent = true; }
   tidy(eye: Vector3) {

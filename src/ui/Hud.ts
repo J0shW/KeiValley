@@ -5,9 +5,9 @@ export type Mode = 'walk' | 'carry' | 'drive';
 export type Slip = Task & { distance: number; bearing: number };
 
 const GUIDE: Record<Mode, [string, string][]> = {
-  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['F', 'Next quest'], ['B', 'Notebook'], ['J', 'Map']],
+  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['F', 'Follow next'], ['B', 'Notebook'], ['J', 'Map']],
   carry: [['Mouse', 'Aim'], ['E', 'Set down'], ['R', 'Turn box'], ['WASD', 'Walk']],
-  drive: [['W S', 'Go / brake'], ['A D', 'Steer'], ['Space', 'Handbrake'], ['H', 'Horn'], ['Q', 'Radio'], ['C', 'Cruise'], ['R', 'Reset truck'], ['V', 'Change view'], ['F', 'Next quest'], ['E', 'Get out']],
+  drive: [['W S', 'Go / brake'], ['A D', 'Steer'], ['Space', 'Handbrake'], ['H', 'Horn'], ['Q', 'Radio'], ['C', 'Cruise'], ['R', 'Reset truck'], ['V', 'Change view'], ['F', 'Follow next'], ['E', 'Get out']],
 };
 
 const el = (id: string) => document.getElementById(id)!;
@@ -130,7 +130,7 @@ export class Hud {
       if (more) { const p = document.createElement('p'), k = document.createElement('kbd'); k.textContent = 'F'; p.append(k, `${more} more`); this.tasks.append(p); }
     }
     tasks.forEach((t, i) => {
-      const row = this.tasks.children[i] as HTMLElement, far = row.lastElementChild!, known = !Number.isNaN(t.distance), text = !known ? '' : t.distance < 6 ? 'here' : `${Math.round(t.distance / 5) * 5} m`;
+      const row = this.tasks.children[i] as HTMLElement, far = row.lastElementChild!, known = !Number.isNaN(t.distance), text = !known ? '' : t.distance < 6 ? 'here' : t.distance > 950 ? `${(t.distance / 1000).toFixed(1)} km` : `${Math.round(t.distance / 5) * 5} m`;
       if (known) (row.firstElementChild as HTMLElement).style.transform = `rotate(${t.bearing.toFixed(2)}rad)`;
       row.classList.toggle('here', !known || t.distance < 6);
       if (far.textContent !== text) far.textContent = text;

@@ -27,7 +27,7 @@ export class Island {
   private grass: Grass;
   private boats: Boat[] = [];
   private rain: Rain;
-  private lamps: Lamps;
+  readonly lamps: Lamps;
   readonly country: Country;
   private parts: Mesh[] = [];
 
