@@ -56,10 +56,12 @@ export class Plough {
   }
 
   update(driving: boolean, lying: boolean) {
-    if (!this.fitted || !lying) { this.was = null; return; }
+    if (!this.fitted || !lying) { this.was = null; this.truck.pushing = 0; return; }
     if (this.day !== this.state.s.day) this.plan();
     const t = this.truck, p = t.toWorld(new Vector3(0, 0, AHEAD));
-    if (!driving || t.speed < 0.6) { this.was = null; return; }
+    if (!driving || t.speed < 0.6) { this.was = null; t.pushing = 0; return; }
+    const ahead = t.toWorld(new Vector3(0, 0, AHEAD + 1.4));
+    t.pushing += (1 - tracks.at(ahead.x, ahead.z) - t.pushing) * 0.2;
     if (this.was && this.was.distanceTo(p) < 0.4) return;
     if (this.was) { tracks.drag(this.was.x, this.was.z, p.x, p.z, HALF, 1); this.swath.push(p.x, p.z); if (this.swath.length > 9000) this.swath.splice(0, 1000); }
     this.was = p;

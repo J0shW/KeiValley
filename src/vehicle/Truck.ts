@@ -61,6 +61,8 @@ export class Truck {
   conditions = { wet: 0, rain: 0, dark: 0, snow: 0 };
   /** Winter tyres are on. */
   studded = false;
+  /** How hard a plough blade is pushing into fresh snow, 0 to 1. */
+  pushing = 0;
   /** Vertical jolt from landing or hitting something, for audio and camera. */
   impact = 0;
   private anchor: Vector3 | null = null;
@@ -187,7 +189,9 @@ export class Truck {
     }
     // The engine moves the driver and the load as well; the hill itself is left to gravity.
     const pedal = brake ? 0 : input.throttle, all = H.mass + H.driver + this.payload;
-    const under = H.surfaces[this.wheels[2].surface].drag * Math.min(1, abs / 6) + H.coast * 0.2;
+    // Deep snow holds a truck back, more the faster it goes; a cleared road doesn't
+    const deep = (this.freshSnow(0) + this.freshSnow(1)) / 2, wade = (deep * (this.studded ? 0.42 : 1) * (0.5 + 0.085 * abs) + this.pushing * 0.55) * Math.min(1, abs / 3);
+    const under = H.surfaces[this.wheels[2].surface].drag * Math.min(1, abs / 6) + H.coast * 0.2 + wade;
     accel = this.engine.step(dt, this.speed, pedal, all, fwd.y * 9.81 + under) / all;
     accel *= pedal < 0 ? 0.75 * clamp((H.reverseSpeed - abs) / 2, 0, 1) : clamp((H.maxSpeed - this.speed) / 1.5, 0, 1);
     this.braking = brake > 0 || (this.occupied && input.handbrake);
@@ -232,7 +236,7 @@ export class Truck {
       const steer = w.front ? this.steer : 0;
       w.spin += (this.speed / TRUCK.wheelRadius) * dt * (this.occupied && input.handbrake && !w.front ? 0.15 : 1);
       if (!w.grounded) return;
-      const surf = H.surfaces[w.surface], snow = Math.min(1, this.conditions.snow * 1.3) * (this.terrain.indoors(w.contact.x, w.contact.y, w.contact.z) ? 0 : 1);
+      const surf = H.surfaces[w.surface], snow = this.freshSnow(i);
       n.copy(up);
       dir.set(Math.sin(steer), 0, Math.cos(steer)).applyQuaternion(q);
       side.crossVectors(n, dir).normalize();
@@ -244,10 +248,10 @@ export class Truck {
       const locked = !this.occupied || (input.handbrake && !w.front);
       let sideJ = -lateral * share * (w.front ? 0.82 : 0.9) * (locked && this.occupied ? 0.45 : 1);
       let driveJ = accel * share * dt;
-      const drag = (H.coast * (pedal ? 0.2 : 1) + surf.drag * Math.min(1, abs / 6)) + (brake || (locked ? H.braking * (this.occupied ? 0.75 : 1) : 0));
+      const drag = (H.coast * (pedal ? 0.2 : 1) + surf.drag * Math.min(1, abs / 6) + wade) + (brake || (locked ? H.braking * (this.occupied ? 0.75 : 1) : 0));
       driveJ -= clamp(along, -drag * dt, drag * dt) * share;
       // Friction circle, with a floor on load so light rear wheels don't let go on bumps
-      const limit = surf.grip * (1 - this.conditions.wet * (w.surface === 'paved' ? 0.17 : 0.1)) * (1 - (snow ? snow * (this.studded ? 0.07 : w.surface === 'paved' ? 0.5 : 0.3) * (1 - tracks.at(w.contact.x, w.contact.z) * 0.6) : 0)) * Math.max(loads[i], share * 5) * dt;
+      const limit = surf.grip * (1 - this.conditions.wet * (w.surface === 'paved' ? 0.17 : 0.1)) * (1 - (snow ? snow * (this.studded ? 0.07 : w.surface === 'paved' ? 0.5 : 0.3) : 0)) * Math.max(loads[i], share * 5) * dt;
       const total = Math.hypot(sideJ, driveJ);
       w.slip = total > limit ? Math.min(1, (total - limit) / limit) * Math.min(1, Math.abs(lateral) / 2) : 0;
       if (total > limit) { sideJ *= limit / total; driveJ *= limit / total; }
@@ -261,6 +265,16 @@ export class Truck {
     }
     this.holdWhenParked(input, grounded, dt, up);
     this.rememberSafeSpot(grounded, dt);
+  }
+
+  /** Snow in the way of a wheel, 0 to 1. Looks just ahead, or it would only ever see the track it's making. */
+  private freshSnow(i: number) {
+    const w = this.wheels[i], lying = Math.min(1, this.conditions.snow * 1.3);
+    if (!lying || !w.grounded || this.terrain.indoors(w.contact.x, w.contact.y, w.contact.z)) return 0;
+    const go = Math.sign(this.speed || 1) * (w.front ? 0.6 : 0), x = w.contact.x + Math.sin(this.yaw) * go, z = w.contact.z + Math.cos(this.yaw) * go;
+    // Over the bridge the county keeps the main roads half clear
+    const worn = Math.max(tracks.at(x, z), w.surface === 'paved' && z < -460 ? 0.55 : 0);
+    return lying * (1 - worn * 0.92);
   }
 
   /** Parked trucks must not creep downhill: pin them with a soft positional anchor. */
