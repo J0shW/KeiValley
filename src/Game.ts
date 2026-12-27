@@ -349,8 +349,9 @@ export class Game {
       if (this.state.s.following.startsWith('Moving day')) this.follow('');
       this.transition(() => {
         this.moves.restore(); this.town.look(); this.sound.done(); this.hud.announce('引越し', `Home, for ${f.name}`);
-        this.hud.toast(`${Math.round(whole * 100)}% in one piece. ${yen(pay)}`, '済'); this.hud.toast(`${this.town.people} people live here now`, '新');
-        setTimeout(() => this.dialogue.start(f.folk[0].name, f.thanks), 1400); this.save();
+        setTimeout(() => this.dialogue.start(f.folk[0].name, f.thanks), 1400);
+        // Once the title has gone, since on a phone they'd sit on top of it
+        setTimeout(() => { this.hud.toast(`${Math.round(whole * 100)}% in one piece. ${yen(pay)}`, '済'); this.hud.toast(`${this.town.people} people live here now`, '新'); }, 3600); this.save();
       });
     };
     this.typhoon = new Typhoon(this.state, this.physics, t, this.truck, this.cargo, this.weather, this.scene, this.spots, floor);

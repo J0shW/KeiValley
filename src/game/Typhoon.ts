@@ -28,6 +28,8 @@ const JOB = 'typhoon';
 const ROPE = 9, HITCH = new Vector3(0, 0.44, -1.72);
 /** A fallen tree: metres of trunk, how thick, and what it weighs. */
 const LONG = 7.4, THICK = 0.22, WEIGHT = 210;
+/** How hard it is to drag. An empty kei truck has to manage it up a hill of one in ten. */
+const DRAG = 0.34;
 /** Days after which the county's own crew gets round to whatever is left. */
 const CREW = 3;
 /** Enough road for another kei truck to get by, in metres. */
@@ -192,7 +194,7 @@ export class Typhoon {
     lying.scale.set(0.95, 1.3, 0.95); lying.rotation.x = Math.PI / 2; lying.position.z = -LONG / 2; group.add(lying); this.scene.add(group);
     const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw);
     const body = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(mid.x, y + 0.55, mid.z).setRotation(q).setLinearDamping(0.5).setAngularDamping(1.6));
-    const add = (c: RAPIER.ColliderDesc, mass: number) => this.physics.world.createCollider(c.setMass(mass).setFriction(0.45).setCollisionGroups(groups(Layer.Thin, ALL)), body);
+    const add = (c: RAPIER.ColliderDesc, mass: number) => this.physics.world.createCollider(c.setMass(mass).setFriction(DRAG).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min).setCollisionGroups(groups(Layer.Thin, ALL)), body);
     add(RAPIER.ColliderDesc.capsule(LONG / 2 - THICK, THICK).setRotation(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2)), WEIGHT * 0.75);
     // The crown props itself up on its branches
     add(RAPIER.ColliderDesc.roundCuboid(1.05, 0.34, 0.95, 0.12).setTranslation(0, 0.12, LONG * 0.22), WEIGHT * 0.25);
