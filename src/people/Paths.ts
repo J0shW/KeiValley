@@ -2,7 +2,7 @@ import type { XZ } from '../world/layout';
 import { PIER, QUAY } from '../world/layout';
 import type { Terrain } from '../world/Terrain';
 
-interface Node { x: number; y: number; z: number; aloft: boolean; to: { n: number; d: number }[] }
+interface Node { shut?: boolean; x: number; y: number; z: number; aloft: boolean; to: { n: number; d: number }[] }
 
 const SQUARE = 16, keyOf = (x: number, z: number) => Math.floor(x / SQUARE) * 65536 + Math.floor(z / SQUARE);
 
@@ -61,7 +61,7 @@ export class Paths {
   }
   private nearest(x: number, z: number) {
     let best = 0, bd = Infinity;
-    const look = (i: number) => { const n = this.nodes[i]; if (n.aloft) return; const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = i; } };
+    const look = (i: number) => { const n = this.nodes[i]; if (n.aloft || n.shut) return; const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = i; } };
     for (const rings of [1, 4]) { this.around(x, z, rings, look); if (bd <= (rings * SQUARE) ** 2) return best; }
     this.nodes.forEach((_, i) => look(i));
     return best;
@@ -74,10 +74,13 @@ export class Paths {
     while (open.size) {
       const cur = open.pop();
       if (cur === b) break;
-      for (const { n, d } of N[cur].to) if (cost[cur] + d < cost[n]) { cost[n] = cost[cur] + d; via[n] = cur; open.push(n, cost[n] + Math.hypot(N[n].x - goal.x, N[n].z - goal.z)); }
+      for (const { n, d } of N[cur].to) if (!N[n].shut && cost[cur] + d < cost[n]) { cost[n] = cost[cur] + d; via[n] = cur; open.push(n, cost[n] + Math.hypot(N[n].x - goal.x, N[n].z - goal.z)); }
     }
     return { a, b, via, far: cost[b] };
   }
+
+  /** Nothing gets through here until it's opened again. */
+  shut(x: number, z: number, r: number, shut: boolean) { for (const n of this.nodes) if (Math.hypot(n.x - x, n.z - z) < r) n.shut = shut; }
 
   /** Metres by road. */
   distance(from: XZ, to: XZ) {

@@ -1,17 +1,34 @@
 import {
-  Color, DoubleSide, Material, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Texture, Vector3,
+  Color, DoubleSide, Material, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Texture, Vector3, Vector4,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { aged, noiseTexture, windowGlass, type Surface } from './ageing';
 import * as tex from './textures';
 
 /** Uniforms shared by every animated shader. Weather sets all but the time. */
+/** How many lamps can be seen in wet ground at once. */
+export const LAMPS = 10;
+/** Lamps standing on their heads in something shiny: narrow side to side, and drawn out towards you. */
+export const LAMPLIGHT = `
+  uniform vec4 uLamps[${LAMPS}];
+  float lamplight(vec3 at, vec3 view, float width, float reach) {
+    vec3 r = vec3(-view.x, view.y, -view.z); float sum = 0.0; vec2 ahead = normalize(r.xz + 1e-5);
+    for (int i = 0; i < ${LAMPS}; i++) {
+      vec4 l = uLamps[i]; if (l.w <= 0.001) continue;
+      vec3 d = l.xyz - at; float far = length(d); d /= far;
+      float across = ahead.x * d.z - ahead.y * d.x, up = d.y - r.y;
+      sum += l.w * step(0.0, dot(ahead, d.xz)) * exp(-across * across / (width * width)) * exp(-up * up / (reach * reach)) / (1.0 + far * far * 0.0009);
+    }
+    return sum;
+  }`;
 export const shared = {
   uTime: { value: 0 },
   /** Wind: accumulated phase, strength, and accumulated cloud drift. */
   uBreeze: { value: 0 }, uGust: { value: 1 }, uDrift: { value: 0 },
   uWet: { value: 0 }, uRain: { value: 0 }, uMist: { value: 0 }, uFog: { value: 0.0016 }, uCover: { value: 0 }, uFlash: { value: 0 },
   uNight: { value: 0 }, uDusk: { value: 0 },
+  /** The nearest few lamps, for shining in wet roads and flooded fields: where, and how brightly. */
+  uLamps: { value: Array.from({ length: LAMPS }, () => new Vector4()) },
   uSunDir: { value: new Vector3(0, 1, 0) }, uMoonDir: { value: new Vector3(0, -1, 0) },
   /** Whichever of sun and moon is lighting the scene. */
   uLightDir: { value: new Vector3(0, 1, 0) }, uLightCol: { value: new Color() },
@@ -131,12 +148,12 @@ export const buildMaterial = (name: BuildMaterial): Material => once(`build:${na
 /** Tarmac and gravel: dark when wet, with standing water in the hollows. */
 export function roadMaterial(m: MeshStandardMaterial, paved: boolean) {
   return patch(m, `road${paved}`, (s) => {
-    s.uniforms.uWet = shared.uWet; s.uniforms.uMid = shared.uMid; s.uniforms.uHorizon = shared.uHorizon;
+    s.uniforms.uWet = shared.uWet; s.uniforms.uMid = shared.uMid; s.uniforms.uHorizon = shared.uHorizon; s.uniforms.uLamps = shared.uLamps;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; uniform float uWet; uniform vec3 uMid; uniform vec3 uHorizon;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; uniform float uWet; uniform vec3 uMid; uniform vec3 uHorizon;\n${NOISE}\n${LAMPLIGHT}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float hollow = gNoise(vPlace.xz * 0.55) * 0.6 + gNoise(vPlace.xz * 2.1 + 5.0) * 0.4;
         float puddle = smoothstep(${paved ? '0.58, 0.74' : '0.54, 0.7'}, hollow + (uWet - 1.0) * 0.4) * step(0.01, uWet);
@@ -149,6 +166,11 @@ export function roadMaterial(m: MeshStandardMaterial, paved: boolean) {
         { // Sky in the puddles, and a sheen on the rest at a glancing angle
           float graze = pow(1.0 - clamp(dot(normalize(vViewPosition), flatNormal), 0.0, 1.0), 4.0);
           outgoingLight = mix(outgoingLight, mix(uMid, uHorizon, 0.35 + graze * 0.65), clamp(graze * uWet * 0.45 + puddle * (0.12 + graze * 0.65), 0.0, 0.85));
+          if (uWet > 0.03) {
+            vec3 view = normalize(vViewPosition) * mat3(viewMatrix), at = cameraPosition - vViewPosition * mat3(viewMatrix);
+            float broken = 0.55 + hollow * 0.9;
+            outgoingLight += vec3(1.0, 0.6, 0.27) * uWet * broken * (lamplight(at, view, 0.055 - puddle * 0.02, 0.26 - puddle * 0.12) * (0.5 + puddle * 0.8));
+          }
         }
         #include <opaque_fragment>`);
   });

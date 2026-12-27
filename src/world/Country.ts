@@ -16,7 +16,7 @@ import { spanFeatures, type Feature } from './Spans';
 import type { Terrain } from './Terrain';
 import { townBuilding } from './TownBuildings';
 import { bushModel, rockModel, sheaf, TINTS, trees } from './Vegetation';
-import { poles, rails, reflectors, roadFeatures, type Run } from './Verge';
+import { poles, pullIns, rails, reflectors, roadFeatures, type Run } from './Verge';
 import { paddyWaterMaterial } from './Water';
 
 /** Scenery comes and goes in the same squares as the ground. */
@@ -51,6 +51,10 @@ export class Country {
   private busy: { cell: Cell; name: LayerName; layer: Layer } | null = null;
   private river = new Map<number, Run[]>();
 
+  /** Room for whatever stands by the road here. */
+  private stops: { x: number; z: number }[] = [];
+  private kept(x: number, z: number) { return this.stops.some((s) => Math.abs(s.x - x) < 6.5 && Math.abs(s.z - z) < 6.5); }
+
   constructor(private terrain: Terrain, private physics: Physics, private lamps: Lamps) {
     const at = (x: number, z: number) => this.cell(Math.floor(x / TILE), Math.floor(z / TILE));
     const cut = (road: Run['road'], put: (x: number, z: number, run: Run) => void) => {
@@ -64,6 +68,7 @@ export class Country {
     };
     for (const road of terrain.roads) if (road.def.mainland) cut(road, (x, z, run) => at(x, z).runs.push(run));
     for (const river of terrain.land.rivers) cut(river, (x, z, run) => { const k = keyOf(Math.floor(x / TILE), Math.floor(z / TILE)), list = this.river.get(k); if (list) list.push(run); else this.river.set(k, [run]); });
+    this.stops = pullIns(terrain);
     const add = (f: Feature) => at(f.x, f.z).features.push(f);
     for (const span of terrain.land.spans) if (span.road.def.mainland) spanFeatures(terrain, span).forEach(add);
     for (const s of SITES) if (!onIsland(s) && isLandmark(s.kind)) add({ x: s.x, z: s.z, build: (kit) => raise(kit, s, terrain.siteHeight(s)) });
@@ -213,7 +218,7 @@ export class Country {
       const x = x0 + ((k % n) + 0.5 + (r() - 0.5) * 0.8) * GAP, z = z0 + (Math.floor(k / n) + 0.5 + (r() - 0.5) * 0.8) * GAP, a = r(), b = r(), d = r();
       if (++since % 60 === 0) yield;
       const coast = terrain.coastAt(x, z), wood = terrain.land.wood(x, z, coast);
-      if (a > wood * 0.93 || terrain.clearance(x, z) < 2.6 || terrain.slopeAt(x, z) > 1.7 || terrain.land.rivers.some((v) => v.within(x, z, 8))) continue;
+      if (a > wood * 0.93 || (terrain.clearance(x, z) < 2.6 || this.kept(x, z)) || terrain.slopeAt(x, z) > 1.7 || terrain.land.rivers.some((v) => v.within(x, z, 8))) continue;
       const stand = stands.find((v) => Math.hypot(v.x - x, v.z - z) < v.r * (0.85 + 0.3 * fbm(x * 0.02, z * 0.02, 2))), kinds: TreeKind[] = stand?.kinds ?? (coast < 34 ? ['pine', 'broadleaf', 'broadleaf'] : fbm(x * 0.006 + 30, z * 0.006, 2) > 0.12 ? ['cedar', 'cedar', 'broadleaf'] : ['broadleaf', 'broadleaf', 'broadleaf', 'cedar']);
       const kind = kinds[Math.floor(b * kinds.length)], size = (kind === 'broadleaf' ? 0.95 : 1) * (0.85 + d * 0.55), y = terrain.heightAt(x, z) - 0.05, name = kind === 'broadleaf' ? (b * 7 % 1 < 0.5 ? 'broad0' : 'broad1') : kind;
       let list = out.get(name);
@@ -289,7 +294,7 @@ export class Country {
     for (let i = 0; i < 260; i++) {
       if (i % 40 === 0) yield;
       const x = x0 + r() * TILE, z = z0 + r() * TILE, coast = terrain.coastAt(x, z), k = 0.35 + r() * r() * 2;
-      if (coast < -9 || terrain.clearance(x, z) < 2.6) continue;
+      if (coast < -9 || (terrain.clearance(x, z) < 2.6 || this.kept(x, z))) continue;
       const river = terrain.land.rivers.some((v) => v.within(x, z, 11)), steep = terrain.slopeAt(x, z);
       if (!river && (coast > 6 ? steep < 0.8 : fbm(x * 0.03, z * 0.03, 2) < 0.1)) continue;
       if (river && r() > 0.8) continue;

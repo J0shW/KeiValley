@@ -82,7 +82,7 @@ export class Fishing {
       this.at.copy(a.at); this.water = a.water;
       this.phase = 'cast'; this.t = 0;
       const quick = (hour > 4.5 && hour < 9) || (hour > 16.5 && hour < 20) || wet ? 0.7 : 1;
-      this.until = (2.6 + Math.random() * 5.5) * quick * this.luck;
+      this.until = (5 + Math.random() * 7.5) * quick * this.luck;
       this.player.carrying = true; // both hands forward
       this.rod.visible = this.float.visible = this.line.visible = true;
     } else if (this.phase === 'bite') this.land(hour, wet);
@@ -147,7 +147,7 @@ export class Fishing {
       if (this.phase === 'wait' && this.t > this.until) { this.phase = 'bite'; this.t = 0; this.onSplash(true); }
       else if (this.phase === 'bite' && this.t > 1.15 + this.state.s.rod * 0.4) {
         this.say('It let go. They do that');
-        this.phase = 'wait'; this.t = 0; this.until = 2 + Math.random() * 4 * this.luck; this.nibble = this.until * 0.5;
+        this.phase = 'wait'; this.t = 0; this.until = 3 + Math.random() * 5 * this.luck; this.nibble = this.until * 0.5;
       }
     }
     const a = this.line.geometry.attributes.position as BufferAttribute, end = this.phase === 'show' && this.caught ? this.caught.position : fl, slack = this.phase === 'wait' ? 0.5 : 0.08;

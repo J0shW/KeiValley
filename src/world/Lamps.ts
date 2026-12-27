@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { smoothstep } from '../core/math';
 import type { Lamp } from './Kit';
-import { buildMaterial, shared } from './materials';
+import { buildMaterial, LAMPS, shared } from './materials';
 
 /**
  * Everything that comes on after dark. Every lamp has a halo, but only the nearest few cast real
@@ -90,14 +90,20 @@ export class Lamps {
     this.beam.visible = on > 0;
     this.beamMaterial.uniforms.uOn.value = on * this.brightness * (0.1 + shared.uMist.value * 0.16 + shared.uRain.value * 0.06);
 
-    const n = this.lights.length, near: { d: number; i: number }[] = [];
+    const n = this.lights.length, want = Math.max(n, LAMPS), near: { d: number; i: number }[] = [];
     this.lamps.forEach((l, i) => {
       const d = l.at.distanceToSquared(focus);
-      if (near.length > n && d >= near[n].d) return;
+      if (near.length > want && d >= near[want].d) return;
       let k = near.length;
       while (k && near[k - 1].d > d) k--;
       near.splice(k, 0, { d, i });
-      if (near.length > n + 1) near.pop();
+      if (near.length > want + 1) near.pop();
+    });
+    // What shows in the wet, from further off than the light itself carries
+    const edge = Math.min(150, Math.sqrt(near[want]?.d ?? 1e6));
+    shared.uLamps.value.forEach((v, k) => {
+      const q = near[k]; if (!q) { v.w = 0; return; }
+      const l = this.lamps[q.i]; v.set(l.at.x, l.at.y, l.at.z, (l.always ? 1 : on) * Math.min(1.2, l.power) * (1 - smoothstep(edge * 0.75, edge, Math.sqrt(q.d))));
     });
     const cut = Math.min(48, Math.sqrt(near[n]?.d ?? 1e6));
     this.lights.forEach((light, k) => {

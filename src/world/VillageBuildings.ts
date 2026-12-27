@@ -16,10 +16,10 @@ export function noren(kit: Kit, name: string, text: string, color: string, w: nu
 }
 
 /** Round paper lantern that lights up after dark. */
-export function lantern(kit: Kit, x: number, y: number, z: number, r = 0.17, color = '#ffd9a0') {
+export function lantern(kit: Kit, x: number, y: number, z: number, r = 0.17, color = '#ffd9a0', power = 0.45) {
   kit.geo('glow', color, new SphereGeometry(r, 12, 9).scale(1, 1.2, 1), x, y, z);
   for (const s of [-1, 1]) kit.cyl('plain', '#2b2624', r * 0.5, r * 0.5, 0.04, x, y + s * r * 1.2, z, { seg: 10 });
-  kit.lamp(x, y, z, 0.45);
+  kit.lamp(x, y, z, power);
 }
 
 /** Community hall: wide porch, noticeboard out front, post box and bicycle rack. */

@@ -10,7 +10,7 @@ import type { State } from './State';
 export type Line = 'veg' | 'fish' | 'wild' | 'rice' | 'tea' | 'lumber' | 'net';
 export const LINES: Record<Line, string> = { veg: 'vegetables', fish: 'fish', wild: 'wild things', rice: 'rice', tea: 'tea', lumber: 'timber', net: 'nets' };
 /** Boxes that are bought by the box, for selling on or for building with. What one is usually worth. */
-export const WARES = { rice: 560, tea: 520, lumber: 420, net: 520, tiles: 400, paint: 300, bulbs: 640 } satisfies Partial<Record<CargoKind, number>>;
+export const WARES = { rice: 640, tea: 560, lumber: 420, net: 520, tiles: 400, paint: 300, bulbs: 640 } satisfies Partial<Record<CargoKind, number>>;
 export type Ware = keyof typeof WARES;
 const isWare = (k: CargoKind): k is Ware => k in WARES;
 
@@ -34,15 +34,15 @@ export interface Buyer {
 }
 
 export const BUYERS: Record<BuyerId, Buyer> = {
-  shop: { title: 'Minato Shop', place: 'shop', who: 'hayashi', takes: { veg: 1, wild: 1, rice: 1 }, shelf: 4, table: by('shop', 4.6, 6.2, 0) },
-  market: { title: 'Minato fish market', place: 'market', who: 'genzo', takes: { fish: 0.92, net: 1 }, shelf: 4 },
-  cafe: { title: 'Café Minato', place: 'cafe', who: 'sachiko', takes: { veg: 1.06, wild: 1.15, tea: 1.1 }, shelf: 3 },
-  restaurant: { title: 'Shiokaze', place: 'restaurant', who: 'umeda', takes: { fish: 1.08, veg: 1.05, rice: 1.05 }, shelf: 3 },
+  shop: { title: 'Minato Shop', place: 'shop', who: 'hayashi', takes: { veg: 0.85, wild: 0.85, rice: 0.8 }, shelf: 4, table: by('shop', 4.6, 6.2, 0) },
+  market: { title: 'Minato fish market', place: 'market', who: 'genzo', takes: { fish: 0.8, net: 1 }, shelf: 4 },
+  cafe: { title: 'Café Minato', place: 'cafe', who: 'sachiko', takes: { veg: 0.9, wild: 0.9, tea: 1.1 }, shelf: 3 },
+  restaurant: { title: 'Shiokaze', place: 'restaurant', who: 'umeda', takes: { fish: 0.85, veg: 0.88, rice: 0.85 }, shelf: 3 },
   station: { title: 'Nogawa roadside station', place: 'station', takes: { fish: 1.2, wild: 1.1, tea: 1.15 }, shelf: 5, table: by('station', 6.4, 1.6, 0) },
-  fishhall: { title: 'Hamasaki market', place: 'fishhall', takes: { veg: 1.2, fish: 1.05, rice: 1.18, wild: 1.1 }, shelf: 6, table: by('fishhall', 8, 7.2, 0) },
+  fishhall: { title: 'Hamasaki market', place: 'fishhall', takes: { veg: 1.2, fish: 1.05, rice: 1.3, wild: 1.1 }, shelf: 6, table: by('fishhall', 8, 7.2, 0) },
   upstore: { title: 'Okuyama store', place: 'upstore', takes: { fish: 1.38, rice: 1.3, tea: 1.25, veg: 1.15 }, shelf: 4, table: by('upstore', -6.4, 4.6, 0.2) },
   onsen: { title: 'Hot spring inn', place: 'onsen', who: 'setsu', takes: { fish: 1.12, veg: 1.08, tea: 1.05 }, shelf: 3 },
-  boatyard: { title: 'Kitaura boatyard', place: 'boatyard', who: 'nagi', takes: { lumber: 1.25, wild: 0.9 }, shelf: 3 },
+  boatyard: { title: 'Kitaura boatyard', place: 'boatyard', who: 'nagi', takes: { lumber: 2.1, wild: 0.9 }, shelf: 5 },
   depot: { title: 'Hamasaki building yard', place: 'depot', takes: { lumber: 0.68 }, shelf: 6 },
   grocer: { title: 'Arcade greengrocer', place: 'grocer', takes: { veg: 1.3, wild: 1.3, tea: 1.2 }, shelf: 4, after: 'grocer' },
 };
@@ -121,7 +121,8 @@ export class Market {
   static readonly STALL = 6;
   /** Hours it takes to sell one box. */
   static readonly PACE = 2.2;
-  stallPrice(kind: CargoKind) { return Math.round((worth(kind) * 1.02) / 10) * 10; }
+  /** The station has its own rice on sale, so nobody pays much for yours. */
+  stallPrice(kind: CargoKind) { return Math.round((worth(kind) * (kind === 'rice' ? 0.62 : 0.94)) / 10) * 10; }
   tend(hours: number) {
     const s = this.state.s.stall;
     if (!s.boxes.length) { s.clock = 0; return 0; }

@@ -181,12 +181,12 @@ export const PIER = { x: 74, z0: 149, z1: 186, width: 4.4 };
 export type SiteKind =
   | 'home' | 'house' | 'shop' | 'coop' | 'farmhouse' | 'barn' | 'greenhouse' | 'field' | 'sunflowers'
   | 'lighthouse' | 'shrine' | 'lookout' | 'shed' | 'hall' | 'cafe' | 'garage' | 'restaurant' | 'garden' | 'pond'
-  | 'tea' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale'
+  | 'startop' | 'tea' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale'
   | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'grocer' | 'foxshrine' | 'passview' | 'beachstop' | 'cape'
   // Plainer buildings, put up by the row
   | 'minka' | 'cottage' | 'machiya' | 'store' | 'flats' | 'warehouse' | 'barnyard';
 
-export type SiteId = 'grocer' | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'foxshrine' | 'passview' | 'beachstop' | 'home' | 'shop' | 'garden' | 'cafe' | 'hall' | 'garage' | 'restaurant' | 'market' | 'farm' | 'lighthouse' | 'shrine' | 'lookout' | 'pool' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale' | 'cape' | 'haru' | 'northhouse' | 'easthouse' | 'schoolhouse';
+export type SiteId = 'startop' | 'grocer' | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'foxshrine' | 'passview' | 'beachstop' | 'home' | 'shop' | 'garden' | 'cafe' | 'hall' | 'garage' | 'restaurant' | 'market' | 'farm' | 'lighthouse' | 'shrine' | 'lookout' | 'pool' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale' | 'cape' | 'haru' | 'northhouse' | 'easthouse' | 'schoolhouse';
 
 /** A flattened plot. `rot` turns the front (+z) of whatever stands on it. */
 export interface Site {
@@ -227,14 +227,15 @@ export const SITES: Site[] = [
   { id: 'lookout', kind: 'lookout', end: 'summit', x: 54, z: -75, w: 17, d: 15, rot: S, ground: 'gravel' },
   { id: 'pool', kind: 'pond', x: -25, z: -13, w: 15, d: 11, rot: S, ground: 'grass' },
   // The north and the far side
-  { id: 'teahouse', kind: 'teahouse', x: -45, z: -336, w: 16, d: 13, rot: N, ground: 'dirt' },
+  { kind: 'house', x: -45, z: -336, w: 14, d: 12, rot: N, style: 2, ground: 'dirt' },
   { kind: 'tea', x: -2, z: -332, w: 34, d: 18, rot: 0.1, ground: 'soil' },
   { kind: 'tea', x: -34, z: -292, w: 24, d: 30, rot: 0.15, ground: 'soil' },
   { kind: 'shed', x: 92, z: -329, w: 10, d: 9, rot: N, ground: 'gravel' },
   { kind: 'house', x: 62, z: -308, w: 13, d: 12, rot: Math.atan2(-4, -18), style: 3, ground: 'dirt' },
   { kind: 'house', x: 120, z: -306, w: 14, d: 12, rot: N + 0.35, style: 1, ground: 'dirt' },
-  { id: 'onsen', kind: 'onsen', x: 178, z: -285, w: 26, d: 22, rot: S - 0.15, ground: 'gravel' },
-  { id: 'observatory', kind: 'observatory', end: 'star', x: 240, z: -194, w: 17, d: 16, rot: S, ground: 'gravel' },
+  { kind: 'house', x: 170, z: -281, w: 14, d: 12, rot: S - 0.15, style: 4, ground: 'dirt' },
+  { kind: 'barn', x: 188, z: -284, w: 13, d: 12, rot: S - 0.1, ground: 'dirt' },
+  { id: 'startop', kind: 'startop', end: 'star', x: 240, z: -194, w: 17, d: 16, rot: S, ground: 'gravel' },
   { kind: 'barn', x: 328, z: -216, w: 14, d: 13, rot: Math.atan2(16, -16), ground: 'dirt' },
   { id: 'school', kind: 'school', x: 330, z: 6, w: 26, d: 15, rot: W, ground: 'dirt' },
   { id: 'playground', kind: 'playground', x: 326, z: 32, w: 22, d: 18, rot: W, ground: 'dirt' },
@@ -333,10 +334,9 @@ export const PLACES = [
   { x: -204, z: 34, r: 32, name: 'West Beach', jp: '西浜' },
   { x: -30, z: -78, r: 24, name: 'Cedar Pass', jp: '杉峠' },
   { ...by('pool', 0, 0), r: 15, name: 'Kawasemi Pool', jp: '翡翠の淵' },
-  { x: -30, z: -322, r: 44, name: 'Kasumi Tea Hills', jp: '霞茶園' },
+  { x: -30, z: -322, r: 44, name: 'The Old Tea Slopes', jp: '旧茶園' },
   { x: 92, z: -324, r: 34, name: 'North Cove', jp: '北の入江' },
-  { ...by('onsen', 0.747, 4.944), r: 24, name: 'Yunohana Hot Spring', jp: '湯の花温泉' },
-  { ...by('observatory', 0, 0), r: 18, name: 'Star Observatory', jp: '星見台' },
+  { x: 240, z: -194, r: 18, name: 'Mt. Kasumi', jp: '霞山' },
   { ...by('school', 10, 6), r: 30, name: 'Shiomi Island School', jp: '潮見島小学校' },
   { ...by('whale', 0, 0), r: 18, name: 'Whale Point', jp: '鯨ヶ岬' },
   ...MAINLAND_PLACES,

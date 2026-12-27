@@ -118,7 +118,7 @@ export class Works {
   update(eye: Vector3) {
     if (eye.distanceTo(this.eye) < 15) return;
     this.eye.copy(eye);
-    for (const f of FIXES) if (Math.hypot(f.at.x - eye.x, f.at.z - eye.z) < SEEN) this.show(f); else this.hide(f.id);
+    for (const f of FIXES) if (Math.hypot(f.at.x - eye.x, f.at.z - eye.z) < (f.seen ?? SEEN)) this.show(f); else this.hide(f.id);
   }
   private show(f: Fix, fresh = false) {
     const key = `${this.built(f)}${this.isDone(f.id)}`, was = this.shown.get(f.id);
@@ -145,11 +145,11 @@ export class Works {
   // ---- for the notebook ----
   tasks(): Task[] {
     return this.agreed.map((f) => {
-      const { missing } = this.here(f), title = f.title;
-      if (!missing.length) return { title, detail: this.stage(f).verb, ready: true, ...f.at };
+      const { missing } = this.here(f), title = f.title, round = f.stages.length > 1 ? ` (${this.built(f) + 1} of ${f.stages.length})` : '';
+      if (!missing.length) return { title, detail: this.stage(f).verb + round, ready: true, ...f.at };
       // Bought already, and somewhere about? Then it's a matter of getting it there
       const have = (m: { kind: CargoKind; n: number }) => yours(this.cargo.items, null, null, 0, (k) => k === m.kind).length >= m.n, buy = missing.find((m) => !have(m));
-      if (!buy) return { title, detail: `Take ${Works.list(missing)} to ${f.where}`, ready: false, ...f.at };
+      if (!buy) return { title, detail: `Take ${Works.list(missing)} to ${f.where}${round}`, ready: false, ...f.at };
       const from = nearestSeller(buy.kind, [f.at.x, f.at.z], (p) => PLACE[p].drop), at = PLACE[from.place].drop;
       return { title, detail: `Buy ${Works.list([buy])} at ${PLACE[from.place].name}`, ready: false, x: at.x, z: at.z };
     });

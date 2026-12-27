@@ -2,6 +2,22 @@ import { Music } from './Music';
 import { clamp, damp, lerp } from '../core/math';
 
 /** Everything you hear is synthesised: no audio files to load. M toggles mute. */
+/** Eleven seconds of rice-field frogs, each with its own pitch and its own idea of when to start. */
+function chorus(ctx: AudioContext) {
+  const rate = ctx.sampleRate, n = Math.floor(rate * 11), out = ctx.createBuffer(1, n, rate), d = out.getChannelData(0);
+  for (let frog = 0; frog < 9; frog++) {
+    const pitch = 1050 + ((frog * 377) % 1300), near = 0.25 + ((frog * 7) % 9) / 12, beat = 0.34 + ((frog * 5) % 7) * 0.03;
+    for (let at = (frog * 1.37) % 3; at < 10.4; at += 2.2 + ((frog * 3 + Math.floor(at)) % 5) * 0.5) for (let k = 0; k < 4 + (frog % 4); k++) {
+      const from = Math.floor((at + k * beat) * rate), long = Math.floor(0.2 * rate);
+      for (let i = 0; i < long && from + i < n; i++) {
+        const t = i / rate, rasp = Math.max(0, Math.sin(t * 6.283 * (30 + frog))) ** 3, shape = Math.sin((i / long) * Math.PI) ** 0.6;
+        d[from + i] += (Math.sin(t * 6.283 * pitch) + 0.45 * Math.sin(t * 6.283 * pitch * 2.02)) * rasp * shape * near * 0.2;
+      }
+    }
+  }
+  return out;
+}
+
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -10,6 +26,7 @@ export class Sound {
   private road!: { gain: GainNode; filter: BiquadFilterNode };
   private sea!: GainNode;
   private cicada!: GainNode;
+  private frogs!: GainNode;
   private insects!: { filter: BiquadFilterNode; trem: OscillatorNode };
   private rain!: { gain: GainNode; filter: BiquadFilterNode };
   private tyres!: { gain: GainNode; filter: BiquadFilterNode };
@@ -69,6 +86,8 @@ export class Sound {
     cic.gain.disconnect(); cic.gain.connect(cOut).connect(this.master); trem.connect(td).connect(cOut.gain); trem.start();
     this.cicada = cic.gain;
     this.insects = { filter: cic.filter, trem };
+    const pond = ctx.createBufferSource(); pond.buffer = chorus(ctx); pond.loop = true; this.frogs = ctx.createGain(); this.frogs.gain.value = 0;
+    pond.connect(this.frogs).connect(this.master); pond.start();
     this.rain = loop('lowpass', 5000, 0.2);
     this.wind = loop('bandpass', 380, 0.9);
     this.tyres = loop('bandpass', 1050, 5);
@@ -89,7 +108,7 @@ export class Sound {
   /** Quieter while the game waits. */
   hush(on: boolean) { if (on !== this.hushed) { this.hushed = on; this.adjust(); } }
 
-  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; station: number; slip: number; wet: number; gear: number; inside: number }) {
+  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; rice: number; station: number; slip: number; wet: number; gear: number; inside: number }) {
     if (!this.ctx) return;
     this.music?.update(dt, s.station, s.driving);
     const t = this.ctx.currentTime, v = Math.abs(s.speed);
@@ -116,7 +135,9 @@ export class Sound {
     // Cicadas by day, crickets by night, nobody in the rain
     this.insects.filter.frequency.setTargetAtTime(s.night > 0.5 ? 4100 : 5200, t, 1);
     this.insects.trem.frequency.setTargetAtTime(s.night > 0.5 ? 11 : 23, t, 1);
-    this.cicada.gain.setTargetAtTime((s.night > 0.5 ? 0.06 : 0.085) * (1 - clamp(s.rain * 3, 0, 1)) * clamp((s.coast - 25) / 60, 0.12, 1) * (s.driving ? 0.6 : 1), t, 0.8);
+    this.cicada.gain.setTargetAtTime((s.night > 0.5 ? 0.06 : 0.085) * (1 - clamp(s.rain * 3, 0, 1)) * clamp((s.coast - 25) / 60, 0.12, 1) * (s.driving ? 0.6 : 1) * (1 - s.rice * s.night * 0.7), t, 0.8);
+    // Frogs in the rice from dusk, and all day when it's wet
+    this.frogs.gain.setTargetAtTime(s.rice ** 1.4 * Math.max(clamp(s.night * 1.6, 0, 1), clamp(s.rain * 1.2 + s.wet * 0.5, 0, 0.7)) * (s.driving ? 0.2 : 0.3), t, 0.7);
   }
 
   private burst(freq: number, length: number, volume: number, type: BiquadFilterType = 'lowpass') {
@@ -146,6 +167,8 @@ export class Sound {
   dig() { this.burst(520, 0.16, 0.2); setTimeout(() => this.burst(700, 0.1, 0.12), 150); }
   pour() { this.burst(1700, 0.7, 0.13, 'bandpass'); }
   splash(big: boolean) { this.burst(big ? 1300 : 2100, big ? 0.5 : 0.22, big ? 0.24 : 0.12, 'bandpass'); }
+  /** The evening cicada: a long falling run, like somebody winding down a very small clock. */
+  higurashi() { const f = 4000 + Math.random() * 500, far = 0.3 + Math.random() * 0.7; for (let i = 0; i < 17; i++) this.chirp(f * (1 - i * 0.006), f * (0.94 - i * 0.006), 0.1, 0.02 * far * Math.min(1, (i + 2) / 5) * (1 - i / 22), i * (0.115 + i * 0.0035)); }
   /** Two small birds, heard now and then. */
   birds() { const f = 2300 + Math.random() * 900; for (let i = 0; i < 3 + Math.random() * 3; i++) this.chirp(f * (1 + Math.random() * 0.2), f * (0.8 + Math.random() * 0.5), 0.09, 0.022, i * 0.13); }
   step(soft: boolean) { this.burst(soft ? 420 : 900, 0.09, soft ? 0.13 : 0.1); }

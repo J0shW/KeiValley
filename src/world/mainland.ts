@@ -37,6 +37,14 @@ export const MAINLAND_ROADS: RoadDef[] = [
   road('paddies', 'paved', 3.6, [[185, -1200, 15], [60, -1240, 14], [-40, -1330, 15], [-50, -1460, 19], [40, -1560, 24], [170, -1590, 27]]),
   road('uptown', 'paved', 6, [[1565, -1230, 8], [1578, -1340, 8], [1740, -1400, 8], [1903, -1360, 8], [1915, -1215, 7]], { look: 5.4, centre: true }),
   road('harbourside', 'paved', 6, [[1740, -1240, 7], [1753, -1110, 3], [1830, -1092, 3], [1905, -1100, 3], [1915, -1215, 7]], { look: 5.4, centre: true }),
+  // The old bay road: out of the valley, round the head of the bay past the hot spring, and into the top of town
+  road('bay', 'paved', 5, [
+    [253, -1330, 18], [334, -1350, 19], [430, -1375, 25], [530, -1368, 29], [630, -1330, 25], [712, -1335, 17], [800, -1385, 10], [910, -1425, 8], [1040, -1403, 7], [1150, -1445, 9], [1262, -1415, 12], [1330, -1322, 14], [1425, -1292, 12], [1500, -1322, 9], [1578, -1340, 8],
+  ], { centre: true, look: 4.8, spans: [{ kind: 'bridge', from: [318, -1346], to: [356, -1355] }] }),
+  // Up through the tea to the farm at the top
+  road('teahill', 'paved', 3.8, [[-50, -1460, 19], [-118, -1482, 27], [-186, -1450, 37], [-176, -1385, 45], [-228, -1348, 53], [-292, -1366, 60]]),
+  // The gravel track to the observatory
+  road('startrack', 'gravel', 3.6, [[1153, -2580, 150], [1166, -2650, 160], [1232, -2690, 172], [1300, -2660, 184], [1352, -2700, 198], [1318, -2760, 212], [1372, -2800, 224]]),
   road('ginza', 'paved', 4.4, [[1652, -1237, 7.6], [1654, -1300, 7.9], [1659, -1383, 8]]),
   road('schoolway', 'paved', 4.4, [[1828, -1231, 7], [1826, -1300, 7.6], [1823, -1395, 8]]),
 ];
@@ -62,7 +70,7 @@ export const PEAKS = [
   { x: 480, z: -1240, h: 34, r: 90 }, { x: 560, z: -1480, h: 72, r: 120 }, { x: 460, z: -1720, h: 60, r: 100 }, { x: 780, z: -1700, h: 112, r: 170 }, { x: 860, z: -2060, h: 130, r: 170 }, { x: 960, z: -2330, h: 84, r: 110 },
   { x: 1120, z: -1620, h: 66, r: 110 }, { x: 1250, z: -1900, h: 100, r: 140 }, { x: 1440, z: -1600, h: 62, r: 110 }, { x: 40, z: -1080, h: 26, r: 70 }, { x: -70, z: -1140, h: 40, r: 90 },
   // Cedar country
-  { x: 1430, z: -2360, h: 84, r: 100 }, { x: 1560, z: -2540, h: 150, r: 190 }, { x: 1830, z: -2380, h: 170, r: 210 }, { x: 1440, z: -2080, h: 60, r: 70 }, { x: 1380, z: -2800, h: 190, r: 190 }, { x: 1900, z: -1980, h: 130, r: 170 },
+  { x: 1430, z: -2360, h: 84, r: 100 }, { x: 1560, z: -2540, h: 150, r: 190 }, { x: 1830, z: -2380, h: 170, r: 210 }, { x: 1440, z: -2080, h: 60, r: 70 }, { x: 1400, z: -2960, h: 60, r: 120 }, { x: 1900, z: -1980, h: 130, r: 170 },
   { x: 1980, z: -1650, h: 92, r: 140 }, { x: 1590, z: -1480, h: 26, r: 60 }, { x: 2060, z: -1420, h: 56, r: 90 },
   // The cape
   { x: 2060, z: -1000, h: 16, r: 50 }, { x: 2260, z: -960, h: 26, r: 50 }, { x: 2340, z: -690, h: 10, r: 34 }, { x: 2430, z: -470, h: 14, r: 40 },
@@ -92,7 +100,7 @@ export type Wood = { x: number; z: number; r: number };
 /** Open country: fields, streets and headlands where the forest stops. */
 export const OPEN: Wood[] = [
   { x: 1740, z: -1240, r: 210 }, { x: 1600, z: -1260, r: 120 }, { x: 1870, z: -1290, r: 130 }, { x: 120, z: -1420, r: 210 }, { x: 60, z: -1280, r: 130 }, { x: 200, z: -1180, r: 110 }, { x: 170, z: -1600, r: 120 }, { x: 240, z: -930, r: 120 }, { x: 420, z: -930, r: 100 },
-  { x: -1120, z: -1240, r: 100 }, { x: 960, z: -2560, r: 90 }, { x: 860, z: -2530, r: 60 }, { x: 2540, z: -330, r: 130 }, { x: 2330, z: -590, r: 90 }, { x: -120, z: -860, r: 60 }, { x: 330, z: -1500, r: 90 }, { x: 2400, z: -760, r: 70 },
+  { x: -1120, z: -1240, r: 100 }, { x: 960, z: -2560, r: 90 }, { x: 860, z: -2530, r: 60 }, { x: 2540, z: -330, r: 130 }, { x: 2330, z: -590, r: 90 }, { x: -210, z: -1410, r: 125 }, { x: 1040, z: -1420, r: 60 }, { x: 1384, z: -2806, r: 34 }, { x: -120, z: -860, r: 60 }, { x: 330, z: -1500, r: 90 }, { x: 2400, z: -760, r: 70 },
 ];
 /** Where one kind of tree has the place to itself. Anywhere else is mixed. */
 export const STANDS: (Wood & { kinds: TreeKind[] })[] = [
@@ -105,6 +113,21 @@ export const PADDY_FIELDS: PaddyField[] = [
   { x: 20, z: -1400, cols: 7, rows: 9 }, { x: 88, z: -1500, cols: 3, rows: 3 }, { x: 292, z: -1385, cols: 2, rows: 5 }, { x: 276, z: -1520, cols: 2, rows: 5 }, { x: 60, z: -1180, cols: 4, rows: 4 }, { x: 250, z: -1130, cols: 2, rows: 6 },
   { x: 250, z: -1010, cols: 3, rows: 4 }, { x: 440, z: -980, cols: 4, rows: 3 }, { x: 240, z: -1680, cols: 2, rows: 6 },
 ];
+/** Short strips of tea all over the hill, each turned along the slope, wherever the road isn't. */
+function teaTerraces(): Site[] {
+  const out: Site[] = [], way = MAINLAND_ROADS.filter((r) => r.id === 'teahill' || r.id === 'paddies').map((r) => r.points), top = { x: -330, z: -1350 };
+  const off = (x: number, z: number) => Math.min(...way.flatMap((pts) => pts.slice(1).map(([bx, bz], i) => { const [ax, az] = pts[i], k = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2))); return Math.hypot(x - ax - (bx - ax) * k, z - az - (bz - az) * k); })));
+  for (let ring = 0; ring < 9; ring++) {
+    const r = 62 + ring * 21, n = Math.floor((r * 2.1) / 29);
+    for (let i = 0; i <= n; i++) {
+      const a = -0.95 + (i / n) * 2.1, x = top.x + Math.cos(a) * r, z = top.z - Math.sin(a) * r;
+      if (off(x, z) < 21 || Math.hypot(x + 287, z + 1382) < 26 || (ring * 5 + i * 3) % 11 === 0) continue;
+      out.push({ kind: 'tea', x, z, w: 24, d: 13, rot: a + Math.PI / 2, ground: 'soil' });
+    }
+  }
+  return out;
+}
+
 /** The places with a name and a reason to stop. Everything else along the roads makes way for them. */
 export const MAINLAND_SITES: Site[] = [
   { id: 'station', kind: 'station', x: 247.5, z: -1271.8, w: 34, d: 24, rot: -2.112, ground: 'gravel' },
@@ -119,6 +142,10 @@ export const MAINLAND_SITES: Site[] = [
   { id: 'passview', kind: 'passview', x: 735.3, z: -2473.3, w: 20, d: 14, rot: 0.679, ground: 'gravel' },
   { id: 'beachstop', kind: 'beachstop', x: 2304, z: -576.1, w: 18, d: 14, rot: 1.504, ground: 'gravel' },
   { id: 'boatyard', kind: 'boatyard', x: -1162, z: -1198, w: 22, d: 15, rot: -Math.PI / 2, ground: 'gravel' },
+  { id: 'onsen', kind: 'onsen', x: 1026, z: -1424, w: 26, d: 22, rot: -0.1, ground: 'gravel' },
+  { id: 'teahouse', kind: 'teahouse', x: -287, z: -1382, w: 16, d: 13, rot: 0.3, ground: 'dirt' },
+  ...teaTerraces(),
+  { id: 'observatory', kind: 'observatory', end: 'startrack', x: 1384, z: -2808, w: 17, d: 16, rot: -0.9, ground: 'gravel' },
   { id: 'lighthouse', kind: 'lighthouse', end: 'capeway', x: 2570.6, z: -290, w: 13, d: 13, rot: -2.631, ground: 'gravel' },
 ];
 
@@ -174,6 +201,9 @@ export const MAINLAND_PLACES = [
   { x: 960, z: -2560, r: 130, name: 'Okuyama', jp: '奥山' },
   { x: 2540, z: -340, r: 90, name: 'Cape Hino', jp: '日野岬' },
   { x: 247, z: -1272, r: 26, name: 'Nogawa Roadside Station', jp: '道の駅 野川' },
+  { x: -210, z: -1400, r: 90, name: 'Kasumi Tea Hills', jp: '霞茶園' },
+  { x: 1026, z: -1420, r: 40, name: 'Yunohana Hot Spring', jp: '湯の花温泉' },
+  { x: 1380, z: -2804, r: 26, name: 'Star Observatory', jp: '星見台' },
   { x: 632, z: -2338, r: 18, name: 'Fox Shrine', jp: '稲荷' },
   { x: 735, z: -2473, r: 20, name: 'Okuyama Pass', jp: '奥山峠' },
   { x: 1249, z: -2236, r: 24, name: 'Kanbe Sawmill', jp: '神戸製材所' },

@@ -11,6 +11,7 @@ import { Deliveries, NAMES } from './Deliveries';
 import { COSMETICS, HOME, UPGRADES, type Cosmetic, type Upgrade } from './garage';
 import type { Choices } from './Settings';
 import { FIXES } from './fixes';
+import { FINDS } from './finds';
 import { BUYERS, buyerIds, lineOf, LINES, Market, SELLERS, worth, yours, type BuyerId, type Line, type Ware } from './market';
 import { Works } from './Works';
 import { count, cropIds, CROPS, GOODS, goodIds, isGood, yen, type CropId, type GoodId } from './goods';
@@ -248,6 +249,7 @@ export class Menus {
         ...(short.length ? [{ title: 'Running low', head: true }, ...short.map((q) => ({ title: `${cap(LINES[q.line])} at ${PLACE[BUYERS[q.buyer].place].name}`, detail: `${cap(market.mood(q.buyer, q.line))}. A box would fetch about ${yen(market.box(q.buyer, SAMPLE[q.line]))}.` }))] : []),
         ...(later.length ? [{ title: 'Somebody would like a word', head: true }, ...later.map(row)] : []),
         ...(done.length ? [{ title: 'Put right', head: true }, ...done.map((f) => ({ title: f.title, detail: f.after, stamp: '直' }))] : []),
+        ...(this.s.found.length ? [{ title: `Found along the way: ${this.s.found.length} of ${FINDS.length}`, head: true }, ...FINDS.filter((f) => this.s.found.includes(f.id)).map((f) => ({ title: f.title, detail: f.says[0] }))] : []),
         { title: 'On screen', head: true },
         this.choose('notes', 'Notes', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]),
       ],

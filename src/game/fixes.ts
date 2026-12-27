@@ -23,6 +23,8 @@ export interface Fix {
   ask?: string[];
   thanks: string[];
   stages: Stage[];
+  /** Metres it can be seen from, when it's a big one. */
+  seen?: number;
   /** Everyone who will remember it, for projects. */
   all?: VillagerId[];
   /** What it changes, for the notebook. */
@@ -131,6 +133,40 @@ export const FIXES: Fix[] = [
     notice: ['A shutter, and a note: "Closed. I would open again tomorrow, if there were shelves, and light, and anything to sell."', 'Shelves and light can be arranged. Two bundles of timber, some paint and a box of lamps. The rest grows.'],
     thanks: ['The shutter went up at four o\'clock. She cried, and then she charged somebody for a cabbage.', 'She will take vegetables from you, whenever you have them, and she pays better than the market.'],
     stages: [{ need: { lumber: 2, paint: 1, bulbs: 1 }, verb: 'Fit out the shop' }], after: 'The greengrocer in Hamasaki is open, and buying.',
+  },
+  // ---- Things a whole place takes on together, a bit at a time ----
+  {
+    id: 'seagarden', title: 'A garden by the harbour', kind: 'project', at: { x: -4, z: 137 }, where: 'the empty ground by the harbour', sight: 'the pegs and string', who: 'riku', tier: 1, all: ['riku', 'haru', 'genzo', 'mika', 'sachiko', 'umeda'],
+    notice: ['Pegs, string, and a drawing of a garden in felt-tip. Somebody has a plan.', 'It would want three loads: timber for the beds, then benches and paint, then lights.'],
+    ask: ['The ferry queue used to stand on that bit of ground past the hall. Forty years of people standing on it. Now there is nobody to stand there.', 'We voted. It is going to be a garden. Everyone will plant. Nobody can carry timber.'],
+    thanks: ['Look at it. LOOK at it.', 'They used to stand there waiting to leave. Now they sit there. I am going to need a minute.'],
+    stages: [
+      { need: { lumber: 2 }, verb: 'Build the beds', says: 'Four beds, and Haru has already planted one of them. She did not wait. Benches next, and paint.' },
+      { need: { lumber: 1, paint: 1 }, verb: 'Build the benches and the arch', says: 'It has an arch! People keep walking through it for no reason. All it wants now is light.' },
+      { need: { bulbs: 1 }, verb: 'Hang the lights' },
+    ], after: 'A garden by the harbour, with lights in the evening.',
+  },
+  {
+    id: 'landslip', title: 'The landslip on the bay road', kind: 'project', at: { x: 553.6, z: -1360.7 }, where: 'the bay road, past the hot spring', sight: 'the landslip', who: 'setsu', tier: 0, seen: 420, all: ['setsu', 'tomoe', 'umeda', 'kiyo'],
+    notice: ['Half the hillside came down in the rain, and most of it is still in the road.', 'Shore up the bank, clear what is left, then a rail and lamps. Three loads, and the valley and the town are neighbours again.'],
+    ask: ['My guests from the valley drive all the way round by the big bridge. Eleven years I have been on a through road, and since the rains I have been on a dead end.', 'It came down just past the last bend, going up. The county sent a man to look at it. He looked at it. If somebody brought timber, the farmers would dig.'],
+    thanks: ['A car came past this morning. From the left! I waved. They must have thought I was mad.', 'It is a road again. Thank you. The bath is yours whenever you like it.'],
+    stages: [
+      { need: { lumber: 2 }, verb: 'Shore up the bank', says: 'That will hold it. The farmers have dug one side out. Two more bundles for the wall, and the rest can go.' },
+      { need: { lumber: 2 }, verb: 'Build the wall and clear the road', says: 'It is open! The bay road is open, all the way from Nogawa to Hamasaki. It could do with a rail and a lamp or two before somebody finds the edge.' },
+      { need: { paint: 1, bulbs: 1 }, verb: 'Fit the rail and the lamps' },
+    ], after: 'The bay road runs all the way through, from Nogawa to Hamasaki.',
+  },
+  {
+    id: 'paddylights', title: 'Lanterns through the paddies', kind: 'project', at: { x: -29.6, z: -1321.4 }, where: 'the paddy road at Nogawa', sight: 'the bare posts', who: 'tomoe', tier: 1, seen: 480, all: ['tomoe', 'kiyo', 'haru', 'hoshino', 'aoi'],
+    notice: ['There used to be lanterns along here, all the way round the paddies. You can see where the posts stood.', 'Timber for posts, then paper and paint, then lamps. Three loads.'],
+    ask: ['When I was small there were lanterns all round the paddies at Nogawa. You could see them in the water. Twice as many lanterns as there were lanterns.', 'My cousins still farm there, and they would put them back up tomorrow if anyone brought the posts.'],
+    thanks: ['Drive it at night. Slowly, with the window down.', 'I had forgotten how they look in the water. I thought I had made it up.'],
+    stages: [
+      { need: { lumber: 2 }, verb: 'Set the posts', says: 'Posts all the way round. The herons are using them already. Paint and a little more timber, and there can be lanterns.' },
+      { need: { lumber: 1, paint: 1 }, verb: 'Make the lanterns', says: 'Forty-one paper lanterns, and every child in the valley painted one. Two of them are dogs. Now they need lamps in them.' },
+      { need: { bulbs: 1 }, verb: 'Light them' },
+    ], after: 'Lanterns all round the paddies, and again in the water.',
   },
 ];
 export const fixOf = (id: string) => FIXES.find((f) => f.id === id)!;

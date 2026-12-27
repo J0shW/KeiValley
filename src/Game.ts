@@ -7,6 +7,7 @@ import { Input } from './core/Input';
 import { STATIONS } from './audio/Music';
 import { Deliveries } from './game/Deliveries';
 import { Fares } from './game/fares';
+import { FINDS } from './game/finds';
 import { PACE, Settings, type Choices } from './game/Settings';
 import { PLACE, type PlaceId } from './game/places';
 import { BUYERS, buyerIds, EVERY, lineOf, LINES, Market, nearestSeller, type BuyerId } from './game/market';
@@ -53,7 +54,9 @@ import { TRUCK } from './vehicle/TruckModel';
 import { Dust } from './world/Dust';
 import { Island } from './world/Island';
 import { quayAt } from './world/Land';
-import { by, onIsland, PLACES, SITES, type SiteId } from './world/layout';
+import { openness } from './world/mainland';
+import { pullIn } from './world/Verge';
+import { by, onIsland, PADDIES, PLACES, SITES, type SiteId } from './world/layout';
 import { BOARD_AT } from './world/VillageBuildings';
 import { shared } from './world/materials';
 import { Sky } from './world/Sky';
@@ -115,6 +118,9 @@ export class Game {
   readonly deliveries: Deliveries;
   readonly market = new Market(this.state, (id) => this.friends.tier(id));
   readonly works: Works;
+  private paths!: Paths;
+  /** What the mist goes by. */
+  private get air() { const w = this.weather; return [w.hour, w.wet, w.now.rain, w.now.wind, w.now.mist] as const; }
   private shelves: Shelves;
   readonly garden: Garden;
   readonly gathering: Gathering;
@@ -190,7 +196,7 @@ export class Game {
       return Math.abs(under - near) < 0.4 ? under : near;
     };
     this.player.model.floor = floor;
-    const paths = new Paths(t);
+    const paths = (this.paths = new Paths(t));
     for (const def of CAST) {
       const v = new Villager(def, this.physics, floor, paths);
       this.villagers.set(def.id, v);
@@ -311,6 +317,16 @@ export class Game {
     this.spots.add({ ...by('home', 3.4, -2), y, r: 1.7, prompt: () => 'Open the storage', use: () => this.panel.show(this.menus.store) });
     const c = Math.cos(hall.rot), s = Math.sin(hall.rot);
     const counter = (place: PlaceId, x: number, z: number, prompt: string) => this.spots.add({ ...by(place as SiteId, x, z), r: 2.6, prompt: () => (place !== 'grocer' || this.market.open('grocer') ? prompt : null), use: () => this.panel.show(this.menus.trade(place)) });
+    for (const f of FINDS) {
+      const { p } = pullIn(T, f);
+      this.spots.add({ x: p.x, z: p.z, r: 2.9, prompt: () => f.prompt, use: () => {
+        this.dialogue.start(f.title, f.says);
+        if (this.state.s.found.includes(f.id)) return;
+        this.state.s.found.push(f.id); this.sound.paper();
+        const n = this.state.s.found.length;
+        this.hud.toast(n === FINDS.length ? 'That is all of them. You have stopped everywhere worth stopping' : `Found along the way: ${n} of ${FINDS.length}`);
+      } });
+    }
     counter('station', -2, -0.6, 'Go up to the counter'); counter('fishhall', -4, 5, 'Talk to the market'); counter('depot', 2, 1.6, 'Go up to the counter'); counter('upstore', -2.2, 1.6, 'Go up to the counter'); counter('grocer', 0, 2.2, 'Talk to the greengrocer');
     this.spots.add({ ...by('station', 11.6, -1.8), r: 2.2, prompt: () => (this.state.s.stall.cash ? 'See how your stall has done' : 'Set up your stall'), use: () => this.panel.show(this.menus.stall) });
     this.spots.add({ x: hall.x + BOARD_AT.x * c + BOARD_AT.z * s, z: hall.z - BOARD_AT.x * s + BOARD_AT.z * c, y: T.siteHeight(hall), r: 2.2, prompt: () => 'Read the delivery board', use: () => this.panel.show(this.menus.board) });
@@ -321,6 +337,7 @@ export class Game {
     const s = this.state.s, t = this.island.terrain;
     if (!this.debug || s.day > 1) { this.weather.hour = s.hour; this.weather.set(s.weather, true); }
     this.lastHour = this.weather.hour;
+    this.island.mist.settle(...this.air);
     if (this.driving) { this.driving = this.truck.occupied = false; this.player.setActive(true); }
     this.truck.model.group.updateMatrixWorld();
     // The ground has been reshaped here and there, so nothing is left buried in it
@@ -366,7 +383,11 @@ export class Game {
     this.truck.fit(s.upgrades, s.worn, COSMETICS.find((c) => c.slot === 'paint' && s.worn.includes(c.id))?.color ?? '#eceae2');
   }
   /** Things that change elsewhere because of what's been put right. */
-  private applyWorks() { this.island.lamps.setBeacon(this.works.isDone('lamp') ? 1 : 0.12); }
+  private applyWorks() {
+    this.island.lamps.setBeacon(this.works.isDone('lamp') ? 1 : 0.12);
+    this.paths.shut(541.4, -1364.9, 9, !this.works.isDone('landslip') && (this.state.s.built.landslip ?? 0) < 2);
+    this.deliveries.reckon();
+  }
   /** Stand and look at something that wants doing. */
   private lookAt(f: Fix) {
     const { missing } = this.works.here(f);
@@ -435,7 +456,9 @@ export class Game {
     const ready = this.garden.grow(hours), dawn = intoDay(from) + hours >= 24;
     if (!dawn && intoDay(from) < EVENING && intoDay(from) + hours >= EVENING) this.evening();
     this.weather.hour = this.lastHour = until;
-    if (dawn) { this.weather.dawn(); this.newDay(ready); } else { this.ripe(ready); this.save(); }
+    if (dawn) this.weather.dawn();
+    this.island.mist.settle(...this.air);
+    if (dawn) this.newDay(ready); else { this.ripe(ready); this.save(); }
     for (const v of this.villagers.values()) v.follow(until, this.player.position, false, true);
   }
   private ripe(ready: CropId[]) { if (ready.length) this.hud.toast(`Ready to harvest: ${ready.map((c) => GOODS[c].many).join(', ')}`); }
@@ -566,6 +589,7 @@ export class Game {
     this.time += dt;
     shared.uTime.value = this.time;
     this.weather.update(dt);
+    this.island.mist.update(...this.air);
     this.truck.conditions = { wet: this.weather.wet, rain: this.weather.now.rain, dark: this.weather.dark };
     this.handleKeys();
 
@@ -651,8 +675,25 @@ export class Game {
     if (this.fishing.busy && (Math.abs(this.input.moveX) + Math.abs(this.input.moveY) > 0.3)) this.fishing.stop();
     this.cargo.tidy(this.driving ? this.truck.model.group.position : this.player.position);
     if ((this.saveIn -= dt) < 0) { this.saveIn = 30; this.save(); }
-    if ((this.birdsIn -= dt) < 0) { this.birdsIn = 5 + Math.random() * 14; if (this.weather.night < 0.3 && this.weather.now.rain < 0.1) this.sound.birds(); }
+    if ((this.birdsIn -= dt) < 0) { this.birdsIn = 5 + Math.random() * 14; this.voices(); }
   }
+
+  /** Whoever is about: small birds by day, and at either end of it the evening cicadas, up in the trees. */
+  private voices() {
+    if (this.weather.now.rain > 0.1) return;
+    const h = this.weather.hour, at = this.driving ? this.truck.model.group.position : this.player.position, wooded = !onIsland(at) ? openness(at.x, at.z) < 0.5 : at.y > 9;
+    if (wooded && ((h > 17 && h < 19.6) || (h > 4 && h < 5.6))) { this.sound.higurashi(); this.birdsIn = 3 + Math.random() * 6; } else if (this.weather.night < 0.3) this.sound.birds();
+  }
+  /** 1 among the rice, falling to nothing a short way off. */
+  private riceAt(x: number, z: number) {
+    if ((this.riceIn -= 1) > 0) return this.rice;
+    this.riceIn = 30;
+    let d = 1e9;
+    for (const p of [...this.island.terrain.land.paddies, ...PADDIES]) d = Math.min(d, Math.hypot(Math.max(p.x0 - x, x - p.x1, 0), Math.max(p.z0 - z, z - p.z1, 0)));
+    return (this.rice = Math.max(0, 1 - d / 90));
+  }
+  private rice = 0;
+  private riceIn = 0;
 
   /** Beds planted before anyone asked, or watered by the rain, count too. */
   private countBeds() {
@@ -967,7 +1008,7 @@ export class Game {
     const at = this.driving ? t.model.group.position : this.player.position;
     this.sound.update(dt, {
       driving: this.driving, speed: this.driving ? t.speed : 0, revs: t.engine.revs, load: t.engine.load,
-      rough: HANDLING.surfaces[wheel.surface].rough, coast: this.island.terrain.coastAt(at.x, at.z), altitude: at.y, rain: this.weather.now.rain, wind: this.weather.now.wind, night: this.weather.night, station: this.state.s.radio,
+      rough: HANDLING.surfaces[wheel.surface].rough, coast: this.island.terrain.coastAt(at.x, at.z), altitude: at.y, rain: this.weather.now.rain, wind: this.weather.now.wind + Math.min(1, Math.max(0, at.y - 45) / 130), night: this.weather.night, rice: this.riceAt(at.x, at.z), station: this.state.s.radio,
       slip: this.driving ? Math.max(...t.wheels.map((w) => w.slip)) : 0, wet: this.weather.wet, gear: t.engine.gear, inside: this.island.terrain.indoors(at.x, at.y, at.z),
     });
   }

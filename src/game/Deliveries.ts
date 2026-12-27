@@ -112,6 +112,9 @@ export class Deliveries {
 
   constructor(private state: State, private scene: Scene, private cargo: Cargo, private truck: Truck, private ground: (x: number, z: number) => number, private fares: Fares) {}
 
+  /** The roads have changed, so distances have too. */
+  reckon() { this.fares.forget(); }
+
   get full() { return this.state.s.jobs.length >= MAX_JOBS; }
 
   /** Pin up today's offers. The same day always gets the same board. */
@@ -121,7 +124,7 @@ export class Deliveries {
       if (!d || taken.has(d.title)) return false;
       taken.add(d.title);
       const value = (Object.entries(d.need) as [CargoKind, number][]).reduce((n, [k, c]) => n + (isGood(k) ? boxValue(k) * c : 0), 0);
-      const base = d.from ? this.fares.haul(d.from, d.to, Object.values(d.need).reduce((a, b) => a + b, 0)) : value * (d.kind === 'personal' ? 1.15 : 1.3) + this.fares.effort('home', d.to) * 0.1;
+      const base = d.from ? this.fares.haul(d.from, d.to, Object.values(d.need).reduce((a, b) => a + b, 0)) : value * (d.kind === 'personal' ? 1.15 : 1.3) + this.fares.effort('home', d.to) * 0.2;
       const quick = d.kind !== 'personal' && r() < 0.55;
       out.push({ ...d, id: `${day}-${out.length}`, reward: tidy(base), ...(quick ? { tip: { by: Math.floor(day) + (d.from ? 0 : 3), yen: tidy(base * 0.25) } } : {}) });
       return true;

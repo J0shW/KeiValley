@@ -166,7 +166,7 @@ export const CAST: VillagerDef[] = [
     night: 'The kettle is on. The kettle is always on. It is a tea farm.',
     chat: [
       'Steep it for sixty seconds. People say ninety. People are wrong, and their tea is bitter.',
-      'You came all the way over the pass? Sit. The hill will still be there afterwards.',
+      'You came all the way over the bridge? Sit. The hill will still be there afterwards.',
       'The deer eat the new leaves. I have asked them not to. They looked very sorry.',
     ],
   },
@@ -189,7 +189,7 @@ export const CAST: VillagerDef[] = [
     chat: [
       'Welcome to Yunohana. The bath is hot, the towels are dry, and nobody will ask you anything.',
       'The monkeys came down in the big snow. They were better behaved than the tennis club.',
-      'I hear you change gear at the bottom of the valley. I have the tea poured by the time you park.',
+      'I hear you change gear at the bend by the bay. I have the tea poured by the time you park.',
     ],
   },
   {

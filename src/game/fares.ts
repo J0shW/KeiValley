@@ -16,8 +16,10 @@ export class Fares {
     if (far === undefined) this.known.set(key, (far = this.paths.distance(a, b) + Math.max(0, this.ground(...b) - this.ground(...a)) * 4));
     return far;
   }
+  /** A road has opened or closed, so everything wants measuring again. */
+  forget() { this.known.clear(); }
   /** For carrying things from one place to another. */
-  haul(from: PlaceId | XZ, to: PlaceId | XZ, boxes: number) { return tidy(260 + this.effort(from, to) * 0.2 + boxes * 70); }
+  haul(from: PlaceId | XZ, to: PlaceId | XZ, boxes: number) { return tidy(260 + this.effort(from, to) * 0.42 + boxes * 70); }
 }
 
 export const tidy = (yen: number) => Math.round(yen / 10) * 10;

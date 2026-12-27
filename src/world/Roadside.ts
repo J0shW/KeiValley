@@ -216,10 +216,9 @@ export function buildSigns(kit: Kit, terrain: Terrain) {
   place('mountain', 205, -1, 0.9, false, mirror);
   place('mountain', -12, 1, 0.8, true, mirror);
   place('farm', 10, 1, 0.8, false, mirror);
-  place('north', 12, -1, 0.8, true, guide('g4', '↑ 霞茶園・北浦'));
-  place('north', -14, 1, 0.8, false, guide('g5', '↑ 小学校・製材所'));
-  place('valley', 10, -1, 0.8, true, guide('g6', '↑ 湯の花温泉'));
-  place('star', 8, 1, 0.8, true, guide('g7', '↑ 星見台'));
+  place('north', 12, -1, 0.8, true, guide('g4', '↑ 旧茶園・北の入江'));
+  place('north', -14, 1, 0.8, false, guide('g5', '↑ 小学校'));
+  place('star', 8, 1, 0.8, true, guide('g7', '↑ 霞山'));
   place('north', 300, 1, 0.9, false, mirror); place('north', 640, -1, 0.9, false, mirror); place('valley', 90, 1, 0.9, false, mirror);
   place('paddy', 8, 1, 0.8, false, mirror);
   place('cape', 9, -1, 0.7, true, guide('g2', '↑ 潮見灯台'));

@@ -1,5 +1,5 @@
 import { Mesh, PlaneGeometry, ShaderMaterial } from 'three';
-import { shared } from './materials';
+import { shared, LAMPLIGHT } from './materials';
 import { GROUND_GLSL, type GroundMap } from './Terrain';
 
 const common = /* glsl */ `
@@ -96,6 +96,7 @@ export function paddyWaterMaterial() {
     fragmentShader: `
       varying vec3 vWorld;
       ${common}
+      ${LAMPLIGHT}
       void main() {
         vec3 view = cameraPosition - vWorld; float dist = length(view); view /= dist;
         vec2 p = vWorld.xz;
@@ -107,6 +108,7 @@ export function paddyWaterMaterial() {
         sky = mix(sky, vec3(0.96, 0.97, 0.97) * uAir, cloud * 0.5);
         vec3 col = mix(vec3(0.20, 0.19, 0.11) * uAir, sky, 0.42 + 0.5 * pow(1.0 - max(dot(view, n), 0.0), 2.0));
         col += uLightCol * pow(max(dot(r, uLightDir), 0.0), 400.0);
+        col += vec3(1.0, 0.62, 0.3) * lamplight(vWorld, normalize(view + vec3(n.x, 0.0, n.z) * 0.5), 0.05, 0.24) * 1.7;
         col += uAir * drops(p * 2.6) * uRain * 0.45 * exp(-dist * 0.05);
         gl_FragColor = vec4(mix(col, uHorizon, 1.0 - exp(-pow(dist * uFog, 2.0))), 0.93);
         #include <tonemapping_fragment>

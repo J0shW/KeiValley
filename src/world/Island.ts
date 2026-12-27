@@ -15,6 +15,7 @@ import { buildGuardRails, buildPowerLines, buildRoadMeshes, buildSigns } from '.
 import { spanFeatures } from './Spans';
 import { Terrain } from './Terrain';
 import { buildVegetation, thinOut } from './Vegetation';
+import { ValleyMist } from './ValleyMist';
 import { createSea, paddyWaterMaterial } from './Water';
 
 /** Metres at which the air has swallowed everything but the shape of the land. */
@@ -28,6 +29,7 @@ export class Island {
   private boats: Boat[] = [];
   private rain: Rain;
   readonly lamps: Lamps;
+  readonly mist: ValleyMist;
   readonly country: Country;
   private parts: Mesh[] = [];
 
@@ -53,7 +55,8 @@ export class Island {
     this.rain = new Rain(terrain);
     const tower = SITES.find((s) => s.kind === 'lighthouse')!;
     this.lamps = new Lamps(kit.lamps, new Vector3(tower.x, terrain.siteHeight(tower) + 10.35, tower.z), lights);
-    this.group.add(this.grass.mesh, this.rain.group, this.lamps.group);
+    this.mist = new ValleyMist(terrain);
+    this.group.add(this.mist.mesh, this.grass.mesh, this.rain.group, this.lamps.group);
 
     for (const [x, z, ry, style] of [[50, 152.2, Math.PI / 2, 0], [63, 152.4, Math.PI / 2 + 0.05, 1], [79.5, 163, 0.04, 2], [101, 152.5, -Math.PI / 2, 1], [-20, 246, 0.8, 0], [170, 215, 2.4, 2], [84, -354, 0.4, 1], [110, -362, -0.6, 2], [300, 96, 1.2, 0]]) {
       const group = createBoat(physics, style);

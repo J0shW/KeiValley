@@ -152,7 +152,7 @@ export const CHARACTER: Record<VillagerId, Character> = {
     stories: [
       ['The water has been coming up at forty-two degrees since before there was anyone to complain about it.'],
       ['We used to be full from October to March. The ferry came twice a day then. Now there is a bridge, and people drive straight past the turning.', 'Now I make up eleven beds each morning. For the practice. Three were slept in last week.', 'Some bream from the kitchen. It was ordered for guests who missed the boat.'],
-      ['My grandmother said an inn is only a promise that somebody will be there.', 'So I light the lanterns whether anyone is coming or not. You can see them from the valley road. That is what they are for.'],
+      ['My grandmother said an inn is only a promise that somebody will be there.', 'So I light the lanterns whether anyone is coming or not. You can see them right across the bay. That is what they are for.'],
     ],
     present: { goods: ['seabream', 2], says: 'Setsu gave you 2 sea bream' },
   },
@@ -160,7 +160,7 @@ export const CHARACTER: Record<VillagerId, Character> = {
     loves: ['squid', 'loquat'], likes: ['mushroom', 'cucumber', 'shell'],
     stories: [
       ['I came to measure one star. It is taking rather longer than I put on the form.'],
-      ['The mainland sky is orange now. Did you know that? Orange. You could count eight stars.', 'Here I gave up at six thousand and had some soup.', 'I found these on the shore while walking about being pleased.'],
+      ['The city sky is orange now. Did you know that? Orange. You could count eight stars.', 'Here I gave up at six thousand and had some soup.', 'I found these on the shore while walking about being pleased.'],
       ['Every light I look at left before I was born. It is a kind of post, really. Very slow. Never lost.', 'I thought of you, actually. You are quicker.'],
     ],
     present: { goods: ['shell', 6], says: 'Dr. Hoshino gave you 6 shells' },

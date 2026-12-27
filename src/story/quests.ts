@@ -137,8 +137,8 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'tea', chapter: 2, title: 'Second flush', from: 'kiyo', after: ['north'],
-    offer: ['So it is true. I heard you change gear on the hill and thought, that is not Isamu, he is worse.', 'I have a chest of second flush here for Setsu, at the hot spring inn. She has been serving her guests barley tea. She thinks I do not know.', 'It is the valley road, off the far side of the cove. Tell her it is a gift. Tell her not to argue.'],
-    steps: [{ kind: 'carry', need: { crate: 1 }, from: 'teahouse', to: 'onsen', who: 'setsu', remind: 'The tea chest, down by the drying trays. The inn is up the valley road.', says: ['Kiyo sent this? As a gift? Then I shall have to argue.', 'We had words, she and I. It was about a teapot. It was six years ago, and I cannot now remember which side I was on.', 'I will put the kettle on, and then I will write to her. Would you wait? No. No, I will need a week for the letter.'] }],
+    offer: ['So it is true. I heard you change gear on the hill and thought, that is not Isamu, he is worse.', 'I have a chest of second flush here for Setsu, at the hot spring inn. She has been serving her guests barley tea. She thinks I do not know.', 'It is on the bay road, this side of Hamasaki. You may have to go round by the big bridge, the hill came down in the rains. Tell her it is a gift. Tell her not to argue.'],
+    steps: [{ kind: 'carry', need: { crate: 1 }, from: 'teahouse', to: 'onsen', who: 'setsu', remind: 'The tea chest, down by the drying trays. The inn is on the bay road, just outside Hamasaki.', says: ['Kiyo sent this? As a gift? Then I shall have to argue.', 'We had words, she and I. It was about a teapot. It was six years ago, and I cannot now remember which side I was on.', 'I will put the kettle on, and then I will write to her. Would you wait? No. No, I will need a week for the letter.'] }],
     entry: 'Tea to the inn. It was about a teapot. Letters have resumed.',
   },
   {
@@ -152,14 +152,14 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'supper', chapter: 2, title: 'Supper for the stars', from: 'setsu', after: ['tea'],
-    offer: ['There is a man on top of the mountain who forgets to eat. Dr. Hoshino, at the observatory.', 'He comes down on Sundays and apologises to the soup.', 'This is a proper supper. The gravel road goes up from the valley, round and round. Mind the edge. There is rather a lot of edge.'],
-    steps: [{ kind: 'carry', need: { parcelSmall: 1 }, from: 'onsen', to: 'observatory', who: 'hoshino', remind: 'The small parcel, for Dr. Hoshino. The gravel road up Mt. Kasumi, all the way round.', says: ['Is it Sunday? No? Then this is an unscheduled event. How marvellous.', 'I logged your headlamps all the way up. I have you down as a very slow comet.', 'Since you have the truck, there is something I have been meaning to send down. I will need a moment to pack it.'] }],
+    offer: ['There is a man on top of the mountain who forgets to eat. Dr. Hoshino, at the observatory.', 'He comes down on Sundays and apologises to the soup.', 'This is a proper supper. The gravel track goes up from the Cedar Road, just past Okuyama. Mind the edge. There is rather a lot of edge.'],
+    steps: [{ kind: 'carry', need: { parcelSmall: 1 }, from: 'onsen', to: 'observatory', who: 'hoshino', remind: 'The small parcel, for Dr. Hoshino. The gravel track off the Cedar Road, just past Okuyama, all the way up.', says: ['Is it Sunday? No? Then this is an unscheduled event. How marvellous.', 'I logged your headlamps all the way up. I have you down as a very slow comet.', 'Since you have the truck, there is something I have been meaning to send down. I will need a moment to pack it.'] }],
     entry: 'Supper to the observatory. Logged as a very slow comet.',
   },
   {
     id: 'scope', chapter: 2, title: 'Something to look through', from: 'hoshino', after: ['supper'],
-    offer: ['This was my first telescope. I was nine. I saw the moon, and then I fell off the shed.', 'There are nine children at the school on the east shore. That is a whole class of people who have not fallen off a shed yet.', 'Would you take it to Aoi? She teaches there. Carry it as though it can see you.'],
-    steps: [{ kind: 'carry', need: { parcel: 1 }, from: 'observatory', to: 'school', who: 'aoi', remind: 'The telescope, in the parcel. The school is on the east shore, down the north road.', says: ['He is GIVING it to us? Does he know what they will do to it?', 'The council wrote again. They wanted to know what a school this size could possibly need. I am going to send them a photograph of nine children and Saturn.', 'Somebody wants a word with you, by the way. He is by the swings. He has been rehearsing.'] }],
+    offer: ['This was my first telescope. I was nine. I saw the moon, and then I fell off the shed.', 'There are nine children at the school on Shiomi Island. That is a whole class of people who have not fallen off a shed yet.', 'Would you take it to Aoi? She teaches there. Carry it as though it can see you.'],
+    steps: [{ kind: 'carry', need: { parcel: 1 }, from: 'observatory', to: 'school', who: 'aoi', remind: 'The telescope, in the parcel. The school is back on Shiomi Island, on the east shore. Drive gently.', says: ['He is GIVING it to us? Does he know what they will do to it?', 'The council wrote again. They wanted to know what a school this size could possibly need. I am going to send them a photograph of nine children and Saturn.', 'Somebody wants a word with you, by the way. He is by the swings. He has been rehearsing.'] }],
     entry: 'One telescope to the school. Nine children, one Saturn.',
   },
   {

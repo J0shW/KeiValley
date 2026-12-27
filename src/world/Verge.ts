@@ -1,4 +1,4 @@
-import { Group, TorusGeometry, Vector3 } from 'three';
+import { Group, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { signFace, bench, vendingMachine } from './Buildings';
 import { Kit, type Mould } from './Kit';
 import type { XZ } from './layout';
@@ -73,7 +73,7 @@ export function* reflectors(kit: Kit, terrain: Terrain, { road, from, to }: Run)
 const SPACING = 34;
 /** Which roads carry the power, and on which side. Lamps on every pole in town, every third outside. */
 const LINES: Record<string, { side: 1 | -1; lamps: number }> = {
-  route: { side: 1, lamps: 2 }, valley27: { side: 1, lamps: 3 }, west: { side: 1, lamps: 5 }, pass: { side: -1, lamps: 6 }, cedar: { side: 1, lamps: 6 }, uptown: { side: 1, lamps: 2 }, harbourside: { side: 1, lamps: 2 }, ginza: { side: 1, lamps: 1 }, schoolway: { side: 1, lamps: 2 }, capeway: { side: -1, lamps: 6 },
+  route: { side: 1, lamps: 2 }, valley27: { side: 1, lamps: 3 }, west: { side: 1, lamps: 5 }, pass: { side: -1, lamps: 6 }, cedar: { side: 1, lamps: 6 }, uptown: { side: 1, lamps: 2 }, harbourside: { side: 1, lamps: 2 }, ginza: { side: 1, lamps: 1 }, schoolway: { side: 1, lamps: 2 }, capeway: { side: -1, lamps: 6 }, bay: { side: 1, lamps: 5 }, teahill: { side: -1, lamps: 4 },
 };
 const inTown = (x: number, z: number) => Math.hypot(x - 1740, z + 1250) < 230;
 
@@ -119,6 +119,9 @@ const BOARDS: { road: string; at: XZ; back?: boolean; lines: Line[] }[] = [
   { road: 'route', at: [1690, -1239], lines: [['← 奥山 2.5 km', 'Okuyama'], ['↑ 日野岬 1.6 km', 'Cape Hino']] },
   { road: 'route', at: [1800, -1234], back: true, lines: [['→ 奥山 2.5 km', 'Okuyama'], ['↑ 潮見島 2.8 km', 'Shiomi Island']] },
   { road: 'capeway', at: [1950, -1208], back: true, lines: [['↑ 浜崎', 'Hamasaki'], ['潮見島 3.0 km', 'Shiomi Island']] },
+  { road: 'valley27', at: [228, -1272], lines: [['→ 湯の花温泉 0.8 km', 'Hot spring'], ['→ 浜崎 1.4 km', 'Bay road']] },
+  { road: 'uptown', at: [1572, -1310], lines: [['← 湯の花温泉 0.6 km', 'Hot spring'], ['← 野川 1.4 km', 'Bay road']] },
+  { road: 'paddies', at: [-46, -1410], lines: [['→ 霞茶園 0.4 km', 'Tea hills']] }, { road: 'cedar', at: [1105, -2576], lines: [['← 星見台 0.5 km', 'Observatory']] },
   { road: 'west', at: [-180, -889], back: true, lines: [['→ 潮見島', 'Shiomi Island'], ['↑ 浜崎 1.9 km', 'Hamasaki']] },
 ];
 
@@ -165,11 +168,20 @@ export function roadFeatures(terrain: Terrain): Feature[] {
     for (const end of [0, road.count - 1]) if (road.def.kind === 'paved' && road.half < 2.6) beside(road, end ? road.count - 10 : 9, road.half + 0.8, !end, (kit) => kit.stamp(mould('mirror', mirror)));
   }
   for (const s of STOPS) {
-    const road = terrain.road(s.road), i = road.nearest(...s.at).i, p = road.side(i, s.side * (road.half + 3.1)), d = road.dir(i), ry = Math.atan2(d.z * s.side, -d.x * s.side);
+    const { p, ry } = pullIn(terrain, s);
     out.push({ x: p.x, z: p.z, build: (kit) => kit.at(p.x, terrain.heightAt(p.x, p.z), p.z, ry, () => s.build(kit)) });
   }
   return out;
 }
+
+/** Just off the edge of the road, facing it. */
+export function pullIn(terrain: Terrain, s: { road: string; at: XZ; side: 1 | -1 }) {
+  const road = terrain.road(s.road), i = road.nearest(...s.at).i, d = road.dir(i);
+  return { p: road.side(i, s.side * (road.half + 3.1)), ry: Math.atan2(d.z * s.side, -d.x * s.side) };
+}
+
+/** Where trees should leave a gap. */
+export const pullIns = (terrain: Terrain) => STOPS.map((s) => pullIn(terrain, s).p);
 
 /** Somewhere to stop for no good reason, every few hundred metres. */
 const STOPS: { road: string; at: XZ; side: 1 | -1; build: (kit: Kit) => void }[] = [
@@ -182,9 +194,38 @@ const STOPS: { road: string; at: XZ; side: 1 | -1; build: (kit: Kit) => void }[]
   { road: 'pass', at: [405, -2015], side: 1, build: jizo }, { road: 'pass', at: [470, -2281], side: 1, build: (k) => { vendingMachine(k, 0, -0.6, '#2f5f9a'); bench(k, 1.9, -0.3, 0); } }, { road: 'pass', at: [690, -2405], side: -1, build: shrinelet },
   { road: 'cedar', at: [1320, -2440], side: -1, build: jizo }, { road: 'cedar', at: [1400, -2190], side: 1, build: (k) => { bench(k, 0, 0, 0); } }, { road: 'cedar', at: [1600, -2020], side: 1, build: shrinelet }, { road: 'cedar', at: [1560, -1830], side: 1, build: (k) => { vendingMachine(k, 0, -0.6, '#c8372d'); } },
   { road: 'capeway', at: [2150, -900], side: 1, build: (k) => { bench(k, 0, 0, 0); viewer(k, 2, 0.8); } }, { road: 'capeway', at: [2390, -640], side: 1, build: shelter }, { road: 'capeway', at: [2420, -440], side: -1, build: jizo }, { road: 'capeway', at: [2556, -318], side: 1, build: (k) => { bench(k, -1, 0, 0); viewer(k, 1.2, 1); } },
+  { road: 'bay', at: [470, -1373], side: 1, build: jizo }, { road: 'bay', at: [740, -1345], side: -1, build: (k) => { bench(k, 0, 0, 0); viewer(k, 2, 0.8); } }, { road: 'bay', at: [1130, -1440], side: -1, build: shelter }, { road: 'bay', at: [1370, -1305], side: -1, build: (k) => { vendingMachine(k, 0, -0.6, '#2f5f9a'); bench(k, 1.9, -0.3, 0); } },
+  { road: 'paddies', at: [22, -1262], side: -1, build: honestyStand }, { road: 'pass', at: [292, -2292], side: 1, build: oldBus }, { road: 'capeway', at: [2214, -838], side: 1, build: marriedRocks },
+  { road: 'teahill', at: [-186, -1440], side: -1, build: (k) => bench(k, 0, 0, 0) }, { road: 'startrack', at: [1300, -2664], side: -1, build: shrinelet },
   { road: 'paddies', at: [-52, -1440], side: 1, build: shelter },
 ];
 
+/** Vegetables, a price, and a tin. */
+function honestyStand(kit: Kit) {
+  for (const s of [-1, 1]) { kit.box('timber', '#7a5f49', 0.09, 1.9, 0.09, s * 0.95, 0.95, 0.35, { thin: true }); kit.box('timber', '#7a5f49', 0.09, 2.2, 0.09, s * 0.95, 1.1, -0.45, { thin: true }); }
+  kit.box('corrugated', '#7f9aa3', 2.4, 0.05, 1.6, 0, 2.1, -0.05, { rx: 0.2 }); kit.box('planks', '#a98a63', 2, 0.06, 0.8, 0, 0.8, 0, { solid: true }); kit.box('planks', '#a98a63', 2, 0.05, 0.6, 0, 0.35, 0);
+  for (let i = 0; i < 9; i++) kit.geo('plain', i % 3 === 2 ? '#d8452f' : '#5a3a6e', new SphereGeometry(0.085, 9, 7).scale(1, 1, 1.5), -0.8 + (i % 5) * 0.24, 0.9, i > 4 ? 0.2 : -0.08);
+  kit.cyl('metal', '#b9bdbb', 0.09, 0.09, 0.2, 0.72, 0.93, 0.1, { seg: 14 });
+  signFace(kit, registerSign('honesty', signTexture('ナス 百円', { bg: '#fbf6e6', fg: '#4a2f5c', w: 384, h: 160 })), 0.95, 0.4, 0, 1.55, -0.38);
+}
+/** It broke down here in 1974, and the forest has been getting on with it. */
+function oldBus(kit: Kit) {
+  kit.at(0, -0.35, -2.4, 0.08, () => {
+    kit.box('plain', '#9fb3a4', 7.2, 1.05, 2.2, 0, 0.95, 0, { solid: true, rz: 0.03 }); kit.box('plain', '#d9d2ba', 7.1, 1.0, 2.14, 0, 1.95, 0, { solid: true, rz: 0.03 }); kit.box('plain', '#b8b6a2', 7, 0.16, 2.06, 0, 2.5, 0, { rz: 0.03 });
+    for (let i = 0; i < 6; i++) kit.box('plain', i === 3 ? '#1f2a28' : '#3f5552', 0.86, 0.6, 2.2, -2.8 + i * 1.08, 1.98 + (-2.8 + i * 1.08) * 0.03, 0);
+    kit.box('plain', '#8a5a3c', 7.24, 0.12, 2.24, 0, 0.55, 0, { rz: 0.03 }); for (const x of [-2.3, 2.3]) kit.cyl('plain', '#2b2c2c', 0.42, 0.42, 2.26, x, 0.42, 0, { rx: Math.PI / 2, seg: 16 });
+    signFace(kit, registerSign('oldbus', signTexture('奥山', { bg: '#efe8d2', fg: '#3b4a4a', w: 256, h: 96 })), 0.8, 0.3, -2.7, 2.38, 1.13);
+    for (let i = 0; i < 34; i++) { const a = i * 2.4, x = Math.sin(a * 1.7) * 3.6, side = i % 2 ? 1.25 : -1.25; for (let k = 0; k < 4; k++) kit.at(x, 0.35, side, a + k * 1.5, () => kit.geo('plain', ['#4e7d3a', '#5e8f45', '#3f6a33'][(i + k) % 3], new SphereGeometry(1, 6, 4).scale(0.4, 0.015, 0.09), 0.28, 0.18, 0, { rz: 0.6 })); }
+    for (let i = 0; i < 9; i++) kit.geo('plain', i % 2 ? '#5e8f45' : '#4a7538', new SphereGeometry(0.4 + (i % 3) * 0.14, 8, 5).scale(1.4, 0.22, 1), -3 + i * 0.75, 2.62 + (-3 + i * 0.75) * 0.03, Math.sin(i * 2) * 0.6);
+  });
+}
+/** Two boulders and the rope between them. */
+function marriedRocks(kit: Kit) {
+  kit.geo('stone', '#8d877a', new SphereGeometry(1.25, 12, 9).scale(1, 1.35, 0.95), -1.5, 0.9, -0.8); kit.solid(2, 2.6, 1.9, -1.5, 1, -0.8);
+  kit.geo('stone', '#9a9486', new SphereGeometry(0.75, 11, 8).scale(1, 1.3, 1), 1.5, 0.55, -0.6, { rz: 0.16 }); kit.solid(1.2, 1.6, 1.2, 1.5, 0.6, -0.6);
+  for (let i = 0; i < 12; i++) { const t = i / 11; kit.cyl('plain', i % 2 ? '#d9c48e' : '#cdb67c', 0.075, 0.075, 0.27, -0.75 + t * 1.85, 1.72 - t * 0.5 - Math.sin(t * Math.PI) * 0.28, -0.35, { rz: Math.PI / 2 + 0.25 - Math.cos(t * Math.PI) * 0.4, seg: 8 }); }
+  for (const t of [0.3, 0.5, 0.7]) kit.box('plain', '#f7f4ea', 0.13, 0.36, 0.02, -0.75 + t * 1.85, 1.28 - t * 0.5, -0.33);
+}
 /** A penny telescope. */
 function viewer(kit: Kit, x: number, z: number) {
   kit.cyl('metal', '#5f8f86', 0.06, 0.12, 1.2, x, 0.6, z, { seg: 10, thin: true });
