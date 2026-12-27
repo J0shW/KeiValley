@@ -39,6 +39,9 @@ export class Island {
   readonly terrain: Terrain;
   private grass: Grass;
   private boats: Boat[] = [];
+  /** Boats that only tie up here once there's a reason to. */
+  private visiting: Group[] = [];
+  moor(on: boolean) { for (const b of this.visiting) b.visible = on; }
   private rain: Rain;
   private flurry = new Flurry();
   private carpet: Carpet;
@@ -82,6 +85,10 @@ export class Island {
       group.rotation.y = ry;
       this.group.add(group);
       this.boats.push({ group, y: 0.05, phase: x });
+    }
+    for (const [x, z, ry, style] of [[88.4, 152.3, -Math.PI / 2 + 0.03, 0], [69.4, 166, 3.12, 2]] as const) {
+      const group = createBoat(physics, style); group.position.set(x, 0, z); group.rotation.y = ry; group.visible = false;
+      this.group.add(group); this.boats.push({ group, y: 0.05, phase: x }); this.visiting.push(group);
     }
     this.country = new Country(terrain, physics, this.lamps);
     this.group.add(this.country.group);

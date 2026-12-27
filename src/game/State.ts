@@ -66,6 +66,9 @@ export interface GameState {
   met: boolean;
   /** Roads cleared of snow today. */
   ploughed?: { day: number; done: string[] };
+  /** How many things have changed in Minato, and how many of them you've been to see. */
+  town?: number;
+  townSeen?: number;
   /** Where the coast boat is tied up, once there is one. */
   boat?: LandingId;
   /** How many of Grandpa's postcards have been read. */

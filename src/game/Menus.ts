@@ -271,7 +271,7 @@ export class Menus {
   }
   /** Grandpa's delivery ledger, which is also the story so far. */
   private ledger(): View {
-    const { story } = this.g, rows: Row[] = [];
+    const { story, town } = this.g, rows: Row[] = [{ title: 'Minato', head: true }, { title: `${town.people} people`, detail: town.mood }];
     CHAPTERS.forEach((c, n) => {
       if (n > story.chapter) return;
       rows.push({ title: `${n + 1}. ${c.title}`, head: true });
@@ -285,6 +285,7 @@ export class Menus {
     const cards = POSTCARDS.slice(0, this.s.cards);
     if (cards.length) rows.push({ title: 'Postcards from Grandpa', head: true }, ...cards.map((c) => ({ title: c.from, detail: c.lines.slice(1, -1).join(' ') })));
     if (story.finished) rows.push({ title: 'The next page', head: true }, { title: ENDING.title, detail: ENDING.opening.slice(1).join('\n') });
+    if (town.count) rows.push({ title: 'Minato, since you came', head: true }, ...[...town.done].reverse().map((c) => ({ title: c.title, detail: c.note, stamp: '新' })));
     return { title: 'The delivery ledger', aside: `${QUESTS.filter((q) => story.isDone(q.id)).length} of ${QUESTS.length}`, rows };
   }
   private people(): View {

@@ -49,7 +49,7 @@ function planter(kit: Kit, x: number, z: number, w: number, full: boolean, seed 
   });
 }
 /** A handful of leaves with flowers standing up out of them. */
-function plant(kit: Kit, k: number, flowers: boolean, size: number) {
+export function plant(kit: Kit, k: number, flowers: boolean, size: number) {
   for (let j = 0; j < 6; j++) kit.at(0, 0, 0, j * 1.05 + k, () => kit.geo('plain', ['#5e8f45', '#4e7d3a', '#6f9e4d'][(j + k) % 3], new SphereGeometry(1, 6, 4).scale(0.17 * size, 0.012, 0.05), 0.12 * size, 0.09 * size, 0, { rz: 0.55 + (j % 3) * 0.2 }));
   if (flowers) for (let j = 0; j < 3; j++) {
     const a = k + j * 2.1, h = (0.24 + ((k + j) % 4) * 0.06) * size, x = Math.cos(a) * 0.09, z = Math.sin(a) * 0.09;

@@ -34,6 +34,7 @@ import { findAction, type Action } from './interaction/Interaction';
 import { CAST, type VillagerId } from './people/cast';
 import { bark } from './people/barks';
 import { Grandpa, ON_THE_WATER } from './people/Grandpa';
+import { Town } from './game/Town';
 import { CoastBoat, LANDINGS, type LandingId } from './game/CoastBoat';
 import { Bubbles } from './people/Bubbles';
 import { createFestival } from './people/Festival';
@@ -91,6 +92,8 @@ const FIRST_VIEW = Math.PI * 0.68;
 /** What people call out when the island's only truck goes past. */
 const CALLS = ['Ah, the truck! Have you got a minute?', 'Over here! I was hoping you would come by.', 'Is that thing empty? I have an idea.', 'Just the person. Well, just the truck.'];
 const MORNING = 6.5;
+/** What the note says when there's something to go and see. */
+const NEWS = 'Something new in Minato';
 /** The chapter about the coast boat. */
 const BY_SEA = 4;
 /** Where Grandpa waits, at the cape landing. */
@@ -133,6 +136,7 @@ export class Game {
   readonly market = new Market(this.state, (id) => this.friends.tier(id));
   readonly works: Works;
   readonly boat: CoastBoat;
+  readonly town: Town;
   readonly grandpa: Grandpa;
   private life!: Life;
   private paths!: Paths;
@@ -278,6 +282,11 @@ export class Game {
     this.friends.onPresent = (p) => { this.hud.toast(p.says); this.sound.done(); this.applyTruck(); };
 
     this.works = new Works(this.state, this.scene, this.cargo, this.truck, this.physics, this.island.lamps, this.spots, floor, fares, paths);
+    this.town = new Town(this.state, this.physics, this.island.lamps, this.island.terrain, this.scene, this.spots, floor, () => [...this.villagers.keys()].reduce((n, id) => n + (this.state.s.bonds[id] ? this.friends.tier(id) : 0), 0));
+    this.town.onSeen = (c) => { this.sound.done(); this.hud.announce(c.jp, c.title); if (c.people) this.hud.toast(`${this.town.people} people live in Minato now`, '新'); if (this.state.s.following === NEWS) this.follow(''); };
+    this.town.onTalk = (r, lines) => { r.talking = true; this.dialogue.start(r.who.name, lines, () => { r.talking = false; }); };
+    this.spots.add({ x: 82.8, z: 135.9, r: 3.2, prompt: () => (this.town.has('morning') && !this.town.hush && this.weather.hour >= 6 && this.weather.hour < 13 ? 'Look round the market' : null), use: () => this.panel.show(this.menus.trade('morning')) });
+    this.spots.add({ x: 66.1, z: 136.6, r: 1.7, prompt: () => (this.town.has('noodles') && !this.town.hush && this.weather.hour >= 17 && this.weather.hour < 23.4 ? 'Have a bowl of noodles (¥400)' : null), use: () => this.noodles() });
     this.boat = new CoastBoat(this.physics, this.scene, this.truck, this.cargo, this.island.lamps, this.spots);
     this.boat.onBell = () => { this.sound.bell(); this.panel.show(this.menus.boat); };
     this.boat.onRing = (at) => { this.sound.bell(); this.transition(() => { this.boat.summon(at); this.state.s.boat = at; this.later(0.4); }); };
@@ -414,6 +423,7 @@ export class Game {
     if (!s.board.length && !s.jobs.length && !s.delivered) this.deliveries.post(s.day);
     this.deliveries.restore();
     this.works.restore();
+    this.town.restore();
     this.applyWorks();
     if (!s.met && !s.following) s.following = this.story.offers()[0]?.title ?? '';
     if (held && this.cargo.items.includes(held)) this.cargo.pickUp(held);
@@ -545,6 +555,8 @@ export class Game {
     this.festival.visible = false;
     this.called.clear(); this.refused.clear();
     if (this.told !== season.id) this.turnOver(slept); else this.hud.announce(`${s.day}日目`, `Day ${s.day}`);
+    const fresh = this.town.dawn();
+    if (fresh) { this.hud.toast(`${fresh.news}.`, '新'); if (!s.following) this.follow(NEWS); }
     const saved = this.save(), news = ready.length ? `Ready to harvest: ${ready.map((c) => GOODS[c].many).join(', ')}` : `${s.board.length} new notes on the board`;
     this.hud.toast(saved || this.debug ? news : `${news}. (This browser isn't keeping saves)`);
   }
@@ -569,7 +581,7 @@ export class Game {
   tasks(): Task[] {
     const story = this.story.tasks();
     const orders: Task[] = this.market.due().map((o) => { const p = PLACE[BUYERS[o.buyer].place]; return { title: `Regular order: ${BUYERS[o.buyer].title}`, detail: `${o.left} ${o.left > 1 ? 'boxes' : 'box'} of ${LINES[o.line]}, whenever it suits`, ready: false, x: p.drop.x, z: p.drop.z }; });
-    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.plough.tasks(), ...orders, ...story.filter((t) => t.lead)];
+    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...orders, ...story.filter((t) => t.lead)];
   }
   /** The one the marker points to, if you've asked to follow anything. */
   tracked(tasks = this.tasks()): Task | undefined { const { following } = this.state.s; return following ? tasks.find((t) => t.title === following) : undefined; }
@@ -715,6 +727,8 @@ export class Game {
     this.life.update(dt, this.driving ? truckAt : this.player.position);
     this.island.lamps.moving = this.boat.afloat ? [...this.life.traffic.lamps, ...this.boat.lamps] : this.life.traffic.lamps;
     this.watchGrandpa(dt);
+    this.island.moor(this.town.has('boats')); this.life.walkers.town = this.town.count; this.town.hush = this.festival.visible;
+    this.town.update(dt, this.rig.camera.position, this.driving ? truckAt : this.player.position, this.weather.hour, this.weather.raining);
     this.findInteraction();
     this.cargo.update(dt);
     this.rescue();
@@ -851,6 +865,16 @@ export class Game {
     }
     this.action = null;
   }
+
+  /** The third stool. */
+  private noodles() {
+    if (this.supped === this.state.s.day) { this.dialogue.start('Ren', ['A second bowl? I admire you. But there are only so many eggs.']); return; }
+    if (!this.state.pay(400)) { this.dialogue.start('Ren', ['Four hundred. Or tomorrow. Tomorrow is also fine.']); return; }
+    const beside = (['genzo', 'daigo', 'umeda', 'riku', 'sachiko', 'mika'] as const)[this.state.s.day % 6], { name } = this.villagers.get(beside)!.def;
+    this.supped = this.state.s.day; this.sound.coin();
+    this.transition(() => { this.later(0.75); this.friends.add(beside, 6); this.hud.toast(`${name} had the next stool. You talked about nothing at all, for the best part of an hour`, '麺'); });
+  }
+  private supped = 0;
 
   // ---- the coast boat, and who comes home on it -----------------------------------
 

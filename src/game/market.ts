@@ -4,6 +4,7 @@ import type { VillagerId } from '../people/cast';
 import { by, type XZ } from '../world/layout';
 import { boxValue, GOODS, isGood, type GoodId } from './goods';
 import type { PlaceId } from './places';
+import { GROWTH, type ChangeId } from './growth';
 import type { State } from './State';
 import { season } from '../world/Season';
 import { dearness } from './seasonal';
@@ -19,7 +20,7 @@ const isWare = (k: CargoKind): k is Ware => k in WARES;
 export const lineOf = (kind: CargoKind): Line | null => (isGood(kind) ? GOODS[kind].group : isWare(kind) && kind in LINES ? (kind as Line) : null);
 export const worth = (kind: CargoKind) => (isGood(kind) ? boxValue(kind) * dearness(kind, season.id) : isWare(kind) ? WARES[kind] : 0);
 
-export type BuyerId = 'shop' | 'cafe' | 'restaurant' | 'market' | 'station' | 'fishhall' | 'upstore' | 'onsen' | 'boatyard' | 'depot' | 'grocer';
+export type BuyerId = 'shop' | 'cafe' | 'restaurant' | 'market' | 'station' | 'fishhall' | 'upstore' | 'onsen' | 'boatyard' | 'depot' | 'grocer' | 'morning';
 export interface Buyer {
   title: string;
   /** Where the counter is. */
@@ -31,6 +32,8 @@ export interface Buyer {
   shelf: number;
   /** Closed until this has been put right. */
   after?: string;
+  /** Or until the village has got that far. */
+  grown?: ChangeId;
   /** A trestle table outside, showing how things stand. */
   table?: { x: number; z: number; yaw: number };
 }
@@ -47,6 +50,7 @@ export const BUYERS: Record<BuyerId, Buyer> = {
   boatyard: { title: 'Kitaura boatyard', place: 'boatyard', who: 'nagi', takes: { lumber: 2.1, wild: 0.9 }, shelf: 5 },
   depot: { title: 'Hamasaki building yard', place: 'depot', takes: { lumber: 0.68 }, shelf: 6 },
   grocer: { title: 'Arcade greengrocer', place: 'grocer', takes: { veg: 1.3, wild: 1.3, tea: 1.2 }, shelf: 4, after: 'grocer' },
+  morning: { title: 'The morning market', place: 'morning', takes: { veg: 0.95, fish: 0.95, wild: 1 }, shelf: 4, grown: 'morning' },
 };
 export const buyerIds = Object.keys(BUYERS) as BuyerId[];
 
@@ -71,7 +75,7 @@ const luck = (b: BuyerId, l: Line, day: number) => { let h = day * 374761393; fo
 export class Market {
   constructor(private state: State, private friendly: (id: VillagerId) => number) {}
 
-  open(b: BuyerId) { const { after } = BUYERS[b]; return !after || this.state.s.fixes[after] === 'done'; }
+  open(b: BuyerId) { const { after, grown } = BUYERS[b]; if (grown) return GROWTH.findIndex((c) => c.id === grown) < (this.state.s.town ?? 0); return !after || this.state.s.fixes[after] === 'done'; }
   lines(b: BuyerId) { return Object.keys(BUYERS[b].takes) as Line[]; }
   /** What other people have brought in by now. */
   private usual(b: BuyerId, l: Line) { const k = luck(b, l, Math.floor(this.state.s.day / 2)); return k < 0.3 ? 0 : 0.1 + k * 0.55; }

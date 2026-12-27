@@ -296,6 +296,8 @@ export function rockModel() {
   return (stones = { near: boulder(14, 10), far: boulder(7, 5), mat: new MeshStandardMaterial({ vertexColors: true, map, bumpMap: heightOf(map), bumpScale: 8, roughness: 1, envMapIntensity: 0.3 }) });
 }
 
+/** Where Minato's bus will stop one day. Nothing grows in front of it. */
+const STOP = { x: 62.5, z: 124 };
 /** Hydrangeas, roadside bushes and boulders. */
 function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
   const bush = new Scatter([{ geo: bushModel().near, far: bushModel().far, mat: leaf, tinted: true }], true);
@@ -317,7 +319,9 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
       const p = road.side(i, side * (road.half + 1.7 + r() * 2.3));
       if (terrain.clearance(p.x, p.z) < 1.2 || terrain.coastAt(p.x, p.z) < 14) continue;
       const s = 0.8 + r() * 0.7, y = terrain.heightAt(p.x, p.z) - 0.05, ry = r() * 6.28;
-      bush.add(p.x, y, p.z, s, ry, greens[Math.floor(r() * 3)]);
+      const tint = greens[Math.floor(r() * 3)];
+      if (Math.abs(p.x - STOP.x) < 6 && Math.abs(p.z - STOP.z) < 5) continue;
+      bush.add(p.x, y, p.z, s, ry, tint);
       if (cluster > 0.2) bloom.add(p.x, y, p.z, s, ry, blooms[Math.floor(Math.abs(Math.sin(p0.x * 0.04)) * 5) % 5]);
     }
   }

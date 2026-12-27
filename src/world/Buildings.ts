@@ -66,11 +66,11 @@ export function pent(kit: Kit, w: number, y: number, z: number, depth: number, t
 }
 
 /** Sliding window/door: frame, glass and glazing bars. */
-export function sash(kit: Kit, w: number, h: number, x: number, y: number, z: number, o: { panes?: number; ry?: number; shoji?: boolean; frame?: string } = {}) {
+export function sash(kit: Kit, w: number, h: number, x: number, y: number, z: number, o: { panes?: number; ry?: number; shoji?: boolean; frame?: string; /** Nobody has put a light on behind it. */ dark?: boolean } = {}) {
   kit.at(x, y, z, o.ry ?? 0, () => {
     const f = o.frame ?? FRAME, panes = o.panes ?? 2;
     kit.box(o.shoji ? 'glow' : 'glass', o.shoji ? PAPER : '#5d7f8c', w, h, 0.05, 0, 0, 0.02);
-    if (o.shoji && w > 2) kit.lamp(0, 0, 0.9, 0.5);
+    if (o.shoji && w > 2 && !o.dark) kit.lamp(0, 0, 0.9, 0.5);
     kit.box('timber', f, w + 0.14, 0.09, 0.13, 0, h / 2, 0.03);
     kit.box('timber', f, w + 0.2, 0.09, 0.18, 0, -h / 2, 0.05);
     kit.box('metal', '#9aa19e', w, 0.018, 0.045, 0, -h / 2 + 0.05, 0.075);
@@ -138,7 +138,7 @@ export function house(kit: Kit, site: Site, styleIndex = site.style ?? 0) {
     sash(kit, 1.7, 2.05, doorX, base + 1.04, front, { panes: 2 });
     kit.box('concrete', '#b9b2a4', 2.2, 0.22, 1.1, doorX, 0.11, front + 0.55, { solid: true });
     const ew = s.w - 3.4, ex = -s.w / 2 + ew / 2 + 0.3;
-    sash(kit, ew, 1.95, ex, base + 1.05, front, { panes: 4, shoji: true });
+    sash(kit, ew, 1.95, ex, base + 1.05, front, { panes: 4, shoji: true, dark: site.empty });
     kit.box('planks', '#a97d55', ew + 0.4, 0.1, 1, ex, base - 0.03, front + 0.5, { solid: true });
     for (let i = 0; i < 4; i++) kit.box('timber', FRAME, 0.11, base, 0.11, ex - ew / 2 + (ew * i) / 3, base / 2 - 0.05, front + 0.9);
     kit.box('stone', '#a8a49a', 0.9, 0.22, 0.45, ex, 0.1, front + 1.3);
@@ -152,7 +152,8 @@ export function house(kit: Kit, site: Site, styleIndex = site.style ?? 0) {
     kit.at(0, 0, front, 0, () => { doorway(kit, doorX + 1.05); letterbox(kit, doorX - 1.15, 1.5); });
     if (s.floors === 1) for (const x of [-1, 1]) downpipe(kit, x * (s.w / 2 - 0.05), base + 2.45, front + 0.02, 0.85);
     waterButt(kit, -s.w / 2 + 0.2, front + 0.42);
-    if (styleIndex % 3 !== 1) bicycle(kit, doorX + 0.1, front + 2.5, 0.35 + styleIndex, ['#3e6f7e', '#8c3b34', '#5c6e4a'][styleIndex % 3]);
+    if (site.empty) woodpile(kit, -s.w / 2 - 0.4, 1.4, Math.PI / 2);
+    else if (styleIndex % 3 !== 1) bicycle(kit, doorX + 0.1, front + 2.5, 0.35 + styleIndex, ['#3e6f7e', '#8c3b34', '#5c6e4a'][styleIndex % 3]);
     else woodpile(kit, -s.w / 2 - 0.4, 1.4, Math.PI / 2);
     weeds(kit, -s.w / 2, s.w / 2, -s.d / 2 - 0.2, styleIndex); weeds(kit, -s.w / 2, -s.w / 2 + 1.2, front + 0.22, styleIndex + 3);
     for (const x of [-0.12, 0.12]) kit.geo('plain', '#6d5540', new SphereGeometry(0.06, 8, 5).scale(0.75, 0.4, 1.9), doorX + x + 0.3, 0.25, front + 0.35); // shoes left on the step
@@ -179,7 +180,7 @@ export function house(kit: Kit, site: Site, styleIndex = site.style ?? 0) {
       gable(kit, { w: s.w, d: s.d, y: base + h1, rise: 2.2, over: 1, tile: s.tile, wallColor: s.wall });
       kit.at(doorX, 0, 0, 0, () => pent(kit, 2.6, base + 2.75, s.d / 2 - 0.1, 1.5, s.tile));
     }
-    pottedPlants(kit, doorX + 1.05 - 2.9, front + 1.5, 3);
+    if (!site.empty) pottedPlants(kit, doorX + 1.05 - 2.9, front + 1.5, 3);
   });
 
   // Yard: block wall round the back, laundry, hedge in front
@@ -192,11 +193,11 @@ export function house(kit: Kit, site: Site, styleIndex = site.style ?? 0) {
   wall(-hw, -hd * 0.3, hd * 1.4, Math.PI / 2);
   weeds(kit, -hw, hw, -hd + 0.14, styleIndex + 7);
   if (styleIndex % 2 === 0) wall(hw, -hd * 0.3, hd * 1.4, Math.PI / 2);
-  if (styleIndex !== 1) laundry(kit, -hw + 2.6, hd - 1.8);
+  if (styleIndex !== 1 && !site.empty) laundry(kit, -hw + 2.6, hd - 1.8);
 }
 
 const CLOTH = ['#f5f2ea', '#8db4cf', '#e59a8b', '#f0d58c', '#f5f2ea', '#7e9b7c'];
-function laundry(kit: Kit, x: number, z: number) {
+export function laundry(kit: Kit, x: number, z: number) {
   for (const s of [-1, 1]) kit.cyl('metal', '#c5c9c6', 0.03, 0.03, 1.8, x + s * 1.6, 0.9, z, { seg: 6 });
   kit.cyl('plain', '#7fae9b', 0.025, 0.025, 3.5, x, 1.76, z, { rz: Math.PI / 2, seg: 6 });
   for (let i = 0; i < 5; i++) {
@@ -483,7 +484,7 @@ export function lookout(kit: Kit) {
 }
 
 /** Bus stop shed: one for the beach road, handed the site frame. */
-export function busStop(kit: Kit) {
+export function busStop(kit: Kit, name = '西浜') {
   kit.box('planks', '#8a6a50', 3.4, 2.2, 0.1, 0, 1.1, -0.9, { solid: true });
   for (const s of [-1, 1]) {
     kit.box('planks', '#8a6a50', 0.1, 1, 1.7, s * 1.7, 0.5, -0.1, { solid: true });
@@ -495,7 +496,7 @@ export function busStop(kit: Kit) {
   const t = registerSign('timetable', signTexture('時刻表', { bg: '#f4efdf', fg: '#40566a', w: 256, h: 320, vertical: true, size: 78 }));
   signFace(kit, t, 0.55, 0.7, -0.9, 1.5, -0.84);
   kit.at(2.6, 0, 0.9, 0, () => {
-    const s = registerSign('busstop', signTexture('西浜', { bg: '#f7f3e6', fg: '#c8412e', border: '#c8412e', w: 256, h: 256, size: 104 }));
+    const s = registerSign(`busstop${name}`, signTexture(name, { bg: '#f7f3e6', fg: '#c8412e', border: '#c8412e', w: 256, h: 256, size: 104 }));
     kit.cyl('concrete', '#c9c4b8', 0.25, 0.3, 0.2, 0, 0.1, 0);
     kit.cyl('plain', '#e2e2da', 0.035, 0.035, 2.3, 0, 1.2, 0, { seg: 7, thin: true });
     kit.cyl('plain', '#c8412e', 0.36, 0.36, 0.04, 0, 2.3, 0, { rx: Math.PI / 2, seg: 24 });

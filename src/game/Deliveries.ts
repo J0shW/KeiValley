@@ -10,6 +10,7 @@ import { season, type SeasonId } from '../world/Season';
 import { about } from './seasonal';
 import { tidy, type Fares } from './fares';
 import { PLACE, type PlaceId } from './places';
+import { GROWTH, type ChangeId } from './growth';
 import type { State } from './State';
 
 export type JobKind = 'standing' | 'personal' | 'parcel';
@@ -73,6 +74,16 @@ const PARCELS: Template[] = [
   () => ({ kind: 'parcel', title: 'Shrine offerings', note: 'Small parcel. Large number of steps.', need: { parcelSmall: 1 }, from: 'cafe', to: 'shrine' }),
 ];
 
+/** Work there wasn't, before there was anybody to want it. */
+const GROWN: { needs: ChangeId; make: Template }[] = [
+  { needs: 'boats', make: () => ({ kind: 'parcel', title: 'Nets for Captain Mori', note: 'New ones, from Nagi. The old ones have more hole than net, he says, and it was the net he was paying for.', need: { net: 1 }, from: 'boatyard', to: 'quay' }) },
+  { needs: 'kubo', make: () => ({ kind: 'parcel', title: 'A desk for Mr. Kubo', note: 'It comes flat. He says he can put it together. His wife has asked for the number of somebody else.', need: { longCrate: 1, parcel: 1 }, from: 'depot', to: 'kubo' }) },
+  { needs: 'kubo', make: () => ({ kind: 'parcel', title: 'Books for Yui', note: 'Two boxes. She has finished the ones she brought, and the ones at the school, and the ones about engines at the garage.', need: { parcel: 2 }, from: 'school', to: 'kubo' }) },
+  { needs: 'morning', make: () => ({ kind: 'parcel', title: 'Pickles for the market', note: 'Mrs. Doi\'s cousin makes them in Nogawa. You will know the crate. Everybody downwind will know the crate.', need: { crate: 2 }, from: 'station', to: 'morning' }) },
+  { needs: 'bus', make: () => ({ kind: 'parcel', title: 'Left on the bus', note: 'One suitcase, one umbrella, one tuba. The visitor is at the inn, and would like the tuba first.', need: { crate: 1, parcelSmall: 1 }, from: 'hall', to: 'onsen' }) },
+  { needs: 'noodles', make: () => ({ kind: 'parcel', title: 'Flour for the noodle cart', note: 'Two sacks. Ren will tell you it is all in the kneading. Do not offer to help. It is two hours of kneading.', need: { rice: 2 }, from: 'station', to: 'noodles' }) },
+];
+
 /** Work that only comes round once a year. */
 const SEASONAL: Record<SeasonId, Template[]> = {
   spring: [
@@ -131,6 +142,10 @@ const ASKS: Ask[] = [
   { who: 'riku', to: 'hall', need: 'carrot', note: 'The school is making curry on Friday. There are nine children. They count the carrots.', thanks: 'Nine happy children. Well, eight. Kenta does not like carrots.' },
 ];
 
+/** The school had nine children until the Kubos came. */
+const TENTH = GROWTH.findIndex((c) => c.id === 'kubo');
+const ten = (note: string) => note.replace(/\bnine (children|yellow)/, 'ten $1').replace(/\bNine (children|yellow)/, 'Ten $1').replace('Eight of them', 'Nine of them');
+
 const FIRST: Draft = { kind: 'parcel', title: 'Round the corner', note: 'One parcel for the garage. Daigo has asked about it four times today.', need: { parcel: 1 }, from: 'hall', to: 'garage' };
 const MAX_JOBS = 4;
 
@@ -162,13 +177,16 @@ export class Deliveries {
       const value = (Object.entries(d.need) as [CargoKind, number][]).reduce((n, [k, c]) => n + (isGood(k) ? boxValue(k) * c : 0), 0);
       const base = d.from ? this.fares.haul(d.from, d.to, Object.values(d.need).reduce((a, b) => a + b, 0)) : value * (d.kind === 'personal' ? 1.15 : 1.3) + this.fares.effort('home', d.to) * 0.2;
       const quick = d.kind !== 'personal' && r() < 0.55;
-      out.push({ ...d, id: `${day}-${out.length}`, reward: tidy(base), ...(quick ? { tip: { by: Math.floor(day) + (d.from ? 0 : 3), yen: tidy(base * 0.25) } } : {}) });
+      out.push({ ...d, note: (s.town ?? 0) > TENTH ? ten(d.note) : d.note, id: `${day}-${out.length}`, reward: tidy(base), ...(quick ? { tip: { by: Math.floor(day) + (d.from ? 0 : 3), yen: tidy(base * 0.25) } } : {}) });
       return true;
     };
     const some = (from: Template[], n: number) => { for (let tries = 0; n > 0 && tries < 20; tries++) if (push(pick(r, from)(r))) n--; };
     if (day === 1) push(FIRST); // something close to home to start with
     if (day > 1) some(SEASONAL[season.id], 1);
     some(PARCELS, 1);
+    // More people, more notes
+    const town = s.town ?? 0, fresh = GROWN.filter((g) => GROWTH.findIndex((c) => c.id === g.needs) < town).map((g) => g.make);
+    if (fresh.length) some(fresh, town >= 6 ? 2 : 1);
     // Whatever is really missing from the shelves comes first; there's always something else
     for (const q of this.short().slice(0, 6).sort(() => r() - 0.5).slice(0, 2)) push({ kind: 'standing', title: q.title, note: q.note, need: { [q.kind]: 1 }, to: q.to });
     some(STANDING, 1);

@@ -189,7 +189,7 @@ export type SiteKind =
   // Plainer buildings, put up by the row
   | 'minka' | 'cottage' | 'machiya' | 'zakkyo' | 'townhouse' | 'pocket' | 'yard' | 'store' | 'flats' | 'warehouse' | 'barnyard';
 
-export type SiteId = 'startop' | 'grocer' | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'foxshrine' | 'passview' | 'beachstop' | 'home' | 'shop' | 'garden' | 'cafe' | 'hall' | 'garage' | 'restaurant' | 'market' | 'farm' | 'lighthouse' | 'shrine' | 'lookout' | 'pool' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale' | 'cape' | 'haru' | 'northhouse' | 'easthouse' | 'schoolhouse';
+export type SiteId = 'kubo' | 'startop' | 'grocer' | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'foxshrine' | 'passview' | 'beachstop' | 'home' | 'shop' | 'garden' | 'cafe' | 'hall' | 'garage' | 'restaurant' | 'market' | 'farm' | 'lighthouse' | 'shrine' | 'lookout' | 'pool' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale' | 'cape' | 'haru' | 'northhouse' | 'easthouse' | 'schoolhouse';
 
 /** A flattened plot. `rot` turns the front (+z) of whatever stands on it. */
 export interface Site {
@@ -200,6 +200,8 @@ export interface Site {
   style?: number;
   /** The road this stands at the end of, and takes its level from. */
   end?: string;
+  /** Nobody lived here when you came. */
+  empty?: boolean;
   /** Ground treatment. */
   ground?: 'dirt' | 'grass' | 'soil' | 'gravel';
 }
@@ -213,7 +215,7 @@ export const SITES: Site[] = [
   { id: 'cafe', kind: 'cafe', x: 28, z: 108, w: 15, d: 13, rot: S, ground: 'dirt' },
   { id: 'hall', kind: 'hall', x: 6, z: 111, w: 15, d: 13, rot: S - 0.08, ground: 'gravel' },
   { id: 'garage', kind: 'garage', x: 124.4, z: 112, w: 10, d: 12, rot: S, ground: 'gravel' },
-  { kind: 'house', x: 36, z: 89, w: 13, d: 12, rot: E, style: 4, ground: 'dirt' },
+  { id: 'kubo', kind: 'house', empty: true, x: 36, z: 89, w: 13, d: 12, rot: E, style: 4, ground: 'dirt' },
   { id: 'northhouse', kind: 'house', x: 70, z: 80, w: 14, d: 12, rot: S, style: 2, ground: 'dirt' },
   { kind: 'house', x: 92, z: 80, w: 13, d: 12, rot: S + 0.12, style: 5, ground: 'dirt' },
   { id: 'easthouse', kind: 'house', x: 137.5, z: 113, w: 14, d: 12, rot: S - 0.15, style: 1, ground: 'dirt' },

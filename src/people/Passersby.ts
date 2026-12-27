@@ -13,7 +13,7 @@ const HALF = 0.52, RADIUS = 0.24;
 const CLEAR = 28, COME = 82, GO = 118, BEHIND = 26;
 
 /** Where there is anybody about: a stretch of road, how many it can hold, and who they tend to be. */
-interface Street { road: string; from: XZ; to: XZ; most: number; who: Role[]; /** Do they have the road to themselves? */ free?: boolean }
+interface Street { road: string; from: XZ; to: XZ; most: number; who: Role[]; /** Do they have the road to themselves? */ free?: boolean; /** As many more as the village has earned. */ minato?: boolean }
 const STREETS: Street[] = [
   { road: 'ginza', from: [1652, -1246], to: [1658, -1378], most: 16, who: ['shopper', 'shopper', 'visitor', 'keeper', 'worker', 'pupil', 'elder'], free: true },
   { road: 'route', from: [1592, -1233], to: [1905, -1217], most: 14, who: ['worker', 'shopper', 'keeper', 'elder', 'visitor', 'pupil'] },
@@ -25,7 +25,7 @@ const STREETS: Street[] = [
   { road: 'cedar', from: [984, -2561], to: [1044, -2572], most: 4, who: ['visitor', 'elder', 'keeper'] },
   { road: 'valley27', from: [232, -1476], to: [200, -1548], most: 3, who: ['elder', 'worker', 'shopper'] },
   { road: 'west', from: [-1121, -1195], to: [-1110, -1305], most: 3, who: ['worker', 'elder'] },
-  { road: 'coast', from: [-66, 158], to: [162, 112], most: 3, who: ['elder', 'worker', 'visitor'] },
+  { road: 'coast', from: [-66, 158], to: [162, 112], most: 1, who: ['elder', 'worker', 'visitor', 'shopper'], minato: true },
 ];
 const HOURS: Record<Role, [from: number, to: number][]> = { pupil: [[7, 8.6], [14.8, 18]], worker: [[6.6, 22]], shopper: [[9, 18.8]], elder: [[5.6, 17.6]], keeper: [[7.5, 20]], visitor: [[9.5, 21.5]] };
 const about = (r: Role, h: number) => HOURS[r].some(([a, b]) => h >= a && h < b);
@@ -141,6 +141,8 @@ export class Passersby {
   private streets: { street: Street; road: Road; a: number; b: number; mid: Vector3; reach: number }[];
   private wait = 0;
   light = false;
+  /** How far Minato has come on. */
+  town = 0;
 
   constructor(terrain: Terrain, physics: Physics, ground: (x: number, z: number, near?: number) => number, private parent: Group) {
     this.cast = Object.entries(CROWD).flatMap(([id, who], i) => [new Someone(id, who, physics, ground, parent), new Someone(`${id}~1`, { ...who, look: { ...who.look, height: (who.look.height ?? 1) * (i % 2 ? 1.035 : 0.965) } }, physics, ground, parent)]);
@@ -170,7 +172,7 @@ export class Passersby {
     const close = this.streets.filter((r) => Math.hypot(r.mid.x - s.eye.x, r.mid.z - s.eye.z) < r.reach + GO); if (!close.length) return;
     const mine = close.find((r) => { const hit = r.road.within(s.eye.x, s.eye.z, 12); return hit && hit.i > r.a - 30 && hit.i < r.b + 30; });
     const q = mine && Math.random() < 0.55 ? mine : close[Math.floor(Math.random() * close.length)], here = q.road.nearest(s.eye.x, s.eye.z).i, i = Math.max(q.a, Math.min(q.b, Math.random() < 0.6 ? here + (Math.random() - 0.5) * 210 : q.a + Math.random() * (q.b - q.a))), at = q.road.at(Math.round(i)), d = Math.hypot(at.x - s.eye.x, at.z - s.eye.z);
-    if (d > GO - 12 || busy.filter((p) => p.street === q.street).length >= Math.ceil(q.street.most * quiet)) return;
+    if (d > GO - 12 || busy.filter((p) => p.street === q.street).length >= Math.ceil((q.street.most + (q.street.minato ? this.town : 0)) * quiet)) return;
     if (!sudden && d < (this.seen(at.x, at.z, s) ? COME : BEHIND)) return;
     if (sudden && d < 7) return;
     const role = q.street.who[Math.floor(Math.random() * q.street.who.length)]; if (!about(role, s.hour)) return;
