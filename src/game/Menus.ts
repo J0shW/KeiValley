@@ -338,7 +338,7 @@ export class Menus {
         { title: 'How to play', detail: 'Boxes, the garden, fishing and friends.', go: () => { this.reading = true; }, buttons: [{ label: 'Read', act: () => { this.reading = true; } }] },
         { title: 'Rest your eyes', detail: 'Until when? Crops keep growing.', pick: ([['Morning', 6], ['Noon', 12], ['Evening', 17], ['Night', 21]] as const).map(([label, h]) => ({ label, act: () => g.rest(h) })) },
         this.choose('day', 'Length of a day', [['long', 'Long'], ['medium', 'Medium'], ['short', 'Short']], 'About 90, 45 or 20 minutes from one morning to the next.'),
-        this.choose('season', 'Season', [['auto', 'Goes by'], ['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']], 'A week of each. Or stay in the one you like best.'),
+        this.choose('season', 'Season', [['auto', 'Goes by'], ['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']], 'Five days of each. Or stay in the one you like best.'),
         { title: 'Start again', detail: 'Puts everything back to the first morning.', buttons: [{ label: this.sure ? 'Really?' : 'New game', act: () => { if (this.sure) g.startAgain(); this.sure = !this.sure; } }] },
       ],
     };

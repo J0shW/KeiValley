@@ -1,3 +1,4 @@
+import { SEASON_DAYS } from '../world/Season';
 import type { CargoKind } from '../cargo/CrateModels';
 import type { VillagerId } from '../people/cast';
 import type { WeatherKind } from '../world/Weather';
@@ -81,11 +82,13 @@ export interface GameState {
   townSeen?: number;
   /** Where the coast boat is tied up, once there is one. */
   boat?: LandingId;
+  /** Days the calendar is ahead of the count of days, for saves from when seasons were longer. */
+  shift?: number;
   /** How many of Grandpa's postcards have been read. */
   cards: number;
 }
 
-const REV = 2;
+const REV = 3;
 const fresh = (): GameState => ({
   version: 1, rev: REV, day: 1, hour: 7, weather: 'fair', money: 1200, bag: {}, seeds: { tomato: 3, negi: 3 }, store: {}, plots: [], board: [], jobs: [], delivered: 0,
   bonds: {}, quests: {}, deeds: {}, stock: {}, fixes: {}, built: {}, found: [], orders: [], stall: { boxes: [], cash: 0, clock: 0 }, learned: [], festival: 0, upgrades: [], owned: ['paint-white'], worn: ['paint-white'], home: [], rod: 0, caught: {}, picked: [], radio: 0, following: '', cargo: null, truck: null, you: null, met: false, cards: 0,
@@ -115,6 +118,7 @@ export class State {
       this.s = { ...fresh(), ...raw };
       if (!raw.quests) this.modernise(raw as unknown as Old);
       if ((raw.rev ?? 1) < 2) this.lengthen();
+      if ((raw.rev ?? 1) < 3) this.shorten();
       this.s.rev = REV;
       return true;
     } catch { return false; }
@@ -124,6 +128,11 @@ export class State {
     const s = this.s;
     s.plots = s.plots.map((p) => (p ? { crop: p.crop, grown: p.grown * GROWING, wet: (p as unknown as { watered?: boolean }).watered ? GROWING * 2 : 0 } : null));
     s.board = [];
+  }
+  /** Saves from when a season was seven days. It stays the same season, about as far in, with the typhoon on the day it was. */
+  private shorten() {
+    const old = this.s.day - 1, into = [0, 1, 1, 2, 3, 3, 4][old % 7], now = (Math.floor(old / 7) % 4) * SEASON_DAYS + into, year = SEASON_DAYS * 4;
+    this.s.shift = (((now - old) % year) + year) % year;
   }
   /** Saves from before the story: keep the money, friends and truck, and find a fair place to join in. */
   private modernise(old: Old) {

@@ -5,7 +5,7 @@ export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
 export const SEASONS: SeasonId[] = ['spring', 'summer', 'autumn', 'winter'];
 export const SEASON_NAMES: Record<SeasonId, { name: string; jp: string }> = { spring: { name: 'Spring', jp: '春' }, summer: { name: 'Summer', jp: '夏' }, autumn: { name: 'Autumn', jp: '秋' }, winter: { name: 'Winter', jp: '冬' } };
 /** Days in each. A year is four of these. */
-export const SEASON_DAYS = 7;
+export const SEASON_DAYS = 5;
 /** Which moment to stay at when somebody asks for one season for good. */
 const BEST: Record<SeasonId, number> = { spring: 0.4, summer: 1.5, autumn: 2.55, winter: 3.5 };
 
@@ -50,6 +50,7 @@ export class Season {
   id: SeasonId = 'spring';
   day = 1;
 
+  /** `day` counts from the first day of a spring. */
   set(day: number, intoDay: number, held: SeasonId | null) {
     this.held = held;
     this.id = held ?? seasonOf(day); this.day = dayOfSeason(day);

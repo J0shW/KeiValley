@@ -571,7 +571,7 @@ export class Game {
   }
 
   /** Where the year has got to. */
-  private calendar() { const { season: held } = this.settings.now; season.set(this.state.s.day, intoDay(this.weather.hour), held === 'auto' ? null : held); }
+  private calendar() { const { season: held } = this.settings.now; season.set(this.state.s.day + (this.state.s.shift ?? 0), intoDay(this.weather.hour), held === 'auto' ? null : held); }
   private sleep() { this.transition(() => { this.pass(MORNING, true); this.story.deed('sleep'); }); }
   /** Shut your eyes until a certain hour, wherever you are. */
   rest(until: number) { this.panel.close(); this.transition(() => this.pass(until)); }

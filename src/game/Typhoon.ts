@@ -18,7 +18,7 @@ import type { State } from './State';
 import { looseModel, type LooseLook } from './typhoonModels';
 
 /** The day of summer it arrives, and the hours it takes over it. It has gone by the time anybody is up. */
-const DAY = 4, CLOUD = 12.5, RAIN = 15.5, LANDS = 17.5;
+const DAY = 3, CLOUD = 12.5, RAIN = 15.5, LANDS = 17.5;
 /** What a thing tied down is worth to whoever owns it, and a tree off the road to the county. */
 export const TIED = 380, CLEARED = 520;
 /** Goes with the rope before it holds, and how near the thing the sandbag has to be. */
@@ -31,7 +31,7 @@ const LONG = 7.4, THICK = 0.22, WEIGHT = 210;
 /** How hard it is to drag. An empty kei truck has to manage it up a hill of one in ten. */
 const DRAG = 0.34;
 /** Days after which the county's own crew gets round to whatever is left. */
-const CREW = 3;
+const CREW = 2;
 /** Enough road for another kei truck to get by, in metres. */
 const ROOM = 2.1;
 
@@ -91,7 +91,7 @@ export class Typhoon {
   /** Today is the day it comes, and there's still time. */
   get eve() { return season.is('summer') && season.day === DAY && this.weather.hour >= 5 && this.weather.hour < LANDS; }
   /** It is here. */
-  get raging() { const h = this.weather.hour; return season.is('summer') && season.day === DAY && (h >= LANDS || h < 5); }
+  get raging() { const h = this.weather.hour; return !!this.log && !this.log.down && season.is('summer') && season.day === DAY && (h >= LANDS || h < 5); }
   /** Things to be cleared up. */
   get after() { return !!this.log?.trees.length; }
 
