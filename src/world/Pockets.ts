@@ -11,9 +11,18 @@ const pick = <T,>(list: readonly T[], n: number) => list[((n % list.length) + li
 
 /** A pine that someone has been clipping for sixty years. */
 export function clippedPine(kit: Kit, x: number, z: number, h: number, n = 0) {
+  // A trunk that leans one way and thinks better of it, with a cloud of needles at the end of every branch
+  const line = [[0, 0], [0.09, 0.3], [-0.04, 0.58], [0.06, 0.92]].map(([a, y]) => [a * h, y * h]);
+  const limb = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r: number) => { const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = Math.hypot(dx, dy, dz); kit.cyl('timber', '#6b5443', r * 0.72, r, l * 1.04, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, { rz: -Math.asin(dx / l), rx: Math.atan2(dz, dy), seg: 7 }); };
+  const cloud = (cx: number, cy: number, cz: number, r: number, k: number) => {
+    for (const [dx, dy, dz, q] of [[0, 0, 0, 1], [0.62, -0.08, 0.18, 0.66], [-0.58, -0.06, -0.12, 0.7], [0.05, -0.07, 0.52, 0.62], [-0.08, 0.16, -0.38, 0.6]]) {
+      const g = new SphereGeometry(r * q, 8, 6).scale(1, 0.62, 0.92), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, p.getY(i) * 0.45);
+      g.translate(cx + dx * r, cy + dy * r, cz + dz * r); kit.geo('turf', pick(['#3f6b3c', '#4a7842', '#456f3a'], n + k + Math.round(dx * 9)), g);
+    }
+  };
   kit.at(x, 0, z, n * 1.7, () => {
-    for (let i = 0; i < 4; i++) kit.cyl('timber', '#6b5443', 0.07 - i * 0.012, 0.09 - i * 0.012, h * 0.3, Math.sin(i * 1.6) * 0.16, h * (0.12 + i * 0.23), Math.cos(i * 2.1) * 0.08, { rz: Math.cos(i * 1.6) * -0.4, seg: 7 });
-    for (const [px, py, pz, r] of [[0.1, 1, 0, 0.42], [-0.5, 0.74, 0.15, 0.46], [0.55, 0.6, -0.1, 0.5], [-0.35, 0.45, -0.3, 0.42]]) { const g = new SphereGeometry(r * h * 0.52, 9, 6).scale(1.25, 0.42, 1); kit.geo('turf', pick(['#4d6b3a', '#5a7a40', '#43602f'], n + Math.round(px * 9)), g, px * h * 0.42, py * h, pz * h * 0.4); }
+    for (let i = 1; i < line.length; i++) limb(line[i - 1][0], line[i - 1][1], 0, line[i][0], line[i][1], 0, 0.1 - i * 0.017);
+    ([[0.06, 0.95, 0, 0.17, 3], [-0.24, 0.74, 0.05, 0.155, 2], [0.27, 0.58, -0.04, 0.17, 1], [-0.17, 0.44, -0.14, 0.14, 1]] as const).forEach(([a, y, c, r, from], k) => { if (k) limb(line[from][0], line[from][1], 0, a * h, (y - 0.02) * h, c * h, 0.035); cloud(a * h, y * h, c * h, r * h, k); });
   });
 }
 function wall(kit: Kit, w: number, x: number, z: number, h = 1.3, ry = 0) { kit.at(x, 0, z, ry, () => { kit.box('block', '#b5afa2', w, h, 0.14, 0, h / 2, 0, { solid: true }); kit.box('concrete', '#a7a194', w + 0.06, 0.07, 0.22, 0, h + 0.03, 0); }); }

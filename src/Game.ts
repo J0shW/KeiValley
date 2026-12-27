@@ -26,6 +26,7 @@ import { State } from './game/State';
 import { Spots } from './interaction/Spots';
 import { TIER_NAMES } from './people/bonds';
 import { damp } from './core/math';
+import { Life } from './Life';
 import { ALL, groups, Layer, Physics, RAPIER } from './core/Physics';
 import { findAction, type Action } from './interaction/Interaction';
 import { CAST, type VillagerId } from './people/cast';
@@ -73,6 +74,7 @@ const QUALITY = [
   { pixelRatio: 0.75, grass: 0.25, shadow: 512, every: 3, light: true },
 ];
 
+const LANDSLIP = { x: 541.4, z: -1364.9, r: 7 };
 const TRUCK_SPAWN = by('home', 6.4, 2.5);
 const PLAYER_SPAWN = by('home', 3.2, 6.6, 0.9);
 /** The view over the yard that a new game opens on. */
@@ -118,6 +120,7 @@ export class Game {
   readonly deliveries: Deliveries;
   readonly market = new Market(this.state, (id) => this.friends.tier(id));
   readonly works: Works;
+  private life!: Life;
   private paths!: Paths;
   /** What the mist goes by. */
   private get air() { const w = this.weather; return [w.hour, w.wet, w.now.rain, w.now.wind, w.now.mist] as const; }
@@ -203,6 +206,15 @@ export class Game {
       v.model.floor = floor;
       v.onBark = (who, what) => { if (!this.festival.visible || what !== 'hello') this.bubbles.say(who, bark(def.id, what, this.friends.tier(def.id), Math.floor(Math.random() * 97))); };
     }
+    this.life = new Life(t, this.physics, floor, () => {
+      const v = this.truck.body.linvel(), at = this.truck.model.group.position;
+      return {
+        look: this.rig.look.setY(0).normalize(), hour: this.weather.hour, dark: this.weather.dark, rain: this.weather.now.rain, wet: this.weather.wet, light: this.input.touch || this.quality > 1,
+        truck: { x: at.x, y: at.y, z: at.z, yaw: this.truck.yaw, speed: this.truck.speed, velocity: v }, you: this.driving ? null : this.player.position, people: this.villagers.values(), blocked: this.landslid ? [LANDSLIP] : [],
+      };
+    });
+    this.life.traffic.onHorn = (where) => { const d = where.distanceTo(this.driving ? this.truck.model.group.position : this.player.position); if (d < 70) this.sound.toot(1 / (1 + d / 12)); };
+    this.scene.add(this.life.group);
     this.bubbles = new Bubbles(this.scene, this.villagers);
     this.portraits = new Portraits(r, this.villagers);
     this.whale = new Whale(this.scene);
@@ -382,10 +394,12 @@ export class Game {
     this.cargo.netted = s.upgrades.includes('net');
     this.truck.fit(s.upgrades, s.worn, COSMETICS.find((c) => c.slot === 'paint' && s.worn.includes(c.id))?.color ?? '#eceae2');
   }
+  /** Is the bay road still blocked? */
+  private landslid = true;
   /** Things that change elsewhere because of what's been put right. */
   private applyWorks() {
     this.island.lamps.setBeacon(this.works.isDone('lamp') ? 1 : 0.12);
-    this.paths.shut(541.4, -1364.9, 9, !this.works.isDone('landslip') && (this.state.s.built.landslip ?? 0) < 2);
+    this.paths.shut(LANDSLIP.x, LANDSLIP.z, 9, (this.landslid = !this.works.isDone('landslip') && (this.state.s.built.landslip ?? 0) < 2));
     this.deliveries.reckon();
   }
   /** Stand and look at something that wants doing. */
@@ -620,6 +634,8 @@ export class Game {
     this.island.sheltered = inCab;
 
     this.updateVillagers(dt);
+    this.life.update(dt, this.driving ? truckAt : this.player.position);
+    this.island.lamps.moving = this.life.traffic.lamps;
     this.findInteraction();
     this.cargo.update(dt);
     this.rescue();
@@ -1009,7 +1025,7 @@ export class Game {
     this.sound.update(dt, {
       driving: this.driving, speed: this.driving ? t.speed : 0, revs: t.engine.revs, load: t.engine.load,
       rough: HANDLING.surfaces[wheel.surface].rough, coast: this.island.terrain.coastAt(at.x, at.z), altitude: at.y, rain: this.weather.now.rain, wind: this.weather.now.wind + Math.min(1, Math.max(0, at.y - 45) / 130), night: this.weather.night, rice: this.riceAt(at.x, at.z), station: this.state.s.radio,
-      slip: this.driving ? Math.max(...t.wheels.map((w) => w.slip)) : 0, wet: this.weather.wet, gear: t.engine.gear, inside: this.island.terrain.indoors(at.x, at.y, at.z),
+      slip: this.driving ? Math.max(...t.wheels.map((w) => w.slip)) : 0, wet: this.weather.wet, gear: t.engine.gear, inside: this.island.terrain.indoors(at.x, at.y, at.z), passing: this.life.traffic.passing(at),
     });
   }
 }

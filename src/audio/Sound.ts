@@ -33,6 +33,7 @@ export class Sound {
   private spray!: { gain: GainNode; filter: BiquadFilterNode };
   /** Sound coming back off the walls of a tunnel. */
   private echo!: GainNode;
+  private others!: { gain: GainNode; filter: BiquadFilterNode };
   private gear = 1;
   private wind!: { gain: GainNode; filter: BiquadFilterNode };
   private rpm = 0;
@@ -92,6 +93,7 @@ export class Sound {
     this.wind = loop('bandpass', 380, 0.9);
     this.tyres = loop('bandpass', 1050, 5);
     this.spray = loop('highpass', 2600, 0.3);
+    this.others = loop('lowpass', 500, 0.8);
     this.echo = ctx.createGain(); this.echo.gain.value = 0;
     const late = ctx.createDelay(0.5), again = ctx.createGain(), dull = ctx.createBiquadFilter();
     late.delayTime.value = 0.13; again.gain.value = 0.52; dull.type = 'lowpass'; dull.frequency.value = 1500;
@@ -108,7 +110,7 @@ export class Sound {
   /** Quieter while the game waits. */
   hush(on: boolean) { if (on !== this.hushed) { this.hushed = on; this.adjust(); } }
 
-  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; rice: number; station: number; slip: number; wet: number; gear: number; inside: number }) {
+  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; rice: number; station: number; slip: number; wet: number; gear: number; inside: number; passing: { near: number; speed: number; big: number } }) {
     if (!this.ctx) return;
     this.music?.update(dt, s.station, s.driving);
     const t = this.ctx.currentTime, v = Math.abs(s.speed);
@@ -124,6 +126,9 @@ export class Sound {
     this.tyres.filter.frequency.setTargetAtTime(820 + v * 22, t, 0.1);
     this.spray.gain.gain.setTargetAtTime(s.inside || s.rough ? 0 : s.wet * clamp(v / 16, 0, 1) * 0.075, t, 0.2);
     this.echo.gain.setTargetAtTime(clamp(s.inside / 12, 0, 1) * 0.75, t, 0.25);
+    // Somebody going the other way
+    this.others.gain.gain.setTargetAtTime(s.passing.near * (0.16 + s.passing.big * 0.03), t, 0.07);
+    this.others.filter.frequency.setTargetAtTime(240 + s.passing.speed * (46 - s.passing.big * 7) + s.wet * 700, t, 0.1);
     if (s.driving && s.gear !== this.gear) this.burst(170, 0.07, 0.11);
     this.gear = s.gear;
     this.sea.gain.setTargetAtTime(0.2 * clamp(1 - s.coast / 85, 0.04, 1), t, 0.6);
@@ -188,6 +193,13 @@ export class Sound {
     }, delay * 1000);
   }
   door() { this.burst(520, 0.12, 0.3); setTimeout(() => this.thud(2.4), 320); }
+
+  /** Somebody else's horn: short, and rather apologetic. */
+  toot(near: number) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const f of [392, 494]) { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.05 * near, t); g.gain.setTargetAtTime(0, t + 0.16, 0.03); o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.4); }
+  }
 
   setHorn(on: boolean) {
     if (!this.ctx || on === !!this.horn) return;

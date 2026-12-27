@@ -80,6 +80,9 @@ export class Lamps {
     this.points.geometry = g;
   }
 
+  /** Lamps that are going somewhere. */
+  moving: Lamp[] = [];
+
   update(time: number, dark: number, focus: Vector3, viewportHeight: number) {
     if (this.stale) this.gather();
     const on = smoothstep(0.36, 0.64, dark);
@@ -91,8 +94,9 @@ export class Lamps {
     this.beam.visible = on > 0;
     this.beamMaterial.uniforms.uOn.value = on * this.brightness * (0.1 + shared.uMist.value * 0.16 + shared.uRain.value * 0.06);
 
+    const all = this.moving.length && on > 0 ? [...this.lamps, ...this.moving] : this.lamps;
     const n = this.lights.length, want = Math.max(n, LAMPS), near: { d: number; i: number }[] = [];
-    this.lamps.forEach((l, i) => {
+    all.forEach((l, i) => {
       const d = l.at.distanceToSquared(focus);
       if (near.length > want && d >= near[want].d) return;
       let k = near.length;
@@ -104,11 +108,11 @@ export class Lamps {
     const edge = Math.min(150, Math.sqrt(near[want]?.d ?? 1e6));
     shared.uLamps.value.forEach((v, k) => {
       const q = near[k]; if (!q) { v.w = 0; return; }
-      const l = this.lamps[q.i]; v.set(l.at.x, l.at.y, l.at.z, (l.always ? 1 : on) * Math.min(1.2, l.power) * (1 - smoothstep(edge * 0.75, edge, Math.sqrt(q.d))));
+      const l = all[q.i]; v.set(l.at.x, l.at.y, l.at.z, (l.always ? 1 : on) * Math.min(1.2, l.power) * (1 - smoothstep(edge * 0.75, edge, Math.sqrt(q.d))));
     });
     const cut = Math.min(48, Math.sqrt(near[n]?.d ?? 1e6));
     this.lights.forEach((light, k) => {
-      const l = this.lamps[near[k].i], d = Math.sqrt(near[k].d);
+      const l = all[near[k].i], d = Math.sqrt(near[k].d);
       light.position.copy(l.at);
       light.intensity = (l.always ? 1 : on) * 17 * l.power * (1 - smoothstep(cut * 0.72, cut, d));
     });
