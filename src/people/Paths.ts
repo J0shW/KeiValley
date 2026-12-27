@@ -2,7 +2,7 @@ import type { XZ } from '../world/layout';
 import { PIER, QUAY } from '../world/layout';
 import type { Terrain } from '../world/Terrain';
 
-interface Node { x: number; z: number; to: { n: number; d: number }[] }
+interface Node { x: number; y: number; z: number; aloft: boolean; to: { n: number; d: number }[] }
 
 /** Where people walk: along the verges of the roads, over the quay, and out to the pier. */
 export class Paths {
@@ -15,11 +15,11 @@ export class Paths {
       let last = -1;
       for (let i = 0; i < road.count; i += STEP) {
         // Keep to one side, a little on to the verge. Steps are walked down the middle.
-        const p = road.side(i, road.def.kind === 'steps' ? 0 : road.half - 0.35), n = this.add(p.x, p.z);
+        const p = road.side(i, road.def.kind === 'steps' ? 0 : road.half - 0.35), n = this.add(p.x, p.z, p.y, terrain.land.spans.some((s) => s.road === road && i >= s.from && i <= s.to));
         if (last >= 0) this.join(last, n);
         last = n;
       }
-      const end = road.at(road.count - 1), n = this.add(end.x, end.z);
+      const end = road.at(road.count - 1), n = this.add(end.x, end.z, end.y);
       this.join(last, n);
       if (road.def.closed) this.join(n, first);
     }
@@ -27,7 +27,7 @@ export class Paths {
     const count = this.nodes.length;
     for (let a = 0; a < count; a++) for (let b = a + 1; b < count; b++) {
       const d = Math.hypot(this.nodes[a].x - this.nodes[b].x, this.nodes[a].z - this.nodes[b].z);
-      if (d < 7.5) this.join(a, b);
+      if (d < 7.5 && Math.abs(this.nodes[a].y - this.nodes[b].y) < 2.6) this.join(a, b);
     }
     // The quay is one open floor
     const quay: number[] = [];
@@ -41,7 +41,7 @@ export class Paths {
     for (const a of quay) if (Math.hypot(this.nodes[a].x - PIER.x, this.nodes[a].z - PIER.z0) < 14) this.join(foot, a);
   }
 
-  private add(x: number, z: number) { this.nodes.push({ x, z, to: [] }); return this.nodes.length - 1; }
+  private add(x: number, z: number, y: number = QUAY.y, aloft = false) { this.nodes.push({ x, y, z, aloft, to: [] }); return this.nodes.length - 1; }
   private join(a: number, b: number) {
     if (a === b || this.nodes[a].to.some((t) => t.n === b)) return;
     const d = Math.hypot(this.nodes[a].x - this.nodes[b].x, this.nodes[a].z - this.nodes[b].z);
@@ -49,7 +49,7 @@ export class Paths {
   }
   private nearest(x: number, z: number) {
     let best = 0, bd = Infinity;
-    this.nodes.forEach((n, i) => { const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = i; } });
+    this.nodes.forEach((n, i) => { if (n.aloft) return; const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = i; } });
     return best;
   }
 

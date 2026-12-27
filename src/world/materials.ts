@@ -94,7 +94,7 @@ export const terrainMaterial = () => once('terrain', () => {
   });
 });
 
-type SurfaceName = 'plain' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'block' | 'stone' | 'glass' | 'glow' | 'metal' | 'thatch' | 'turf';
+type SurfaceName = 'plain' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'block' | 'stone' | 'glass' | 'glow' | 'lit' | 'metal' | 'thatch' | 'turf';
 export type BuildMaterial = SurfaceName | `sign:${string}`;
 
 const signs = new Map<string, Texture>();
@@ -121,6 +121,7 @@ export const buildMaterial = (name: BuildMaterial): Material => once(`build:${na
     case 'stone': return rough('stone', tex.stoneWall(), 5);
     case 'glass': return windowGlass(new MeshStandardMaterial({ vertexColors: true, roughness: 0.05, envMapIntensity: 1.5 }));
     case 'metal': return aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45, envMapIntensity: 0.8 }), 'metal');
+    case 'lit': return new MeshLambertMaterial({ vertexColors: true, emissive: new Color('#ffc987'), emissiveIntensity: 1 });
     case 'glow': return new MeshLambertMaterial({ vertexColors: true, emissive: new Color('#ffbe72'), emissiveIntensity: 0.12 });
     case 'timber': return aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.35 }), 'timber');
     default: return aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.6 }), 'plain');

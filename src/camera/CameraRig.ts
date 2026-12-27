@@ -143,7 +143,7 @@ export class CameraRig {
 
     const cam = this.camera;
     cam.position.copy(this.focus).addScaledVector(back, this.dist);
-    cam.position.y = Math.max(cam.position.y, this.terrain.heightAt(cam.position.x, cam.position.z) + 0.35, 0.3);
+    cam.position.y = Math.max(cam.position.y, this.terrain.groundAt(cam.position.x, cam.position.z, this.focus.y) + 0.35, 0.3);
     this.shake *= 1 - damp(7, dt);
     const t = performance.now() * 0.04;
     cam.position.y += Math.sin(t) * this.shake * 0.05;

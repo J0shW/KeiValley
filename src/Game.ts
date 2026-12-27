@@ -48,7 +48,7 @@ import { HANDLING, Truck } from './vehicle/Truck';
 import { TRUCK } from './vehicle/TruckModel';
 import { Dust } from './world/Dust';
 import { Island } from './world/Island';
-import { PLACES, QUAY, SITES } from './world/layout';
+import { by, PLACES, QUAY, SITES } from './world/layout';
 import { BOARD_AT } from './world/VillageBuildings';
 import { shared } from './world/materials';
 import { Sky } from './world/Sky';
@@ -65,8 +65,8 @@ const QUALITY = [
   { pixelRatio: 0.75, grass: 0.25, shadow: 512, every: 3, light: true },
 ];
 
-const TRUCK_SPAWN = { x: 72.4, z: 109.5, yaw: 0 };
-const PLAYER_SPAWN = { x: 69.2, z: 113.6, yaw: 0.9 };
+const TRUCK_SPAWN = by('home', 6.4, 2.5);
+const PLAYER_SPAWN = by('home', 3.2, 6.6, 0.9);
 /** The view over the yard that a new game opens on. */
 const FIRST_VIEW = Math.PI * 0.68;
 
@@ -162,16 +162,17 @@ export class Game {
 
     const t = this.island.terrain, ground = (x: number, z: number) => new Vector3(x, t.heightAt(x, z) + 0.05, z);
     this.truck = new Truck(this.physics, t, ground(TRUCK_SPAWN.x, TRUCK_SPAWN.z), TRUCK_SPAWN.yaw);
+    t.prepare(ground(PLAYER_SPAWN.x, PLAYER_SPAWN.z));
     this.player = new Player(this.physics, t, ground(PLAYER_SPAWN.x, PLAYER_SPAWN.z), PLAYER_SPAWN.yaw);
     this.cargo = new Cargo(this.physics, t, this.scene, this.truck, this.player);
     this.scene.add(this.truck.model.group, this.player.model.group, this.dust.points);
 
     // The quay slab sits above the terrain beneath it.
-    const base = (x: number, z: number) => (x > QUAY.x0 && x < QUAY.x1 && z > QUAY.z0 && z < QUAY.z1 ? QUAY.y : t.heightAt(x, z));
+    const base = (x: number, z: number, near?: number) => (x > QUAY.x0 && x < QUAY.x1 && z > QUAY.z0 && z < QUAY.z1 ? QUAY.y : t.groundAt(x, z, near));
     // Given a height to look from, porches, steps and decks count too
     const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), solid = groups(ALL, Layer.Static | Layer.Truck);
     const floor = (x: number, z: number, near?: number) => {
-      const under = base(x, z);
+      const under = base(x, z, near);
       if (near === undefined) return under;
       ray.origin.x = x; ray.origin.y = near + 0.4; ray.origin.z = z;
       const hit = this.physics.world.castRay(ray, 0.8, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, solid);
@@ -272,8 +273,8 @@ export class Game {
   /** Doors, boards and shelves around the village. */
   private placeSpots() {
     const T = this.island.terrain, home = SITES.find((s) => s.kind === 'home')!, hall = SITES.find((s) => s.kind === 'hall')!, y = T.siteHeight(home);
-    this.spots.add({ x: 65.5, z: 108.2, y, r: 1.9, prompt: () => 'Sleep until morning', use: () => this.sleep() });
-    this.spots.add({ x: 69.4, z: 105, y, r: 1.7, prompt: () => 'Open the storage', use: () => this.panel.show(this.menus.store) });
+    this.spots.add({ ...by('home', -0.5, 1.2), y, r: 1.9, prompt: () => 'Sleep until morning', use: () => this.sleep() });
+    this.spots.add({ ...by('home', 3.4, -2), y, r: 1.7, prompt: () => 'Open the storage', use: () => this.panel.show(this.menus.store) });
     const c = Math.cos(hall.rot), s = Math.sin(hall.rot);
     this.spots.add({ x: hall.x + BOARD_AT.x * c + BOARD_AT.z * s, z: hall.z - BOARD_AT.x * s + BOARD_AT.z * c, y: T.siteHeight(hall), r: 2.2, prompt: () => 'Read the delivery board', use: () => this.panel.show(this.menus.board) });
   }
@@ -296,6 +297,7 @@ export class Game {
     else this.player.teleport(new Vector3(PLAYER_SPAWN.x, t.heightAt(PLAYER_SPAWN.x, PLAYER_SPAWN.z) + 0.05, PLAYER_SPAWN.z), PLAYER_SPAWN.yaw);
     if (driving) { this.takeSeat(); this.seatBlend = 1; }
     this.rig.cut(driving ? this.truck.yaw : you?.yaw ?? FIRST_VIEW, driving);
+    t.prepare(this.player.position);
     for (const i of [...this.cargo.items]) this.cargo.remove(i);
     let held: CargoItem | null = null;
     if (s.cargo) for (const c of s.cargo) {
@@ -493,6 +495,7 @@ export class Game {
     const busy = !this.playing || this.dialogue.open || this.panel.open || this.card.open || this.fishing.busy;
     const move = { x: busy ? 0 : this.input.moveX, y: busy ? 0 : this.input.moveY, yaw: this.rig.heading, sprint: this.input.sprint, jump: false };
     this.truck.input = { throttle: move.y, steer: -move.x, handbrake: !busy && this.input.held('Space') };
+    this.island.terrain.support([this.truck.body.translation(), this.player.position, ...this.cargo.items.map((i) => i.body.translation())]);
     this.physics.update(dt, (step) => {
       this.truck.step(step);
       this.cargo.step(step);
@@ -523,6 +526,7 @@ export class Game {
     this.liveDay(dt);
 
     const focus = this.driving ? truckAt : this.player.position;
+    this.sky.shade = 1 - 0.5 * Math.min(1, this.island.terrain.indoors(focus.x, focus.y, focus.z) / 16);
     this.sky.update(focus.clone().addScaledVector(this.rig.look.setY(0).normalize(), 20), this.rig.camera, this.weather);
     this.hud.setClock(this.weather.clock, this.state.s.day, this.weather.sort, this.weather.night, this.weather.now.rain > 0.12);
     this.hud.setMoney(this.state.s.money, yen(this.state.s.money));
@@ -825,7 +829,7 @@ export class Game {
     const m = this.player.model;
     if (m.footfalls !== this.footfalls) {
       this.footfalls = m.footfalls;
-      this.sound.step(this.island.terrain.surfaceAt(this.player.position.x, this.player.position.z) !== 'paved');
+      this.sound.step(this.island.terrain.surfaceAt(this.player.position.x, this.player.position.z, this.player.position.y) !== 'paved');
     }
     if (this.player.landed) { this.sound.thud(this.player.landed * 0.2); this.player.landed = 0; }
     if (this.cargo.knock > 0.9) this.sound.thud(this.cargo.knock);

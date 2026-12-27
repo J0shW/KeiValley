@@ -7,6 +7,9 @@ import { buildMaterial, mute, type BuildMaterial } from './materials';
 
 const CHUNK = 80;
 
+/** Somewhere that shines: after dark, or always. */
+export interface Lamp { at: Vector3; power: number; always: boolean }
+
 export interface Place {
   rx?: number; ry?: number; rz?: number;
   /** Also create a matching collider. */
@@ -86,7 +89,7 @@ export class Kit {
   private col = new Color();
   private parts = 0;
   /** Places that shine after dark. */
-  readonly lamps: { at: Vector3; power: number }[] = [];
+  readonly lamps: Lamp[] = [];
 
   constructor(private physics: Physics) {}
 
@@ -100,7 +103,7 @@ export class Kit {
     this.floor = floor; this.depth--;
   }
 
-  lamp(x: number, y: number, z: number, power = 1) { this.lamps.push({ at: this.toWorld(x, y, z), power }); }
+  lamp(x: number, y: number, z: number, power = 1, always = false) { this.lamps.push({ at: this.toWorld(x, y, z), power, always }); }
 
   toWorld(x: number, y: number, z: number) { return new Vector3(x, y, z).applyMatrix4(this.frame); }
 
@@ -161,7 +164,7 @@ export class Kit {
     for (const { mat, geos } of this.buckets.values()) {
       const merged = mergeGeometries(geos)!;
       const mesh = new Mesh(merged, buildMaterial(mat));
-      mesh.castShadow = mat !== 'glow';
+      mesh.castShadow = mat !== 'glow' && mat !== 'lit';
       mesh.receiveShadow = true;
       parent.add(mesh);
       geos.forEach((g) => g.dispose());

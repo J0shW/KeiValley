@@ -2,7 +2,7 @@ import { BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeomet
 import { seeded } from '../core/math';
 import { QUAY } from './layout';
 import { shared } from './materials';
-import { HALF, type Terrain } from './Terrain';
+import { GROUND_GLSL, type Terrain } from './Terrain';
 
 const DROPS = 3600, SPLASHES = 900;
 
@@ -12,12 +12,12 @@ export class Rain {
   private centre = { value: new Vector3() };
   /** No drops nearer than this: there's a roof overhead. */
   private clear = { value: 0 };
-  set covered(on: boolean) { this.clear.value = on ? 1.1 : 0; }
+  set covered(metres: number) { this.clear.value = metres; }
   private density = 1;
   private meshes: [Mesh, number][] = [];
 
   constructor(terrain: Terrain) {
-    const uniforms = { ...shared, uCentre: this.centre, uClear: this.clear, uData: { value: terrain.dataTexture } };
+    const uniforms = { ...shared, uCentre: this.centre, uClear: this.clear, ...terrain.maps };
     const make = (count: number, vertexShader: string, fragmentShader: string) => {
       const g = new InstancedBufferGeometry(), r = seeded(count), seed = new Float32Array(count * 4).map(() => r());
       g.setAttribute('position', new BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -47,14 +47,15 @@ export class Rain {
       varying float vA; varying vec2 vQ; uniform vec3 uHorizon;
       void main() { gl_FragColor = vec4(uHorizon * 1.5 + 0.02, vA * 0.62 * (1.0 - vQ.x * vQ.x) * sin(vQ.y * 3.14)); ${out} }`);
     make(SPLASHES, `
-      attribute vec4 aSeed; uniform vec3 uCentre; uniform float uTime; uniform float uRain; uniform sampler2D uData; varying float vA; varying vec2 vQ; varying float vAge;
+      attribute vec4 aSeed; uniform vec3 uCentre; uniform float uTime; uniform float uRain; varying float vA; varying vec2 vQ; varying float vAge;
+      ${GROUND_GLSL}
       float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       void main() {
         float t = uTime * 2.6 + aSeed.z * 17.0, k = mod(floor(t), 289.0); vAge = fract(t);
         vec2 at = vec2(h(aSeed.xy + k * 0.013), h(aSeed.yx + k * 0.017)) * 26.0;
         at = mod(at - uCentre.xz + 13.0, 26.0) - 13.0 + uCentre.xz;
-        vec2 uv = ((at + ${HALF}.0) / 2.0 + 0.5) / ${HALF + 1}.0;
-        float y = max(texture2D(uData, uv).r + 0.1, 0.1);
+        vec2 uv = groundUv(at, uNearAt);
+        float y = max(texture2D(uNear, uv).r + 0.1, 0.1);
         if (at.x > ${QUAY.x0.toFixed(1)} && at.x < ${QUAY.x1.toFixed(1)} && at.y > ${QUAY.z0.toFixed(1)} && at.y < ${QUAY.z1.toFixed(1)}) y = ${(QUAY.y + 0.02).toFixed(3)};
         vQ = vec2(position.x, position.y * 2.0 - 1.0);
         vec2 q = vQ * (0.03 + vAge * 0.08);

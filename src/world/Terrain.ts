@@ -1,392 +1,358 @@
 import {
-  BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, DataTexture, DataUtils, Group, HalfFloatType,
-  LinearFilter, Mesh, RGBAFormat, SRGBColorSpace, UnsignedByteType, Vector3,
+  Box3, BufferAttribute, BufferGeometry, Color, DataTexture, DataUtils, Group, HalfFloatType, LinearFilter, Mesh, RGBAFormat, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, Vector4,
 } from 'three';
-import { fbm, lerp, noise, smoothstep } from '../core/math';
+import { lerp } from '../core/math';
 import { Physics, RAPIER } from '../core/Physics';
-import { COAST, HILLS, PADDIES, QUAY, ROADS, SITES, type Site } from './layout';
+import { CELL, CELLS, Land, locate, type Patch } from './Land';
+import { BOUNDS, QUAY, TUNNEL_HEIGHT, type Site } from './layout';
 import { terrainMaterial } from './materials';
-import { Road } from './Road';
-
-export const CELL = 2;
-export const CELLS = 440;
-export const HALF = (CELL * CELLS) / 2;
-const SIDE = CELLS + 1;
+import { Surveyor } from './Surveyor';
 
 export type Surface = 'paved' | 'gravel' | 'grass' | 'sand' | 'mud';
 
-/** Signed distance to a rotated rectangle (negative inside). */
-function rectDistance(x: number, z: number, s: Pick<Site, 'x' | 'z' | 'w' | 'd' | 'rot'>) {
-  const c = Math.cos(s.rot), n = Math.sin(s.rot);
-  const dx = x - s.x, dz = z - s.z;
-  const lx = Math.abs(dx * c - dz * n) - s.w / 2;
-  const lz = Math.abs(dx * n + dz * c) - s.d / 2;
-  return Math.hypot(Math.max(lx, 0), Math.max(lz, 0)) + Math.min(Math.max(lx, lz), 0);
+/** Metres along one side of the finest tiles. */
+const TILE = CELL * CELLS;
+/** Each step up covers twice the ground with the same number of points. */
+const COARSEST = 3;
+/** Split a square into finer ones once it is nearer than this many of its own widths. */
+const SPLIT = 1.15;
+/** Tiles kept in memory once nothing needs them. */
+const KEEP = 160;
+/** Tiles along each side of the close-up texture. */
+const WINDOW = 5;
+const TEXELS = WINDOW * CELLS;
+/** Points this near a body need solid ground, and it stays until they are well clear. */
+const SUPPORT = 24, RELEASE = 72;
+
+interface Tile { patch: Patch; used: number; texels?: { near: Uint16Array; tint: Uint8Array } }
+/** A drawn square of ground, at some scale. */
+interface Node { level: number; x: number; z: number; box: Box3; mesh: Mesh | null; asked: boolean; gone?: boolean; kids: Node[] | null }
+
+/** Three textures and where they lie, for shaders that need to know the ground. */
+export interface GroundMap {
+  /** Close up: R = height, G = grass. */
+  uNear: { value: DataTexture };
+  uTint: { value: DataTexture };
+  /** The whole map, coarsely. */
+  uFar: { value: DataTexture };
+  /** Corner x, z and size in metres of each. */
+  uNearAt: { value: Vector4 };
+  uFarAt: { value: Vector4 };
 }
+/** GLSL for reading a `GroundMap` texture at a place. */
+export const GROUND_GLSL = /* glsl */ `
+  uniform sampler2D uNear, uTint, uFar; uniform vec4 uNearAt, uFarAt;
+  vec2 groundUv(vec2 p, vec4 at) { return ((p - at.xy) / at.z * at.w + 0.5) / at.w; }`;
 
 /**
- * Height field for the whole island. Natural relief comes first, then roads,
- * building plots and paddies are levelled into it.
+ * The ground: tiles worked out by `Land` as they're needed, kept for as long as they're useful,
+ * drawn finely near the eye and coarsely far away, and solid wherever something might touch it.
  */
 export class Terrain {
-  readonly heights = new Float32Array(SIDE * SIDE);
-  readonly coast = new Float32Array(SIDE * SIDE);
-  readonly roads: Road[] = [];
+  readonly land = new Land();
   readonly group = new Group();
-  /** R = height, G = grass density. Shared with the water and grass shaders. */
-  readonly dataTexture: DataTexture;
-  readonly colorTexture: DataTexture;
+  readonly maps: GroundMap;
+  private tiles = new Map<number, Tile>();
+  private last: Tile | null = null;
+  private lastKey = NaN;
+  private clock = 0;
+  private fetching = new Set<number>();
+  private solid = new Map<number, RAPIER.Collider>();
+  private roots: Node[] = [];
+  private surveyor = new Surveyor(this.land);
+  private centre = new Vector2(Infinity, Infinity);
 
-  /** Distance to nearest road edge / plot edge / paddy edge, per vertex. */
-  private paved = new Float32Array(SIDE * SIDE).fill(99);
-  private gravel = new Float32Array(SIDE * SIDE).fill(99);
-  private plot = new Float32Array(SIDE * SIDE).fill(99);
-  private paddy = new Float32Array(SIDE * SIDE).fill(99);
-  private plotGround: (Site | null)[] = new Array(SIDE * SIDE).fill(null);
-  private siteHeights = new Map<Site, number>();
-
-  constructor(physics: Physics) {
-    this.shapeLand();
-    this.layRoads();
-    const normals = this.computeNormals();
-    const { colors, density } = this.paint(normals);
-    this.buildMesh(normals, colors);
-
-    const data = new Uint16Array(SIDE * SIDE * 4);
-    const tint = new Uint8Array(SIDE * SIDE * 4);
-    const c = new Color();
-    for (let i = 0; i < SIDE * SIDE; i++) {
-      data[i * 4] = DataUtils.toHalfFloat(this.heights[i]);
-      data[i * 4 + 1] = DataUtils.toHalfFloat(density[i]);
-      data[i * 4 + 3] = DataUtils.toHalfFloat(1);
-      c.setRGB(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]).convertLinearToSRGB();
-      tint.set([c.r * 255, c.g * 255, c.b * 255, 255], i * 4);
-    }
-    this.dataTexture = new DataTexture(data, SIDE, SIDE, RGBAFormat, HalfFloatType);
-    this.colorTexture = new DataTexture(tint, SIDE, SIDE, RGBAFormat, UnsignedByteType);
-    this.colorTexture.colorSpace = SRGBColorSpace;
-    for (const t of [this.dataTexture, this.colorTexture]) {
+  constructor(private physics: Physics) {
+    const size = TILE << COARSEST;
+    for (let x = BOUNDS.x0; x < BOUNDS.x1; x += size) for (let z = BOUNDS.z0; z < BOUNDS.z1; z += size) this.roots.push(square(COARSEST, x, z));
+    const texture = (side: number, half: boolean) => {
+      const t = half ? new DataTexture(new Uint16Array(side * side * 4), side, side, RGBAFormat, HalfFloatType) : new DataTexture(new Uint8Array(side * side * 4), side, side, RGBAFormat, UnsignedByteType);
       t.magFilter = t.minFilter = LinearFilter;
-      t.needsUpdate = true;
-    }
-
-    // Rapier wants column-major heights: x across columns, z down rows.
-    const hf = new Float32Array(SIDE * SIDE);
-    for (let iz = 0; iz < SIDE; iz++) for (let ix = 0; ix < SIDE; ix++) hf[ix * SIDE + iz] = this.heights[iz * SIDE + ix];
-    physics.addStatic(
-      RAPIER.ColliderDesc.heightfield(CELLS, CELLS, hf, { x: HALF * 2, y: 1, z: HALF * 2 }, RAPIER.HeightFieldFlags.FIX_INTERNAL_EDGES),
-    );
+      if (!half) t.colorSpace = SRGBColorSpace;
+      return t;
+    };
+    const wide = Math.max(BOUNDS.x1 - BOUNDS.x0, BOUNDS.z1 - BOUNDS.z0), step = Math.max(CELL * 2, wide / 512), cells = Math.round(wide / step);
+    this.maps = {
+      uNear: { value: texture(TEXELS, true) }, uTint: { value: texture(TEXELS, false) }, uFar: { value: texture(cells, true) },
+      uNearAt: { value: new Vector4(1e6, 1e6, TEXELS * CELL, TEXELS) }, uFarAt: { value: new Vector4(BOUNDS.x0, BOUNDS.z0, wide, cells) },
+    };
+    this.maps.uFar.value.image.data!.fill(DataUtils.toHalfFloat(-9));
+    this.maps.uFar.value.needsUpdate = true;
+    this.surveyor.ask(BOUNDS.x0, BOUNDS.z0, step, cells, (p) => {
+      const data = this.maps.uFar.value.image.data as unknown as Uint16Array;
+      for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) data[(j * cells + i) * 4] = DataUtils.toHalfFloat(p.height[(j + 1) * (cells + 3) + i + 1]);
+      this.maps.uFar.value.needsUpdate = true;
+    });
   }
 
   // ---- queries -------------------------------------------------------------
 
+  private tile(ix: number, iz: number): Tile {
+    const key = ix * 4096 + iz;
+    if (key === this.lastKey) { this.last!.used = this.clock; return this.last!; }
+    let t = this.tiles.get(key);
+    if (!t) { t = { patch: this.land.patch(ix * TILE, iz * TILE), used: 0 }; this.tiles.set(key, t); }
+    t.used = this.clock;
+    this.last = t; this.lastKey = key;
+    return t;
+  }
+  /** Have a tile ready for later. True if it already is. */
+  private fetch(ix: number, iz: number) {
+    const key = ix * 4096 + iz;
+    if (this.tiles.has(key)) return true;
+    if (!this.fetching.has(key)) {
+      this.fetching.add(key);
+      this.surveyor.ask(ix * TILE, iz * TILE, CELL, CELLS, (patch) => { this.fetching.delete(key); if (!this.tiles.has(key)) this.tiles.set(key, { patch, used: this.clock }); });
+    }
+    return false;
+  }
+  private patchAt(x: number, z: number) { return this.tile(Math.floor(x / TILE), Math.floor(z / TILE)).patch; }
+
   /** Height of the rendered/collidable triangle surface. */
   heightAt(x: number, z: number) {
-    const gx = Math.min(CELLS - 0.001, Math.max(0, (x + HALF) / CELL));
-    const gz = Math.min(CELLS - 0.001, Math.max(0, (z + HALF) / CELL));
-    const ix = Math.floor(gx), iz = Math.floor(gz);
-    const fx = gx - ix, fz = gz - iz;
-    const i = iz * SIDE + ix, h = this.heights;
+    const p = this.patchAt(x, z), gx = (x - p.x) / CELL, gz = (z - p.z) / CELL, ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
+    const W = CELLS + 3, i = (iz + 1) * W + ix + 1, h = p.height;
     // Each cell is split along the (1,0)-(0,1) diagonal, matching Rapier.
-    if (fx + fz <= 1) return h[i] + (h[i + 1] - h[i]) * fx + (h[i + SIDE] - h[i]) * fz;
-    const d = h[i + SIDE + 1];
-    return d + (h[i + SIDE] - d) * (1 - fx) + (h[i + 1] - d) * (1 - fz);
+    if (fx + fz <= 1) return h[i] + (h[i + 1] - h[i]) * fx + (h[i + W] - h[i]) * fz;
+    const d = h[i + W + 1];
+    return d + (h[i + W] - d) * (1 - fx) + (h[i + 1] - d) * (1 - fz);
   }
 
-  private sample(field: Float32Array, x: number, z: number) {
-    const gx = Math.min(CELLS - 0.001, Math.max(0, (x + HALF) / CELL));
-    const gz = Math.min(CELLS - 0.001, Math.max(0, (z + HALF) / CELL));
-    const ix = Math.floor(gx), iz = Math.floor(gz), i = iz * SIDE + ix;
-    return lerp(lerp(field[i], field[i + 1], gx - ix), lerp(field[i + SIDE], field[i + SIDE + 1], gx - ix), gz - iz);
+  /** The bridge deck or tunnel floor at a spot, if there is one. */
+  deckAt(x: number, z: number) {
+    for (const s of this.land.spans) {
+      const at = locate(s, x, z, s.out);
+      if (at && at.across < s.road.half + 0.9) return { y: at.y, kind: s.kind, in: at.in, out: s.out, on: at.across < s.road.half };
+    }
+    return null;
   }
-  coastAt(x: number, z: number) { return this.sample(this.coast, x, z); }
-  roadClearance(x: number, z: number) { return Math.min(this.sample(this.paved, x, z), this.sample(this.gravel, x, z)); }
+  /** What someone at height `y` is standing on: roads can pass over and under each other. Without `y`, the top. */
+  groundAt(x: number, z: number, y = Infinity) {
+    const deck = this.deckAt(x, z), ground = this.heightAt(x, z);
+    if (!deck) return ground;
+    if (deck.kind === 'bridge') return y > deck.y - 1.6 ? Math.max(deck.y, ground) : ground;
+    return y < deck.y + TUNNEL_HEIGHT + 0.4 ? deck.y : ground;
+  }
+  /** Metres in from the nearer mouth of a tunnel, or 0 out in the open. */
+  indoors(x: number, y: number, z: number) {
+    const deck = this.deckAt(x, z);
+    return deck?.kind === 'tunnel' && y < deck.y + TUNNEL_HEIGHT + 0.4 ? Math.max(0, deck.in + deck.out) : 0;
+  }
+
+  private sample(field: 'coast' | 'paved' | 'gravel' | 'plot' | 'paddy', x: number, z: number) {
+    const p = this.patchAt(x, z), gx = (x - p.x) / CELL, gz = (z - p.z) / CELL, ix = Math.floor(gx), iz = Math.floor(gz), W = CELLS + 3, i = (iz + 1) * W + ix + 1, f = p[field];
+    return lerp(lerp(f[i], f[i + 1], gx - ix), lerp(f[i + W], f[i + W + 1], gx - ix), gz - iz);
+  }
+  coastAt(x: number, z: number) { return this.sample('coast', x, z); }
+  roadClearance(x: number, z: number) { return Math.min(this.sample('paved', x, z), this.sample('gravel', x, z)); }
   /** Free space around a point: distance to the nearest road, plot or paddy. */
-  clearance(x: number, z: number) {
-    return Math.min(this.roadClearance(x, z), this.sample(this.plot, x, z), this.sample(this.paddy, x, z));
-  }
+  clearance(x: number, z: number) { return Math.min(this.roadClearance(x, z), this.sample('plot', x, z), this.sample('paddy', x, z)); }
   slopeAt(x: number, z: number) {
     return Math.hypot(this.heightAt(x + 1.5, z) - this.heightAt(x - 1.5, z), this.heightAt(x, z + 1.5) - this.heightAt(x, z - 1.5)) / 3;
   }
-  siteHeight(site: Site) { return this.siteHeights.get(site)!; }
-  road(id: string) { return this.roads.find((r) => r.def.id === id)!; }
+  get roads() { return this.land.roads; }
+  siteHeight(site: Site) { return this.land.siteHeight(site); }
+  road(id: string) { return this.land.road(id); }
 
-  surfaceAt(x: number, z: number): Surface {
-    if (x > QUAY.x0 && x < QUAY.x1 && z > QUAY.z0) return 'paved';
-    if (this.sample(this.paved, x, z) < 0) return 'paved';
-    if (this.sample(this.gravel, x, z) < 0 || this.sample(this.plot, x, z) < 0) return 'gravel';
-    if (this.sample(this.paddy, x, z) < 0) return 'mud';
+  surfaceAt(x: number, z: number, y = Infinity): Surface {
+    if (x > QUAY.x0 && x < QUAY.x1 && z > QUAY.z0 && z < QUAY.z1 + 40) return 'paved';
+    const deck = this.deckAt(x, z);
+    if (deck && Math.abs(y - deck.y) < 1.6) return 'paved';
+    if (this.sample('paved', x, z) < 0) return 'paved';
+    if (this.sample('gravel', x, z) < 0 || this.sample('plot', x, z) < 0) return 'gravel';
+    if (this.sample('paddy', x, z) < 0) return 'mud';
     if (this.coastAt(x, z) < 13 && this.heightAt(x, z) < 2.4) return 'sand';
     return 'grass';
   }
 
-  // ---- construction --------------------------------------------------------
+  // ---- solid ground --------------------------------------------------------
 
-  private forEach(fn: (i: number, x: number, z: number) => void, x0 = -HALF, x1 = HALF, z0 = -HALF, z1 = HALF) {
-    const ix0 = Math.max(0, Math.floor((x0 + HALF) / CELL)), ix1 = Math.min(CELLS, Math.ceil((x1 + HALF) / CELL));
-    const iz0 = Math.max(0, Math.floor((z0 + HALF) / CELL)), iz1 = Math.min(CELLS, Math.ceil((z1 + HALF) / CELL));
-    for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) fn(iz * SIDE + ix, ix * CELL - HALF, iz * CELL - HALF);
-  }
-
-  private shapeLand() {
-    const outline = new CatmullRomCurve3(COAST.map(([x, z]) => new Vector3(x, 0, z)), true, 'centripetal').getPoints(320);
-    outline.pop();
-    this.forEach((i, x, z) => {
-      // Signed distance to the shoreline, wobbled so it isn't a perfect curve.
-      if (Math.max(Math.abs(x - 78), Math.abs(z + 84)) > 356) { this.coast[i] = -60; this.heights[i] = -9; return; } // open sea
-      let best = Infinity, inside = false;
-      for (let a = 0, b = outline.length - 1; a < outline.length; b = a++) {
-        const p = outline[a], q = outline[b];
-        const ex = q.x - p.x, ez = q.z - p.z;
-        const t = Math.min(1, Math.max(0, ((x - p.x) * ex + (z - p.z) * ez) / (ex * ex + ez * ez)));
-        best = Math.min(best, (p.x + ex * t - x) ** 2 + (p.z + ez * t - z) ** 2);
-        if (p.z > z !== q.z > z && x < (ex * (z - p.z)) / ez + p.x) inside = !inside;
-      }
-      const nearHarbour = smoothstep(80, 40, Math.hypot(x - 68, z - 150));
-      const d = Math.sqrt(best) * (inside ? 1 : -1) + fbm(x * 0.03, z * 0.03, 3) * 7 * (1 - nearHarbour);
-      this.coast[i] = d;
-
-      let h: number;
-      if (d < 0) {
-        h = Math.max(-9, d * 0.13 - 0.25);
-        // Rock shelves offshore of the cliffs
-      } else {
-        const cliff = Math.max(
-          smoothstep(-120, -180, z) * smoothstep(-150, -60, x) * smoothstep(34, 78, Math.hypot(x - 96, z + 342)),
-          smoothstep(120, 200, x) * smoothstep(20, -40, z),
-          smoothstep(40, 14, Math.hypot(x + 98, z - 222)));
-        const beach = lerp(-0.25, 2.3, smoothstep(0, 20, d));
-        h = beach + smoothstep(14, 130, d) * 5;
-        h += cliff * smoothstep(1, 13, d) * (5 + noise(x * 0.05, z * 0.05) * 1.6);
-        let hills = 0;
-        for (const k of HILLS) hills += k.h * Math.exp(-((x - k.x) ** 2 + (z - k.z) ** 2) / (2 * k.r * k.r));
-        hills *= smoothstep(4, 55, d);
-        h += hills * (1 + fbm(x * 0.022, z * 0.022, 4) * 0.35);
-        h += fbm(x * 0.035 + 40, z * 0.035, 3) * smoothstep(16, 60, d) * 1.3;
-      }
-      this.heights[i] = h;
-    });
-  }
-
-  private layRoads() {
-    const n = SIDE * SIDE;
-    const sum = new Float32Array(n), sumH = new Float32Array(n), max = new Float32Array(n);
-    const base = this.heights.slice();
-    const mark = (i: number, h: number, w: number, priority = 1) => {
-      if (w <= 0) return;
-      const k = w * w * w * priority;
-      sum[i] += k; sumH[i] += h * k; max[i] = Math.max(max[i], w);
+  /** Keep the ground solid under everything that moves. Call before stepping the physics. */
+  support(bodies: { x: number; z: number }[]) {
+    const reach = (r: number, fn: (ix: number, iz: number) => void) => {
+      for (const b of bodies) for (let ix = Math.floor((b.x - r) / TILE); ix <= Math.floor((b.x + r) / TILE); ix++) for (let iz = Math.floor((b.z - r) / TILE); iz <= Math.floor((b.z + r) / TILE); iz++) fn(ix, iz);
     };
+    reach(SUPPORT, (ix, iz) => { const key = ix * 4096 + iz; if (!this.solid.has(key)) this.solid.set(key, this.harden(this.tile(ix, iz).patch)); });
+    if (this.solid.size <= 4) return;
+    const wanted = new Set<number>();
+    reach(RELEASE, (ix, iz) => wanted.add(ix * 4096 + iz));
+    for (const [key, c] of this.solid) if (!wanted.has(key)) { this.physics.world.removeCollider(c, false); this.solid.delete(key); }
+  }
 
-    // The quay is a hard-edged platform; the slab itself is geometry.
-    const quayRect = { x: (QUAY.x0 + QUAY.x1) / 2, z: (QUAY.z0 + QUAY.z1) / 2, w: QUAY.x1 - QUAY.x0, d: QUAY.z1 - QUAY.z0, rot: 0 };
-
-    for (const def of ROADS) {
-      const points = [...def.points];
-      if (!def.closed) {
-        for (const end of [0, points.length - 1]) {
-          for (const parent of this.roads) {
-            const hit = parent.nearest(points[end][0], points[end][1]);
-            if (hit.dist < 9) { points[end] = [hit.p.x, hit.p.z]; break; }
-          }
-        }
-      }
-      const road = new Road(def, points);
-      this.gradeRoad(road, base);
-      this.roads.push(road);
-
-      const dist = def.kind === 'paved' ? this.paved : this.gravel;
-      const flat = road.half + 2.1, falloff = def.kind === 'steps' ? 5 : 10;
-      const near = new Map<number, [number, number]>();
-      const reach = flat + falloff;
-      for (let s = 0; s < road.count; s++) {
-        const p = road.pts[s];
-        this.forEach((i, x, z) => {
-          const d2 = (x - p.x) ** 2 + (z - p.z) ** 2;
-          const cur = near.get(i);
-          if (!cur || d2 < cur[0]) near.set(i, [d2, s]);
-        }, p.x - reach, p.x + reach, p.z - reach, p.z + reach);
-      }
-      for (const [i, [d2, s]] of near) {
-        // Refine the 1 m samples to a true distance from the centreline.
-        const x = (i % SIDE) * CELL - HALF, z = Math.floor(i / SIDE) * CELL - HALF;
-        const p = road.pts[s], dir = road.dir(s);
-        const along = (x - p.x) * dir.x + (z - p.z) * dir.z;
-        const d = Math.abs(along) < 1 ? Math.abs((x - p.x) * dir.z - (z - p.z) * dir.x) : Math.sqrt(d2);
-        const slope = (road.at(s + 1).y - road.at(s - 1).y) / (2 * road.step);
-        dist[i] = Math.min(dist[i], d - road.half);
-        mark(i, p.y + slope * Math.max(-1, Math.min(1, along)), 1 - smoothstep(0, falloff, d - flat), 6);
-      }
+  private harden(p: Patch) {
+    const S = CELLS + 1, W = CELLS + 3;
+    if (p.holes) {
+      const pos = new Float32Array(S * S * 3);
+      for (let iz = 0; iz < S; iz++) for (let ix = 0; ix < S; ix++) pos.set([p.x + ix * CELL, p.height[(iz + 1) * W + ix + 1], p.z + iz * CELL], (iz * S + ix) * 3);
+      return this.physics.addStatic(RAPIER.ColliderDesc.trimesh(pos, new Uint32Array(faces(p)), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES));
     }
+    // Rapier wants column-major heights: x across columns, z down rows.
+    const hf = new Float32Array(S * S);
+    for (let iz = 0; iz < S; iz++) for (let ix = 0; ix < S; ix++) hf[ix * S + iz] = p.height[(iz + 1) * W + ix + 1];
+    return this.physics.addStatic(
+      RAPIER.ColliderDesc.heightfield(CELLS, CELLS, hf, { x: TILE, y: 1, z: TILE }, RAPIER.HeightFieldFlags.FIX_INTERNAL_EDGES).setTranslation(p.x + TILE / 2, 0, p.z + TILE / 2));
+  }
 
-    for (const site of SITES) {
-      const y = this.plotHeight(site, base);
-      this.siteHeights.set(site, y);
-      const r = Math.hypot(site.w, site.d) / 2 + 9;
-      this.forEach((i, x, z) => {
-        const d = rectDistance(x, z, site);
-        mark(i, y, 1 - smoothstep(0, 7, d - 1.4));
-        if (d < this.plot[i]) { this.plot[i] = d; this.plotGround[i] = site; }
-      }, site.x - r, site.x + r, site.z - r, site.z + r);
-    }
-    for (const p of PADDIES) {
-      const rect = { x: (p.x0 + p.x1) / 2, z: (p.z0 + p.z1) / 2, w: p.x1 - p.x0, d: p.z1 - p.z0, rot: 0 };
-      this.forEach((i, x, z) => {
-        const d = rectDistance(x, z, rect);
-        this.paddy[i] = Math.min(this.paddy[i], d - 1);
-        mark(i, p.level, 1 - smoothstep(0, 9, d - 2));
-      }, p.x0 - 12, p.x1 + 12, p.z0 - 12, p.z1 + 12);
-    }
+  // ---- drawing -------------------------------------------------------------
 
-    for (let i = 0; i < n; i++) if (sum[i] > 0) this.heights[i] = lerp(base[i], sumH[i] / sum[i], max[i]);
+  /** Everything the eye can see from here, straight away. For the start, and after a jump. */
+  prepare(eye: Vector3) {
+    const walk = (n: Node) => {
+      if (this.wantsSplit(n, eye)) { this.split(n).forEach(walk); return; }
+      if (!n.mesh && n.level === 0) this.build(n, this.tile(n.x / TILE, n.z / TILE).patch);
+    };
+    this.roots.forEach(walk);
+    this.update(eye);
+  }
 
-    // Final overrides: paddy beds sit below their banks, and the quay drops straight into the harbour.
-    for (const p of PADDIES) {
-      const rect = { x: (p.x0 + p.x1) / 2, z: (p.z0 + p.z1) / 2, w: p.x1 - p.x0, d: p.z1 - p.z0, rot: 0 };
-      this.forEach((i, x, z) => {
-        if (rectDistance(x, z, rect) < 2.1) this.heights[i] = Math.min(this.heights[i], p.level - 0.36);
-      }, p.x0 - 4, p.x1 + 4, p.z0 - 4, p.z1 + 4);
+  update(eye: Vector3) {
+    this.clock++;
+    this.surveyor.update();
+    for (const n of this.roots) this.show(n, eye);
+    this.slideWindow(eye);
+    if (this.clock % 120 === 0) this.forget(eye);
+  }
+
+  private wantsSplit(n: Node, eye: Vector3) { return n.level > 0 && n.box.distanceToPoint(eye) < (TILE << n.level) * SPLIT; }
+  private split(n: Node) {
+    if (n.kids) return n.kids;
+    const half = TILE << (n.level - 1);
+    return (n.kids = [0, 1, 2, 3].map((i) => square(n.level - 1, n.x + (i % 2) * half, n.z + (i >> 1) * half)));
+  }
+
+  /** Put up the best version there is, and send for a better one. Returns false if there is nothing yet. */
+  private show(n: Node, eye: Vector3): boolean {
+    if (this.wantsSplit(n, eye)) {
+      const kids = this.split(n);
+      let ready = true;
+      for (const k of kids) if (!this.ready(k, eye)) ready = false;
+      if (ready || !n.mesh) { if (n.mesh) n.mesh.visible = false; for (const k of kids) this.show(k, eye); return true; }
+      kids.forEach(hide);
+      n.mesh.visible = true;
+      return true;
     }
-    this.forEach((i, x, z) => {
-      const d = rectDistance(x, z, quayRect);
-      if (d < 1) {
-        this.heights[i] = z > QUAY.z1 - 1.5 ? -2.6 : QUAY.y - 0.12;
-        this.plot[i] = Math.min(this.plot[i], d);
-      } else if (z > QUAY.z1) {
-        // Dredged basin, easing up to the natural sea bed either side
-        const w = smoothstep(26, 2, Math.max(QUAY.x0 - x, x - QUAY.x1, 0)) * smoothstep(75, 40, z - QUAY.z1);
-        this.heights[i] = Math.min(this.heights[i], lerp(this.heights[i], -2.6 - (z - QUAY.z1) * 0.06, w));
-      }
+    if (!n.mesh) this.send(n);
+    if (n.mesh) { n.mesh.visible = true; n.kids?.forEach(hide); return true; }
+    // Too near last time we looked: the finer squares will do until this one arrives
+    n.kids?.forEach((k) => this.showAny(k));
+    return !!n.kids;
+  }
+  private showAny(n: Node) { if (n.mesh) { n.mesh.visible = true; n.kids?.forEach(hide); } else n.kids?.forEach((k) => this.showAny(k)); }
+  /** Whether a square, or the finer ones it should be split into, can be drawn. Sends for what's missing. */
+  private ready(n: Node, eye: Vector3): boolean {
+    if (this.wantsSplit(n, eye)) { let all = true; for (const k of this.split(n)) if (!this.ready(k, eye)) all = false; return all || !!n.mesh; }
+    if (!n.mesh) this.send(n);
+    return !!n.mesh;
+  }
+  private send(n: Node) {
+    if (n.level === 0) { const t = this.tiles.get((n.x / TILE) * 4096 + n.z / TILE); if (t) { this.build(n, t.patch); return; } }
+    if (n.asked) return;
+    n.asked = true;
+    this.surveyor.ask(n.x, n.z, CELL << n.level, CELLS, (p) => {
+      n.asked = false;
+      if (n.level === 0) { const key = (n.x / TILE) * 4096 + n.z / TILE; if (!this.tiles.has(key)) this.tiles.set(key, { patch: p, used: this.clock }); }
+      if (!n.mesh && !n.gone) this.build(n, p);
     });
   }
 
-  /** Smooth a road's profile, keeping it level with any road it touches. */
-  private gradeRoad(road: Road, base: Float32Array) {
-    const n = road.count;
-    let y = new Float32Array(n);
-    const pinned = new Uint8Array(n);
-    road.pts.forEach((p, i) => {
-      y[i] = Math.max(2.1, this.sample(base, p.x, p.z));
-      for (const other of this.roads) {
-        const hit = other.nearest(p.x, p.z);
-        if (hit.dist < other.half + 1.2) { y[i] = hit.p.y; pinned[i] = 1; }
+  private build(n: Node, p: Patch) {
+    const S = CELLS + 1, W = CELLS + 3, rim = CELLS * 4, count = S * S + rim;
+    const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3), idx = faces(p);
+    const put = (to: number, ix: number, iz: number, drop: number) => {
+      const i = (iz + 1) * W + ix + 1;
+      pos.set([p.x + ix * p.step, p.height[i] - drop, p.z + iz * p.step], to * 3);
+      nor.set(p.normal.subarray(i * 3, i * 3 + 3), to * 3); col.set(p.color.subarray(i * 3, i * 3 + 3), to * 3);
+    };
+    for (let iz = 0; iz < S; iz++) for (let ix = 0; ix < S; ix++) put(iz * S + ix, ix, iz, 0);
+    // A skirt hangs from the edge, to hide the join with coarser neighbours
+    const edge = (k: number): [number, number] => k < CELLS ? [k, 0] : k < CELLS * 2 ? [CELLS, k - CELLS] : k < CELLS * 3 ? [CELLS * 3 - k, CELLS] : [0, CELLS * 4 - k];
+    for (let k = 0; k < rim; k++) {
+      const [ix, iz] = edge(k), [jx, jz] = edge((k + 1) % rim), a = iz * S + ix, b = jz * S + jx, c = S * S + k, d = S * S + ((k + 1) % rim);
+      put(c, ix, iz, p.step * 1.5);
+      idx.push(a, b, c, b, d, c);
+    }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(pos, 3));
+    g.setAttribute('normal', new BufferAttribute(nor, 3));
+    g.setAttribute('color', new BufferAttribute(col, 3));
+    g.setIndex(idx);
+    g.computeBoundingBox();
+    n.box.copy(g.boundingBox!);
+    n.mesh = new Mesh(g, terrainMaterial());
+    n.mesh.receiveShadow = true;
+    n.mesh.castShadow = n.level === 0;
+    n.mesh.visible = false;
+    this.group.add(n.mesh);
+  }
+
+  /** Move the close-up textures along with the eye, a tile at a time. */
+  private slideWindow(eye: Vector3) {
+    const cx = Math.floor(eye.x / TILE), cz = Math.floor(eye.z / TILE);
+    // A little stickiness, so pacing about on a boundary costs nothing
+    if (Math.abs(eye.x / TILE - this.centre.x - 0.5) < 0.6 && Math.abs(eye.z / TILE - this.centre.y - 0.5) < 0.6) return;
+    const x0 = cx - (WINDOW - 1) / 2, z0 = cz - (WINDOW - 1) / 2;
+    // Wait for the corners to arrive, unless we've come so far that the old picture is no use
+    const old = this.maps.uNearAt.value, inside = eye.x > old.x + 70 && eye.z > old.y + 70 && eye.x < old.x + old.z - 70 && eye.z < old.y + old.z - 70;
+    let missing = 0;
+    for (let i = 0; i < WINDOW * WINDOW; i++) missing += this.fetch(x0 + (i % WINDOW), z0 + Math.floor(i / WINDOW)) ? 0 : 1;
+    if (missing && inside) return;
+    this.centre.set(cx, cz);
+    const near = this.maps.uNear.value, tint = this.maps.uTint.value;
+    const data = near.image.data as unknown as Uint16Array, rgba = tint.image.data as unknown as Uint8Array, row = CELLS * 4;
+    for (let tz = 0; tz < WINDOW; tz++) for (let tx = 0; tx < WINDOW; tx++) {
+      const t = texels(this.tile(x0 + tx, z0 + tz));
+      for (let j = 0; j < CELLS; j++) {
+        const to = ((tz * CELLS + j) * TEXELS + tx * CELLS) * 4;
+        data.set(t.near.subarray(j * row, (j + 1) * row), to);
+        rgba.set(t.tint.subarray(j * row, (j + 1) * row), to);
       }
-    });
-    if (road.def.kind === 'steps') {
-      // Straight flight from the lane up to the shrine terrace.
-      const top = this.sample(base, 138, 62) + 0.4, start = y[0];
-      for (let i = 0; i < n; i++) y[i] = lerp(start, top, smoothstep(0, 1, 0) + i / (n - 1));
-      road.pts.forEach((p, i) => (p.y = y[i]));
-      return;
     }
-    const at = (i: number) => road.def.closed ? (i + n) % n : Math.min(n - 1, Math.max(0, i));
-    for (let pass = 0; pass < 420; pass++) {
-      const next = new Float32Array(n);
-      for (let i = 0; i < n; i++) next[i] = pinned[i] ? y[i] : y[i] * 0.5 + (y[at(i - 1)] + y[at(i + 1)]) * 0.25;
-      y = next;
-    }
-    road.pts.forEach((p, i) => (p.y = y[i]));
+    near.needsUpdate = tint.needsUpdate = true;
+    this.maps.uNearAt.value.set(x0 * TILE, z0 * TILE, TEXELS * CELL, TEXELS);
   }
 
-  private plotHeight(site: Site, base: Float32Array) {
-    if (site.kind === 'coop' || site.kind === 'restaurant') return QUAY.y;
-    if (site.kind === 'shrine') { const r = this.road('shrineSteps'); return r.at(r.count - 1).y; }
-    if (site.kind === 'lookout') { const r = this.road('summit'); return r.at(r.count - 1).y; }
-    if (site.kind === 'observatory') { const r = this.road('star'); return r.at(r.count - 1).y; }
-    if (site.kind === 'lighthouse') { const r = this.road('cape'); return r.at(r.count - 1).y; }
-    // Sit level with the road outside when there is one.
-    let near = { dist: 16, y: this.sample(base, site.x, site.z) };
-    for (const road of this.roads) {
-      const hit = road.nearest(site.x + Math.sin(site.rot) * site.d / 2, site.z + Math.cos(site.rot) * site.d / 2);
-      if (hit.dist < near.dist) near = { dist: hit.dist, y: hit.p.y + 0.08 };
+  /** Let go of ground nobody has asked about for a while. */
+  private forget(eye: Vector3) {
+    if (this.tiles.size > KEEP) {
+      const old = [...this.tiles].filter(([k, t]) => t.used < this.clock - 600 && !this.solid.has(k)).sort((a, b) => a[1].used - b[1].used).slice(0, this.tiles.size - KEEP);
+      for (const [k] of old) this.tiles.delete(k);
+      this.last = null; this.lastKey = NaN;
     }
-    return near.y;
+    const prune = (n: Node) => {
+      if (!n.kids) return;
+      if (n.box.distanceToPoint(eye) > (TILE << n.level) * SPLIT * 1.6 && n.mesh) { n.kids.forEach((k) => this.drop(k)); n.kids = null; } else n.kids.forEach(prune);
+    };
+    this.roots.forEach(prune);
   }
+  private drop(n: Node) { n.gone = true; n.kids?.forEach((k) => this.drop(k)); if (n.mesh) { this.group.remove(n.mesh); n.mesh.geometry.dispose(); n.mesh = null; } }
+}
 
-  private computeNormals() {
-    const normals = new Float32Array(SIDE * SIDE * 3);
-    const v = new Vector3(), h = this.heights;
-    for (let iz = 0; iz < SIDE; iz++) for (let ix = 0; ix < SIDE; ix++) {
-      const l = h[iz * SIDE + Math.max(0, ix - 1)], r = h[iz * SIDE + Math.min(CELLS, ix + 1)];
-      const u = h[Math.max(0, iz - 1) * SIDE + ix], d = h[Math.min(CELLS, iz + 1) * SIDE + ix];
-      v.set(l - r, CELL * 2, u - d).normalize().toArray(normals, (iz * SIDE + ix) * 3);
-    }
-    return normals;
+/** A tile's share of the close-up textures, kept because the window slides over it several times. */
+function texels(t: Tile) {
+  if (t.texels) return t.texels;
+  const p = t.patch, W = CELLS + 3, near = new Uint16Array(CELLS * CELLS * 4), tint = new Uint8Array(CELLS * CELLS * 4), c = new Color(), one = DataUtils.toHalfFloat(1);
+  for (let j = 0, to = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++, to += 4) {
+    const from = (j + 1) * W + i + 1;
+    near[to] = DataUtils.toHalfFloat(p.height[from]); near[to + 1] = DataUtils.toHalfFloat(p.grass[from]); near[to + 3] = one;
+    c.setRGB(p.color[from * 3], p.color[from * 3 + 1], p.color[from * 3 + 2]).convertLinearToSRGB();
+    tint[to] = c.r * 255; tint[to + 1] = c.g * 255; tint[to + 2] = c.b * 255; tint[to + 3] = 255;
   }
+  return (t.texels = { near, tint });
+}
 
-  private paint(normals: Float32Array) {
-    const colors = new Float32Array(SIDE * SIDE * 3);
-    const density = new Float32Array(SIDE * SIDE);
-    const pal = (hex: string) => new Color(hex);
-    const meadow = pal('#7b8a4c'), lush = pal('#5c743c'), dry = pal('#9f985f'), forest = pal('#544f33');
-    const sand = pal('#d6c6a0'), wetSand = pal('#9c8a66'), seabed = pal('#7d8a62'), rock = pal('#99907f'), rockDark = pal('#7a7368');
-    const verge = pal('#a3935f'), dirt = pal('#b09a70'), soil = pal('#7a5a3c'), gravel = pal('#b9ae98'), mud = pal('#5d4c34');
-    const groves: { x: number; z: number; r: number }[] = HILLS.filter((k) => k.h > 10);
-    const c = new Color();
-    this.forEach((i, x, z) => {
-      const h = this.heights[i], d = this.coast[i], ny = normals[i * 3 + 1];
-      const n1 = fbm(x * 0.025, z * 0.025, 4), n2 = noise(x * 0.21, z * 0.21);
-      c.copy(meadow).lerp(lush, smoothstep(-0.25, 0.35, n1)).lerp(dry, smoothstep(0.1, 0.55, -n1) * 0.7);
-      let wood = 0;
-      for (const g of groves) wood = Math.max(wood, smoothstep(g.r * 1.5, g.r * 0.7, Math.hypot(x - g.x, z - g.z)));
-      c.lerp(forest, wood * 0.75);
-      c.multiplyScalar(1 + n2 * 0.06);
-      let grass = 1;
+function square(level: number, x: number, z: number): Node {
+  const size = TILE << level;
+  return { level, x, z, box: new Box3(new Vector3(x, 0, z), new Vector3(x + size, 30, z + size)), mesh: null, asked: false, kids: null };
+}
+function hide(n: Node) { if (n.mesh) n.mesh.visible = false; n.kids?.forEach(hide); }
 
-      const steep = smoothstep(0.84, 0.7, ny + n2 * 0.04);
-      c.lerp(n2 > 0 ? rock : rockDark, steep);
-      grass *= 1 - steep;
-
-      const beach = smoothstep(17, 9, d + n1 * 9) * smoothstep(3.4, 2, h);
-      c.lerp(sand, beach);
-      c.lerp(wetSand, smoothstep(0.7, 0.1, h) * smoothstep(8, 3, d) * 0.7);
-      if (h < 0) c.lerp(seabed, smoothstep(-0.4, -5, h));
-      grass *= 1 - smoothstep(0.1, 0.7, beach);
-
-      const roadD = Math.min(this.paved[i], this.gravel[i]);
-      c.lerp(verge, smoothstep(1.6, 0.1, roadD + n2 * 0.5) * 0.75);
-      grass *= smoothstep(-0.1, 1.1, roadD);
-
-      const site = this.plotGround[i], pd = this.plot[i];
-      if (site && pd < 1.5) {
-        const t = smoothstep(1.2, -0.8, pd + n2 * 0.7);
-        const g = site.ground === 'soil' ? soil : site.ground === 'gravel' ? gravel : dirt;
-        if (site.kind === 'pond') { const w = smoothstep(1.25, 1, Math.hypot((x - site.x) / 5.7, (z - site.z) / 3.95)); c.lerp(mud, w); grass *= 1 - w; }
-        if (site.ground !== 'grass') { c.lerp(g, t); grass *= 1 - t; }
-      }
-      if (this.paddy[i] < 1) { c.lerp(mud, smoothstep(1, 0, this.paddy[i])); grass *= smoothstep(0, 1, this.paddy[i]); }
-
-      if (x > QUAY.x0 - 1 && x < QUAY.x1 + 1 && z > QUAY.z0 - 1) grass = 0;
-
-      c.toArray(colors, i * 3);
-      density[i] = grass * (h > 0.8 ? 1 : 0) * lerp(1, 0.55, wood);
-    });
-    return { colors, density };
+/** Two triangles a cell, leaving out any that a tunnel mouth has taken. */
+function faces(p: Patch) {
+  const S = p.cells + 1, W = p.cells + 3, idx: number[] = [];
+  for (let z = 0; z < p.cells; z++) for (let x = 0; x < p.cells; x++) {
+    if (p.holes?.[(z + 1) * W + x + 1]) continue;
+    const a = z * S + x, b = a + 1, c = a + S, d = c + 1;
+    idx.push(a, c, b, b, c, d);
   }
-
-  private buildMesh(normals: Float32Array, colors: Float32Array) {
-    const chunk = 40;
-    for (let cz = 0; cz < CELLS; cz += chunk) for (let cx = 0; cx < CELLS; cx += chunk) {
-      const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [];
-      for (let z = 0; z <= chunk; z++) for (let x = 0; x <= chunk; x++) {
-        const i = (cz + z) * SIDE + cx + x;
-        pos.push((cx + x) * CELL - HALF, this.heights[i], (cz + z) * CELL - HALF);
-        nor.push(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]);
-        col.push(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]);
-        if (x < chunk && z < chunk) {
-          const a = z * (chunk + 1) + x, b = a + 1, c = a + chunk + 1, d = c + 1;
-          idx.push(a, c, b, b, c, d);
-        }
-      }
-      const g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-      g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
-      g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
-      g.setIndex(idx);
-      const mesh = new Mesh(g, terrainMaterial());
-      mesh.receiveShadow = true;
-      mesh.castShadow = true;
-      this.group.add(mesh);
-    }
-  }
+  return idx;
 }

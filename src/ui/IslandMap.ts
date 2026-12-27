@@ -36,7 +36,9 @@ export class IslandMap {
     g.lineCap = g.lineJoin = 'round';
     for (const pass of [0, 1]) for (const r of T.roads) {
       g.beginPath();
-      for (let i = 0; i < r.count; i++) { const p = r.at(i); if (i) g.lineTo(px(p.x), pz(p.z)); else g.moveTo(px(p.x), pz(p.z)); }
+      const bores = T.land.spans.filter((s) => s.road === r && s.kind === 'tunnel');
+      let gap = true;
+      for (let i = 0; i < r.count; i++) { const p = r.at(i); if (bores.some((s) => i > s.from && i < s.to && i % 12 < 7)) { gap = true; continue; } if (!gap) g.lineTo(px(p.x), pz(p.z)); else g.moveTo(px(p.x), pz(p.z)); gap = false; }
       if (r.def.closed) g.closePath();
       const w = r.def.kind === 'paved' ? 6 : 4;
       g.setLineDash(pass && r.def.kind !== 'paved' ? [5, 5] : []);

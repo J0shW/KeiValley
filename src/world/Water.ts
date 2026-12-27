@@ -1,6 +1,6 @@
-import { Mesh, PlaneGeometry, ShaderMaterial, type DataTexture } from 'three';
+import { Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { shared } from './materials';
-import { HALF } from './Terrain';
+import { GROUND_GLSL, type GroundMap } from './Terrain';
 
 const common = /* glsl */ `
   uniform float uTime, uGust, uRain, uFog; uniform vec3 uHorizon, uMid, uAir, uLightDir, uLightCol;
@@ -16,19 +16,19 @@ const common = /* glsl */ `
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
   }`;
 
-/** One large plane; depth comes from the terrain data texture so the shallows glow turquoise. */
-export function createSea(terrainData: DataTexture) {
+/** One large plane; depth comes from the ground map so the shallows glow turquoise. */
+export function createSea(ground: GroundMap) {
   const g = new PlaneGeometry(6000, 6000, 1, 1).rotateX(-Math.PI / 2);
   const m = new ShaderMaterial({
     transparent: true,
     uniforms: {
-      ...shared, uData: { value: terrainData },
+      ...shared, ...ground,
     },
     vertexShader: `varying vec3 vWorld;
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       varying vec3 vWorld;
-      uniform sampler2D uData;
+      ${GROUND_GLSL}
       ${common}
       float waves(vec2 p) {
         return vnoise(p * 0.22 + uTime * vec2(0.18, 0.11)) * 0.6 + vnoise(p * 0.55 - uTime * vec2(0.22, 0.3)) * 0.3
@@ -38,9 +38,12 @@ export function createSea(terrainData: DataTexture) {
         vec2 p = vWorld.xz;
         vec3 view = cameraPosition - vWorld;
         float dist = length(view); view /= dist;
-        vec2 uv = (p + ${HALF.toFixed(1)}) / ${(HALF * 2).toFixed(1)};
-        float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-        float depth = mix(9.0, max(-texture2D(uData, uv).r, 0.0), inside);
+        vec2 far = groundUv(p, uFarAt), near = groundUv(p, uNearAt);
+        float inside = step(0.0, far.x) * step(far.x, 1.0) * step(0.0, far.y) * step(far.y, 1.0);
+        vec2 rim = min(near, 1.0 - near);
+        float close = smoothstep(0.01, 0.05, min(rim.x, rim.y));
+        float bed = mix(mix(-9.0, texture2D(uFar, far).r, inside), texture2D(uNear, near).r, close);
+        float depth = max(-bed, 0.0);
 
         float rough = exp(-dist * 0.006) * (0.45 + uGust * 0.62);
         float e = 0.35, h = waves(p);

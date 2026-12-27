@@ -2,6 +2,7 @@ import {
   AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, DoubleSide, Group, Mesh, MeshLambertMaterial, PointLight, Points, ShaderMaterial, Vector3,
 } from 'three';
 import { smoothstep } from '../core/math';
+import type { Lamp } from './Kit';
 import { buildMaterial, shared } from './materials';
 
 /**
@@ -15,20 +16,21 @@ export class Lamps {
   private beam = new Group();
   private beamMaterial: ShaderMaterial;
 
-  constructor(private lamps: { at: Vector3; power: number }[], beacon: Vector3, count: number) {
+  constructor(private lamps: Lamp[], beacon: Vector3, count: number) {
     this.lights = Array.from({ length: count }, () => new PointLight('#ffc27a', 0, 26, 1.6));
     this.group.add(...this.lights);
 
     const g = new BufferGeometry();
-    const all = [...lamps, { at: beacon, power: 5 }];
+    const all = [...lamps, { at: beacon, power: 5, always: false }];
     g.setAttribute('position', new BufferAttribute(new Float32Array(all.flatMap((l) => l.at.toArray())), 3));
     g.setAttribute('power', new BufferAttribute(new Float32Array(all.map((l) => l.power)), 1));
+    g.setAttribute('always', new BufferAttribute(new Float32Array(all.map((l) => (l.always ? 0.7 : 0))), 1));
     this.halos = new ShaderMaterial({
       transparent: true, depthWrite: false, blending: AdditiveBlending,
       uniforms: { uMist: shared.uMist, uRain: shared.uRain, uFog: shared.uFog, uOn: { value: 0 }, uScale: { value: 600 } },
-      vertexShader: `attribute float power; varying float vA; uniform float uOn; uniform float uScale; uniform float uMist; uniform float uRain; uniform float uFog;
+      vertexShader: `attribute float power; attribute float always; varying float vA; uniform float uOn; uniform float uScale; uniform float uMist; uniform float uRain; uniform float uFog;
         void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); float d = length(p.xyz);
-          vA = uOn * exp(-pow(d * uFog * 0.7, 2.0)); p.xyz *= 1.0 - 0.3 / d;
+          vA = max(uOn, always) * exp(-pow(d * uFog * 0.7, 2.0)); p.xyz *= 1.0 - 0.3 / d;
           gl_Position = projectionMatrix * p; gl_PointSize = clamp((0.9 + (uMist + uRain) * 0.9) * sqrt(power) * uScale / max(0.5, -p.z), 3.0, 260.0); }`,
       fragmentShader: `varying float vA; void main() { float d = length(gl_PointCoord - 0.5) * 2.0, k = max(0.0, 1.0 - d);
         gl_FragColor = vec4(vec3(1.0, 0.66, 0.32), vA * (k * k * k * 0.55 + smoothstep(0.86, 1.0, k) * 0.6));
@@ -76,7 +78,7 @@ export class Lamps {
     this.lights.forEach((light, k) => {
       const l = this.lamps[near[k].i], d = Math.sqrt(near[k].d);
       light.position.copy(l.at);
-      light.intensity = on * 17 * l.power * (1 - smoothstep(cut * 0.72, cut, d));
+      light.intensity = (l.always ? 1 : on) * 17 * l.power * (1 - smoothstep(cut * 0.72, cut, d));
     });
   }
 }

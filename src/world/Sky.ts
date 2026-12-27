@@ -106,6 +106,8 @@ export class Sky {
   private ambient = new HemisphereLight('#b9d0e6', '#7d7455', 1);
   private fog = new FogExp2('#ffffff', 0.0016);
   private pmrem: PMREMGenerator;
+  /** Daylight left: 1 outside, less under a hill. */
+  shade = 1;
   private baked: { texture: { dispose(): void }; look: number[] } | null = null;
   private dome: Mesh;
 
@@ -180,10 +182,10 @@ export class Sky {
     this.sun.shadow.needsUpdate = !this.sun.shadow.map || (intensity > 0.12 && this.frame++ % this.every === 0);
     this.ambient.color.copy(sky);
     this.ambient.groundColor.copy(soil);
-    this.ambient.intensity = ambient;
+    this.ambient.intensity = ambient * this.shade;
     this.fog.color.copy(shared.uHorizon.value);
     this.fog.density = shared.uFog.value;
-    this.scene.environmentIntensity = 0.6;
+    this.scene.environmentIntensity = 0.6 * this.shade;
     this.reflect(w);
 
     this.dome.position.copy(camera.position);

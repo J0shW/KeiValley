@@ -63,6 +63,8 @@ clock to skip ahead.
 |---|---|
 | `src/world/layout.ts` | **The map**: coast, hills, roads, paddies, buildings, groves, place names |
 | `src/world/` | Turns that layout into terrain, roads, buildings, plants, sea and sky |
+| `src/world/Land.ts` | Works out the ground, one 128 m tile at a time, from the layout alone (in a web worker when it can) |
+| `src/world/Terrain.ts` | Draws those tiles finely up close and coarsely far off, and makes them solid near anything that moves |
 | `src/world/ageing.ts` | Rust, flaking plaster, moss and worn edges on every building, and the rooms behind the windows |
 | `src/world/Details.ts` | Gutters, meters, gas bottles, bicycles: the small things around a house |
 | `src/world/Weather.ts` | **Clock and weather**: what each kind does, what follows what, light through the day |

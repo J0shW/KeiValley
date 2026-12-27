@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { seeded } from '../core/math';
 import { patch, shared, unflippedNormals, WIND } from './materials';
-import { HALF, type Terrain } from './Terrain';
+import { GROUND_GLSL, type Terrain } from './Terrain';
 
 const COUNT = 60000;
 const PATCH = 76;
@@ -48,18 +48,18 @@ export class Grass {
       Object.assign(s.uniforms, { uBreeze: shared.uBreeze, uGust: shared.uGust });
       s.uniforms.uCentre = this.centre;
       s.uniforms.uFeet = this.feet;
-      s.uniforms.uData = { value: terrain.dataTexture };
-      s.uniforms.uTint = { value: terrain.colorTexture };
+      Object.assign(s.uniforms, terrain.maps);
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>
           ${WIND}
           attribute float aTip; attribute vec4 aSeed;
-          uniform vec2 uCentre; uniform vec2 uFeet[${WALKERS}]; uniform sampler2D uData; uniform sampler2D uTint;
+          uniform vec2 uCentre; uniform vec2 uFeet[${WALKERS}];
+          ${GROUND_GLSL}
           varying vec3 vGrass;`)
         .replace('#include <begin_vertex>', `
           vec2 at = uCentre + mod(aSeed.xy - uCentre + ${PATCH / 2}.0, ${PATCH}.0) - ${PATCH / 2}.0;
-          vec2 guv = ((at + ${HALF}.0) / 2.0 + 0.5) / ${HALF + 1}.0;
-          vec4 ground = texture2D(uData, guv);
+          vec2 guv = groundUv(at, uNearAt);
+          vec4 ground = texture2D(uNear, guv);
           float edge = 1.0 - smoothstep(${PATCH * 0.36}, ${PATCH * 0.49}, distance(at, uCentre));
           float grow = step(aSeed.z * 0.95 + 0.04, ground.g) * edge * (0.65 + aSeed.w * 0.75);
           // Trodden down and pushed aside around people's feet

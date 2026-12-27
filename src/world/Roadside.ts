@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, Group, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, TorusGeometry, Vector3,
+  BufferAttribute, BufferGeometry, type CanvasTexture, Color, Group, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, TorusGeometry, Vector3,
 } from 'three';
 import { signFace } from './Buildings';
 import type { Kit } from './Kit';
@@ -13,6 +13,8 @@ const heading = (d: Vector3) => Math.atan2(d.x, d.z);
 
 /** Road ribbons draped over the terrain. */
 export function buildRoadMeshes(terrain: Terrain, parent: Group) {
+  // Roads of a kind share their surface; painting one is slow
+  const surfaces = new Map<string, { map: CanvasTexture; bumpMap: CanvasTexture }>();
   terrain.roads.forEach((road, order) => {
     if (road.def.kind === 'steps') return;
     const { kind, width, centre, closed } = road.def;
@@ -21,11 +23,13 @@ export function buildRoadMeshes(terrain: Terrain, parent: Group) {
     // Earlier (more important) roads sit a hair higher so they cover the ends of side roads.
     const lift = 0.06 - order * 0.005 + (kind === 'paved' ? 0.012 : 0);
     const vScale = Math.round(road.length / 6) / rows;
+    const spans = terrain.land.spans.filter((s) => s.road === road);
     for (let i = 0; i < rows; i++) for (let k = 0; k <= across; k++) {
+      const level = spans.some((s) => i >= s.from - s.out && i <= s.to + s.out) ? road.at(i).y : null;
       road.side(i, (k / across - 0.5) * width, v);
       // Slight camber sheds rain and catches the light.
       const camber = kind === 'paved' ? 0.03 * (1 - Math.abs(k / across - 0.5) * 2) : 0;
-      pos.push(v.x, terrain.heightAt(v.x, v.z) + lift + camber, v.z);
+      pos.push(v.x, (level ?? terrain.heightAt(v.x, v.z)) + lift + camber, v.z);
       nor.push(0, 1, 0); uv.push(k / across, i * vScale);
       if (i < rows - 1 && k < across) {
         const a = i * (across + 1) + k, b = a + across + 1;
@@ -38,9 +42,11 @@ export function buildRoadMeshes(terrain: Terrain, parent: Group) {
     g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
     g.setIndex(idx);
     g.computeVertexNormals();
-    const surface = roadSurface(kind, width, centre);
+    const key = `${kind} ${width} ${centre}`;
+    let surface = surfaces.get(key);
+    if (!surface) { const map = roadSurface(kind, width, centre); surfaces.set(key, (surface = { map, bumpMap: heightOf(map) })); }
     const mesh = new Mesh(g, roadMaterial(new MeshStandardMaterial({
-      map: surface, bumpMap: heightOf(surface), bumpScale: kind === 'paved' ? 1.2 : 4, roughness: 0.95, envMapIntensity: 0.35, transparent: true, depthWrite: false,
+      ...surface, bumpScale: kind === 'paved' ? 1.2 : 4, roughness: 0.95, envMapIntensity: 0.35, transparent: true, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 - (8 - order),
     }), kind === 'paved'));
     mesh.receiveShadow = true;
@@ -93,7 +99,7 @@ export function buildPowerLines(kit: Kit, terrain: Terrain, parent: Group) {
       for (let k = 0; k < 16 && !at; k++) {
         s = i + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 2;
         const p = road.side(s, side * (road.half + 1.1));
-        if (terrain.roadClearance(p.x, p.z) > 0.7 && !inTheWay(p.x, p.z) && !(p.z > QUAY.z0 - 1 && p.x > QUAY.x0)) at = p;
+        if (terrain.roadClearance(p.x, p.z) > 0.7 && !terrain.deckAt(p.x, p.z) && !inTheWay(p.x, p.z) && !(p.z > QUAY.z0 - 1 && p.x > QUAY.x0)) at = p;
       }
       if (!at) { last = null; continue; }
       const tops: Vector3[] = [];
@@ -132,7 +138,7 @@ export function buildGuardRails(kit: Kit, terrain: Terrain) {
       for (let i = 0; i < road.count; i++) {
         const near = road.side(i, side * (road.half + 7)), y = road.at(i).y;
         const post = road.side(i, side * (road.half + 0.75));
-        want.push(y - terrain.heightAt(near.x, near.z) > 1.7 && terrain.roadClearance(post.x, post.z) > 0.55);
+        want.push(y - terrain.heightAt(near.x, near.z) > 1.7 && terrain.roadClearance(post.x, post.z) > 0.55 && !terrain.deckAt(post.x, post.z));
       }
       const seg = 3;
       for (let i = 0; i + seg < road.count; i += seg) {
@@ -140,7 +146,7 @@ export function buildGuardRails(kit: Kit, terrain: Terrain) {
         let hits = 0;
         for (let k = -6; k <= 9; k++) hits += want[(i + k + road.count) % road.count] ? 1 : 0;
         const p = road.side(i, side * (road.half + 0.7)), q = road.side(i + seg, side * (road.half + 0.7));
-        if (hits < 9 || terrain.roadClearance(p.x, p.z) < 0.5 || terrain.roadClearance(q.x, q.z) < 0.5) continue;
+        if (hits < 9 || terrain.deckAt(p.x, p.z) || terrain.deckAt(q.x, q.z) || terrain.roadClearance(p.x, p.z) < 0.5 || terrain.roadClearance(q.x, q.z) < 0.5) continue;
         if (p.z > QUAY.z0 - 2 && p.x > QUAY.x0 - 2 && p.x < QUAY.x1 + 2) continue;
         p.y = terrain.heightAt(p.x, p.z); q.y = terrain.heightAt(q.x, q.z);
         const d = q.clone().sub(p), len = d.length(), m = p.clone().add(q).multiplyScalar(0.5);

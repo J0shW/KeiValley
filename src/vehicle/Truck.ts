@@ -204,7 +204,7 @@ export class Truck {
       }
       grounded++;
       w.contact.copy(ray.pointAt(hit.timeOfImpact));
-      w.surface = this.terrain.surfaceAt(w.contact.x, w.contact.z);
+      w.surface = this.terrain.surfaceAt(w.contact.x, w.contact.z, w.contact.y);
       if (w.contact.y > this.terrain.heightAt(w.contact.x, w.contact.z) + 0.3) w.surface = 'paved'; // piers and decks
       const rough = H.surfaces[w.surface].rough * Math.min(1, abs / 5);
       const bump = rough * (Math.sin(w.contact.x * 5.1 + w.hard.x * 3) + Math.sin(w.contact.z * 6.3)) * 0.5;
@@ -273,7 +273,7 @@ export class Truck {
     this.safeTimer -= dt;
     if (this.safeTimer > 0 || grounded < 4 || this.upright < 0.94) return;
     const p = this.body.translation();
-    if (p.y < 1 || this.terrain.roadClearance(p.x, p.z) > 0) return;
+    if (p.y < 1 || (this.terrain.roadClearance(p.x, p.z) > 0 && !this.terrain.deckAt(p.x, p.z)?.on)) return;
     this.safeTimer = 0.5;
     this.lastSafe.p.copy(p);
     this.lastSafe.yaw = this.yaw;
@@ -286,7 +286,7 @@ export class Truck {
   recover(toRoad: boolean) {
     const b = this.body, p = toRoad ? this.lastSafe.p.clone() : new Vector3().copy(b.translation());
     const yaw = toRoad ? this.lastSafe.yaw : this.yaw;
-    p.y = Math.max(p.y, this.terrain.heightAt(p.x, p.z)) + 0.35;
+    p.y = Math.max(p.y, this.terrain.groundAt(p.x, p.z, p.y + 1)) + 0.35;
     b.setTranslation(p, true);
     b.setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw), true);
     b.setLinvel({ x: 0, y: 0, z: 0 }, true);

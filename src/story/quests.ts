@@ -1,3 +1,4 @@
+import { near } from '../world/layout';
 import type { CargoKind } from '../cargo/CrateModels';
 import type { PlaceId } from '../game/places';
 import type { VillagerId } from '../people/cast';
@@ -46,7 +47,7 @@ export const QUESTS: Quest[] = [
       'I have just put them down beside the truck. The shop is along the road on the left. You cannot miss it. He did once, but that was fog.',
     ],
     steps: [{
-      kind: 'carry', need: { mikan: 2 }, from: [70, 109], to: 'shop', who: 'hayashi', remind: 'Two crates of mikan, next to your truck. The shop is just along the road.',
+      kind: 'carry', need: { mikan: 2 }, from: near('home', 4, 2), to: 'shop', who: 'hayashi', remind: 'Two crates of mikan, next to your truck. The shop is just along the road.',
       says: ['Haru\'s mikan! And the truck! I heard it start and thought, well. It cannot be.', 'It has been sitting in that yard since spring. We have been carrying rice home on bicycles.', 'You should see Riku at the community hall. He keeps the delivery board. It is very full.'],
     }],
     entry: 'Two crates of mikan to the shop. One mikan short. Nobody said anything.',
@@ -55,7 +56,7 @@ export const QUESTS: Quest[] = [
     id: 'board', chapter: 0, title: 'The delivery board', from: 'riku', after: ['mikan'],
     offer: ['The truck runs? The actual truck? Hold on, I need to sit down.', 'This is the board. Anyone who needs something moved pins a note on it. There are notes under the notes.', 'Take one you like the look of. It pays, too. Not a lot. It is an island.'],
     steps: [
-      { kind: 'do', deed: 'accept', n: 1, task: 'Take a job from the board', at: [2.6, 117] },
+      { kind: 'do', deed: 'accept', n: 1, task: 'Take a job from the board', at: near('hall', -2.91, 6.253) },
       { kind: 'do', deed: 'deliver', n: 1, task: 'Finish any job from the board' },
       { kind: 'talk', who: 'riku', task: 'Tell Riku how it went', says: ['Done already? I had not even finished being surprised.', 'New notes go up every morning. Nothing goes stale once you have taken it, so go at your own speed.', 'Oh, and Haru was looking for you. Something about the vegetable beds.'] },
     ],
@@ -65,9 +66,9 @@ export const QUESTS: Quest[] = [
     id: 'garden', chapter: 0, title: 'Three small beds', from: 'haru', after: ['board'],
     offer: ['There you are. Isamu grew half of what the café cooked, in those beds beside your house.', 'Put three seeds in, and give each one a drink. There are some in your bag. I may have put them there.', 'When six of anything is ripe you can box it up and sell it. But that is for later in the week. Vegetables cannot be hurried. I have tried.'],
     steps: [
-      { kind: 'do', deed: 'plant', n: 3, task: 'Plant three seeds in the beds by your house', at: [79.6, 110] },
-      { kind: 'do', deed: 'water', n: 3, task: 'Water them', at: [79.6, 110] },
-      { kind: 'do', deed: 'sleep', n: 1, task: 'Go home and sleep', at: [65.5, 108.2] },
+      { kind: 'do', deed: 'plant', n: 3, task: 'Plant three seeds in the beds by your house', at: near('haru', -10.4, 2) },
+      { kind: 'do', deed: 'water', n: 3, task: 'Water them', at: near('haru', -10.4, 2) },
+      { kind: 'do', deed: 'sleep', n: 1, task: 'Go home and sleep', at: near('home', -0.5, 1.2) },
       { kind: 'talk', who: 'haru', task: 'Say good morning to Haru', says: ['Did you sleep? Good. The house creaks at two in the morning. That is only the stairs remembering him.', 'Look, they are up already. Everything grows overnight here. Mushrooms, herbs, gossip.', 'Genzo down at the harbour says you ought to learn to fish. He says it like a threat, but he means it kindly.'] },
     ],
     entry: 'Three beds planted. Haru watched from her window and pretended to be dusting.',
@@ -94,7 +95,7 @@ export const QUESTS: Quest[] = [
   {
     id: 'fish', chapter: 1, title: 'Tomoe: two boxes, on ice', from: 'genzo', after: ['ledger'],
     offer: ['Let me see that. "Genzo to Tomoe. Two boxes, on ice." Hah. He remembered.', 'It was February. He was going to run them over after his cough cleared up. I ate them in the end. Took me a week.', 'I owe her two boxes, then. I will put them by the co-op door. She is at the farm, inland, past the paddies.'],
-    steps: [{ kind: 'carry', need: { fish: 2 }, from: [41.6, 139.6], to: 'farm', who: 'tomoe', remind: 'Two boxes, by the co-op door. Tomoe\'s farm is inland, past the paddies.', says: ['From Genzo? From FEBRUARY?', 'Oh. No, I see. These are new ones. He kept the promise and changed the fish.', 'Your grandfather used to park just there and tell me what was wrong with my scarecrow. I moved the hat. You can tell him. Well. You know what I mean.'] }],
+    steps: [{ kind: 'carry', need: { fish: 2 }, from: near('market', 0.4, 9.6), to: 'farm', who: 'tomoe', remind: 'Two boxes, by the co-op door. Tomoe\'s farm is inland, past the paddies.', says: ['From Genzo? From FEBRUARY?', 'Oh. No, I see. These are new ones. He kept the promise and changed the fish.', 'Your grandfather used to park just there and tell me what was wrong with my scarecrow. I moved the hat. You can tell him. Well. You know what I mean.'] }],
     entry: 'Genzo to Tomoe, two boxes, on ice. Ticked.',
   },
   {

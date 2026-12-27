@@ -11,6 +11,7 @@ import { shared } from './materials';
 import { Rain } from './Rain';
 import { PADDIES, SITES, type SiteKind } from './layout';
 import { buildGuardRails, buildPowerLines, buildRoadMeshes, buildSigns } from './Roadside';
+import { buildSpans } from './Spans';
 import { Terrain } from './Terrain';
 import { buildVegetation, thinOut } from './Vegetation';
 import { createSea, paddyWaterMaterial } from './Water';
@@ -26,7 +27,7 @@ export class Island {
 
   constructor(physics: Physics, lights: number) {
     const terrain = (this.terrain = new Terrain(physics));
-    this.group.add(terrain.group, createSea(terrain.dataTexture));
+    this.group.add(terrain.group, createSea(terrain.maps));
     buildRoadMeshes(terrain, this.group);
 
     const kit = new Kit(physics);
@@ -37,6 +38,7 @@ export class Island {
     buildPowerLines(kit, terrain, this.group);
     buildGuardRails(kit, terrain);
     buildSigns(kit, terrain);
+    buildSpans(kit, terrain, physics);
     this.roadsideShelters(kit);
     kit.build(this.group);
 
@@ -185,7 +187,7 @@ export class Island {
   }
   private light = false;
   /** Keep the rain off someone looking out from under a roof. */
-  set sheltered(on: boolean) { this.rain.covered = on; }
+  sheltered = false;
   private lastEye = new Vector3(Infinity, 0, 0);
 
   /** People standing in the grass, nearest first. */
@@ -193,6 +195,9 @@ export class Island {
 
   update(time: number, eye: Vector3, look: Vector3, player: Vector3, dark: number, viewportHeight: number) {
     if (eye.distanceTo(this.lastEye) > 4) { this.lastEye.copy(eye); thinOut(eye, this.light ? 45 : 95, this.light); }
+    this.terrain.update(eye);
+    // Indoors the rain starts at the tunnel mouth
+    this.rain.covered = Math.max(this.sheltered ? 1.1 : 0, this.terrain.indoors(eye.x, eye.y, eye.z));
     this.grass.update(eye.clone().addScaledVector(look, 18));
     this.rain.update(eye, look);
     this.lamps.update(time, dark, player, viewportHeight);
