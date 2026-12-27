@@ -395,6 +395,7 @@ export class Game {
       // Finished before there was any more of it: his last letter has come since
       else if (this.story.chapter === BY_SEA && this.story.offers()[0]?.id === 'coast' && this.state.s.following !== this.story.offers()[0].title) setTimeout(() => this.openChapter(BY_SEA), 1200);
     });
+    if (!saved && !this.debug) void this.radio.fresh();
     this.radio.onChange = () => { if (this.menus.tuning) this.panel.refresh(); };
     this.radio.onNews = (text) => { if (!this.menus.tuning) this.hud.toast(text); };
     this.applySettings();
@@ -547,6 +548,7 @@ export class Game {
     this.state.clear();
     this.applyState();
     this.called.clear(); this.refused.clear();
+    if (!this.debug) void this.radio.fresh();
     if (this.playing) setTimeout(() => this.openChapter(0), 600);
   }
 

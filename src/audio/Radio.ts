@@ -70,7 +70,7 @@ export class Radio {
   has(s: Station) { return this.kept.mine.some((m) => m.id === s.id); }
 
   tune(to: Station | typeof OWN | null) {
-    const s = to && to !== OWN ? to : null;
+    const s = to && to !== OWN ? to : null; this.hopes = null;
     this.kept.guest = s && !this.has(s) ? s : null;
     this.kept.at = to === OWN ? OWN : s?.id ?? '';
     this.drop(); this.told = ''; this.save(); this.share();
@@ -98,21 +98,46 @@ export class Radio {
   }
 
   async look(ask: Record<string, string>) {
-    const turn = ++this.asked, q = new URLSearchParams({ ...ask, hidebroken: 'true', is_https: 'true', order: 'clickcount', reverse: 'true', limit: '100' });
+    const turn = ++this.asked;
     this.search = 'busy'; this.found = []; this.onChange();
-    let list: Listing[] | null = null;
+    const list = await this.ask(ask);
+    if (turn !== this.asked) return;
+    this.found = list ?? [];
+    this.search = !list ? 'failed' : list.length ? 'idle' : 'none';
+    this.onChange();
+  }
+  /** Null if nobody answers. */
+  private async ask(ask: Record<string, string>): Promise<Station[] | null> {
+    const q = new URLSearchParams({ ...ask, hidebroken: 'true', is_https: 'true', order: 'clickcount', reverse: 'true', limit: '100' });
     for (const server of DIRECTORY) {
       try {
         const stop = new AbortController(), clock = setTimeout(() => stop.abort(), 8000), r = await fetch(`${server}/json/stations/search?${q}`, { signal: stop.signal }).finally(() => clearTimeout(clock));
         const got: unknown = r.ok ? await r.json() : null;
-        if (Array.isArray(got)) { list = got as Listing[]; break; }
+        if (Array.isArray(got)) return this.sift(got as Listing[], 'tag' in ask);
       } catch { /* try the next */ }
-      if (turn !== this.asked) return;
     }
-    if (turn !== this.asked) return;
-    this.found = list ? this.sift(list, 'tag' in ask) : [];
-    this.search = !list ? 'failed' : this.found.length ? 'idle' : 'none';
-    this.onChange();
+    return null;
+  }
+
+  // ---- what a new game starts on ----
+  /** City pop, best bets first. Asked for early, since it has to be known by the tap that starts the game. */
+  private ready: Promise<Station[]> | null = null;
+  /** Still to be tried, until one of them plays or something else is picked. */
+  private hopes: Station[] | null = null;
+  prepare() { return (this.ready ??= this.ask({ tag: 'city pop' }).then((l) => { const says = (s: Station) => /city.?pop|シティ.?ポップ/i.test(s.name); return l ? [...l.filter(says), ...l.filter((s) => !says(s))] : []; })); }
+  /** A new game: somebody has left it on city pop. Anything of your own that's already playing stays. */
+  async fresh() {
+    if (this.outside) return;
+    const mark = (this.hopes = []), list = await this.prepare();
+    if (this.hopes !== mark) return;
+    this.hopes = [...list]; this.hope();
+    if (!list.length) this.ready = null; // offline, so ask again another time
+  }
+  private hope() {
+    const s = this.hopes?.shift();
+    if (!s) { this.hopes = null; this.kept.at = ''; this.kept.guest = null; this.drop(); this.save(); return; }
+    this.kept.guest = this.has(s) ? null : s; this.kept.at = s.id; this.save();
+    this.drop(); if (this.begun) this.connect(); this.onChange();
   }
   /** Only what this browser can play, and each station once. `kind`: by kind, so a station has to mean it. */
   private sift(list: Listing[], kind: boolean) {
@@ -134,7 +159,7 @@ export class Radio {
   private element() {
     if (this.el) return this.el;
     const el = (this.el = new Audio()); el.preload = 'none';
-    el.addEventListener('playing', () => { if (!this.url) return; this.tries = 0; this.waited = 0; this.say('on'); });
+    el.addEventListener('playing', () => { if (!this.url) return; this.tries = 0; this.waited = 0; if (this.hopes) { this.hopes = null; this.keep(this.station!); } this.say('on'); });
     el.addEventListener('waiting', () => { if (this.reception === 'on') { this.waited = 0; this.say('tuning'); } });
     for (const type of ['error', 'ended'] as const) el.addEventListener(type, () => { if (this.url) this.fail(); });
     return el;
@@ -142,7 +167,6 @@ export class Radio {
   private say(r: Reception) {
     if (r === this.reception) return;
     this.reception = r; const s = this.station;
-    if (s && r === 'on' && this.told !== s.id) { this.told = s.id; this.onNews(`On air: ${s.name}`); this.label(s); }
     if (s && r === 'lost') { this.told = ''; this.onNews(`Nothing but static on ${s.name}`); }
     this.onChange();
   }
@@ -159,6 +183,7 @@ export class Radio {
   private fail() {
     if (this.retry > 0) return;
     this.release();
+    if (this.hopes) { this.hope(); return; }
     if (this.tries < AGAIN.length) { this.retry = AGAIN[this.tries++]; this.say('tuning'); } else this.say('lost');
   }
   /** Hang up, so it isn't using anybody's data. */
@@ -166,7 +191,8 @@ export class Radio {
   private drop() { this.release(); this.idle = this.retry = this.tries = 0; this.say('off'); }
 
   /** The game has just been started, by a tap: the moment to get the browser's permission. */
-  begin() { if (this.station) this.connect(); }
+  begin() { this.begun = true; if (this.station) this.connect(); }
+  private begun = false;
 
   /** Every frame. `near`: you're where you can hear it. `level`: the game's own loudness, 0 to 1. */
   update(dt: number, near: boolean, level: number) {
@@ -177,6 +203,7 @@ export class Radio {
     if (el.muted === heard) el.muted = !heard;
     const v = level * this.kept.volume; if (Math.abs(el.volume - v) > 0.01) el.volume = v;
     if (this.retry > 0) { if ((this.retry -= dt) <= 0) { this.retry = 0; this.connect(); } return; }
+    if (this.reception === 'on' && heard && this.told !== this.station.id) { this.told = this.station.id; this.onNews(`On air: ${this.station.name}`); this.label(this.station); }
     if (this.reception === 'off' && heard) this.connect();
     // Paused from outside: a phone call, or the headphones came out
     else if (this.reception === 'on' && el.paused) { this.release(); this.say('tap'); }
