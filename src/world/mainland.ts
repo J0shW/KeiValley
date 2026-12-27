@@ -143,10 +143,10 @@ export const MAINLAND_SITES: Site[] = [
   { id: 'beachstop', kind: 'beachstop', x: 2304, z: -576.1, w: 18, d: 14, rot: 1.504, ground: 'gravel' },
   { id: 'boatyard', kind: 'boatyard', x: -1162, z: -1198, w: 22, d: 15, rot: -Math.PI / 2, ground: 'gravel' },
   { id: 'onsen', kind: 'onsen', x: 1026, z: -1424, w: 26, d: 22, rot: -0.1, ground: 'gravel' },
-  { id: 'teahouse', kind: 'teahouse', x: -287, z: -1382, w: 16, d: 13, rot: 0.3, ground: 'dirt' },
+  { id: 'teahouse', kind: 'teahouse', x: -287, z: -1382, w: 24, d: 25, rot: 0.3, ground: 'dirt' },
   ...teaTerraces(),
-  { id: 'observatory', kind: 'observatory', end: 'startrack', x: 1384, z: -2808, w: 17, d: 16, rot: -0.9, ground: 'gravel' },
-  { id: 'lighthouse', kind: 'lighthouse', end: 'capeway', x: 2570.6, z: -290, w: 13, d: 13, rot: -2.631, ground: 'gravel' },
+  { id: 'observatory', kind: 'observatory', end: 'startrack', x: 1384, z: -2808, w: 19, d: 25, rot: -0.9, ground: 'gravel' },
+  { id: 'lighthouse', kind: 'lighthouse', end: 'capeway', x: 2570.6, z: -290, w: 17, d: 20, rot: -2.631, ground: 'gravel' },
 ];
 
 /** One terrace, with its banks between it and the next. */
