@@ -231,6 +231,11 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #panel .pick button.on { color: var(--paper); background: var(--indigo); box-shadow: 0 2px 0 #16273a; }
 :not(.touch) > #panel .rows .pick button.focus { outline: 2.5px solid var(--gold); outline-offset: 1px; }
 :not(.touch) > #panel .rows .pick button.focus:not(.on) { color: var(--ink); background: var(--kraft); box-shadow: 0 2px 0 var(--line); }
+#panel .field { flex: 1 1 100%; display: flex; gap: 8px; }
+#panel .row:has(.field) { flex-wrap: wrap; }
+#panel .field input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1.5px solid #cbb98d; border-radius: 8px; background: #fffaf0; color: var(--ink); font: inherit; font-size: 16px; user-select: text; -webkit-user-select: text; }
+#panel .field input:focus { outline: 2.5px solid var(--gold); outline-offset: 1px; }
+#panel .text b, #panel .text > span { overflow-wrap: anywhere; }
 #panel .stamp { width: 40px; height: 40px; font-size: 20px; opacity: 0.85; }
 #panel .hearts { display: flex; gap: 4px; }
 #panel .hearts i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--red); }

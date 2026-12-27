@@ -128,7 +128,8 @@ export class Music {
   /** Which tune of the programme is on. Every station starts somewhere different. */
   private track = Math.floor(Math.random() * 12);
 
-  update(_dt: number, station: number, inTruck: boolean) {
+  /** `hush`: something else is playing, so not even the odd phrase outdoors. */
+  update(_dt: number, station: number, inTruck: boolean, hush = false) {
     const now = this.ctx.currentTime, onAir = inTruck && station > 0;
     let want = onAir ? station - 1 : -1;
     if (!onAir) { // outdoors: a verse now and then, then quiet
@@ -136,6 +137,7 @@ export class Music {
       if (this.rest < 0) { this.phrase = this.phrase ? 0 : 1 + Math.floor(Math.random() * 3); this.rest = this.phrase ? 38 : 70 + Math.random() * 60; if (this.phrase) this.track++; }
       want = this.phrase - 1;
     }
+    if (hush) want = -1;
     this.out.gain.setTargetAtTime(want < 0 ? 0 : onAir ? 0.85 : 0.24, now, want < 0 ? 1.2 : 0.4);
     this.radio.gain.value = 1;
     this.direct.gain.setTargetAtTime(onAir ? 0.12 : 0.7, now, 0.3);

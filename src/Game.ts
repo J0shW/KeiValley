@@ -5,6 +5,7 @@ import { Cargo, type CargoItem } from './cargo/Cargo';
 import type { CargoKind } from './cargo/CrateModels';
 import { Input } from './core/Input';
 import { STATIONS } from './audio/Music';
+import { Radio } from './audio/Radio';
 import { Deliveries } from './game/Deliveries';
 import { Fares } from './game/fares';
 import { FINDS } from './game/finds';
@@ -166,6 +167,7 @@ export class Game {
   private festival = createFestival();
   private speaker: Villager | null = null;
   readonly sound = new Sound();
+  readonly radio = new Radio();
   private dust = new Dust();
   driving = false;
   private wheelGrip = new WheelGrip();
@@ -386,13 +388,15 @@ export class Game {
     this.hud = new Hud(saved && !this.debug ? `day ${this.state.s.day}` : null, (fresh) => {
       if (fresh) this.startAgain();
       this.input.lockPointer();
-      this.sound.start();
+      this.sound.start(); this.radio.begin();
       this.playing = true;
       if (this.debug) return;
       if (!this.state.s.met) setTimeout(() => this.openChapter(0), 700);
       // Finished before there was any more of it: his last letter has come since
       else if (this.story.chapter === BY_SEA && this.story.offers()[0]?.id === 'coast' && this.state.s.following !== this.story.offers()[0].title) setTimeout(() => this.openChapter(BY_SEA), 1200);
     });
+    this.radio.onChange = () => { if (this.menus.tuning) this.panel.refresh(); };
+    this.radio.onNews = (text) => { if (!this.menus.tuning) this.hud.toast(text); };
     this.applySettings();
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
     addEventListener('pagehide', () => this.save());
@@ -766,6 +770,7 @@ export class Game {
 
   update(dt: number) {
     this.sound.hush(this.panel.pausing);
+    this.radio.update(dt, this.driving || this.menus.tuning, this.playing ? this.sound.volume : 0);
     if (this.panel.pausing) {
       this.panel.keys(this.input);
       this.input.takeLook(); this.input.takeWheel(); this.input.endFrame();
@@ -916,6 +921,12 @@ export class Game {
 
   // ---- interaction ---------------------------------------------------------------
 
+  /** Round the dial: off, the island's own, then whatever you've kept. */
+  private nextStation() {
+    const { radio } = this, { s } = this.state, mine = radio.kept.mine, now = radio.station, at = now ? STATIONS.length + Math.max(0, mine.findIndex((m) => m.id === now.id)) : radio.own ? -1 : s.radio, next = (at + 1) % (STATIONS.length + mine.length);
+    if (next < STATIONS.length) { radio.tune(null); s.radio = next; this.hud.toast(STATIONS[next]); return; }
+    radio.tune(mine[next - STATIONS.length]); this.hud.toast(`Tuning in to ${mine[next - STATIONS.length].name}`);
+  }
   private handleKeys() {
     const i = this.input;
     if (this.card.open) { if (['KeyE', 'Enter', 'Space', 'Escape'].some((k) => i.hit(k))) this.card.next(); this.sound.setHorn(false); return; }
@@ -940,8 +951,7 @@ export class Game {
     if (i.hit('KeyF')) this.followNext();
     if (i.hit('KeyV') && this.driving) this.nextView();
     if (i.hit('KeyQ') && this.driving) {
-      this.state.s.radio = (this.state.s.radio + 1) % STATIONS.length;
-      this.hud.toast(STATIONS[this.state.s.radio]);
+      this.nextStation();
     }
     if (this.fishing.busy) { if (i.hit('KeyE') || i.hit('Space')) this.castLine(); return; }
     if (i.hit('Space') && !this.driving) this.player.requestJump();
@@ -1348,7 +1358,7 @@ export class Game {
     const at = this.driving ? t.model.group.position : this.player.position;
     this.sound.update(dt, {
       driving: this.driving || !!this.boat.voyage, speed: this.driving ? t.speed : 0, revs: this.boat.voyage ? 0.1 + this.boat.speed * 0.022 : t.engine.revs, load: this.boat.voyage ? 0.15 : t.engine.load,
-      rough: HANDLING.surfaces[wheel.surface].rough, coast: this.boat.voyage ? 0 : this.island.terrain.coastAt(at.x, at.z), altitude: at.y, rain: this.weather.raining, wind: this.weather.now.wind + Math.min(1, Math.max(0, at.y - 45) / 130), night: this.weather.night, rice: this.riceAt(at.x, at.z), station: this.state.s.radio,
+      rough: HANDLING.surfaces[wheel.surface].rough, coast: this.boat.voyage ? 0 : this.island.terrain.coastAt(at.x, at.z), altitude: at.y, rain: this.weather.raining, wind: this.weather.now.wind + Math.min(1, Math.max(0, at.y - 45) / 130), night: this.weather.night, rice: this.riceAt(at.x, at.z), station: this.radio.outside ? 0 : this.state.s.radio, elsewhere: this.radio.own || (!!this.radio.station && this.radio.kept.keep),
       slip: this.driving ? Math.max(...t.wheels.map((w) => w.slip)) : 0, wet: this.weather.wet, gear: t.engine.gear, inside: this.island.terrain.indoors(at.x, at.y, at.z), passing: this.life.traffic.passing(at), season: season.t,
     });
   }

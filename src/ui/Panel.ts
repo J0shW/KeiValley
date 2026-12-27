@@ -2,7 +2,7 @@ import type { Input } from '../core/Input';
 import { ICONS, type Icon } from './icons';
 
 export interface Button { label: string; act: () => void; off?: boolean; /** The one in force, out of a set. */ on?: boolean }
-export interface Row { title: string; detail?: string; /** A swatch beside the title. */ color?: string; /** A likeness beside the title. */ face?: HTMLElement; /** Stamped on the right. */ stamp?: string; /** Out of five. */ hearts?: number; quiet?: boolean; buttons?: Button[]; /** A set of buttons to choose one from. */ pick?: Button[]; /** Touching anywhere on the row does this. */ go?: () => void; /** Marked out from the rest. */ on?: boolean; /** Section heading. */ head?: boolean }
+export interface Row { title: string; detail?: string; /** A swatch beside the title. */ color?: string; /** A likeness beside the title. */ face?: HTMLElement; /** Something to type into. */ field?: { value: string; hint: string; go: string; input: (v: string) => void; submit: () => void }; /** Stamped on the right. */ stamp?: string; /** Out of five. */ hearts?: number; quiet?: boolean; buttons?: Button[]; /** A set of buttons to choose one from. */ pick?: Button[]; /** Touching anywhere on the row does this. */ go?: () => void; /** Marked out from the rest. */ on?: boolean; /** Section heading. */ head?: boolean }
 export interface View {
   title: string;
   /** Right of the title: money, room left. */
@@ -63,7 +63,7 @@ export class Panel {
   private draw() {
     const v = this.view?.();
     if (!v) return;
-    const scroll = this.root.querySelector('.rows')?.scrollTop ?? 0;
+    const scroll = this.root.querySelector('.rows')?.scrollTop ?? 0, typing = document.activeElement instanceof HTMLInputElement && this.root.contains(document.activeElement);
     const head = make('header'), title = make('h2', '', v.title), shut = make('button', 'shut', 'Close');
     this.root.setAttribute('aria-label', v.title);
     shut.onclick = () => this.close();
@@ -96,6 +96,7 @@ export class Panel {
       if (r.hearts !== undefined) { const h = make('div', 'hearts'); h.setAttribute('aria-label', `${r.hearts} of 5 towards the next step`); for (let i = 0; i < 5; i++) h.append(make('i', i < r.hearts ? 'on' : '')); name.append(h); }
       if (r.detail) text.append(make('span', '', r.detail));
       row.append(text);
+      if (r.field) row.append(this.field(r.field));
       if (r.stamp) row.append(make('em', 'stamp', r.stamp));
       const set = r.pick ? make('div', 'pick') : row;
       if (r.pick) { set.setAttribute('role', 'group'); set.setAttribute('aria-label', r.title); row.classList.add('choice'); row.append(set); }
@@ -114,6 +115,19 @@ export class Panel {
     this.root.replaceChildren(...parts);
     rows.scrollTop = scroll;
     this.mark();
+    if (typing) { const box = rows.querySelector('input'); box?.focus({ preventScroll: true }); box?.setSelectionRange(box.value.length, box.value.length); }
+  }
+  /** Something has changed that nobody pressed. */
+  refresh() { if (this.view) this.draw(); }
+  private field(f: NonNullable<Row['field']>) {
+    const form = make('form', 'field'), box = make('input'), go = make('button', '', f.go);
+    box.type = 'text'; box.value = f.value; box.placeholder = f.hint; box.setAttribute('aria-label', f.hint); box.enterKeyHint = 'search'; box.autocapitalize = 'off'; box.autocomplete = 'off'; box.spellcheck = false;
+    box.oninput = () => f.input(box.value);
+    // Typing is only typing: the game isn't to hear any of it
+    for (const type of ['keydown', 'keyup'] as const) box.addEventListener(type, (e) => { e.stopPropagation(); if (e.key === 'Escape') box.blur(); });
+    form.onsubmit = (e) => { e.preventDefault(); box.blur(); f.submit(); this.draw(); };
+    form.append(box, go);
+    return form;
   }
   private mark(scroll = false) {
     const all = this.buttons();

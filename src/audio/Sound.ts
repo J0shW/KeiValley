@@ -105,14 +105,16 @@ export class Sound {
   private get loudness() { return this.muted ? 0 : 0.55 * this.level * (this.hushed ? 0.25 : 1); }
   private adjust() { if (this.ctx) this.master.gain.setTargetAtTime(this.loudness, this.ctx.currentTime, 0.05); }
   toggleMute() { this.muted = !this.muted; this.adjust(); }
+  /** As it is now, 0 to 1, for whatever plays outside the mixer. */
+  get volume() { return this.muted ? 0 : this.level; }
   /** 0 to 1, as chosen in the menu. */
   setLevel(k: number) { if (k === this.level) return; this.level = k; this.muted = false; this.adjust(); }
   /** Quieter while the game waits. */
   hush(on: boolean) { if (on !== this.hushed) { this.hushed = on; this.adjust(); } }
 
-  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; season: number; rice: number; station: number; slip: number; wet: number; gear: number; inside: number; passing: { near: number; speed: number; big: number } }) {
+  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; season: number; rice: number; station: number; /** Music is coming from outside the game. */ elsewhere: boolean; slip: number; wet: number; gear: number; inside: number; passing: { near: number; speed: number; big: number } }) {
     if (!this.ctx) return;
-    this.music?.update(dt, s.station, s.driving);
+    this.music?.update(dt, s.station, s.driving, s.elsewhere);
     const t = this.ctx.currentTime, v = Math.abs(s.speed);
     this.rpm = lerp(this.rpm, s.driving ? 0.03 + s.revs * 1.05 : 0, damp(14, dt));
     const f = 26 + this.rpm * 78;

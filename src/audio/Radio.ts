@@ -1,0 +1,189 @@
+/** Real radio, from real places, over the internet. */
+export interface Station { id: string; name: string; url: string; /** Where it is and what it plays. */ about: string; /** In the public directory, which likes to be told when somebody tunes in. */ listed?: boolean }
+export type Reception = 'off' | 'tuning' | 'on' | 'tap' | 'lost';
+
+/** The public directory of internet stations. Any of its servers will do: https://www.radio-browser.info */
+const DIRECTORY = ['https://de1.api.radio-browser.info', 'https://all.api.radio-browser.info', 'https://fi1.api.radio-browser.info'];
+/** Ways into it for anybody who doesn't know what they're after. */
+export const KINDS: { label: string; ask: Record<string, string> }[] = [
+  { label: 'Japan', ask: { countrycode: 'JP' } }, { label: 'City pop', ask: { tag: 'city pop' } }, { label: 'Lo-fi', ask: { tag: 'lofi' } }, { label: 'Jazz', ask: { tag: 'jazz' } }, { label: 'Soul', ask: { tag: 'soul' } },
+  { label: 'Rock', ask: { tag: 'rock' } }, { label: 'Country', ask: { tag: 'country' } }, { label: 'Ambient', ask: { tag: 'ambient' } }, { label: 'Classical', ask: { tag: 'classical' } }, { label: 'Dance', ask: { tag: 'dance' } },
+];
+/** Stations that have asked not to be linked to, for what it costs them; and names not wanted in a cozy game. */
+const SPARE = /(^|\.)somafm\.com$/, UNSUITABLE = /erotic|porn|xxx|\bsex/i;
+/** Anything that says it plays more kinds than this is only saying so to be found. */
+const TAGS = 9;
+/** Your own music app plays, and the game keeps quiet for it. */
+export const OWN = 'own';
+/** Seconds to stay connected with the sound down, for when you hop out to drop off a box. And how long a station gets to answer. */
+const HOLD = 40, PATIENCE = 14;
+/** Seconds before each further try once a station has gone. */
+const AGAIN = [1.5, 5, 12];
+const KEY = 'kei-truck-island-radio', MOST = 12;
+
+interface Kept { mine: Station[]; /** Being tried out from the search, and not kept yet. */ guest: Station | null; at: string; volume: number; keep: boolean }
+interface Listing { stationuuid?: unknown; name?: unknown; url_resolved?: unknown; codec?: unknown; bitrate?: unknown; hls?: unknown; country?: unknown; tags?: unknown }
+const text = (v: unknown, most: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, most) : '');
+const host = (url: string) => { try { return new URL(url).hostname; } catch { return ''; } };
+const usable = (s: unknown): s is Station => { const q = s as Station | null; return !!q && [q.id, q.name, q.url, q.about].every((v) => typeof v === 'string') && q.url.startsWith('https://'); };
+
+/**
+ * The radio, when it's tuned to the outside world. It goes straight from the station to the speaker
+ * rather than through the game's own mixer: most stations don't allow the other way, and it would be silent.
+ */
+export class Radio {
+  /** `at` is the station's id, or OWN, or empty for one of the island's own. */
+  readonly kept: Kept = { mine: [], guest: null, at: '', volume: 1, keep: false };
+  reception: Reception = 'off';
+  /** What the last search turned up. */
+  found: Station[] = [];
+  search: 'idle' | 'busy' | 'none' | 'failed' = 'idle';
+  onChange: () => void = () => {};
+  /** Something worth saying aloud. */
+  onNews: (text: string) => void = () => {};
+  private el: HTMLAudioElement | null = null;
+  private url = '';
+  private idle = 0; private waited = 0; private retry = 0; private tries = 0;
+  private asked = 0;
+  private told = '';
+
+  constructor() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Kept>;
+      if (Array.isArray(raw.mine)) this.kept.mine = raw.mine.filter(usable);
+      if (typeof raw.volume === 'number') this.kept.volume = Math.max(0.1, Math.min(1, raw.volume));
+      this.kept.keep = raw.keep === true;
+      if (usable(raw.guest)) this.kept.guest = raw.guest;
+      if (raw.at === OWN || this.kept.guest?.id === raw.at || this.kept.mine.some((s) => s.id === raw.at)) this.kept.at = raw.at!;
+    } catch { /* starts with an empty dial */ }
+    // Browsers only let sound start on a touch or a key. If one was refused, the next will do.
+    for (const type of ['pointerup', 'keydown'] as const) addEventListener(type, () => { if (this.reception === 'tap') this.connect(); }, true);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.drop(); });
+    this.share();
+  }
+  private save() { try { localStorage.setItem(KEY, JSON.stringify(this.kept)); } catch { /* lasts until the page closes */ } }
+
+  /** Tuned to somewhere outside the island. */
+  get station() { const { mine, guest, at } = this.kept; return mine.find((s) => s.id === at) ?? (at && guest?.id === at ? guest : null); }
+  get own() { return this.kept.at === OWN; }
+  get outside() { return this.own || !!this.station; }
+  has(s: Station) { return this.kept.mine.some((m) => m.id === s.id); }
+
+  tune(to: Station | typeof OWN | null) {
+    const s = to && to !== OWN ? to : null;
+    this.kept.guest = s && !this.has(s) ? s : null;
+    this.kept.at = to === OWN ? OWN : s?.id ?? '';
+    this.drop(); this.told = ''; this.save(); this.share();
+    if (s) {
+      this.connect(); // straight away, while the tap still counts
+      if (s.listed) void fetch(`${DIRECTORY[0]}/json/url/${encodeURIComponent(s.id)}`).catch(() => {});
+    }
+    this.onChange();
+  }
+  keep(s: Station) { if (!this.has(s)) this.kept.mine.push(s); if (this.kept.guest?.id === s.id) this.kept.guest = null; this.save(); this.onChange(); }
+  forget(s: Station) { if (this.kept.at === s.id) this.tune(null); this.kept.mine = this.kept.mine.filter((m) => m.id !== s.id); this.save(); this.onChange(); }
+  set(k: Partial<Pick<Kept, 'volume' | 'keep'>>) { Object.assign(this.kept, k); this.save(); this.onChange(); }
+  /** iPhones leave loudness to the buttons on the side. */
+  get adjustable() { const el = this.element(), was = el.volume; el.volume = 0.5; const ok = el.volume === 0.5; el.volume = was; return ok; }
+
+  /** An address typed in by hand. Says what's wrong with it, if anything is. */
+  address(raw: string): string | null {
+    let url: URL;
+    try { url = new URL(raw.trim()); } catch { return 'That does not look like an address.'; }
+    if (/(^|\.)(spotify|youtube|youtu|music\.apple|soundcloud|deezer|tidal)\.(com|be)$/.test(url.hostname)) return 'That is a page, not a station. Play it in its own app, and pick "Your own music app" above.';
+    if (url.protocol !== 'https:') return 'It has to begin with https. Browsers will not play the older kind here.';
+    const s: Station = { id: url.href, name: url.hostname.replace(/^www\./, ''), url: url.href, about: 'Added by you' };
+    this.keep(s); this.tune(s);
+    return null;
+  }
+
+  async look(ask: Record<string, string>) {
+    const turn = ++this.asked, q = new URLSearchParams({ ...ask, hidebroken: 'true', is_https: 'true', order: 'clickcount', reverse: 'true', limit: '100' });
+    this.search = 'busy'; this.found = []; this.onChange();
+    let list: Listing[] | null = null;
+    for (const server of DIRECTORY) {
+      try {
+        const stop = new AbortController(), clock = setTimeout(() => stop.abort(), 8000), r = await fetch(`${server}/json/stations/search?${q}`, { signal: stop.signal }).finally(() => clearTimeout(clock));
+        const got: unknown = r.ok ? await r.json() : null;
+        if (Array.isArray(got)) { list = got as Listing[]; break; }
+      } catch { /* try the next */ }
+      if (turn !== this.asked) return;
+    }
+    if (turn !== this.asked) return;
+    this.found = list ? this.sift(list, 'tag' in ask) : [];
+    this.search = !list ? 'failed' : this.found.length ? 'idle' : 'none';
+    this.onChange();
+  }
+  /** Only what this browser can play, and each station once. `kind`: by kind, so a station has to mean it. */
+  private sift(list: Listing[], kind: boolean) {
+    const el = this.element(), out: Station[] = [], seen = new Set<string>(), can = (type: string) => el.canPlayType(type) !== '';
+    for (const l of list) {
+      const id = text(l.stationuuid, 60), name = text(l.name, 60).replace(/^[\s#_.\-*|]+/, ''), url = text(l.url_resolved, 600), codec = text(l.codec, 12).toUpperCase();
+      if (!id || !name || !url.startsWith('https://') || seen.has(name.toLowerCase()) || seen.has(url)) continue;
+      if (SPARE.test(host(url)) || UNSUITABLE.test(name) || (kind && text(l.tags, 2000).split(',').length > TAGS)) continue;
+      if (l.hls ? !can('application/vnd.apple.mpegurl') : codec.startsWith('AAC') ? !can('audio/aac') : codec === 'OGG' ? !can('audio/ogg') : false) continue;
+      seen.add(name.toLowerCase()).add(url);
+      const tags = text(l.tags, 200).split(',').map((t) => t.trim()).filter((t) => t && t.length < 18).slice(0, 3).join(', ');
+      out.push({ id, name, url, about: [text(l.country, 40).replace(/^The /, ''), tags, typeof l.bitrate === 'number' && l.bitrate > 0 ? `${l.bitrate}k` : ''].filter(Boolean).join(' · '), listed: true });
+      if (out.length >= MOST) break;
+    }
+    return out;
+  }
+
+  // ---- the set itself ----
+  private element() {
+    if (this.el) return this.el;
+    const el = (this.el = new Audio()); el.preload = 'none';
+    el.addEventListener('playing', () => { if (!this.url) return; this.tries = 0; this.waited = 0; this.say('on'); });
+    el.addEventListener('waiting', () => { if (this.reception === 'on') { this.waited = 0; this.say('tuning'); } });
+    for (const type of ['error', 'ended'] as const) el.addEventListener(type, () => { if (this.url) this.fail(); });
+    return el;
+  }
+  private say(r: Reception) {
+    if (r === this.reception) return;
+    this.reception = r; const s = this.station;
+    if (s && r === 'on' && this.told !== s.id) { this.told = s.id; this.onNews(`On air: ${s.name}`); this.label(s); }
+    if (s && r === 'lost') { this.told = ''; this.onNews(`Nothing but static on ${s.name}`); }
+    this.onChange();
+  }
+  private connect() {
+    const s = this.station; if (!s) return;
+    const el = this.element(); this.url = s.url; this.waited = 0; this.retry = 0;
+    el.src = s.url; this.say('tuning');
+    el.play().catch((e: unknown) => {
+      if (this.url !== s.url) return;
+      const why = (e as { name?: string } | null)?.name;
+      if (why === 'NotAllowedError') { this.url = ''; this.say('tap'); } else if (why !== 'AbortError') this.fail();
+    });
+  }
+  private fail() {
+    if (this.retry > 0) return;
+    this.release();
+    if (this.tries < AGAIN.length) { this.retry = AGAIN[this.tries++]; this.say('tuning'); } else this.say('lost');
+  }
+  /** Hang up, so it isn't using anybody's data. */
+  private release() { this.url = ''; if (this.el?.hasAttribute('src')) { this.el.pause(); this.el.removeAttribute('src'); this.el.load(); } }
+  private drop() { this.release(); this.idle = this.retry = this.tries = 0; this.say('off'); }
+
+  /** The game has just been started, by a tap: the moment to get the browser's permission. */
+  begin() { if (this.station) this.connect(); }
+
+  /** Every frame. `near`: you're where you can hear it. `level`: the game's own loudness, 0 to 1. */
+  update(dt: number, near: boolean, level: number) {
+    if (!this.station) return;
+    const heard = (near || this.kept.keep) && level > 0, el = this.element();
+    this.idle = heard ? 0 : this.idle + dt;
+    if (this.idle > HOLD) { if (this.reception !== 'off') this.drop(); return; }
+    if (el.muted === heard) el.muted = !heard;
+    const v = level * this.kept.volume; if (Math.abs(el.volume - v) > 0.01) el.volume = v;
+    if (this.retry > 0) { if ((this.retry -= dt) <= 0) { this.retry = 0; this.connect(); } return; }
+    if (this.reception === 'off' && heard) this.connect();
+    // Paused from outside: a phone call, or the headphones came out
+    else if (this.reception === 'on' && el.paused) { this.release(); this.say('tap'); }
+    else if (this.reception === 'tuning' && (this.waited += dt) > PATIENCE) this.fail();
+  }
+
+  /** Let other apps play alongside, or not. Only some phones ask. */
+  private share() { const s = (navigator as { audioSession?: { type: string } }).audioSession; if (s) try { s.type = this.own ? 'ambient' : 'auto'; } catch { /* as it was, then */ } }
+  private label(s: Station) { if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: s.name, artist: 'Kei Truck Island' }); }
+}
