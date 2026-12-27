@@ -3,13 +3,14 @@ import {
   SphereGeometry, Vector3, type PerspectiveCamera, type WebGLRenderer,
 } from 'three';
 import { shared } from './materials';
+import { year } from './Season';
 import type { Weather } from './Weather';
 
 const SHADOW_RANGE = 58;
 
 const skyFragment = /* glsl */ `
   varying vec3 vDir;
-  uniform float uTime, uDrift, uCover, uMist, uNight, uDusk, uFlash;
+  uniform float uTowers, uTime, uDrift, uCover, uMist, uNight, uDusk, uFlash;
   uniform vec3 uSunDir, uMoonDir, uHorizon, uMid, uZenith, uAir;
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float vnoise(vec2 p) {
@@ -24,7 +25,7 @@ const skyFragment = /* glsl */ `
   // Billowing summer cloud bank sitting on the horizon.
   float bank(vec2 p) {
     float towers = fbm(vec2(p.x * 1.5, 4.0)) * 0.62 - 0.17;
-    float puff = fbm(p * vec2(7.0, 10.0)) * 0.24;
+    float puff = (uTowers - 1.0) * 0.17 + fbm(p * vec2(7.0, 10.0)) * 0.24;
     return towers + puff - p.y * 1.35;
   }
   // atan() jumps at +-pi; cross-fade into the wrapped copy just before it does.
@@ -117,7 +118,7 @@ export class Sky {
       new SphereGeometry(1, 48, 32),
       new ShaderMaterial({
         side: BackSide, depthWrite: false, fragmentShader: skyFragment,
-        uniforms: shared,
+        uniforms: { ...shared, ...year },
         vertexShader: `varying vec3 vDir;
           void main() {
             vDir = position;

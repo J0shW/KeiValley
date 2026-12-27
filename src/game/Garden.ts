@@ -8,7 +8,9 @@ import { foliageMaterial } from '../world/materials';
 import { heightOf, grassDetail } from '../world/textures';
 import type { Terrain } from '../world/Terrain';
 import { count, cropIds, CROPS, GOODS, GROWING, type CropId } from './goods';
-import type { State } from './State';
+import type { Plot, State } from './State';
+import { season } from '../world/Season';
+import { sulks, thrives } from './seasonal';
 
 /** Hours the ground stays wet after watering. */
 const SOAK = 20;
@@ -90,7 +92,7 @@ export class Garden {
   get size() { return PLOTS + (this.state.s.home.includes('beds') ? MORE : 0); }
   private seedsLeft() { return cropIds.filter((c) => (this.state.s.seeds[c] ?? 0) > 0); }
   /** Hours in wet ground before it's ready. */
-  private needs(crop: CropId) { return Math.max(1, CROPS[crop].days - (this.state.s.home.includes('greenhouse') ? 1 : 0)) * GROWING; }
+  private needs({ crop, luck }: Plot) { const warm = this.state.s.home.includes('greenhouse'); return Math.max(1, CROPS[crop].days - (warm ? 1 : 0) + (luck === -1 && !warm ? 1 : 0)) * GROWING; }
 
   private prompt(i: number) {
     if (i >= this.size) return null;
@@ -99,9 +101,9 @@ export class Garden {
       const have = this.seedsLeft();
       if (!have.length) return null;
       if (!have.includes(this.seed)) this.seed = have[0];
-      return `Plant ${GOODS[this.seed].name} (${this.state.s.seeds[this.seed]})`;
+      return `Plant ${GOODS[this.seed].name} (${this.state.s.seeds[this.seed]})${thrives(this.seed, season.id) ? ' · in season' : sulks(this.seed, season.id) ? ' · slow in the cold' : ''}`;
     }
-    if (p.grown >= this.needs(p.crop)) return `Harvest ${GOODS[p.crop].many}`;
+    if (p.grown >= this.needs(p)) return `Harvest ${GOODS[p.crop].many}`;
     return p.wet > 3 ? null : `Water the ${GOODS[p.crop].many}`;
   }
   /** Is there another kind of seed to switch to at this bed? */
@@ -116,10 +118,10 @@ export class Garden {
     if (!p) {
       if (!s.seeds[this.seed]) return;
       s.seeds[this.seed]!--;
-      s.plots[i] = { crop: this.seed, grown: 0, wet: 0 };
+      s.plots[i] = { crop: this.seed, grown: 0, wet: 0, ...(thrives(this.seed, season.id) ? { luck: 1 as const } : sulks(this.seed, season.id) ? { luck: -1 as const } : {}) };
       this.onWork('plant');
-    } else if (p.grown >= this.needs(p.crop)) {
-      const n = CROPS[p.crop].yield, got = this.state.add(p.crop, n);
+    } else if (p.grown >= this.needs(p)) {
+      const n = CROPS[p.crop].yield + (p.luck === 1 ? 1 : 0), got = this.state.add(p.crop, n);
       if (!got) { this.say('Your bag is full'); return; }
       s.plots[i] = null;
       this.say(`${count(got, p.crop)}, straight from the ground`);
@@ -133,7 +135,7 @@ export class Garden {
     for (const p of this.state.s.plots) {
       if (!p) continue;
       if (always) p.wet = Math.max(p.wet, hours + 1);
-      const need = this.needs(p.crop), was = p.grown;
+      const need = this.needs(p), was = p.grown;
       p.grown += Math.min(hours, p.wet);
       p.wet = Math.max(0, p.wet - hours);
       if (was < need && p.grown >= need) ready.add(p.crop);
@@ -146,7 +148,7 @@ export class Garden {
     for (let i = 0; i < this.beds.length; i++) {
       const b = this.beds[i], p = this.state.s.plots[i] ?? null, open = i < this.size;
       b.soil.visible = open;
-      const stage = !p ? -1 : p.grown >= this.needs(p.crop) ? 2 : p.grown > GROWING * 0.5 ? 1 : 0, wet = !!p && p.wet > 0, key = `${open}${p?.crop}${stage}${wet}`;
+      const stage = !p ? -1 : p.grown >= this.needs(p) ? 2 : p.grown > GROWING * 0.5 ? 1 : 0, wet = !!p && p.wet > 0, key = `${open}${p?.crop}${stage}${wet}`;
       if (key === b.key) continue;
       b.key = key;
       b.soil.material = wet ? this.wet : this.dry;

@@ -110,7 +110,7 @@ export class Sound {
   /** Quieter while the game waits. */
   hush(on: boolean) { if (on !== this.hushed) { this.hushed = on; this.adjust(); } }
 
-  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; rice: number; station: number; slip: number; wet: number; gear: number; inside: number; passing: { near: number; speed: number; big: number } }) {
+  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; season: number; rice: number; station: number; slip: number; wet: number; gear: number; inside: number; passing: { near: number; speed: number; big: number } }) {
     if (!this.ctx) return;
     this.music?.update(dt, s.station, s.driving);
     const t = this.ctx.currentTime, v = Math.abs(s.speed);
@@ -140,9 +140,12 @@ export class Sound {
     // Cicadas by day, crickets by night, nobody in the rain
     this.insects.filter.frequency.setTargetAtTime(s.night > 0.5 ? 4100 : 5200, t, 1);
     this.insects.trem.frequency.setTargetAtTime(s.night > 0.5 ? 11 : 23, t, 1);
-    this.cicada.gain.setTargetAtTime((s.night > 0.5 ? 0.06 : 0.085) * (1 - clamp(s.rain * 3, 0, 1)) * clamp((s.coast - 25) / 60, 0.12, 1) * (s.driving ? 0.6 : 1) * (1 - s.rice * s.night * 0.7), t, 0.8);
+    const T = s.season, near = (a: number, w: number) => Math.max(0, 1 - Math.abs(((T - a + 6) % 4) - 2) / w);
+    // Cicadas are a summer thing, and crickets take over from them; snow leaves nothing to hear at all
+    const chorus = clamp((s.night > 0.5 ? near(1.9, 1.15) : near(1.5, 0.75)) * 1.6, 0, 1), croak = clamp(near(1.05, 0.95) * 1.8, 0, 1);
+    this.cicada.gain.setTargetAtTime((s.night > 0.5 ? 0.06 : 0.085) * chorus * (1 - clamp(s.rain * 3, 0, 1)) * clamp((s.coast - 25) / 60, 0.12, 1) * (s.driving ? 0.6 : 1) * (1 - s.rice * s.night * 0.7), t, 0.8);
     // Frogs in the rice from dusk, and all day when it's wet
-    this.frogs.gain.setTargetAtTime(s.rice ** 1.4 * Math.max(clamp(s.night * 1.6, 0, 1), clamp(s.rain * 1.2 + s.wet * 0.5, 0, 0.7)) * (s.driving ? 0.2 : 0.3), t, 0.7);
+    this.frogs.gain.setTargetAtTime(croak * s.rice ** 1.4 * Math.max(clamp(s.night * 1.6, 0, 1), clamp(s.rain * 1.2 + s.wet * 0.5, 0, 0.7)) * (s.driving ? 0.2 : 0.3), t, 0.7);
   }
 
   private burst(freq: number, length: number, volume: number, type: BiquadFilterType = 'lowpass') {
@@ -174,6 +177,8 @@ export class Sound {
   splash(big: boolean) { this.burst(big ? 1300 : 2100, big ? 0.5 : 0.22, big ? 0.24 : 0.12, 'bandpass'); }
   /** The evening cicada: a long falling run, like somebody winding down a very small clock. */
   higurashi() { const f = 4000 + Math.random() * 500, far = 0.3 + Math.random() * 0.7; for (let i = 0; i < 17; i++) this.chirp(f * (1 - i * 0.006), f * (0.94 - i * 0.006), 0.1, 0.02 * far * Math.min(1, (i + 2) / 5) * (1 - i / 22), i * (0.115 + i * 0.0035)); }
+  /** The bush warbler, who means it is spring: one long note, and then a flourish. */
+  warbler() { const f = 1850 + Math.random() * 250; this.chirp(f, f * 1.01, 0.85, 0.02); this.chirp(f * 1.35, f * 1.9, 0.11, 0.03, 0.92); this.chirp(f * 1.9, f * 1.3, 0.13, 0.03, 1.04); this.chirp(f * 1.5, f * 1.45, 0.24, 0.026, 1.18); }
   /** Two small birds, heard now and then. */
   birds() { const f = 2300 + Math.random() * 900; for (let i = 0; i < 3 + Math.random() * 3; i++) this.chirp(f * (1 + Math.random() * 0.2), f * (0.8 + Math.random() * 0.5), 0.09, 0.022, i * 0.13); }
   step(soft: boolean) { this.burst(soft ? 420 : 900, 0.09, soft ? 0.13 : 0.1); }

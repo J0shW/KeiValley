@@ -48,7 +48,7 @@ export const QUESTS: Quest[] = [
     ],
     steps: [{
       kind: 'carry', need: { mikan: 2 }, from: near('home', 4, 2), to: 'shop', who: 'hayashi', remind: 'Two crates of mikan, next to your truck. The shop is just along the road.',
-      says: ['Haru\'s mikan! And the truck! I heard it start and thought, well. It cannot be.', 'It has been sitting in that yard since spring. We have been carrying rice home on bicycles.', 'You should see Riku at the community hall. He keeps the delivery board. It is very full.'],
+      says: ['Haru\'s mikan! And the truck! I heard it start and thought, well. It cannot be.', 'It has been sitting in that yard all winter. We have been carrying rice home on bicycles.', 'You should see Riku at the community hall. He keeps the delivery board. It is very full.'],
     }],
     entry: 'Two crates of mikan to the shop. One mikan short. Nobody said anything.',
   },

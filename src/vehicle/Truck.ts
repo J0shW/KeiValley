@@ -3,6 +3,7 @@ import { clamp, damp, lerp } from '../core/math';
 import { ALL, groups, Layer, Physics, RAPIER, SOLID } from '../core/Physics';
 import type { Surface, Terrain } from '../world/Terrain';
 import { Engine } from './Engine';
+import { tracks } from '../world/Tracks';
 import { TRUCK, TruckModel } from './TruckModel';
 
 /** Everything you'd want to tweak about how it drives. */
@@ -56,8 +57,10 @@ export class Truck {
   /** Weight of everything riding on the bed, in kg. */
   payload = 0;
   braking = false;
-  /** Set from the weather: how wet the ground is, how hard it's raining, how dark it is. */
-  conditions = { wet: 0, rain: 0, dark: 0 };
+  /** Set from the weather: how wet the ground is, how hard it's raining, how dark it is, and how much snow is lying. */
+  conditions = { wet: 0, rain: 0, dark: 0, snow: 0 };
+  /** Winter tyres are on. */
+  studded = false;
   /** Vertical jolt from landing or hitting something, for audio and camera. */
   impact = 0;
   private anchor: Vector3 | null = null;
@@ -229,7 +232,7 @@ export class Truck {
       const steer = w.front ? this.steer : 0;
       w.spin += (this.speed / TRUCK.wheelRadius) * dt * (this.occupied && input.handbrake && !w.front ? 0.15 : 1);
       if (!w.grounded) return;
-      const surf = H.surfaces[w.surface];
+      const surf = H.surfaces[w.surface], snow = Math.min(1, this.conditions.snow * 1.3) * (this.terrain.indoors(w.contact.x, w.contact.y, w.contact.z) ? 0 : 1);
       n.copy(up);
       dir.set(Math.sin(steer), 0, Math.cos(steer)).applyQuaternion(q);
       side.crossVectors(n, dir).normalize();
@@ -244,7 +247,7 @@ export class Truck {
       const drag = (H.coast * (pedal ? 0.2 : 1) + surf.drag * Math.min(1, abs / 6)) + (brake || (locked ? H.braking * (this.occupied ? 0.75 : 1) : 0));
       driveJ -= clamp(along, -drag * dt, drag * dt) * share;
       // Friction circle, with a floor on load so light rear wheels don't let go on bumps
-      const limit = surf.grip * (1 - this.conditions.wet * (w.surface === 'paved' ? 0.17 : 0.1)) * Math.max(loads[i], share * 5) * dt;
+      const limit = surf.grip * (1 - this.conditions.wet * (w.surface === 'paved' ? 0.17 : 0.1)) * (1 - (snow ? snow * (this.studded ? 0.07 : w.surface === 'paved' ? 0.5 : 0.3) * (1 - tracks.at(w.contact.x, w.contact.z) * 0.6) : 0)) * Math.max(loads[i], share * 5) * dt;
       const total = Math.hypot(sideJ, driveJ);
       w.slip = total > limit ? Math.min(1, (total - limit) / limit) * Math.min(1, Math.abs(lateral) / 2) : 0;
       if (total > limit) { sideJ *= limit / total; driveJ *= limit / total; }

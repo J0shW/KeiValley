@@ -3,6 +3,7 @@ import {
 } from 'three';
 import { seeded } from '../core/math';
 import { patch, shared, unflippedNormals, WIND } from './materials';
+import { SNOW_GLSL, withYear } from './Season';
 import { GROUND_GLSL, type Terrain } from './Terrain';
 
 const COUNT = 60000;
@@ -51,6 +52,7 @@ export class Grass {
 
     const m = patch(new MeshLambertMaterial({ side: DoubleSide }), 'grass', (s) => {
       Object.assign(s.uniforms, { uBreeze: shared.uBreeze, uGust: shared.uGust });
+      withYear(s.uniforms);
       s.uniforms.uCentre = this.centre;
       s.uniforms.uFeet = this.feet;
       Object.assign(s.uniforms, terrain.maps);
@@ -60,6 +62,7 @@ export class Grass {
           attribute float aTip; attribute vec4 aSeed;
           uniform vec2 uCentre; uniform vec2 uFeet[${WALKERS}];
           ${GROUND_GLSL}
+          ${SNOW_GLSL} uniform float uFresh, uStraw;
           varying vec3 vGrass;`)
         .replace('#include <begin_vertex>', `
           vec2 at = uCentre + mod(aSeed.xy - uCentre + ${PATCH / 2}.0, ${PATCH}.0) - ${PATCH / 2}.0;
@@ -67,6 +70,8 @@ export class Grass {
           vec4 ground = texture2D(uNear, guv);
           float edge = 1.0 - smoothstep(${PATCH * 0.36}, ${PATCH * 0.49}, distance(at, uCentre));
           float grow = step(aSeed.z * 0.95 + 0.04, ground.g) * edge * (0.65 + aSeed.w * 0.75);
+          float deep = snowAt(ground.r);
+          grow *= (1.0 - deep * 0.45 * step(aSeed.w, 0.8)) * (1.0 - deep * 0.5 * step(aSeed.z, 0.7)) * (1.0 - uStraw * 0.12);
           // Trodden down and pushed aside around people's feet
           vec2 aside = vec2(0.0);
           for (int i = 0; i < ${WALKERS}; i++) {
@@ -80,7 +85,10 @@ export class Grass {
           transformed += vec3(at.x, ground.r - 0.03, at.y);
           vec3 tint = mix(texture2D(uTint, guv).rgb, vec3(0.17, 0.23, 0.07), 0.3);
           vGrass = tint * mix(0.52, 1.42, aTip) * (0.88 + 0.24 * aSeed.w);
-          vGrass = mix(vGrass, vGrass * vec3(1.45, 1.18, 0.75), aTip * step(0.68, aSeed.w) * 0.8);`);
+          vGrass = mix(vGrass, vGrass * vec3(1.45, 1.18, 0.75), aTip * step(0.68, aSeed.w) * 0.8);
+          vGrass = mix(vGrass, vGrass * vec3(1.05, 1.28, 0.62), uFresh * 0.6);
+          vGrass = mix(vGrass, dot(vGrass, vec3(0.3, 0.6, 0.1)) * vec3(1.75, 1.25, 0.62), clamp(uStraw * (0.55 + aSeed.w * 0.6), 0.0, 0.95));
+          vGrass = mix(vGrass, vec3(0.80, 0.84, 0.90), deep * smoothstep(0.5, 1.0, aTip + aSeed.w * 0.3) * 0.75);`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vGrass;')
         .replace('#include <color_fragment>', 'diffuseColor.rgb *= vGrass;')

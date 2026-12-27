@@ -6,7 +6,7 @@ import type { CargoKind } from '../cargo/CrateModels';
  */
 export type CropId = 'tomato' | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi';
 export type FishId = 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout';
-export type WildId = 'mushroom' | 'loquat' | 'flower' | 'shell' | 'herb';
+export type WildId = 'mushroom' | 'loquat' | 'flower' | 'shell' | 'herb' | 'shoot' | 'chestnut' | 'persimmon' | 'yuzu';
 export type GoodId = CropId | FishId | WildId;
 
 export interface Good {
@@ -36,6 +36,10 @@ export const GOODS: Record<GoodId, Good> = {
   loquat: { name: 'loquat', many: 'loquats', color: '#efa73a', value: 70, group: 'wild', box: 6 },
   flower: { name: 'wildflower', many: 'wildflowers', color: '#7c86cf', value: 60, group: 'wild', box: 5 },
   herb: { name: 'wild herb', many: 'wild herbs', color: '#6fa05a', value: 55, group: 'wild', box: 5 },
+  shoot: { name: 'bamboo shoot', many: 'bamboo shoots', color: '#b08a54', value: 95, group: 'wild', box: 4 },
+  chestnut: { name: 'chestnut', many: 'chestnuts', color: '#6b3a1f', value: 60, group: 'wild', box: 8 },
+  persimmon: { name: 'persimmon', many: 'persimmons', color: '#e0762a', value: 80, group: 'wild', box: 6 },
+  yuzu: { name: 'yuzu', many: 'yuzu', color: '#ecc632', value: 90, group: 'wild', box: 6 },
   shell: { name: 'shell', many: 'shells', color: '#f0d3bd', value: 65, group: 'wild' },
 };
 export const goodIds = Object.keys(GOODS) as GoodId[];

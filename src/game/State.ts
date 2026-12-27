@@ -7,7 +7,7 @@ import type { Order } from './market';
 import { goodIds, GROWING, isGood, type CropId, type FishId, type GoodId } from './goods';
 
 /** `grown` and `wet` are hours: how long it has been growing, and how long the water will last. */
-export interface Plot { crop: CropId; grown: number; wet: number }
+export interface Plot { crop: CropId; grown: number; wet: number; /** Planted at a good time of year, or a bad one. */ luck?: 1 | -1 }
 export interface Bond { points: number; talked: number; gifted: number; told: number }
 
 /** Everything worth remembering, as plain data. This object is exactly what gets saved. */
@@ -63,6 +63,8 @@ export interface GameState {
   you: { p: number[]; yaw: number; driving: boolean } | null;
   /** The welcome has been read. */
   met: boolean;
+  /** Roads cleared of snow today. */
+  ploughed?: { day: number; done: string[] };
   /** How many of Grandpa's postcards have been read. */
   cards: number;
 }

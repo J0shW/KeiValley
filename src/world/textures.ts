@@ -292,6 +292,38 @@ export function leafCard(kind: 'round' | 'needle' | 'bamboo') {
   });
 }
 
+let twigs: CanvasTexture | null = null, blossom: CanvasTexture | null = null;
+/** What a spray of leaves is growing on, for when they've gone. */
+export const twigCard = () => (twigs ??= canvasTexture(256, 256, (g, w, h) => {
+  const r = seeded(63);
+  g.clearRect(0, 0, w, h); g.lineCap = 'round';
+  const grow = (x: number, y: number, a: number, l: number, t: number) => {
+    const n = 200 + r() * 55; g.strokeStyle = `rgb(${n},${n},${n})`; g.lineWidth = t;
+    const bend = a + (r() - 0.5) * 0.5, x1 = x + Math.cos(bend) * l, y1 = y + Math.sin(bend) * l;
+    if (Math.hypot(x1 - w / 2, y1 - h / 2) > w * 0.47) return;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x1, y1); g.stroke();
+    if (l < 7) return;
+    grow(x1, y1, a + (r() - 0.5) * 0.4, l * 0.84, t * 0.8); if (r() < 0.85) grow(x1, y1, a + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.5), l * 0.7, t * 0.66);
+  };
+  for (let i = 0; i < 6; i++) grow(w / 2 + (r() - 0.5) * 60, h / 2 + (r() - 0.5) * 60, (i / 6) * 6.283 + r(), 26 + r() * 10, 4.4);
+}));
+/** Cherry blossom, five petals and a notch in each, thick enough to hide the branch. */
+export const blossomCard = () => (blossom ??= canvasTexture(512, 512, (g, w, h) => {
+  const r = seeded(64);
+  g.clearRect(0, 0, w, h);
+  for (let i = 0; i < 620; i++) {
+    const a = r() * 6.283, q = Math.sqrt(r()) * 0.44, t = 178 + (i / 620) * 77, s = 7.4 + r() * 3.4;
+    g.save(); g.translate(w / 2 + Math.cos(a) * q * w, h / 2 + Math.sin(a) * q * h); g.rotate(r() * 6); g.scale(1, 0.62 + r() * 0.38);
+    for (let k = 0; k < 5; k++) {
+      g.rotate(1.2566); g.fillStyle = `rgb(${t},${t * (0.93 + r() * 0.05)},${t * (0.95 + r() * 0.05)})`;
+      g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(s * 0.4, -s * 0.62, s * 1.15, -s * 0.55, s * 0.98, 0); g.bezierCurveTo(s * 1.15, s * 0.55, s * 0.4, s * 0.62, 0, 0); g.fill();
+    }
+    g.fillStyle = `rgb(${t},${t * 0.68},${t * 0.74})`; g.beginPath(); g.arc(0, 0, s * 0.2, 0, 7); g.fill();
+    g.fillStyle = `rgb(${t},${t * 0.92},${t * 0.6})`; for (let k = 0; k < 5; k++) { const b = k * 1.2566 + 0.6; g.beginPath(); g.arc(Math.cos(b) * s * 0.33, Math.sin(b) * s * 0.33, 1.1, 0, 7); g.fill(); }
+    g.restore();
+  }
+}));
+
 /** A mophead of four-petalled florets. */
 export const floretCard = () => canvasTexture(256, 256, (g, w, h) => {
   const r = seeded(61);

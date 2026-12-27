@@ -5,6 +5,8 @@ import { by, type XZ } from '../world/layout';
 import { boxValue, GOODS, isGood, type GoodId } from './goods';
 import type { PlaceId } from './places';
 import type { State } from './State';
+import { season } from '../world/Season';
+import { dearness } from './seasonal';
 
 /** The heading something is sold under. Shelves fill and empty by the line. */
 export type Line = 'veg' | 'fish' | 'wild' | 'rice' | 'tea' | 'lumber' | 'net';
@@ -15,7 +17,7 @@ export type Ware = keyof typeof WARES;
 const isWare = (k: CargoKind): k is Ware => k in WARES;
 
 export const lineOf = (kind: CargoKind): Line | null => (isGood(kind) ? GOODS[kind].group : isWare(kind) && kind in LINES ? (kind as Line) : null);
-export const worth = (kind: CargoKind) => (isGood(kind) ? boxValue(kind) : isWare(kind) ? WARES[kind] : 0);
+export const worth = (kind: CargoKind) => (isGood(kind) ? boxValue(kind) * dearness(kind, season.id) : isWare(kind) ? WARES[kind] : 0);
 
 export type BuyerId = 'shop' | 'cafe' | 'restaurant' | 'market' | 'station' | 'fishhall' | 'upstore' | 'onsen' | 'boatyard' | 'depot' | 'grocer';
 export interface Buyer {
@@ -91,7 +93,7 @@ export class Market {
     return (EMPTY + (FULL - EMPTY) * mid) * BUYERS[b].takes[l]! * (who ? 1 + 0.03 * this.friendly(who) : 1);
   }
   box(b: BuyerId, kind: CargoKind) { const l = lineOf(kind); return l && BUYERS[b].takes[l] ? Math.round((worth(kind) * this.rate(b, l, 1) * (this.order(b, l) ? 1 + BONUS : 1)) / 10) * 10 : 0; }
-  loose(b: BuyerId, id: GoodId, n: number) { const g = GOODS[id]; return BUYERS[b].takes[g.group] ? Math.round((g.value * n * this.rate(b, g.group, n / (g.box ?? 6))) / 10) * 10 : 0; }
+  loose(b: BuyerId, id: GoodId, n: number) { const g = GOODS[id]; return BUYERS[b].takes[g.group] ? Math.round((g.value * n * dearness(id, season.id) * this.rate(b, g.group, n / (g.box ?? 6))) / 10) * 10 : 0; }
   sold(b: BuyerId, l: Line, boxes: number) {
     this.state.s.stock[key(b, l)] = Math.min(BUYERS[b].shelf * 1.05, this.level(b, l) * BUYERS[b].shelf + boxes);
   }

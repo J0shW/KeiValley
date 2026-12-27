@@ -13,6 +13,9 @@ import { Kit } from './Kit';
 import { Lamps } from './Lamps';
 import { shared } from './materials';
 import { Rain } from './Rain';
+import { Carpet } from './Carpet';
+import { Flurry } from './Flurry';
+import { season, year } from './Season';
 import { by, onIsland, PADDIES, SITES } from './layout';
 import { raise } from './Landmarks';
 import { buildGuardRails, buildPowerLines, buildRoadMeshes, buildSigns } from './Roadside';
@@ -37,6 +40,8 @@ export class Island {
   private grass: Grass;
   private boats: Boat[] = [];
   private rain: Rain;
+  private flurry = new Flurry();
+  private carpet: Carpet;
   readonly lamps: Lamps;
   readonly mist: ValleyMist;
   readonly country: Country;
@@ -65,10 +70,11 @@ export class Island {
     buildVegetation(terrain, physics, this.group);
     this.grass = new Grass(terrain);
     this.rain = new Rain(terrain);
+    this.carpet = new Carpet(terrain);
     const tower = SITES.find((s) => s.kind === 'lighthouse')!;
     this.lamps = new Lamps(kit.lamps, new Vector3(tower.x, terrain.siteHeight(tower) + 10.35, tower.z), lights);
     this.mist = new ValleyMist(terrain);
-    this.group.add(this.mist.mesh, this.grass.mesh, this.rain.group, this.lamps.group);
+    this.group.add(this.mist.mesh, this.grass.mesh, this.rain.group, this.flurry.group, this.carpet.mesh, this.lamps.group);
 
     for (const [x, z, ry, style] of [[50, 152.2, Math.PI / 2, 0], [63, 152.4, Math.PI / 2 + 0.05, 1], [79.5, 163, 0.04, 2], [101, 152.5, -Math.PI / 2, 1], [-20, 246, 0.8, 0], [170, 215, 2.4, 2], [84, -354, 0.4, 1], [110, -362, -0.6, 2], [300, 96, 1.2, 0]]) {
       const group = createBoat(physics, style);
@@ -139,7 +145,7 @@ export class Island {
   }
 
   private buildPaddies(kit: Kit) {
-    const water = paddyWaterMaterial();
+    const water = paddyWaterMaterial(true);
     for (const p of PADDIES) {
       const w = p.x1 - p.x0, d = p.z1 - p.z0, cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2;
       const plane = new Mesh(new PlaneGeometry(w + 0.2, d + 0.2).rotateX(-Math.PI / 2), water);
@@ -199,7 +205,7 @@ export class Island {
   /** How much grass and rain, and whether to draw simpler plants from closer by. */
   setDetail(k: number, light: boolean) {
     this.grass.setDensity(k);
-    this.rain.setDetail(k);
+    this.rain.setDetail(k); this.flurry.setDetail(k);
     this.light = light;
     this.country.setDetail(light);
     this.lastEye.x = Infinity; // sort the plants again
@@ -207,6 +213,8 @@ export class Island {
   private light = false;
   /** Keep the rain off someone looking out from under a roof. */
   sheltered = false;
+  /** How hard it's snowing, and how many fireflies there are about. */
+  snowing = 0; fireflies = 0;
   private lastEye = new Vector3(Infinity, 0, 0);
 
   /** Drop whatever has gone into the haze. */
@@ -232,9 +240,14 @@ export class Island {
     this.terrain.update(eye);
     this.country.update(eye);
     // Indoors the rain starts at the tunnel mouth
-    this.rain.covered = Math.max(this.sheltered ? 1.1 : 0, this.terrain.indoors(eye.x, eye.y, eye.z));
+    const roof = this.flurry.covered = this.rain.covered = Math.max(this.sheltered ? 1.1 : 0, this.terrain.indoors(eye.x, eye.y, eye.z));
     this.grass.update(eye.clone().addScaledVector(look, 18));
     this.rain.update(eye, look);
+    this.carpet.update(eye);
+    const a = this.flurry.amount, { petals, leaves } = season.falling, still = roof > 4 ? 0 : 0.35 + Math.min(1, shared.uGust.value) * 0.65;
+    a.snow.value = this.snowing; a.petals.value = petals * this.carpet.cherries * still; a.leaves.value = leaves * this.carpet.leaves * still;
+    a.fireflies.value = Math.min(1, this.fireflies * 1.6) * (1 - Math.min(1, year.uCold.value + shared.uRain.value * 3));
+    this.flurry.update(eye, look, a.fireflies.value > 0 ? this.terrain.heightAt(player.x, player.z) : 0);
     this.lamps.update(time, dark, player, viewportHeight);
     const swell = 0.6 + shared.uGust.value * 0.5;
     for (const b of this.boats) {

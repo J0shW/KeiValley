@@ -1,3 +1,5 @@
+import { season } from '../world/Season';
+import { sulks, thrives } from './seasonal';
 import type { Game } from '../Game';
 import { CARGO, type CargoKind } from '../cargo/CrateModels';
 import { CHARACTER, TIERS } from '../people/bonds';
@@ -134,7 +136,7 @@ export class Menus {
     return cropIds.map((c) => {
       const cost = this.off(from, CROPS[c].seed), have = this.s.seeds[c] ?? 0;
       return {
-        title: cap(GOODS[c].name) + ' seeds', color: GOODS[c].color, detail: `${CROPS[c].days} days, ${CROPS[c].yield} to a bed.${have ? ` You have ${have}.` : ''}`,
+        title: cap(GOODS[c].name) + ' seeds', color: GOODS[c].color, detail: `${CROPS[c].days} days, ${CROPS[c].yield} to a bed.${thrives(c, season.id) ? ' In season: one more.' : sulks(c, season.id) ? ' Slow in the cold, but scarce.' : ''}${have ? ` You have ${have}.` : ''}`,
         buttons: [1, 5].map((n) => ({ label: `${n > 1 ? `${n} for ` : ''}${yen(cost * n)}`, off: this.s.money < cost * n, act: () => this.buy(cost * n, () => { this.s.seeds[c] = (this.s.seeds[c] ?? 0) + n; }) })),
       };
     });
@@ -307,6 +309,7 @@ export class Menus {
         { title: 'How to play', detail: 'Boxes, the garden, fishing and friends.', go: () => { this.reading = true; }, buttons: [{ label: 'Read', act: () => { this.reading = true; } }] },
         { title: 'Rest your eyes', detail: 'Until when? Crops keep growing.', pick: ([['Morning', 6], ['Noon', 12], ['Evening', 17], ['Night', 21]] as const).map(([label, h]) => ({ label, act: () => g.rest(h) })) },
         this.choose('day', 'Length of a day', [['long', 'Long'], ['medium', 'Medium'], ['short', 'Short']], 'About 90, 45 or 20 minutes from one morning to the next.'),
+        this.choose('season', 'Season', [['auto', 'Goes by'], ['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']], 'A week of each. Or stay in the one you like best.'),
         { title: 'Start again', detail: 'Puts everything back to the first morning.', buttons: [{ label: this.sure ? 'Really?' : 'New game', act: () => { if (this.sure) g.startAgain(); this.sure = !this.sure; } }] },
       ],
     };

@@ -18,6 +18,8 @@ import { Fishing } from './game/Fishing';
 import { Friendship } from './game/Friendship';
 import { COSMETICS, tune } from './game/garage';
 import { Garden } from './game/Garden';
+import { Plough } from './game/Plough';
+import { about, TURNS } from './game/seasonal';
 import { Gathering } from './game/Gathering';
 import { goodIds, GOODS, yen, type CropId, type GoodId } from './game/goods';
 import { HomeYard, LETTERS } from './game/HomeYard';
@@ -61,7 +63,10 @@ import { pullIn } from './world/Verge';
 import { by, onIsland, PADDIES, PLACES, SITES, type SiteId } from './world/layout';
 import { BOARD_AT } from './world/VillageBuildings';
 import { shared } from './world/materials';
+import { season, year, SEASON_NAMES, type SeasonId } from './world/Season';
+import { PICNICS, Seasonal } from './world/Seasonal';
 import { Sky } from './world/Sky';
+import { tracks } from './world/Tracks';
 import { Weather } from './world/Weather';
 
 /**
@@ -247,7 +252,7 @@ export class Game {
 
     this.deliveries = new Deliveries(this.state, this.scene, this.cargo, this.truck, floor, fares);
     this.deliveries.short = () => this.market.short().filter((q) => q.line !== 'net' && q.line !== 'lumber' && q.line !== 'rice' && q.line !== 'tea').map(({ buyer, line }) => {
-      const to = BUYERS[buyer].place, all = goodIds.filter((g) => GOODS[g].group === line && GOODS[g].box && g !== 'trout'), kind = all[(this.state.s.day * 7 + buyer.length * 3) % all.length] as CargoKind;
+      const to = BUYERS[buyer].place, all = goodIds.filter((g) => GOODS[g].group === line && GOODS[g].box && g !== 'trout' && about(g, season.id)), kind = all[(this.state.s.day * 7 + buyer.length * 3) % all.length] as CargoKind;
       return { to, kind, title: `${LINES[line][0].toUpperCase()}${LINES[line].slice(1)} for ${PLACE[to].name.replace(/^the /, '')}`, note: 'The shelf is empty, and people have started to notice.' };
     });
     this.deliveries.onAccept = () => { this.story.deed('accept'); };
@@ -281,6 +286,10 @@ export class Game {
       this.save();
     };
     this.garden = new Garden(this.state, this.scene, t, this.spots);
+    this.plough = new Plough(this.state, t, this.truck);
+    this.plough.onDone = (title, pay) => { this.hud.toast(`${title}: ${yen(pay)}`, '済'); this.sound.done(); this.friends.add('riku', 2); };
+    this.scene.add((this.seasonal = new Seasonal(t)).group);
+    for (const p of PICNICS) this.spots.add({ ...p, r: 2.2, prompt: () => (year.uBloom.value > 0.5 ? 'Sit a while under the blossom' : null), use: () => this.hanami() });
     this.gathering = new Gathering(this.state, this.island.group, t, this.spots);
     this.fishing = new Fishing(this.state, this.scene, this.player, t);
     this.yard = new HomeYard(this.scene, t);
@@ -353,6 +362,7 @@ export class Game {
     const s = this.state.s, t = this.island.terrain;
     if (!this.debug || s.day > 1) { this.weather.hour = s.hour; this.weather.set(s.weather, true); }
     this.lastHour = this.weather.hour;
+    this.calendar(); this.weather.settle();
     this.island.mist.settle(...this.air);
     if (this.driving) { this.driving = this.truck.occupied = false; this.player.setActive(true); }
     this.truck.model.group.updateMatrixWorld();
@@ -378,6 +388,7 @@ export class Game {
       item.job = c.job;
       if (c.held && !driving) held = item;
     }
+    this.told = season.id;
     this.story.restore();
     this.coach.reset();
     if (!s.board.length && !s.jobs.length && !s.delivered) this.deliveries.post(s.day);
@@ -396,7 +407,9 @@ export class Game {
     const s = this.state.s;
     tune(s.upgrades);
     this.cargo.netted = s.upgrades.includes('net');
-    this.truck.fit(s.upgrades, s.worn, COSMETICS.find((c) => c.slot === 'paint' && s.worn.includes(c.id))?.color ?? '#eceae2');
+    this.truck.studded = s.upgrades.includes('winter');
+    const blade = (this.plough.fitted = s.upgrades.includes('plough') && season.is('winter'));
+    this.truck.fit(s.upgrades.filter((u) => u !== 'plough' || blade), s.worn, COSMETICS.find((c) => c.slot === 'paint' && s.worn.includes(c.id))?.color ?? '#eceae2');
   }
   /** Is the bay road still blocked? */
   private landslid = true;
@@ -469,6 +482,8 @@ export class Game {
     });
   }
 
+  /** Where the year has got to. */
+  private calendar() { const { season: held } = this.settings.now; season.set(this.state.s.day, intoDay(this.weather.hour), held === 'auto' ? null : held); }
   private sleep() { this.transition(() => { this.pass(MORNING, true); this.story.deed('sleep'); }); }
   /** Shut your eyes until a certain hour, wherever you are. */
   rest(until: number) { this.panel.close(); this.transition(() => this.pass(until)); }
@@ -482,9 +497,9 @@ export class Game {
     const ready = this.garden.grow(hours), dawn = intoDay(from) + hours >= 24;
     if (!dawn && intoDay(from) < EVENING && intoDay(from) + hours >= EVENING) this.evening();
     this.weather.hour = this.lastHour = until;
-    if (dawn) this.weather.dawn();
+    if (dawn) { this.state.s.day++; this.calendar(); this.state.s.day--; this.weather.dawn(); this.weather.settle(); }
     this.island.mist.settle(...this.air);
-    if (dawn) this.newDay(ready); else { this.ripe(ready); this.save(); }
+    if (dawn) this.newDay(ready, overnight); else { this.ripe(ready); this.save(); }
     for (const v of this.villagers.values()) v.follow(until, this.player.position, false, true);
   }
   private ripe(ready: CropId[]) { if (ready.length) this.hud.toast(`Ready to harvest: ${ready.map((c) => GOODS[c].many).join(', ')}`); }
@@ -495,15 +510,15 @@ export class Game {
   }
 
   /** The things that happen overnight, whether or not you were in bed for them. */
-  private newDay(ready: CropId[] = []) {
+  private newDay(ready: CropId[] = [], slept = false) {
     const s = this.state.s;
-    if (this.weather.now.rain > 0.1 || this.friends.tier('tomoe') >= 3) this.garden.waterAll();
-    s.day++;
+    if (this.weather.raining > 0.1 || this.friends.tier('tomoe') >= 3) this.garden.waterAll();
+    s.day++; this.calendar();
     s.picked = [];
     this.deliveries.post(s.day);
     this.festival.visible = false;
     this.called.clear(); this.refused.clear();
-    this.hud.announce(`${s.day}日目`, `Day ${s.day}`);
+    if (this.told !== season.id) this.turnOver(slept); else this.hud.announce(`${s.day}日目`, `Day ${s.day}`);
     const saved = this.save(), news = ready.length ? `Ready to harvest: ${ready.map((c) => GOODS[c].many).join(', ')}` : `${s.board.length} new notes on the board`;
     this.hud.toast(saved || this.debug ? news : `${news}. (This browser isn't keeping saves)`);
   }
@@ -528,7 +543,7 @@ export class Game {
   tasks(): Task[] {
     const story = this.story.tasks();
     const orders: Task[] = this.market.due().map((o) => { const p = PLACE[BUYERS[o.buyer].place]; return { title: `Regular order: ${BUYERS[o.buyer].title}`, detail: `${o.left} ${o.left > 1 ? 'boxes' : 'box'} of ${LINES[o.line]}, whenever it suits`, ready: false, x: p.drop.x, z: p.drop.z }; });
-    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...orders, ...story.filter((t) => t.lead)];
+    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.plough.tasks(), ...orders, ...story.filter((t) => t.lead)];
   }
   /** The one the marker points to, if you've asked to follow anything. */
   tracked(tasks = this.tasks()): Task | undefined { const { following } = this.state.s; return following ? tasks.find((t) => t.title === following) : undefined; }
@@ -549,10 +564,30 @@ export class Game {
   /** Nothing else has the player's attention. */
   private get free() { return this.playing && !this.fading && !this.panel.open && !this.dialogue.open && !this.card.open; }
 
+  private plough!: Plough;
+  private seasonal!: Seasonal;
+  /** An hour well spent. */
+  private hanami() {
+    const n = this.state.s.day % 3, [who, says] = ([['haru', 'Haru sat down too, with rice balls. Petals in the tea. Nobody minded.'], ['hayashi', 'Mrs. Hayashi sat down too, "for one minute", and stayed the hour.'], ['riku', 'Riku came by on patrol and was made to eat something.']] as const)[n];
+    this.transition(() => { this.pass((this.weather.hour + 1) % 24); if (this.sat !== this.state.s.day) { this.sat = this.state.s.day; this.friends.add(who, 4); this.hud.toast(says, '花'); } });
+  }
+  private sat = 0;
+  /** The last season anybody was told about. */
+  private told: SeasonId | null = null;
+  /** A new season: say so, and what it's good for. */
+  private turnOver(card: boolean) {
+    const { name, jp } = SEASON_NAMES[season.id], { lines, news } = TURNS[season.id];
+    this.told = season.id;
+    this.applyTruck();
+    if (card) setTimeout(() => this.card.show({ jp, title: name, over: 'The year goes round', lines, button: 'Out we go' }, () => this.input.lockPointer()), 900);
+    else { this.hud.announce(jp, name); this.hud.toast(news); }
+  }
+  private heldSeason: Choices['season'] | null = null;
   private applySettings() {
     const s: Choices = this.settings.now;
     this.rig.view = s.view;
     this.weather.pace = PACE[s.day];
+    if (s.season !== this.heldSeason) { const first = !this.heldSeason; this.heldSeason = s.season; this.calendar(); this.weather.settle(); if (!first && this.told !== season.id) this.turnOver(false); }
     this.rig.sensitivity = s.look;
     this.sound.setLevel(s.sound);
     this.hud.showGuide(s.guide);
@@ -614,9 +649,10 @@ export class Game {
     }
     this.time += dt;
     shared.uTime.value = this.time;
+    this.calendar();
     this.weather.update(dt);
     this.island.mist.update(...this.air);
-    this.truck.conditions = { wet: this.weather.wet, rain: this.weather.now.rain, dark: this.weather.dark };
+    this.truck.conditions = { wet: this.weather.wet, rain: this.weather.now.rain, dark: this.weather.dark, snow: this.weather.snow };
     this.handleKeys();
 
     const busy = !this.playing || this.dialogue.open || this.panel.open || this.card.open || this.fishing.busy;
@@ -657,9 +693,11 @@ export class Game {
     const focus = this.driving ? truckAt : this.player.position;
     this.sky.shade = 1 - 0.5 * Math.min(1, this.island.terrain.indoors(focus.x, focus.y, focus.z) / 16);
     this.sky.update(focus.clone().addScaledVector(this.rig.look.setY(0).normalize(), 20), this.rig.camera, this.weather);
-    this.hud.setClock(this.weather.clock, this.state.s.day, this.weather.sort, this.weather.night, this.weather.now.rain > 0.12);
+    this.hud.setClock(this.weather.clock, this.state.s.day, this.weather.sort, this.weather.night, this.weather.raining > 0.12 ? 'rain' : this.weather.snowing > 0.12 ? 'snow' : null, season.id, season.day);
     this.hud.setMoney(this.state.s.money, yen(this.state.s.money));
     this.hud.setHint(this.coach.hint());
+    this.island.snowing = this.weather.snowing;
+    { const f = this.driving ? this.truck.model.group.position : this.player.position; this.island.fireflies = season.t > 0.8 && season.t < 1.95 ? this.weather.night * this.riceAt(f.x, f.z) : 0; }
     this.island.update(this.time, this.rig.camera.position, this.rig.look, focus, this.weather.dark, this.renderer.domElement.height);
     this.festival.userData.glow.emissiveIntensity = 0.25 + this.weather.dark * 0.4;
     this.announcePlaces(focus);
@@ -691,12 +729,14 @@ export class Game {
     this.shelves.update(this.rig.camera.position);
     if (now < was - 0.01) this.newDay(ready); else { this.ripe(ready); if (was < EVENING && now >= EVENING) this.evening(); }
     this.lastHour = h;
-    if (this.weather.now.rain > 0.25) this.garden.waterAll();
+    if (this.weather.raining > 0.25) this.garden.waterAll();
     this.countBeds();
     this.garden.update();
     this.story.update(this.driving ? this.truck.model.group.position : this.player.position);
     this.whale.update(dt);
     this.gathering.update(this.rig.camera.position);
+    this.seasonal.update();
+    this.plough.update(this.driving, this.weather.snow > 0.2);
     this.deliveries.update(dt);
     this.fishing.luck = this.friends.tier('genzo') >= 3 ? 0.6 : 1;
     this.fishing.update(dt, this.time);
@@ -708,9 +748,9 @@ export class Game {
 
   /** Whoever is about: small birds by day, and at either end of it the evening cicadas, up in the trees. */
   private voices() {
-    if (this.weather.now.rain > 0.1) return;
+    if (this.weather.now.rain > 0.1 || (season.is('winter') && Math.random() < 0.6)) return;
     const h = this.weather.hour, at = this.driving ? this.truck.model.group.position : this.player.position, wooded = !onIsland(at) ? openness(at.x, at.z) < 0.5 : at.y > 9;
-    if (wooded && ((h > 17 && h < 19.6) || (h > 4 && h < 5.6))) { this.sound.higurashi(); this.birdsIn = 3 + Math.random() * 6; } else if (this.weather.night < 0.3) this.sound.birds();
+    if (season.is('summer') && wooded && ((h > 17 && h < 19.6) || (h > 4 && h < 5.6))) { this.sound.higurashi(); this.birdsIn = 3 + Math.random() * 6; } else if (this.weather.night < 0.3) { if (season.is('spring') && Math.random() < 0.55) this.sound.warbler(); else this.sound.birds(); }
   }
   /** 1 among the rice, falling to nothing a short way off. */
   private riceAt(x: number, z: number) {
@@ -1001,17 +1041,46 @@ export class Game {
   }
 
   private sinceJoint = 0;
+  /** Marks in the snow: wheels, everybody else's wheels, and feet. */
+  private rolled = new Map<object, Vector3>();
+  private stride = 0.1;
+  private mark(dt: number) {
+    const eye = this.driving ? this.truck.model.group.position : this.player.position;
+    if (!tracks.live) { this.rolled.clear(); return; }
+    tracks.update(dt, eye, this.weather.snowing);
+    const roll = (key: object, x: number, z: number, deep: number) => {
+      const was = this.rolled.get(key);
+      if (!was) { this.rolled.set(key, new Vector3(x, 0, z)); return; }
+      if (Math.hypot(was.x - x, was.z - z) < 0.12) return;
+      tracks.drag(was.x, was.z, x, z, 0.15, deep); was.set(x, 0, z);
+    };
+    for (const w of this.truck.wheels) if (w.grounded) roll(w, w.contact.x, w.contact.z, 0.9);
+    for (const c of this.life.traffic.out) for (const k of c.tracks) roll(k, c.position.x + Math.cos(c.yaw) * k.x + Math.sin(c.yaw) * k.z, c.position.z - Math.sin(c.yaw) * k.x + Math.cos(c.yaw) * k.z, 0.85);
+    const m = this.player.model;
+    if (!this.driving && m.footfalls !== this.footfalls) { const s = m.footfalls % 2 ? 0.1 : -0.1, f = this.player.yaw; tracks.press(eye.x + Math.cos(f) * s, eye.z - Math.sin(f) * s, 0.13, 0.85); }
+    let near = 0;
+    for (const v of this.villagers.values()) {
+      if (v.indoors || v.position.distanceTo(eye) > 25 || ++near > 8) continue;
+      const was = this.rolled.get(v);
+      if (!was) { this.rolled.set(v, v.position.clone()); continue; }
+      const dx = v.position.x - was.x, dz = v.position.z - was.z, l = Math.hypot(dx, dz);
+      if (l < 0.62) continue;
+      this.stride = -this.stride;
+      tracks.press(v.position.x - (dz / l) * this.stride, v.position.z + (dx / l) * this.stride, 0.12, 0.75); was.copy(v.position);
+    }
+  }
   private effects(dt: number) {
+    this.mark(dt);
     const t = this.truck, speed = Math.abs(t.speed), wheel = t.wheels[2];
     if (this.driving) {
       this.puff -= dt;
-      const loose = wheel.surface !== 'paved' && this.weather.wet < 0.35;
+      const snowy = this.weather.snow > 0.3, loose = (wheel.surface !== 'paved' && this.weather.wet < 0.35) || snowy;
       if (this.puff <= 0) {
         this.puff = loose && speed > 2 ? 0.045 : 0.13;
         const back = new Vector3(0, 0, -1).applyQuaternion(t.model.group.quaternion);
         for (const w of t.wheels) {
           if (w.front || !w.grounded || speed < 2) continue;
-          if (loose) this.dust.emit(w.contact, back.clone().multiplyScalar(speed * 0.08).setY(0.5), wheel.surface === 'gravel' || wheel.surface === 'sand' ? '#dccba4' : '#b7ad80', 0.34 + speed * 0.022, 0.2 + speed * 0.012, 1.1);
+          if (loose) this.dust.emit(w.contact, back.clone().multiplyScalar(speed * 0.08).setY(0.5), snowy ? '#eef2f6' : wheel.surface === 'gravel' || wheel.surface === 'sand' ? '#dccba4' : '#b7ad80', 0.34 + speed * 0.022, 0.2 + speed * 0.012, 1.1);
           else if (w.slip > 0.25) this.dust.emit(w.contact, back.clone().setY(0.4), '#e8e6e0', 0.4, 0.2, 0.7);
         }
         if (speed < 6) this.dust.emit(t.toWorld(new Vector3(0.4, 0.34, -1.72)), back.clone().multiplyScalar(0.5).setY(0.25), '#dfe1e0', 0.1, 0.16, 0.7);
@@ -1036,8 +1105,8 @@ export class Game {
     const at = this.driving ? t.model.group.position : this.player.position;
     this.sound.update(dt, {
       driving: this.driving, speed: this.driving ? t.speed : 0, revs: t.engine.revs, load: t.engine.load,
-      rough: HANDLING.surfaces[wheel.surface].rough, coast: this.island.terrain.coastAt(at.x, at.z), altitude: at.y, rain: this.weather.now.rain, wind: this.weather.now.wind + Math.min(1, Math.max(0, at.y - 45) / 130), night: this.weather.night, rice: this.riceAt(at.x, at.z), station: this.state.s.radio,
-      slip: this.driving ? Math.max(...t.wheels.map((w) => w.slip)) : 0, wet: this.weather.wet, gear: t.engine.gear, inside: this.island.terrain.indoors(at.x, at.y, at.z), passing: this.life.traffic.passing(at),
+      rough: HANDLING.surfaces[wheel.surface].rough, coast: this.island.terrain.coastAt(at.x, at.z), altitude: at.y, rain: this.weather.raining, wind: this.weather.now.wind + Math.min(1, Math.max(0, at.y - 45) / 130), night: this.weather.night, rice: this.riceAt(at.x, at.z), station: this.state.s.radio,
+      slip: this.driving ? Math.max(...t.wheels.map((w) => w.slip)) : 0, wet: this.weather.wet, gear: t.engine.gear, inside: this.island.terrain.indoors(at.x, at.y, at.z), passing: this.life.traffic.passing(at), season: season.t,
     });
   }
 }

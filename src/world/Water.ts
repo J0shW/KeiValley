@@ -1,3 +1,4 @@
+import { SNOW_GLSL, year } from './Season';
 import { Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { shared, LAMPLIGHT } from './materials';
 import { GROUND_GLSL, type GroundMap } from './Terrain';
@@ -87,16 +88,18 @@ export function createSea(ground: GroundMap) {
 }
 
 /** Still paddy water: mostly sky reflection over brown mud, broken by tiny ripples. */
-export function paddyWaterMaterial() {
+/** Still water. With `field`, it's a paddy, let go dry for the harvest and through the winter. */
+export function paddyWaterMaterial(field = false) {
   return new ShaderMaterial({
     transparent: true,
-    uniforms: { ...shared },
+    uniforms: { ...shared, ...year },
     vertexShader: `varying vec3 vWorld;
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       varying vec3 vWorld;
       ${common}
       ${LAMPLIGHT}
+      ${SNOW_GLSL} uniform float uDrained;
       void main() {
         vec3 view = cameraPosition - vWorld; float dist = length(view); view /= dist;
         vec2 p = vWorld.xz;
@@ -110,7 +113,14 @@ export function paddyWaterMaterial() {
         col += uLightCol * pow(max(dot(r, uLightDir), 0.0), 400.0);
         col += vec3(1.0, 0.62, 0.3) * lamplight(vWorld, normalize(view + vec3(n.x, 0.0, n.z) * 0.5), 0.05, 0.24) * 1.7;
         col += uAir * drops(p * 2.6) * uRain * 0.45 * exp(-dist * 0.05);
-        gl_FragColor = vec4(mix(col, uHorizon, 1.0 - exp(-pow(dist * uFog, 2.0))), 0.93);
+        ${field ? `if (uDrained > 0.0) {
+          // Cracked earth between the rows, then stubble, then snow
+          float clod = vnoise(p * 3.1) * 0.6 + vnoise(p * 9.0) * 0.4, row = 0.5 + 0.5 * sin(p.x * 9.2);
+          vec3 lit = uAir * 0.42 + uLightCol * max(uLightDir.y, 0.0) * 0.72, earth = mix(vec3(0.17, 0.12, 0.075), vec3(0.32, 0.245, 0.15), clod * 0.75 + row * 0.25);
+          earth = mix(earth, vec3(0.74, 0.82, 0.95), smoothstep(0.1, 0.55, snowAt(vWorld.y) * 1.2 - clod * 0.35 - row * 0.12));
+          col = mix(col, earth * lit, smoothstep(0.0, 0.35, uDrained * 1.35 - clod));
+        }` : ''}
+        gl_FragColor = vec4(mix(col, uHorizon, 1.0 - exp(-pow(dist * uFog, 2.0))), ${field ? 'mix(0.93, 1.0, uDrained)' : '0.93'});
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

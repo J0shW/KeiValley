@@ -10,13 +10,14 @@ import { CELL, CELLS } from './Land';
 import { onIsland, SITES, type TreeKind } from './layout';
 import { isLandmark, raise } from './Landmarks';
 import { HARBOURS, PLOT, STANDS } from './mainland';
-import { foliageMaterial } from './materials';
+import { foliageMaterial, type Habit } from './materials';
 import { markings, paintMesh, type Marking } from './RoadPaint';
 import { roadRibbon } from './Roadside';
 import { spanFeatures, type Feature } from './Spans';
 import type { Terrain } from './Terrain';
 import { townBuilding } from './TownBuildings';
-import { bushModel, rockModel, sheaf, TINTS, trees } from './Vegetation';
+import { shedding } from './Carpet';
+import { bushModel, isCherry, rapeMaterial, rapeseed, rockModel, sheaf, TINTS, trees } from './Vegetation';
 import { poles, pullIns, rails, reflectors, roadFeatures, type Run } from './Verge';
 import { paddyWaterMaterial } from './Water';
 
@@ -195,16 +196,17 @@ export class Country {
     l.lamps = kit.lamps; l.colliders = kit.colliders;
     for (const run of c.runs) for (let i = run.from; i < run.to; i += 40) { l.group.add(roadRibbon(terrain, run.road, terrain.roads.indexOf(run.road) - first, i, Math.min(run.to, i + 40))); yield; }
     for (const f of c.features) { f.build(kit); yield; }
-    const x0 = c.ix * TILE, z0 = c.iz * TILE, wet: BufferGeometry[] = [];
+    const x0 = c.ix * TILE, z0 = c.iz * TILE, wet: BufferGeometry[] = [], field: BufferGeometry[] = [];
     for (const p of terrain.land.paddies) {
       const x = (p.x0 + p.x1) / 2, z = (p.z0 + p.z1) / 2;
       if (z > -460 || x < x0 || x >= x0 + TILE || z < z0 || z >= z0 + TILE) continue;
       kit.stamp((terraceMould ??= Kit.mould(terrace)), x, p.level, z);
-      wet.push(new PlaneGeometry(PLOT.w + 0.2, PLOT.d + 0.2).rotateX(-Math.PI / 2).translate(x, p.level - 0.14, z));
+      field.push(new PlaneGeometry(PLOT.w + 0.2, PLOT.d + 0.2).rotateX(-Math.PI / 2).translate(x, p.level - 0.14, z));
       yield;
     }
     for (const run of this.river.get(keyOf(c.ix, c.iz)) ?? []) wet.push(ribbon(run));
     if (wet.length) l.group.add(new Mesh(mergeGeometries(wet)!, (water ??= paddyWaterMaterial())));
+    if (field.length) l.group.add(new Mesh(mergeGeometries(field)!, (paddy ??= paddyWaterMaterial(true))));
     yield* kit.assemble(l.group);
     this.own(l);
   }
@@ -232,7 +234,7 @@ export class Country {
       const coast = terrain.coastAt(x, z), wood = terrain.land.wood(x, z, coast);
       if (a > wood * 0.93 || (terrain.clearance(x, z) < 2.6 || this.kept(x, z)) || terrain.slopeAt(x, z) > 1.7 || terrain.land.rivers.some((v) => v.within(x, z, 8))) continue;
       const stand = stands.find((v) => Math.hypot(v.x - x, v.z - z) < v.r * (0.85 + 0.3 * fbm(x * 0.02, z * 0.02, 2))), kinds: TreeKind[] = stand?.kinds ?? (coast < 34 ? ['pine', 'broadleaf', 'broadleaf'] : fbm(x * 0.006 + 30, z * 0.006, 2) > 0.12 ? ['cedar', 'cedar', 'broadleaf'] : ['broadleaf', 'broadleaf', 'broadleaf', 'cedar']);
-      const kind = kinds[Math.floor(b * kinds.length)], size = (kind === 'broadleaf' ? 0.95 : 1) * (0.85 + d * 0.55), y = terrain.heightAt(x, z) - 0.05, name = kind === 'broadleaf' ? (b * 7 % 1 < 0.5 ? 'broad0' : 'broad1') : kind;
+      const kind = kinds[Math.floor(b * kinds.length)], size = (kind === 'broadleaf' ? 0.95 : 1) * (0.85 + d * 0.55), y = terrain.heightAt(x, z) - 0.05, name = kind === 'broadleaf' ? (isCherry(x, z, terrain.clearance(x, z)) ? 'cherry' : b * 7 % 1 < 0.5 ? 'broad0' : 'broad1') : kind;
       let list = out.get(name);
       if (!list) out.set(name, (list = { m: [], c: [], r: [] }));
       at.compose(p.set(x, y, z), q.setFromAxisAngle(up, kind === 'pine' ? a * 40 : d * 6.28 * 7), s.set(size, size * (0.92 + a * 0.22), size)).toArray(list.m, list.m.length);
@@ -245,7 +247,7 @@ export class Country {
   private *woods(c: Cell, l: Layer): Generator<void> {
     const all = yield* this.grow(c), stock = trees();
     for (const [name, list] of all) {
-      const model = name === 'broad0' ? stock.broad[0] : name === 'broad1' ? stock.broad[1] : stock[name as 'cedar' | 'pine' | 'bamboo'], n = list.r.length;
+      const model = name === 'broad0' ? stock.broad[0] : name === 'broad1' ? stock.broad[1] : stock[name as 'cedar' | 'pine' | 'bamboo' | 'cherry'], n = list.r.length;
       const m = new InstancedBufferAttribute(new Float32Array(list.m), 16), tint = new InstancedBufferAttribute(new Float32Array(list.c), 3);
       const make = (geo: BufferGeometry, mat: Material, coloured: boolean, count: number) => {
         const mesh = new InstancedMesh(geo, mat, 0);
@@ -257,8 +259,9 @@ export class Country {
       };
       const trunk = make(model.trunk.near, model.trunk.mat, false, n), leaves = make(model.leaves.near, model.leaves.mat, true, n);
       trunk.castShadow = leaves.castShadow = true;
+      if (model.cast) { leaves.customDepthMaterial = model.cast; shedding.set(leaves, name === 'cherry' ? 'cherry' : 'leaf'); l.own.push({ dispose: () => shedding.delete(leaves) }); }
       leaves.computeBoundingSphere(); trunk.boundingSphere = leaves.boundingSphere;
-      const shapes = name === 'bamboo' ? null : make(shapeOf(name === 'cedar' ? 'tall' : 'round'), shapeMaterial(), true, Math.ceil(n * 0.62));
+      const shapes = name === 'bamboo' ? null : make(shapeOf(name === 'cedar' ? 'tall' : 'round'), shapeMaterial(name === 'cherry' ? 'cherry' : name.startsWith('broad') ? 'leaf' : 'green'), true, Math.ceil(n * 0.62));
       if (shapes) shapes.boundingSphere = leaves.boundingSphere;
       l.stands.push({ trunk, leaves, shapes, near: model.leaves.near, far: model.leaves.far, trunkNear: model.trunk.near, trunkFar: model.trunk.far });
       yield;
@@ -313,6 +316,18 @@ export class Country {
       if (river && r() > 0.8) continue;
       rock.push(at.compose(p.set(x, terrain.heightAt(x, z) + k * 0.1, z), q.setFromAxisAngle(up, r() * 6.28), s.set(k, k * (0.7 + r() * 0.5), k)).clone()); stone.push(greys[Math.floor(r() * 3)]);
     }
+    // Rapeseed along the verges, in drifts
+    const rape: Matrix4[] = [], yellow: Color[] = [];
+    for (const { road, from, to } of c.runs) for (let i = from; i < to; i++) for (const side of [-1, 1]) {
+      const o = road.at(i); if (fbm(o.x * 0.02 + side * 21, o.z * 0.02 + 8, 2) < 0.16) continue;
+      if (i % 30 === 0) yield;
+      for (let k = 0; k < 3; k++) {
+        road.side(i, side * (road.half + 1.1 + r() * 1.5), p);
+        if (terrain.clearance(p.x, p.z) < 0.7 || terrain.deckAt(p.x, p.z) || terrain.coastAt(p.x, p.z) < 8) continue;
+        rape.push(at.compose(p.setY(terrain.heightAt(p.x, p.z) - 0.04), q.setFromAxisAngle(up, r() * 6.28), s.setScalar(0.75 + r() * 0.5)).clone()); yellow.push(new Color().setScalar(0.92 + r() * 0.14));
+      }
+    }
+    lay({ near: rapeseed(), far: rapeseed(), mat: rapeMaterial() }, rape, yellow);
     lay(bushModel(), bush, leaf); lay(rockModel(), rock, stone);
     yield;
     for (const b of terrain.land.paddies) {
@@ -339,8 +354,8 @@ function dress(s: Stand, d: number, full: number) {
   if (s.shapes) s.shapes.visible = plain;
 }
 
-let shapes: { tall: BufferGeometry; round: BufferGeometry } | null = null, shapeMat: Material | null = null, water: Material | null = null, terraceMould: ReturnType<typeof Kit.mould> | null = null;
-const shapeMaterial = () => (shapeMat ??= foliageMaterial(null, 0.035));
+let shapes: { tall: BufferGeometry; round: BufferGeometry } | null = null, shapeMats: Partial<Record<Habit, Material>> = {}, water: Material | null = null, paddy: Material | null = null, terraceMould: ReturnType<typeof Kit.mould> | null = null;
+const shapeMaterial = (habit: Habit) => (shapeMats[habit] ??= foliageMaterial(null, 0.035, habit));
 /** A tree from a kilometre away. Each stands for two. */
 function shapeOf(kind: 'tall' | 'round') {
   if (!shapes) {
@@ -372,7 +387,7 @@ let bed: { near: BufferGeometry; far: BufferGeometry; mat: Material; at: Instanc
 /** One paddy's worth of young rice. */
 function riceBed() {
   if (bed) return bed;
-  const r = seeded(88), m: number[] = [], c: number[] = [], at = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), base = new Color('#86a048'), tint = new Color(), near = sheaf(9, 0.0105), far = sheaf(4, 0.03), mat = foliageMaterial(null, 0.14);
+  const r = seeded(88), m: number[] = [], c: number[] = [], at = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), base = new Color('#86a048'), tint = new Color(), near = sheaf(9, 0.0105), far = sheaf(4, 0.03), mat = foliageMaterial(null, 0.14, 'rice');
   for (let z = -PLOT.d / 2 + 0.7; z < PLOT.d / 2 - 0.4; z += 0.86) for (let x = -PLOT.w / 2 + 0.6; x < PLOT.w / 2 - 0.4; x += 0.68) {
     at.compose(new Vector3(x + (r() - 0.5) * 0.1, 0, z + (r() - 0.5) * 0.1), q.setFromAxisAngle(up, r() * 6.28), new Vector3().setScalar(1.05 + r() * 0.4)).toArray(m, m.length);
     tint.copy(base).multiplyScalar(0.88 + r() * 0.24).toArray(c, c.length);

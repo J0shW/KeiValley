@@ -7,7 +7,7 @@ import { mergeByMaterial } from '../core/merge';
 import { canvasTexture, crateWood, JP_FONT } from '../world/textures';
 
 export type CargoKind = 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice'
-  | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'mushroom' | 'loquat' | 'flower' | 'herb'
+  | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'mushroom' | 'loquat' | 'flower' | 'herb' | 'shoot' | 'chestnut' | 'persimmon' | 'yuzu'
   | 'lumber' | 'tiles' | 'paint' | 'bulbs' | 'net' | 'tea';
 
 export interface CargoSpec { size: [number, number, number]; mass: number; label: string }
@@ -37,6 +37,10 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   loquat: { size: [0.5, 0.26, 0.38], mass: 8, label: 'basket of loquats' },
   flower: { size: [0.46, 0.4, 0.38], mass: 5, label: 'basket of flowers' },
   herb: { size: [0.5, 0.26, 0.38], mass: 5, label: 'basket of herbs' },
+  shoot: { size: [0.5, 0.26, 0.38], mass: 9, label: 'basket of bamboo shoots' },
+  chestnut: { size: [0.5, 0.26, 0.38], mass: 7, label: 'basket of chestnuts' },
+  persimmon: { size: [0.5, 0.26, 0.38], mass: 8, label: 'basket of persimmons' },
+  yuzu: { size: [0.5, 0.26, 0.38], mass: 7, label: 'basket of yuzu' },
   // Bought by the bundle, for building with or selling on
   lumber: { size: [0.42, 0.24, 1.7], mass: 24, label: 'bundle of timber' },
   tiles: { size: [0.46, 0.3, 0.46], mass: 26, label: 'stack of tiles' },
@@ -132,6 +136,10 @@ function veg(kind: CargoKind, size: number[]) {
     case 'negi': return heap(size, 1, 9, '#8a9a5c', (k) => [
       { g: new CylinderGeometry(0.011, 0.011, 0.22, 7).rotateZ(1.57).translate(0.17, 0, 0), color: '#f0f0e2' }, { g: new CylinderGeometry(0.017, 0.011, 0.34, 7).rotateZ(1.57).translate(-0.11, 0, 0), color: dimmed('#5f9240', k) }]);
     case 'loquat': return heap(size, 5, 4, '#a86a20', (k) => [{ g: new SphereGeometry(0.038, 9, 7).scale(1.15, 1, 1), color: dimmed('#f0a637', k) }]);
+    case 'persimmon': return heap(size, 4, 3, '#8a3c14', (k) => [{ g: new SphereGeometry(0.05, 10, 7).scale(1.08, 0.78, 1.08), color: dimmed('#e0702a', k) }, { g: new CylinderGeometry(0.026, 0.02, 0.008, 4).translate(0, 0.038, 0), color: '#6c7a3c' }]);
+    case 'yuzu': return heap(size, 4, 3, '#8a7a1c', (k) => [{ g: new SphereGeometry(0.05, 10, 7).scale(1, 0.86, 1), color: dimmed('#edc52e', k) }, { g: new SphereGeometry(0.008, 5, 4).translate(0, 0.043, 0), color: '#6c7a3c' }]);
+    case 'chestnut': return heap(size, 7, 5, '#3c2010', (k) => [{ g: new SphereGeometry(0.033, 8, 6).scale(1.05, 0.72, 1), color: dimmed('#6e3517', k) }, { g: new SphereGeometry(0.02, 6, 4).scale(1, 0.5, 1).translate(0.018, 0.006, 0), color: '#b58a5a' }]);
+    case 'shoot': return heap(size, 1, 5, '#5a4426', (k) => [{ g: taper(0.3, 0.006, 0.042), color: dimmed('#a07a48', k) }, { g: taper(0.16, 0.004, 0.034).translate(0.09, 0.006, 0), color: '#7d6038' }, { g: new CylinderGeometry(0.036, 0.04, 0.03, 9).rotateZ(1.57).translate(-0.155, 0, 0), color: '#eadfb8' }]);
     case 'mushroom': return heap(size, 5, 4, '#6a4c30', (k) => [
       { g: new SphereGeometry(0.044, 10, 6, 0, 6.29, 0, 1.6).scale(1, 0.75, 1).translate(0, 0.012, 0), color: dimmed('#8e6238', k) }, { g: new CylinderGeometry(0.014, 0.017, 0.045, 7).translate(0, -0.008, 0), color: '#e8dcc4' }]);
     case 'herb': return heap(size, 6, 5, '#3f6034', (k) => [{ g: new SphereGeometry(0.045, 6, 4).scale(1.2, 0.55 + (k % 3) * 0.2, 0.7), color: dimmed('#5d9548', k) }]);
@@ -231,7 +239,7 @@ export function createCargoModel(kind: CargoKind) {
       group.add(new Mesh(slattedCrate(size, '#dcb27a', true), wood()), new Mesh(veg(kind, size), plain));
       bothSides(() => label(kind, [{ cucumber: 'きゅうり', eggplant: 'なす', carrot: 'にんじん', daikon: '大根', negi: 'ねぎ' }[kind]], '#3f6a34', null, 0.34, 0.21));
       break;
-    case 'mushroom': case 'loquat': case 'flower': case 'herb':
+    case 'mushroom': case 'loquat': case 'flower': case 'herb': case 'shoot': case 'chestnut': case 'persimmon': case 'yuzu':
       group.add(new Mesh(slattedCrate(kind === 'flower' ? [w, h * 0.72, d] : size, '#c9a468', true).translate(0, kind === 'flower' ? -h * 0.14 : 0, 0), wood()), new Mesh(veg(kind, size), plain));
       break;
     case 'mackerel': case 'seabream': case 'sardine': case 'squid': case 'trout': {

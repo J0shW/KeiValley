@@ -7,6 +7,8 @@ import { PIER, QUAY, SITES } from '../world/layout';
 import type { Terrain } from '../world/Terrain';
 import { GOODS, type FishId } from './goods';
 import type { State } from './State';
+import { season } from '../world/Season';
+import { RUN } from './seasonal';
 
 type Water = 'harbour' | 'beach' | 'rocks' | 'pool';
 const SIZE: Record<FishId, [number, number]> = { mackerel: [24, 46], seabream: [26, 62], sardine: [11, 22], squid: [18, 44], trout: [18, 48] };
@@ -90,7 +92,7 @@ export class Fishing {
   }
 
   private land(hour: number, wet: boolean) {
-    const from = shoal(this.water, hour, wet), all = from.reduce((n, [, w]) => n + w, 0);
+    const from = shoal(this.water, hour, wet).map(([k, w]) => [k, w * (RUN[season.id][k] ?? 1)] as [FishId, number]), all = from.reduce((n, [, w]) => n + w, 0);
     let r = Math.random() * all;
     const kind = (from.find(([, w]) => (r -= w) < 0) ?? from[0])[0], [a, b] = SIZE[kind], k = Math.random() ** 1.7;
     const cm = Math.round(a + (b - a) * clamp(k + this.state.s.rod * 0.12, 0, 1)), best = this.state.s.caught[kind] ?? 0;

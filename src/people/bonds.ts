@@ -53,7 +53,7 @@ export const CHARACTER: Record<VillagerId, Character> = {
     stories: [
       ['I retired from farming four years ago. You can see how that is going.', 'I retired from the forms. The rice was never the problem.'],
       ['Every paddy up here has a name. That one is Little Sister. The crooked one is Grandfather\'s Hat.', 'A field with a name gets looked after. Nobody weeds Field Six.', 'Here. Daikon. Slow, stubborn, worth it. Name the bed first.'],
-      ['My children want me to come and live with them. They have an elevator.', 'I said I would think about it. I have been thinking about it since spring, in a field, very slowly.', 'I walk past your garden most mornings. I will see to the watering. Do not argue.'],
+      ['My children want me to come and live with them. They have an elevator.', 'I said I would think about it. I have been thinking about it since last year, in a field, very slowly.', 'I walk past your garden most mornings. I will see to the watering. Do not argue.'],
     ],
     present: { seeds: ['daikon', 6], says: 'Tomoe gave you 6 daikon seeds' }, perk: 'Waters your garden each morning',
   },

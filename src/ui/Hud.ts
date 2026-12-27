@@ -1,3 +1,4 @@
+import { SEASON_NAMES, type SeasonId } from '../world/Season';
 import type { Action } from '../interaction/Interaction';
 import type { Task } from '../story/Story';
 
@@ -144,11 +145,13 @@ export class Hud {
   }
 
   /** `night` runs 0 to 1. */
-  setClock(time: string, day: number, weather: string, night: number, rain: boolean) {
-    const [icon, words] = this.clock.children, t = words.children[0], d = words.children[1], text = `Day ${day} · ${weather}`;
+  setClock(time: string, day: number, weather: string, night: number, falling: 'rain' | 'snow' | null, season: SeasonId, day_: number) {
+    const [icon, words] = this.clock.children, t = words.children[0], d = words.children[1], text = `${SEASON_NAMES[season].name} ${day_} · ${weather}`;
     if (t.textContent !== time) t.textContent = time;
     if (d.textContent !== text) d.textContent = text;
-    const look = rain ? 'rain' : night > 0.5 ? 'moon' : 'sun';
+    if (this.clock.dataset.season !== season) this.clock.dataset.season = season;
+    this.clock.title = `Day ${day}`;
+    const look = falling ? falling : night > 0.5 ? 'moon' : 'sun';
     if (icon.className !== look) icon.className = look;
   }
 

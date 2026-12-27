@@ -87,6 +87,9 @@ class Car {
   }
   get position() { return this.group.position; }
   get size() { return PLANS[this.kind]; }
+  /** Where the tyres meet the road. The same objects every time, so whoever is keeping track can tell them apart. */
+  private marks = [{ x: 0, z: 0 }, { x: 0, z: 0 }];
+  get tracks() { const w = this.rider ? 0 : PLANS[this.kind].W / 2 - 0.16, z = PLANS[this.kind].axles[1]; this.marks[0].x = -w; this.marks[1].x = w; this.marks[0].z = this.marks[1].z = z; return this.marks; }
 
   start(kind: VehicleKind, n: number, road: Road, i: number, dir: number, parent: Group) {
     this.kind = kind; this.road = road; this.i = i; this.dir = dir; this.trail = []; this.gates = []; this.ended = false; this.at = 0; this.shift = this.aim = this.held = this.slow = 0; this.keen = 0.88 + Math.random() * 0.2;

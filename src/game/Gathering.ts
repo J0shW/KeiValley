@@ -8,6 +8,8 @@ import type { Terrain } from '../world/Terrain';
 import { smallTree } from '../world/Vegetation';
 import { count, GOODS, type WildId } from './goods';
 import type { State } from './State';
+import { season } from '../world/Season';
+import { FOUND } from './seasonal';
 
 const paint = (g: BufferGeometry, color: string) => {
   const c = new Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -42,9 +44,23 @@ function shape(kind: WildId) {
     const c = Math.floor(i / 4), a = c * 0.95, y = 1.25 + (c % 3) * 0.3, k = i % 4;
     p.push(paint(new SphereGeometry(0.045, 8, 6).scale(1, 1.15, 1).translate(Math.cos(a) * 0.72 + (k % 2) * 0.07, y - (k >> 1) * 0.08, Math.sin(a) * 0.72 + (k === 2 ? 0.05 : 0)), k % 3 ? '#efa636' : '#e5922c'));
   }
+  if (kind === 'shoot') for (let i = 0; i < 3; i++) {
+    const a = i * 2.3, q = i ? 0.24 : 0, h = [0.42, 0.26, 0.17][i], x = Math.cos(a) * q, z = Math.sin(a) * q;
+    for (let k = 0; k < 4; k++) p.push(paint(new CylinderGeometry(0.004, 0.062 - k * 0.011, h * (0.62 - k * 0.09), 8).translate(x, h * (0.24 + k * 0.19), z), ['#7a5a34', '#93703f', '#a9854c', '#b9a05c'][k]));
+  }
+  if (kind === 'chestnut') for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, q = 0.09 * Math.sqrt(i) * 1.3, x = Math.cos(a) * q, z = Math.sin(a) * q;
+    if (i % 3) p.push(paint(new SphereGeometry(0.03, 8, 6).scale(1.05, 0.75, 1).translate(x, 0.022, z), '#5e2c13'));
+    else for (let k = 0; k < 12; k++) p.push(paint(new CylinderGeometry(0.0004, 0.012, 0.062, 3).translate(0, 0.031, 0).rotateZ((k % 4) * 0.5).rotateY(k * 2.4).translate(x, 0.02, z), k % 2 ? '#a8a24a' : '#8c8a3c'));
+  }
+  if (kind === 'persimmon' || kind === 'yuzu') for (let i = 0; i < 22; i++) {
+    const a = i * 2.4, y = 1.22 + ((i * 7) % 11) * 0.085, q = 0.87 - Math.abs(y - 1.55) * 0.7, yellow = kind === 'yuzu';
+    p.push(paint(new SphereGeometry(yellow ? 0.05 : 0.056, 9, 7).scale(1, yellow ? 0.88 : 0.82, 1).translate(Math.cos(a) * q, y, Math.sin(a) * q), yellow ? (i % 3 ? '#ecc430' : '#dcb226') : i % 3 ? '#e2742a' : '#d3601f'));
+  }
   return mergeGeometries(p)!;
 }
-const YIELD: Record<WildId, [number, number]> = { mushroom: [2, 3], shell: [1, 3], flower: [2, 3], herb: [2, 3], loquat: [3, 4] };
+const YIELD: Record<WildId, [number, number]> = { mushroom: [2, 3], shell: [1, 3], flower: [2, 3], herb: [2, 3], loquat: [3, 4], shoot: [1, 2], chestnut: [3, 5], persimmon: [3, 4], yuzu: [2, 4] };
+const ON_TREES: WildId[] = ['loquat', 'persimmon', 'yuzu'], FEWER: Partial<Record<WildId, number>> = { shoot: 16, chestnut: 18, persimmon: 16, yuzu: 12 };
 const PER_KIND = 24;
 /** Small enough that nobody can see them from further off than this, in metres. */
 const SIGHT = 110;
@@ -59,26 +75,27 @@ export class Gathering {
   onPick: () => void = () => {};
 
   constructor(private state: State, parent: Group, terrain: Terrain, spots: Spots) {
-    const r = seeded(4242), taken: Vector3[] = [], trees: Matrix4[] = [];
+    const r = seeded(4242), taken: Vector3[] = [], trees = { loquat: [], persimmon: [], yuzu: [] } as unknown as Record<WildId, Matrix4[]>;
     const find = (kind: WildId, propose: () => [number, number], ok: (x: number, z: number) => boolean) => {
       let made = 0;
-      for (let tries = 0; made < PER_KIND && tries < 6000; tries++) {
+      for (let tries = 0; made < (FEWER[kind] ?? PER_KIND) && tries < 6000; tries++) {
         const [x, z] = propose();
-        if (!ok(x, z) || terrain.slopeAt(x, z) > 0.55 || taken.some((t) => Math.hypot(t.x - x, t.z - z) < 13)) continue;
+        if (!ok(x, z) || terrain.slopeAt(x, z) > 0.55 || taken.some((t) => Math.hypot(t.x - x, t.z - z) < (kind === 'shoot' ? 5 : 13))) continue;
         const y = terrain.heightAt(x, z), at = new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), r() * 6.28), new Vector3(1, 1, 1).multiplyScalar(0.95 + r() * 0.35));
         taken.push(new Vector3(x, y, z));
-        if (kind === 'loquat') trees.push(at);
+        if (ON_TREES.includes(kind)) trees[kind].push(at);
         const id = this.nodes.length;
         this.nodes.push({ kind, at }); made++;
         spots.add({
-          x, z, y, r: kind === 'loquat' ? 2.1 : 1.5,
-          prompt: () => (this.state.s.picked.includes(id) ? null : `Pick ${GOODS[kind].many}`),
+          x, z, y, r: ON_TREES.includes(kind) ? 2.1 : 1.5,
+          prompt: () => (this.state.s.picked.includes(id) || !FOUND[kind].includes(season.id) ? null : `Pick ${GOODS[kind].many}`),
           use: () => this.pick(id),
         });
       }
     };
     const anywhere = (): [number, number] => [78 + (r() - 0.5) * 660, -84 + (r() - 0.5) * 650];
     const nearRoad = (): [number, number] => { const road = terrain.roads[Math.floor(r() * terrain.roads.length)], p = road.side(Math.floor(r() * road.count), (r() < 0.5 ? -1 : 1) * (road.half + 2 + r() * 10)); return [p.x, p.z]; };
+    const island = terrain.roads.filter((q) => !q.def.mainland && q.def.kind !== 'steps'), eitherSide = (): [number, number] => { if (r() < 0.45) return nearRoad(); const road = island[Math.floor(r() * island.length)], p = road.side(Math.floor(r() * road.count), (r() < 0.5 ? -1 : 1) * (road.half + 2.5 + r() * 9)); return [p.x, p.z]; };
     const inWoods = (): [number, number] => { const g = GROVES[Math.floor(r() * GROVES.length)], a = r() * 6.28, q = Math.sqrt(r()) * g.r; return [g.x + Math.cos(a) * q, g.z + Math.sin(a) * q]; };
     const open = (x: number, z: number) => terrain.clearance(x, z) > 1.6 && terrain.coastAt(x, z) > 16;
     find('mushroom', inWoods, (x, z) => open(x, z) && terrain.roadClearance(x, z) < 26);
@@ -87,15 +104,21 @@ export class Gathering {
     find('herb', nearRoad, (x, z) => open(x, z) && terrain.heightAt(x, z) > 8);
     find('loquat', nearRoad, (x, z) => open(x, z) && terrain.clearance(x, z) > 2.6 && terrain.heightAt(x, z) < 18);
 
+    // Later arrivals go last, so that older saves still know which spots are which
+    const bamboo = GROVES.filter((g) => g.kinds[0] === 'bamboo');
+    find('shoot', () => { const g = bamboo[Math.floor(r() * bamboo.length)], a = r() * 6.28, q = Math.sqrt(r()) * (g.r + 5); return [g.x + Math.cos(a) * q, g.z + Math.sin(a) * q]; }, (x, z) => terrain.clearance(x, z) > 1.4);
+    find('chestnut', inWoods, (x, z) => open(x, z) && terrain.roadClearance(x, z) < 26);
+    find('persimmon', eitherSide, (x, z) => open(x, z) && terrain.clearance(x, z) > 2.6 && terrain.heightAt(x, z) < 26);
+    find('yuzu', eitherSide, (x, z) => open(x, z) && terrain.clearance(x, z) > 2.6 && terrain.heightAt(x, z) < 26);
     const mat = foliageMaterial(null, 0.03);
-    for (const kind of ['mushroom', 'shell', 'flower', 'herb', 'loquat'] as WildId[]) {
+    for (const kind of Object.keys(YIELD) as WildId[]) {
       const m = (this.meshes[kind] = new InstancedMesh(shape(kind), mat, PER_KIND));
       m.frustumCulled = false;
       m.receiveShadow = true;
       m.castShadow = kind !== 'shell';
       parent.add(m);
     }
-    smallTree(parent, trees);
+    smallTree(parent, [...trees.loquat, ...trees.yuzu]); smallTree(parent, trees.persimmon, 'leaf');
   }
 
   private pick(id: number) {
@@ -107,7 +130,7 @@ export class Gathering {
   }
 
   update(eye: Vector3) {
-    const key = `${this.state.s.day}:${this.state.s.picked.length}`;
+    const key = `${season.id}:${this.state.s.day}:${this.state.s.picked.length}`;
     if (key === this.shown && eye.distanceTo(this.from) < 8) return;
     this.shown = key;
     this.from.copy(eye);
@@ -115,7 +138,7 @@ export class Gathering {
     for (const m of Object.values(this.meshes)) m.count = 0;
     this.nodes.forEach((n, id) => {
       const e = n.at.elements, m = this.meshes[n.kind];
-      if (!done.has(id) && Math.hypot(e[12] - eye.x, e[14] - eye.z) < SIGHT) m.setMatrixAt(m.count++, n.at);
+      if (!done.has(id) && FOUND[n.kind].includes(season.id) && Math.hypot(e[12] - eye.x, e[14] - eye.z) < SIGHT) m.setMatrixAt(m.count++, n.at);
     });
     for (const m of Object.values(this.meshes)) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }
   }

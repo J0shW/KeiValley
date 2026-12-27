@@ -38,6 +38,9 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #clock > i.moon::after { background: none; left: 5px; top: 9px; box-shadow: 6px -2px 0 0 #f3e6bd; }
 #clock > i.rain { background: #6d8494; }
 #clock > i.rain::after { left: 7px; top: 9px; width: 24px; height: 13px; border-radius: 8px; background: #e6ebea; box-shadow: 3px 16px 0 -5px #cfe6f0, 0 20px 0 -5px #cfe6f0; }
+#clock > i.snow { background: #8b9db0; }
+#clock > i.snow::after { left: 7px; top: 8px; width: 24px; height: 13px; border-radius: 8px; background: #f4f6f7; box-shadow: 0 0; }
+#clock > i.snow::before { content: "❄"; position: absolute; z-index: 1; left: 11px; top: 17px; color: #fff; font-size: 15px; line-height: 1; }
 #clock b { display: block; font-size: 18px; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; }
 #clock span { display: block; font-size: 12px; line-height: 1.25; color: var(--soft); white-space: nowrap; }
 #purse { right: var(--r); top: calc(var(--t) + 60px); padding: 3px 13px 4px; border-radius: 8px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; box-shadow: 0 2px 0 #b9a677, 0 4px 12px #1b2a3533; }
