@@ -30,7 +30,7 @@ function surfaceOf({ kind, width, look = width, centre }: RoadDef, rank: number)
 
 /** A length of road draped over the terrain. */
 export function roadRibbon(terrain: Terrain, road: Road, rank: number, from: number, to: number) {
-  const { kind, width } = road.def, across = 6, n = road.count;
+  const { width } = road.def, kind = road.paved(from) ? 'paved' : 'gravel', across = 6, n = road.count;
   const pos: number[] = [], uv: number[] = [], idx: number[] = [], v = new Vector3();
   // Earlier (more important) roads sit a hair higher so they cover the ends of side roads.
   const lift = 0.06 - Math.min(rank, 11) * 0.005 + (kind === 'paved' ? 0.012 : 0), vScale = Math.round(road.length / 6) / (road.def.closed ? n + 1 : n);
@@ -52,7 +52,7 @@ export function roadRibbon(terrain: Terrain, road: Road, rank: number, from: num
   g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const mesh = new Mesh(g, surfaceOf(road.def, rank));
+  const mesh = new Mesh(g, surfaceOf(kind === road.def.kind ? road.def : { ...road.def, kind, centre: false }, rank));
   mesh.receiveShadow = true;
   mesh.renderOrder = -10 - rank; // side roads first
   return mesh;
@@ -60,7 +60,11 @@ export function roadRibbon(terrain: Terrain, road: Road, rank: number, from: num
 
 /** The island's roads, each in one piece. */
 export function buildRoadMeshes(terrain: Terrain, parent: Group) {
-  terrain.roads.forEach((road, rank) => { if (road.def.kind !== 'steps' && !road.def.mainland) parent.add(roadRibbon(terrain, road, rank, 0, road.def.closed ? road.count : road.count - 1)); });
+  terrain.roads.forEach((road, rank) => {
+    if (road.def.kind === 'steps' || road.def.mainland) return;
+    const end = road.def.closed ? road.count : road.count - 1;
+    for (let from = 0, i = 1; i <= end; i++) if (i === end || road.paved(i) !== road.paved(from)) { parent.add(roadRibbon(terrain, road, rank, from, i)); from = i; }
+  });
 }
 
 export interface Wire { a: Vector3; b: Vector3; sag: number }
@@ -166,7 +170,7 @@ export function buildGuardRails(kit: Kit, terrain: Terrain) {
         p.y = terrain.heightAt(p.x, p.z); q.y = terrain.heightAt(q.x, q.z);
         const d = q.clone().sub(p), len = d.length(), m = p.clone().add(q).multiplyScalar(0.5);
         const ry = heading(d), rx = -Math.asin(d.y / len);
-        const gravel = road.def.kind === 'gravel';
+        const gravel = !road.paved(i);
         kit.at(m.x, m.y, m.z, ry, () => {
           if (gravel) {
             kit.cyl('timber', '#8a6a4c', 0.07, 0.08, 0.9, 0, 0.4, -len / 2, { seg: 7 });

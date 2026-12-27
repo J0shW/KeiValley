@@ -212,8 +212,7 @@ export function vendingMachine(kit: Kit, x: number, z: number, color: string, ry
     kit.box('glow', '#fbfaf2', 0.84, 0.92, 0.03, 0, 1.36, 0.36);
     kit.lamp(0, 1.4, 0.9, 0.45);
     const cans = ['#d8483c', '#3c78b8', '#e9b53a', '#4c9a5c', '#f3efe4', '#7a4a2e'];
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++)
-      kit.cyl('plain', cans[(i * 5 + r * 2) % 6], 0.036, 0.036, 0.15, -0.33 + i * 0.11, 1.05 + r * 0.29, 0.41, { seg: 8 });
+    kit.fine(() => { for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) kit.cyl('plain', cans[(i * 5 + r * 2) % 6], 0.036, 0.036, 0.15, -0.33 + i * 0.11, 1.05 + r * 0.29, 0.41, { seg: 6 }); });
     kit.box('plain', '#2c2d30', 0.6, 0.17, 0.03, -0.08, 0.42, 0.36);
     kit.box('plain', '#d9d9d4', 0.16, 0.3, 0.03, 0.32, 0.72, 0.36);
   });

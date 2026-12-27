@@ -11,6 +11,7 @@ import { onIsland, SITES, type TreeKind } from './layout';
 import { isLandmark, raise } from './Landmarks';
 import { HARBOURS, PLOT, STANDS } from './mainland';
 import { foliageMaterial } from './materials';
+import { markings, paintMesh, type Marking } from './RoadPaint';
 import { roadRibbon } from './Roadside';
 import { spanFeatures, type Feature } from './Spans';
 import type { Terrain } from './Terrain';
@@ -23,8 +24,8 @@ import { paddyWaterMaterial } from './Water';
 const TILE = CELL * CELLS;
 
 /** What gets built for each square, and how near you have to be for it to be there. */
-type LayerName = 'solid' | 'woods' | 'trim' | 'trunks';
-const REACH: Record<LayerName, number> = { solid: 640, woods: 900, trim: 300, trunks: 70 };
+type LayerName = 'solid' | 'woods' | 'trim' | 'dress' | 'trunks';
+const REACH: Record<LayerName, number> = { solid: 640, woods: 900, trim: 300, dress: 62, trunks: 70 };
 const NAMES = Object.keys(REACH) as LayerName[];
 /** Milliseconds a frame to spend building: gently as a rule, faster when something's nearly here. */
 const EASY = 2.2, HURRY = 7;
@@ -34,7 +35,7 @@ const FULL = 62, SHAPES = 150;
 interface Layer { group: Group; work: Generator<void> | null; done: boolean; lamps: Lamp[]; colliders: RAPIER.Collider[]; stands: Stand[]; own: { dispose(): void }[] }
 /** One kind of tree in one square, drawn three ways. */
 interface Stand { trunk: InstancedMesh | null; leaves: InstancedMesh; shapes: InstancedMesh | null; near: BufferGeometry; far: BufferGeometry; trunkNear?: BufferGeometry; trunkFar?: BufferGeometry }
-interface Cell { ix: number; iz: number; runs: Run[]; features: Feature[]; layers: Map<LayerName, Layer>; bare: boolean }
+interface Cell { ix: number; iz: number; runs: Run[]; features: Feature[]; dressing: ((kit: Kit) => void)[]; paint: Marking[]; layers: Map<LayerName, Layer>; bare: boolean }
 
 const keyOf = (ix: number, iz: number) => ix * 4096 + iz;
 
@@ -73,17 +74,20 @@ export class Country {
     for (const span of terrain.land.spans) if (span.road.def.mainland) spanFeatures(terrain, span).forEach(add);
     for (const s of SITES) if (!onIsland(s) && isLandmark(s.kind)) add({ x: s.x, z: s.z, build: (kit) => raise(kit, s, terrain.siteHeight(s)) });
     for (const s of terrain.land.sites) {
-      if (!townKinds.has(s.kind)) continue;
-      add({ x: s.x, z: s.z, build: (kit) => kit.stamp(townBuilding(s.kind, s.style ?? 0)!, s.x, terrain.siteHeight(s), s.z, s.rot, 0.92 + ((s.style ?? 0) % 5) * 0.04) });
+      if (!townKinds.has(s.kind) || onIsland(s)) continue;
+      const put = (kit: Kit, which: 'main' | 'fine') => kit.stamp(townBuilding(s.kind, s.style ?? 0)!, s.x, terrain.siteHeight(s), s.z, s.rot, 0.92 + ((s.style ?? 0) % 5) * 0.04, which);
+      add({ x: s.x, z: s.z, build: (kit) => put(kit, 'main') });
+      at(s.x, s.z).dressing.push((kit) => put(kit, 'fine'));
     }
     roadFeatures(terrain).forEach(add);
+    for (const m of markings(terrain)) { const p = m.road.at(m.i); if (m.road.def.mainland) at(p.x, p.z).paint.push(m); }
     for (const q of HARBOURS) quayFeatures(q).forEach(add);
   }
 
   private cell(ix: number, iz: number) {
     const key = keyOf(ix, iz);
     let c = this.cells.get(key);
-    if (!c) this.cells.set(key, (c = { ix, iz, runs: [], features: [], layers: new Map(), bare: false }));
+    if (!c) this.cells.set(key, (c = { ix, iz, runs: [], features: [], dressing: [], paint: [], layers: new Map(), bare: false }));
     return c;
   }
   private gap(c: Cell, x: number, z: number) { return Math.hypot(Math.max(c.ix * TILE - x, 0, x - (c.ix + 1) * TILE), Math.max(c.iz * TILE - z, 0, z - (c.iz + 1) * TILE)); }
@@ -100,7 +104,7 @@ export class Country {
   }
 
   /** Is something unfinished right in front of us? */
-  private urgent() { for (const c of this.live) if (this.gap(c, this.eye.x, this.eye.z) < 150) for (const [n, l] of c.layers) if (!l.done && n !== 'trunks') return true; return false; }
+  private urgent() { for (const c of this.live) if (this.gap(c, this.eye.x, this.eye.z) < 150) for (const [n, l] of c.layers) if (!l.done && n !== 'trunks' && (n !== 'dress' || this.gap(c, this.eye.x, this.eye.z) < 30)) return true; return false; }
 
   /** Decide what should exist from here. */
   private look() {
@@ -176,12 +180,12 @@ export class Country {
   /** Everything close by, straight away. For the start, and after a jump. */
   prepare(eye: Vector3) {
     this.eye.copy(eye); this.look();
-    for (const c of this.live) if (this.gap(c, eye.x, eye.z) < 150) for (const n of ['solid', 'trim', 'woods'] as const) this.complete(c, n);
+    for (const c of this.live) if (this.gap(c, eye.x, eye.z) < 150) for (const n of ['solid', 'trim', 'woods', 'dress'] as const) this.complete(c, n);
   }
 
   // ---- building one square -------------------------------------------------
 
-  private build(c: Cell, name: LayerName, l: Layer) { return name === 'solid' ? this.solid(c, l) : name === 'woods' ? this.woods(c, l) : name === 'trim' ? this.trim(c, l) : this.trunks(c, l); }
+  private build(c: Cell, name: LayerName, l: Layer) { return name === 'solid' ? this.solid(c, l) : name === 'woods' ? this.woods(c, l) : name === 'trim' ? this.trim(c, l) : name === 'dress' ? this.dress(c, l) : this.trunks(c, l); }
 
   private own(l: Layer, g: Group = l.group) { g.traverse((o) => { if (o instanceof InstancedMesh) l.own.push(o); else if (o instanceof Mesh || 'geometry' in o) l.own.push((o as Mesh).geometry); }); }
 
@@ -201,6 +205,14 @@ export class Country {
     }
     for (const run of this.river.get(keyOf(c.ix, c.iz)) ?? []) wet.push(ribbon(run));
     if (wet.length) l.group.add(new Mesh(mergeGeometries(wet)!, (water ??= paddyWaterMaterial())));
+    yield* kit.assemble(l.group);
+    this.own(l);
+  }
+
+  /** What people have put outside their doors. */
+  private *dress(c: Cell, l: Layer): Generator<void> {
+    const kit = new Kit(null, Infinity);
+    for (const put of c.dressing) put(kit);
     yield* kit.assemble(l.group);
     this.own(l);
   }
@@ -268,6 +280,7 @@ export class Country {
     const { terrain } = this, kit = new Kit(this.physics, Infinity), x0 = c.ix * TILE, z0 = c.iz * TILE, r = seeded(c.ix * 31 + c.iz * 977 + 5);
     l.lamps = kit.lamps; l.colliders = kit.colliders;
     for (const run of c.runs) { yield* rails(kit, terrain, run); yield* reflectors(kit, terrain, run); yield* poles(kit, terrain, l.group, run); }
+    if (c.paint.length) l.group.add(paintMesh(c.paint));
     yield* kit.assemble(l.group);
     this.own(l);
 
@@ -316,7 +329,7 @@ export class Country {
   }
 }
 
-const townKinds = new Set(['minka', 'cottage', 'machiya', 'store', 'flats', 'warehouse', 'barnyard']);
+export const townKinds = new Set(['pocket', 'yard', 'minka', 'cottage', 'machiya', 'zakkyo', 'townhouse', 'store', 'flats', 'warehouse', 'barnyard']);
 
 /** Show a stand of trees the way it should look from this far off. */
 function dress(s: Stand, d: number, full: number) {

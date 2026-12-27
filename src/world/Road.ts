@@ -30,6 +30,21 @@ export class Road {
     }
   }
 
+  private made: [number, number] | null = null;
+  /** Is there tarmac here? */
+  paved(i: number) {
+    const t = this.def.tarmac;
+    if (this.def.kind !== 'paved' || !t) return this.def.kind === 'paved';
+    const [a, b] = (this.made ??= [this.nearest(...t.from).i, this.nearest(...t.to).i]), n = this.count, k = ((i % n) + n) % n;
+    return a <= b ? k >= a && k <= b : k >= a || k <= b;
+  }
+
+  /** Sample numbers for a stretch between two places. On a loop it's the short way round, so they may run past either end. */
+  between(from: XZ, to: XZ): [number, number] {
+    const a = this.nearest(...from).i, b = this.nearest(...to).i, n = this.count;
+    return !this.def.closed || Math.abs(b - a) <= n / 2 ? [a, b] : b > a ? [a + n, b] : [a, b + n];
+  }
+
   get count() { return this.pts.length; }
 
   at(i: number) {

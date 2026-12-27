@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { smoothstep } from '../core/math';
 import type { Lamp } from './Kit';
-import { buildMaterial, LAMPS, shared } from './materials';
+import { buildMaterial, hasSheet, LAMPS, shared } from './materials';
 
 /**
  * Everything that comes on after dark. Every lamp has a halo, but only the nearest few cast real
@@ -84,6 +84,7 @@ export class Lamps {
     if (this.stale) this.gather();
     const on = smoothstep(0.36, 0.64, dark);
     (buildMaterial('glow') as MeshLambertMaterial).emissiveIntensity = 0.12 + on * 0.85;
+    if (hasSheet()) (buildMaterial('sign:town-lit') as MeshLambertMaterial).emissiveIntensity = 0.08 + on * 0.8;
     this.halos.uniforms.uOn.value = on;
     this.halos.uniforms.uScale.value = viewportHeight;
     this.beam.rotation.y = time * 0.42;

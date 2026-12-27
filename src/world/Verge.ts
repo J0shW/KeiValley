@@ -3,6 +3,7 @@ import { signFace, bench, vendingMachine } from './Buildings';
 import { Kit, type Mould } from './Kit';
 import type { XZ } from './layout';
 import { registerSign } from './materials';
+import { wide } from './signs';
 import type { Road } from './Road';
 import { hang, utilityPole, type Wire } from './Roadside';
 import { sweep, type Feature } from './Spans';
@@ -76,6 +77,8 @@ const LINES: Record<string, { side: 1 | -1; lamps: number }> = {
   route: { side: 1, lamps: 2 }, valley27: { side: 1, lamps: 3 }, west: { side: 1, lamps: 5 }, pass: { side: -1, lamps: 6 }, cedar: { side: 1, lamps: 6 }, uptown: { side: 1, lamps: 2 }, harbourside: { side: 1, lamps: 2 }, ginza: { side: 1, lamps: 1 }, schoolway: { side: 1, lamps: 2 }, capeway: { side: -1, lamps: 6 }, bay: { side: 1, lamps: 5 }, teahill: { side: -1, lamps: 4 },
 };
 const inTown = (x: number, z: number) => Math.hypot(x - 1740, z + 1250) < 230;
+/** Streets with houses on both sides, where every one of them has its own wire. */
+const built = (x: number, z: number) => inTown(x, z) || Math.hypot(x - 950, z + 2555) < 110 || Math.hypot(x - 215, z + 1515) < 45;
 
 export function* poles(kit: Kit, terrain: Terrain, parent: Group, { road, from, to }: Run): Generator<void> {
   const line = LINES[road.def.id];
@@ -85,8 +88,8 @@ export function* poles(kit: Kit, terrain: Terrain, parent: Group, { road, from, 
     for (let n = 0; n < 9; n++) {
       const i = 12 + k * SPACING + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 2;
       if (i < 4 || i > road.count - 5) return null;
-      const p = road.side(i, line.side * (road.half + 1.05));
-      if (terrain.roadClearance(p.x, p.z) > 0.7 && !terrain.deckAt(p.x, p.z) && terrain.coastAt(p.x, p.z) > 6) { p.y = terrain.heightAt(p.x, p.z); return { p, ry: heading(road.dir(i)) }; }
+      const mid = road.at(i), p = road.side(i, line.side * (road.half + (built(mid.x, mid.z) ? 0.5 : 1.05)));
+      if (terrain.roadClearance(p.x, p.z) > (built(p.x, p.z) ? 0.25 : 0.7) && !terrain.deckAt(p.x, p.z) && terrain.coastAt(p.x, p.z) > 6) { p.y = terrain.heightAt(p.x, p.z); return { p, ry: heading(road.dir(i)) }; }
     }
     return null;
   };
@@ -98,6 +101,11 @@ export function* poles(kit: Kit, terrain: Terrain, parent: Group, { road, from, 
     const lamp = k % (inTown(here.p.x, here.p.z) ? 1 : line.lamps) === 0 ? line.side : 0, box = k % 4 === 1;
     kit.stamp(mould(`pole${lamp}${box}`, (m) => utilityPole(m, 0, 0, 0, 0, box, lamp, [])), here.p.x, here.p.y, here.p.z, here.ry);
     if (next && next.p.distanceTo(here.p) < SPACING * 1.5) { const a = tops(here), b = tops(next); a.forEach((t, i) => wires.push({ a: t, b: b[i], sag: 0.6 + i * 0.07 })); }
+    if (built(here.p.x, here.p.z)) {
+      const i = road.nearest(here.p.x, here.p.z).i, from = tops(here);
+      // To the houses opposite, and along to the ones either side
+      [[-9, -1, 6.1, 1.9], [2, -1, 6.6, 1.9], [11, -1, 5.7, 1.9], [-12, 1, 5.9, 1.7], [13, 1, 6.2, 1.7]].forEach(([along, s, y, off], n) => { const b = road.side(i + along, s * line.side * (road.half + off)); if (terrain.roadClearance(b.x, b.z) > 0.6) { b.y = here.p.y + y; wires.push({ a: from[n % 4], b, sag: 0.35 + (n % 3) * 0.12 }); } });
+    }
     yield;
   }
   if (wires.length) hang(wires, parent);
@@ -149,6 +157,33 @@ function chevron(kit: Kit) {
   signFace(kit, registerSign('chevron', signTexture('«', { bg: '#efc23a', fg: '#26272a', w: 128, h: 100, size: 120 })), 0.58, 0.46, 0, 1.2, 0.04);
 }
 
+/** Streets that dress up: lanterns down both sides, globes on posts, flags across. */
+const FESTIVE: { road: string; from: number; to: number; gate?: number }[] = [{ road: 'ginza', from: 9, to: 134, gate: 5 }];
+function* festoons(terrain: Terrain): Generator<Feature> {
+  for (const f of FESTIVE) {
+    const road = terrain.road(f.road), out = road.half + 0.35;
+    const spot = (i: number, off: number) => { const p = road.side(i, off); p.y = road.at(i).y; return p; };
+    if (f.gate !== undefined) { const p = road.at(f.gate); yield { x: p.x, z: p.z, build: (kit) => kit.at(p.x, p.y, p.z, heading(road.dir(f.gate!)), () => {
+      for (const s of [-1, 1]) { kit.cyl('metal', '#3f6f5c', 0.13, 0.16, 5.6, s * (out + 0.1), 2.8, 0, { seg: 12, thin: true }); kit.box('metal', '#3f6f5c', 0.9, 0.08, 0.08, s * (out - 0.35), 4.6, 0, { rz: -s * 0.7 }); }
+      kit.box('metal', '#3f6f5c', out * 2 + 0.6, 0.14, 0.2, 0, 5.55, 0); kit.box('plain', '#1f6a50', out * 2 - 0.4, 0.95, 0.16, 0, 5, 0); for (const s of [-1, 1]) wide(kit, 30, out * 2 - 0.5, 0.85, 0, 5, s * 0.09, { ry: s < 0 ? Math.PI : 0, lit: true });
+      kit.geo('glow', '#fff0c8', new SphereGeometry(0.24, 12, 9), 0, 5.95, 0); kit.lamp(0, 4.3, 0, 1);
+    }) }; }
+    for (let i = f.from; i < f.to; i += 9) {
+      const mid = road.at(i + 4); // one bay at a time, so that each belongs to its own square of the map
+      yield { x: mid.x, z: mid.z, build: (kit) => {
+        for (const s of [-1, 1]) {
+          const a = spot(i, s * out), b = spot(i + 9, s * out);
+          kit.at(a.x, a.y, a.z, 0, () => { kit.cyl('metal', '#2f4a44', 0.045, 0.06, 3.5, 0, 1.75, 0, { seg: 7, thin: true }); kit.geo('glow', '#fff1d2', new SphereGeometry(0.19, 9, 7), 0, 3.62, 0); kit.box('metal', '#2f4a44', 0.05, 0.05, 0.05, 0, 3.4, 0); if ((i / 9 + s) % 2 < 1) kit.lamp(0, 3.5, 0, 0.8); });
+          for (let k = 0; k < 8; k++) { const t = (k + 0.5) / 8, y = a.y + (b.y - a.y) * t + 3.3 - Math.sin(t * Math.PI) * 0.32; kit.geo('glow', k % 4 === 3 ? '#f7e7c0' : '#ef6a34', new SphereGeometry(0.17, 7, 5).scale(1, 1.25, 1), a.x + (b.x - a.x) * t, y - 0.2, a.z + (b.z - a.z) * t); }
+        }
+        // Flags from eave to eave
+        const l = spot(i + 4, -road.half - 1.5), r = spot(i + 4, road.half + 1.5), ry = heading(road.dir(i + 4));
+        kit.fine(() => { for (let k = 0; k < 9; k++) { const t = (k + 0.5) / 9; kit.box('plain', ['#d8553a', '#f2efe2', '#3f7f8f', '#e8b93c', '#5f8a4c'][(k + i) % 5], 0.42, 0.34, 0.012, l.x + (r.x - l.x) * t, mid.y + 4.75 - Math.sin(t * Math.PI) * 0.4, l.z + (r.z - l.z) * t, { ry }); } });
+      } };
+    }
+  }
+}
+
 /** Signs, mirrors and bends, worked out from the roads themselves. */
 export function roadFeatures(terrain: Terrain): Feature[] {
   const out: Feature[] = [], home = terrain.roads.filter((r) => r.def.mainland);
@@ -167,6 +202,7 @@ export function roadFeatures(terrain: Terrain): Feature[] {
     }
     for (const end of [0, road.count - 1]) if (road.def.kind === 'paved' && road.half < 2.6) beside(road, end ? road.count - 10 : 9, road.half + 0.8, !end, (kit) => kit.stamp(mould('mirror', mirror)));
   }
+  out.push(...festoons(terrain));
   for (const s of STOPS) {
     const { p, ry } = pullIn(terrain, s);
     out.push({ x: p.x, z: p.z, build: (kit) => kit.at(p.x, terrain.heightAt(p.x, p.z), p.z, ry, () => s.build(kit)) });

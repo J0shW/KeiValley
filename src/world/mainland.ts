@@ -21,24 +21,24 @@ export const MAINLAND_ROADS: RoadDef[] = [
   road('valley27', 'paved', 6, [
     [190, -935, 9], [150, -1060, 12], [185, -1200, 15], [253, -1330, 18], [234, -1470, 22], [170, -1590, 27], [185, -1720, 33], [278, -1840, 41], [328, -1960, 52],
   ], { centre: true, look: 5.4, spans: [{ kind: 'bridge', from: [282, -1846], to: [302, -1886] }] }),
-  road('pass', 'paved', 4.8, [
+  road('pass', 'paved', 5.6, [
     [328, -1960, 52], [428, -2050, 62], [365, -2140, 72], [228, -2150, 83], [190, -2240, 93], [315, -2300, 104], [478, -2280, 116], [628, -2320, 128], [703, -2430, 140], [828, -2520, 150], [978, -2560, 156],
   ], { centre: true, names: { tunnel: '奥山トンネル' }, spans: [{ kind: 'tunnel', from: [362, -2141], to: [262, -2149] }] }),
-  road('cedar', 'paved', 4.8, [
+  road('cedar', 'paved', 5.6, [
     [978, -2560, 156], [1153, -2580, 150], [1303, -2520, 138], [1328, -2400, 126], [1215, -2310, 115], [1253, -2210, 104], [1403, -2190, 92], [1540, -2230, 80], [1653, -2150, 68], [1603, -2030, 56], [1490, -1950, 46], [1540, -1840, 35],
     [1690, -1790, 26], [1753, -1670, 18], [1703, -1540, 12], [1740, -1400, 8], [1740, -1240, 7],
   ], { centre: true }),
-  road('west', 'paved', 5, [
+  road('west', 'paved', 5.6, [
     [-120, -880, 14], [-250, -900, 20], [-350, -850, 24], [-470, -880, 20], [-540, -970, 14], [-660, -960, 18], [-760, -890, 24], [-880, -930, 20], [-930, -1040, 12], [-1030, -1100, 6], [-1120, -1190, 4], [-1110, -1310, 5],
   ], { centre: true, look: 4.8 }),
-  road('capeway', 'paved', 5, [
+  road('capeway', 'paved', 5.6, [
     [1915, -1215, 7], [2065, -1150, 12], [2178, -1050, 22], [2128, -940, 28], [2215, -840, 26], [2353, -790, 18], [2403, -680, 10], [2315, -580, 12], [2365, -470, 22], [2503, -410, 30], [2565, -300, 34],
   ], { centre: true, look: 4.8 }),
   road('paddies', 'paved', 3.6, [[185, -1200, 15], [60, -1240, 14], [-40, -1330, 15], [-50, -1460, 19], [40, -1560, 24], [170, -1590, 27]]),
   road('uptown', 'paved', 6, [[1565, -1230, 8], [1578, -1340, 8], [1740, -1400, 8], [1903, -1360, 8], [1915, -1215, 7]], { look: 5.4, centre: true }),
   road('harbourside', 'paved', 6, [[1740, -1240, 7], [1753, -1110, 3], [1830, -1092, 3], [1905, -1100, 3], [1915, -1215, 7]], { look: 5.4, centre: true }),
   // The old bay road: out of the valley, round the head of the bay past the hot spring, and into the top of town
-  road('bay', 'paved', 5, [
+  road('bay', 'paved', 5.6, [
     [253, -1330, 18], [334, -1350, 19], [430, -1375, 25], [530, -1368, 29], [630, -1330, 25], [712, -1335, 17], [800, -1385, 10], [910, -1425, 8], [1040, -1403, 7], [1150, -1445, 9], [1262, -1415, 12], [1330, -1322, 14], [1425, -1292, 12], [1500, -1322, 9], [1578, -1340, 8],
   ], { centre: true, look: 4.8, spans: [{ kind: 'bridge', from: [318, -1346], to: [356, -1355] }] }),
   // Up through the tea to the farm at the top
@@ -158,6 +158,8 @@ export interface Frontage {
   road: string; from: XZ; to: XZ;
   /** 1 on the right of travel, -1 on the left. */
   side: 1 | -1;
+  /** What goes in a gap too small for a building. */
+  fill?: SiteKind;
   /** Taken in turn, with a little shuffling. */
   kinds: SiteKind[];
   /** Metres of clear ground between plots. */
@@ -165,28 +167,39 @@ export interface Frontage {
   /** Extra metres back from the kerb. */
   back?: number;
 }
-const HOMES: SiteKind[] = ['minka', 'minka', 'cottage', 'minka', 'cottage'], SHOPS: SiteKind[] = ['machiya', 'machiya', 'store', 'machiya', 'flats', 'store'];
+const HOMES: SiteKind[] = ['minka', 'townhouse', 'cottage', 'minka', 'townhouse', 'cottage'], SHOPS: SiteKind[] = ['machiya', 'zakkyo', 'machiya', 'zakkyo', 'machiya', 'store', 'pocket', 'zakkyo', 'machiya', 'zakkyo', 'flats'];
+const LANE: SiteKind[] = ['machiya', 'zakkyo', 'machiya', 'townhouse', 'zakkyo'], OLD: SiteKind[] = ['townhouse', 'townhouse', 'townhouse', 'yard', 'townhouse', 'townhouse', 'pocket'], SHORE: SiteKind[] = ['townhouse', 'machiya', 'cottage', 'townhouse'];
+/** Between buildings that share a street: room for a drainpipe and a cat. */
+const TIGHT = 0.4;
 export const FRONTAGES: Frontage[] = [
   // Hamasaki: shops on the main street and up the hill, homes behind, sheds on the harbour
-  { road: 'route', from: [1590, -1233], to: [1905, -1217], side: 1, kinds: SHOPS, gap: 2 }, { road: 'route', from: [1590, -1233], to: [1905, -1217], side: -1, kinds: ['store', 'machiya', 'flats', 'machiya', 'machiya'], gap: 2 },
-  { road: 'ginza', from: [1652, -1250], to: [1658, -1365], side: 1, kinds: ['machiya', 'machiya', 'store', 'machiya'], gap: 1.4 }, { road: 'ginza', from: [1652, -1250], to: [1658, -1365], side: -1, kinds: ['machiya', 'store', 'machiya'], gap: 1.4 },
-  { road: 'cedar', from: [1740, -1392], to: [1740, -1252], side: 1, kinds: ['flats', 'machiya', 'store', 'machiya'], gap: 2.2 }, { road: 'cedar', from: [1740, -1392], to: [1740, -1252], side: -1, kinds: ['machiya', 'machiya', 'flats', 'store'], gap: 2.2 },
-  { road: 'schoolway', from: [1828, -1245], to: [1824, -1375], side: 1, kinds: HOMES, gap: 3 }, { road: 'schoolway', from: [1828, -1245], to: [1824, -1375], side: -1, kinds: ['machiya', ...HOMES], gap: 3 },
-  { road: 'uptown', from: [1567, -1250], to: [1912, -1235], side: 1, kinds: [...HOMES, 'flats'], gap: 4 }, { road: 'uptown', from: [1567, -1250], to: [1912, -1235], side: -1, kinds: HOMES, gap: 5 },
-  { road: 'harbourside', from: [1742, -1225], to: [1752, -1130], side: 1, kinds: ['machiya', 'minka'], gap: 3 }, { road: 'harbourside', from: [1742, -1225], to: [1752, -1130], side: -1, kinds: ['machiya', 'store', 'minka'], gap: 3 },
-  { road: 'harbourside', from: [1772, -1104], to: [1896, -1100], side: -1, kinds: ['warehouse', 'machiya', 'warehouse', 'store'], gap: 4 }, { road: 'harbourside', from: [1912, -1125], to: [1914, -1200], side: 1, kinds: ['warehouse', 'minka'], gap: 5 },
-  { road: 'harbourside', from: [1912, -1125], to: [1914, -1200], side: -1, kinds: ['machiya', 'minka'], gap: 4 },
+  { road: 'route', from: [1590, -1233], to: [1905, -1217], side: 1, kinds: SHOPS, gap: TIGHT, fill: 'pocket' }, { road: 'route', from: [1590, -1233], to: [1905, -1217], side: -1, kinds: ['zakkyo', 'machiya', 'store', 'machiya', 'zakkyo', 'machiya', 'zakkyo', 'flats', 'machiya'], gap: TIGHT, fill: 'pocket' },
+  { road: 'ginza', from: [1652, -1245], to: [1658, -1376], side: 1, kinds: LANE, gap: TIGHT, fill: 'pocket' }, { road: 'ginza', from: [1652, -1245], to: [1658, -1376], side: -1, kinds: ['zakkyo', 'machiya', 'machiya', 'zakkyo'], gap: TIGHT, fill: 'pocket' },
+  { road: 'cedar', from: [1740, -1392], to: [1740, -1250], side: 1, kinds: ['machiya', 'flats', 'zakkyo', 'machiya', 'store', 'zakkyo'], gap: TIGHT, fill: 'pocket' }, { road: 'cedar', from: [1740, -1392], to: [1740, -1250], side: -1, kinds: ['zakkyo', 'machiya', 'machiya', 'flats', 'zakkyo'], gap: TIGHT, fill: 'pocket' },
+  { road: 'schoolway', from: [1828, -1243], to: [1824, -1382], side: 1, kinds: ['townhouse', 'machiya', 'minka', 'townhouse', 'cottage'], gap: 0.9, fill: 'pocket' }, { road: 'schoolway', from: [1828, -1243], to: [1824, -1382], side: -1, kinds: ['machiya', 'townhouse', 'zakkyo', 'cottage', 'townhouse'], gap: 0.9, fill: 'pocket' },
+  { road: 'uptown', from: [1567, -1250], to: [1912, -1235], side: 1, kinds: ['machiya', 'minka', 'flats', 'townhouse', 'cottage', 'machiya', 'minka'], gap: 1.6, fill: 'pocket' }, { road: 'uptown', from: [1567, -1250], to: [1912, -1235], side: -1, kinds: HOMES, gap: 2, fill: 'yard' },
+  { road: 'harbourside', from: [1742, -1225], to: [1752, -1125], side: 1, kinds: SHORE, gap: 0.8, fill: 'yard' }, { road: 'harbourside', from: [1742, -1225], to: [1752, -1125], side: -1, kinds: ['machiya', 'zakkyo', 'townhouse', 'machiya'], gap: 0.6, fill: 'pocket' },
+  { road: 'harbourside', from: [1772, -1104], to: [1896, -1100], side: -1, kinds: ['warehouse', 'machiya', 'machiya', 'warehouse', 'townhouse'], gap: 1.4, fill: 'pocket' }, { road: 'harbourside', from: [1912, -1125], to: [1914, -1200], side: 1, kinds: ['warehouse', 'townhouse', 'machiya'], gap: 1.5, fill: 'pocket' },
+  { road: 'harbourside', from: [1912, -1125], to: [1914, -1200], side: -1, kinds: SHORE, gap: 1, fill: 'yard' },
+  // Nogawa has a short street of its own; the rest is farmhouses
+  { road: 'valley27', from: [231, -1482], to: [200, -1548], side: 1, kinds: ['townhouse', 'townhouse', 'machiya'], gap: 0.6, fill: 'yard' }, { road: 'valley27', from: [231, -1482], to: [200, -1548], side: -1, kinds: ['townhouse', 'machiya', 'townhouse'], gap: 0.6, fill: 'yard' },
   // Nogawa: farmhouses strung out along the valley
   { road: 'valley27', from: [246, -1300], to: [236, -1470], side: -1, kinds: ['minka', 'barnyard', 'minka', 'cottage'], gap: 9, back: 3 }, { road: 'valley27', from: [228, -1485], to: [172, -1600], side: 1, kinds: ['minka', 'store', 'cottage', 'minka'], gap: 7, back: 2 },
   { road: 'valley27', from: [228, -1485], to: [172, -1640], side: -1, kinds: ['minka', 'cottage', 'barnyard', 'minka'], gap: 8, back: 2 }, { road: 'paddies', from: [30, -1255], to: [-36, -1325], side: -1, kinds: ['minka', 'barnyard'], gap: 12, back: 2 },
   { road: 'paddies', from: [-50, -1350], to: [-46, -1470], side: -1, kinds: ['minka', 'barnyard', 'minka'], gap: 16, back: 2 }, { road: 'paddies', from: [0, -1525], to: [130, -1585], side: -1, kinds: ['minka', 'cottage', 'minka'], gap: 12, back: 2 },
   { road: 'valley27', from: [184, -1190], to: [205, -1240], side: 1, kinds: ['store'], gap: 6, back: 8 },
   // Kitaura: old houses facing the water
-  { road: 'west', from: [-1060, -1120], to: [-1120, -1200], side: -1, kinds: ['cottage', 'minka'], gap: 4 }, { road: 'west', from: [-1121, -1195], to: [-1110, -1305], side: 1, kinds: ['minka', 'cottage', 'machiya', 'cottage'], gap: 3 },
+  { road: 'west', from: [-1060, -1120], to: [-1120, -1200], side: -1, kinds: ['cottage', 'minka'], gap: 4, fill: 'yard' }, { road: 'west', from: [-1121, -1195], to: [-1110, -1305], side: 1, kinds: ['townhouse', 'cottage', 'townhouse', 'machiya', 'townhouse'], gap: 0.9, fill: 'yard' },
   { road: 'west', from: [-1124, -1210], to: [-1112, -1290], side: -1, kinds: ['warehouse', 'cottage'], gap: 14, back: 1 },
-  // Okuyama: a few roofs at the top of the pass
+  // Okuyama: one old street at the top of the pass, black timber from end to end
+  { road: 'pass', from: [862, -2533], to: [972, -2559], side: 1, kinds: OLD, gap: 0.3, fill: 'yard' }, { road: 'pass', from: [862, -2533], to: [972, -2559], side: -1, kinds: OLD, gap: 0.3, fill: 'yard' },
+  { road: 'cedar', from: [984, -2561], to: [1040, -2572], side: 1, kinds: OLD, gap: 0.3, fill: 'yard' }, { road: 'cedar', from: [984, -2561], to: [1040, -2572], side: -1, kinds: OLD, gap: 0.3, fill: 'yard' },
   { road: 'pass', from: [850, -2530], to: [970, -2558], side: 1, kinds: ['minka', 'cottage', 'store'], gap: 6, back: 1 }, { road: 'pass', from: [850, -2530], to: [970, -2558], side: -1, kinds: ['minka', 'barnyard', 'minka'], gap: 7, back: 1 },
   { road: 'cedar', from: [985, -2562], to: [1110, -2584], side: 1, kinds: ['minka', 'cottage'], gap: 9, back: 1 }, { road: 'cedar', from: [985, -2562], to: [1110, -2584], side: -1, kinds: ['cottage', 'minka'], gap: 8, back: 1 },
+  // Minato, on the island: old houses filling in along the harbour road and the lane behind
+  { road: 'coast', from: [-72, 160], to: [22, 122], side: -1, kinds: OLD, gap: 0.5, fill: 'yard' }, { road: 'coast', from: [-72, 160], to: [22, 122], side: 1, kinds: ['townhouse', 'townhouse', 'cottage'], gap: 0.8, fill: 'yard' }, { road: 'coast', from: [36, 121], to: [166, 102], side: -1, kinds: OLD, gap: 0.5, fill: 'yard' }, { road: 'coast', from: [36, 121], to: [168, 100], side: 1, kinds: ['yard', 'townhouse', 'yard', 'pocket'], gap: 0.8, fill: 'yard' },
+  { road: 'lane', from: [118, 125], to: [54, 96], side: -1, kinds: OLD, gap: 0.5, fill: 'yard' }, { road: 'lane', from: [118, 125], to: [54, 96], side: 1, kinds: OLD, gap: 0.5, fill: 'yard' }, { road: 'mountain', from: [49, 116], to: [42, 74], side: 1, kinds: OLD, gap: 0.6, fill: 'yard' }, { road: 'mountain', from: [49, 116], to: [42, 74], side: -1, kinds: OLD, gap: 0.6, fill: 'yard' },
+  { road: 'north', from: [40, -340], to: [150, -338], side: 1, kinds: ['townhouse', 'cottage'], gap: 1.5, fill: 'yard' }, { road: 'north', from: [40, -340], to: [150, -338], side: -1, kinds: ['townhouse', 'townhouse', 'cottage'], gap: 1.5, fill: 'yard' },
   // Below the cape, and the houses by the landing
   { road: 'capeway', from: [2390, -650], to: [2322, -585], side: -1, kinds: ['cottage', 'minka'], gap: 10, back: 1 }, { road: 'capeway', from: [2315, -575], to: [2345, -500], side: 1, kinds: ['cottage'], gap: 14, back: 1 },
   { road: 'route', from: [60, -908], to: [160, -930], side: 1, kinds: ['minka', 'barnyard', 'cottage'], gap: 12, back: 3 }, { road: 'route', from: [420, -926], to: [520, -930], side: -1, kinds: ['cottage', 'minka', 'minka'], gap: 12, back: 3 },

@@ -121,8 +121,12 @@ export function registerSign(name: string, texture: Texture): BuildMaterial {
   return `sign:${name}`;
 }
 
+/** Have the street signs been painted yet? */
+export const hasSheet = () => signs.has('town');
+
 /** Materials used by the static scenery. All of them multiply by vertex colour. */
 export const buildMaterial = (name: BuildMaterial): Material => once(`build:${name}`, () => {
+  if (name === 'sign:town-lit') { const map = signs.get('town')!; return new MeshLambertMaterial({ vertexColors: true, map, emissiveMap: map, emissive: new Color('#ffe2b8'), emissiveIntensity: 0.1 }); }
   if (name.startsWith('sign:')) return aged(new MeshStandardMaterial({ vertexColors: true, map: signs.get(name.slice(5))!, roughness: 0.75, envMapIntensity: 0.4 }), 'sign');
   const rough = (kind: Surface, map: ReturnType<typeof tex.plaster>, bumpScale: number, roughness = 0.92) =>
     aged(new MeshStandardMaterial({ vertexColors: true, map, bumpMap: tex.heightOf(map), bumpScale, roughness, envMapIntensity: 0.4 }), kind);

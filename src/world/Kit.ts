@@ -77,7 +77,8 @@ export function bevelBox(w: number, h: number, d: number, b: number) {
 /** Something solid, remembered so that copies of it can be put down elsewhere. */
 interface Solid { desc: RAPIER.ColliderDesc; at: Matrix4; thin: boolean }
 /** One building, sign or post, worked out once and then stamped wherever it's wanted. */
-export interface Mould { parts: { mat: BuildMaterial; geo: BufferGeometry }[]; solids: Solid[]; lamps: Lamp[] }
+export interface Mould { parts: Part[]; /** Things too small to be worth drawing from down the street. */ fine: Part[]; solids: Solid[]; lamps: Lamp[] }
+interface Part { mat: BuildMaterial; geo: BufferGeometry }
 
 /** Geometry already in place, or a stamp still to be moved to where it goes. */
 interface Piece { geo: BufferGeometry; at?: Matrix4; base?: number; shade?: number }
@@ -111,19 +112,29 @@ export class Kit {
     const kit = new Kit(null, Infinity);
     kit.solids = [];
     kit.floor = 0; kit.depth = 1;
+    const tiny = kit.split();
     fn(kit);
-    const parts = [...kit.buckets.values()].map(({ mat, geos }) => { const geo = mergeGeometries(geos.map((g) => g.geo))!; geos.forEach((g) => g.geo.dispose()); return { mat, geo }; });
-    return { parts, solids: kit.solids, lamps: kit.lamps };
+    const merge = (k: Kit) => [...k.buckets.values()].map(({ mat, geos }): Part => { const geo = mergeGeometries(geos.map((g) => g.geo))!; geos.forEach((g) => g.geo.dispose()); return { mat, geo }; });
+    return { parts: merge(kit), fine: merge(tiny), solids: kit.solids, lamps: kit.lamps };
   }
-  /** Put down a copy. `shade` lightens or darkens it a little. */
-  stamp(m: Mould, x = 0, y = 0, z = 0, ry = 0, shade = 1) {
+  /** Where small things go, if they are being kept apart to be drawn only from close by. */
+  private tiny: Kit | null = null;
+  private small = false;
+  split() { return (this.tiny ??= new Kit(null, this.chunk)); }
+  /** Everything `fn` makes is small: pots, bottles, bicycles. */
+  fine(fn: () => void) { const was = this.small; this.small = true; fn(); this.small = was; }
+  /** Put down a copy, or only its large or small parts. `shade` lightens or darkens it a little. */
+  stamp(m: Mould, x = 0, y = 0, z = 0, ry = 0, shade = 1, which: 'all' | 'main' | 'fine' = 'all') {
     const at = new Matrix4().makeRotationY(ry).setPosition(x, y, z).premultiply(this.frame), base = at.elements[13];
+    if (which !== 'main') this.fine(() => { for (const p of m.fine) this.bucket(p.mat, at).geos.push({ geo: p.geo, at, base, shade }); });
+    if (which === 'fine') return;
     for (const p of m.parts) this.bucket(p.mat, at).geos.push({ geo: p.geo, at, base, shade });
     for (const s of m.solids) this.settle(s.desc, at.clone().multiply(s.at), s.thin);
     for (const l of m.lamps) this.lamps.push({ ...l, at: l.at.clone().applyMatrix4(at) });
   }
-  private bucket(mat: BuildMaterial, m: Matrix4) {
-    const key = this.chunk === Infinity ? mat : `${mat}|${Math.floor(m.elements[12] / this.chunk)}|${Math.floor(m.elements[14] / this.chunk)}`;
+  private bucket(mat: BuildMaterial, m: Matrix4): { mat: BuildMaterial; geos: Piece[] } {
+    if (this.small && this.tiny) return this.tiny.bucket(mat, m);
+    const key: string = this.chunk === Infinity ? mat : `${mat}|${Math.floor(m.elements[12] / this.chunk)}|${Math.floor(m.elements[14] / this.chunk)}`;
     let b = this.buckets.get(key);
     if (!b) this.buckets.set(key, (b = { mat, geos: [] }));
     return b;
@@ -166,7 +177,7 @@ export class Kit {
 
   box(mat: BuildMaterial, color: string, w: number, h: number, d: number, x: number, y: number, z: number, p: Place = {}) {
     const least = Math.min(w, h, d), most = Math.max(w, h, d);
-    const g = BEVELLED.has(mat) && least > 0.028 ? bevelBox(w, h, d, Math.min(least * 0.2, 0.004 + most * 0.012, 0.03)) : metreBox(w, h, d);
+    const g = BEVELLED.has(mat) && least > (this.solids ? 0.085 : 0.028) ? bevelBox(w, h, d, Math.min(least * 0.2, 0.004 + most * 0.012, 0.03)) : metreBox(w, h, d);
     if (mat === 'timber') { // grain runs along the longest side
       const uv = g.attributes.uv as BufferAttribute, pos = g.attributes.position, long = most === w ? 0 : most === h ? 1 : 2, off = (this.parts * 0.37) % 7;
       for (let i = 0; i < uv.count; i++) { const v = [pos.getX(i), pos.getY(i), pos.getZ(i)], l = v[long]; v[long] = 0; uv.setXY(i, v[0] + v[1] + v[2] + off, l + off * 3); }

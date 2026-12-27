@@ -81,6 +81,8 @@ export interface RoadDef {
   mainland?: boolean;
   /** Road levels to aim for, as [x, z, height]. Without these a road follows the ground. */
   profile?: (readonly [number, number, number])[];
+  /** The stretch that has been surfaced, if the money ran out before the end. From here, onwards, to there. */
+  tarmac?: { from: XZ; to: XZ };
   /** Lettering for tunnel mouths. */
   names?: { tunnel?: string };
   /** Stretches that leave the ground. */
@@ -92,7 +94,8 @@ export const TUNNEL_HEIGHT = 4.6;
 /** Earlier roads win at junctions: open ends snap onto whatever was laid before them. */
 export const ROADS: RoadDef[] = [
   {
-    id: 'coast', kind: 'paved', width: 5.4, closed: true, centre: true,
+    // Surfaced through the village. The rest was going to be done the year after
+    id: 'coast', kind: 'paved', width: 5.4, closed: true, centre: true, tarmac: { from: [-84, 165], to: [172, 94] },
     points: [
       [0, 125], [40, 120], [82, 121], [122, 130], [154, 127], [167, 100], [194, 82], [207, 52], [190, 24], [190, -8],
       [206, -36], [222, -70], [204, -99], [172, -121], [163, -156], [136, -184], [104, -202], [64, -186], [22, -202],
@@ -101,14 +104,14 @@ export const ROADS: RoadDef[] = [
     ],
   },
   {
-    id: 'mountain', kind: 'paved', width: 4.4,
+    id: 'mountain', kind: 'gravel', width: 4.4,
     points: [
       [48, 121], [51, 96], [40, 72], [52, 47], [41, 22], [10, 14], [-8, -6], [10, -28], [6, -52],
       [-20, -62], [-34, -86], [-28, -114], [-48, -140], [-34, -168], [-40, -199],
     ],
   },
   {
-    id: 'lane', kind: 'paved', width: 3.6,
+    id: 'lane', kind: 'gravel', width: 3.6,
     points: [[119, 129], [115, 112], [106, 97], [84, 91], [52, 96]],
   },
   {
@@ -131,14 +134,14 @@ export const ROADS: RoadDef[] = [
     ],
   },
   {
-    id: 'north', kind: 'paved', width: 4.8, centre: true,
+    id: 'north', kind: 'gravel', width: 4.8,
     points: [
       [-28, -211], [-50, -246], [-72, -290], [-66, -334], [-26, -360], [22, -354], [58, -328], [92, -314], [130, -328], [176, -354], [230, -356],
       [272, -326], [290, -278], [326, -240], [358, -202], [356, -156], [322, -112], [304, -66], [312, -18], [302, 24], [264, 42], [230, 50], [207, 52],
     ],
   },
   {
-    id: 'valley', kind: 'paved', width: 4.2,
+    id: 'valley', kind: 'gravel', width: 4.2,
     points: [[104, -202], [112, -234], [142, -258], [188, -268], [236, -270], [290, -278]],
   },
   {
@@ -184,7 +187,7 @@ export type SiteKind =
   | 'startop' | 'tea' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale'
   | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'grocer' | 'foxshrine' | 'passview' | 'beachstop' | 'cape'
   // Plainer buildings, put up by the row
-  | 'minka' | 'cottage' | 'machiya' | 'store' | 'flats' | 'warehouse' | 'barnyard';
+  | 'minka' | 'cottage' | 'machiya' | 'zakkyo' | 'townhouse' | 'pocket' | 'yard' | 'store' | 'flats' | 'warehouse' | 'barnyard';
 
 export type SiteId = 'startop' | 'grocer' | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'foxshrine' | 'passview' | 'beachstop' | 'home' | 'shop' | 'garden' | 'cafe' | 'hall' | 'garage' | 'restaurant' | 'market' | 'farm' | 'lighthouse' | 'shrine' | 'lookout' | 'pool' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale' | 'cape' | 'haru' | 'northhouse' | 'easthouse' | 'schoolhouse';
 

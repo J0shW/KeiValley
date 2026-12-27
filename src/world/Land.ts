@@ -37,7 +37,7 @@ export const MOUTH = 3;
 export interface Span { road: Road; kind: 'bridge' | 'tunnel'; from: number; to: number; box: Box; /** Metres built beyond each end. */ out: number }
 
 /** Signed distance to a rotated rectangle (negative inside). */
-function rectDistance(x: number, z: number, s: Pick<Site, 'x' | 'z' | 'w' | 'd' | 'rot'>) {
+export function rectDistance(x: number, z: number, s: Pick<Site, 'x' | 'z' | 'w' | 'd' | 'rot'>) {
   const c = Math.cos(s.rot), n = Math.sin(s.rot);
   const dx = x - s.x, dz = z - s.z;
   const lx = Math.abs(dx * c - dz * n) - s.w / 2;
@@ -63,9 +63,11 @@ export const quayAt = (x: number, z: number, out = 0) => QUAYS.find((q) => x > q
 
 /** How much ground each of the plainer buildings takes: along the road, and back from it. */
 const PLOTS: Partial<Record<SiteKind, { w: number; d: number; ground: Site['ground'] }>> = {
-  minka: { w: 15, d: 13, ground: 'dirt' }, cottage: { w: 12, d: 11, ground: 'dirt' }, machiya: { w: 8.6, d: 12, ground: 'gravel' }, store: { w: 12, d: 11, ground: 'gravel' }, flats: { w: 14, d: 12, ground: 'gravel' },
+  minka: { w: 15, d: 13, ground: 'dirt' }, cottage: { w: 12, d: 11, ground: 'dirt' }, machiya: { w: 7.5, d: 10.6, ground: 'gravel' }, pocket: { w: 4.8, d: 10.6, ground: 'gravel' }, yard: { w: 6.2, d: 9, ground: 'dirt' }, zakkyo: { w: 6.9, d: 10.6, ground: 'gravel' }, townhouse: { w: 7.5, d: 10.6, ground: 'gravel' }, store: { w: 11.1, d: 10.6, ground: 'gravel' }, flats: { w: 12.5, d: 10.6, ground: 'gravel' },
   warehouse: { w: 17, d: 13, ground: 'gravel' }, barnyard: { w: 13, d: 11, ground: 'dirt' },
 };
+/** These stand right on the street, wall to wall. */
+const STREET = new Set<SiteKind>(['machiya', 'zakkyo', 'townhouse', 'store', 'flats', 'pocket', 'yard']);
 /** Steepest a road will climb without being told to. Farm tracks may do as they like. */
 const GRADE = 0.105, TRACK_GRADE = 0.13;
 
@@ -246,27 +248,34 @@ export class Land {
 
   /** Put buildings along the mainland's roads, wherever there is room for them. */
   private settle() {
-    const taken: Site[] = SITES.filter((s) => !onIsland(s));
+    const taken: Site[] = [...SITES];
     let shuffle = 0;
     for (const f of FRONTAGES) {
-      const road = this.road(f.road), a = road.nearest(...f.from).i, b = road.nearest(...f.to).i, way = Math.sign(b - a);
-      for (let i = a, k = 0; (b - i) * way > 0;) {
-        const kind = f.kinds[(k + (shuffle++ % 7 === 3 ? 1 : 0)) % f.kinds.length], plot = PLOTS[kind]!, mid = i + way * Math.round(plot.w / 2 / road.step), off = road.half + 1.7 + (f.back ?? 0) + plot.d / 2;
-        if ((b - mid) * way < 0) break;
+      const road = this.road(f.road), [a, b] = road.between(f.from, f.to), way = Math.sign(b - a);
+      const put = (kind: SiteKind, i: number, style: number) => {
+        const plot = PLOTS[kind]!, tight = STREET.has(kind), mid = i + way * Math.round(plot.w / 2 / road.step), off = road.half + (tight ? 0.75 : 1.7) + (f.back ?? 0) + plot.d / 2;
+        if ((b - mid) * way < 0) return 0;
         const p = road.side(mid, f.side * off), d = road.dir(mid);
         // Turned to face the road
-        const site: Site = { kind, x: p.x, z: p.z, w: plot.w, d: plot.d, rot: Math.atan2(d.z * f.side, -d.x * f.side), ground: plot.ground, style: (shuffle * 5 + k) % 12 };
-        if (this.fits(site, road.at(mid).y, taken)) { this.sites.push(site); taken.push(site); i += way * Math.round((plot.w + f.gap) / road.step); k++; } else i += way * 3;
+        const site: Site = { kind, x: p.x, z: p.z, w: plot.w, d: plot.d, rot: Math.atan2(d.z * f.side, -d.x * f.side), ground: plot.ground, style };
+        if (!this.fits(site, road.at(mid).y, taken, tight)) return 0;
+        this.sites.push(site); taken.push(site);
+        return Math.round((plot.w + f.gap) / road.step);
+      };
+      for (let i = a, k = 0, last = 0; (b - i) * way > 0;) {
+        const n = f.kinds.length, style = (shuffle * 5 + k) % 16;
+        const kind = f.kinds[(k + (shuffle++ % 7 === 3 ? 1 : 0)) % n], step = put(kind, i, style) || (last > 0 && f.fill ? put(f.fill, i, style + k) : 0);
+        if (step) { i += way * step; k++; last = 2; } else { i += way * 3; last--; }
       }
     }
   }
-  private fits(s: Site, level: number, taken: Site[]) {
+  private fits(s: Site, level: number, taken: Site[], tight: boolean) {
     const c = Math.cos(s.rot), n = Math.sin(s.rot), at = (u: number, v: number): [number, number] => [s.x + u * c + v * n, s.z - u * n + v * c], edge: [number, number][] = [];
-    for (const u of [-0.5, 0, 0.5]) for (const v of [-0.5, 0, 0.5]) edge.push(at(u * (s.w + 1), v * (s.d + 1)));
+    for (const u of [-0.5, 0, 0.5]) for (const v of [-0.5, 0, 0.5]) edge.push(at(u * (s.w + (tight ? 0 : 1)), v * (s.d + (tight ? 0 : 1))));
     for (const [x, z] of edge) {
-      if (this.roads.some((r) => r.def.mainland && r.within(x, z, r.half + 0.9)) || this.rivers.some((r) => r.within(x, z, 14)) || taken.some((o) => Math.hypot(o.x - x, o.z - z) < 28 && rectDistance(x, z, o) < 0.8) || HARBOURS.some((q) => rectDistance(x, z, rectOf(q)) < 1)) return false;
+      if (this.roads.some((r) => r.within(x, z, r.half + (tight ? 0.6 : 0.9))) || this.rivers.some((r) => r.within(x, z, 14)) || taken.some((o) => Math.hypot(o.x - x, o.z - z) < 28 && rectDistance(x, z, o) < (tight ? 0.05 : 0.8)) || QUAYS.some((q) => rectDistance(x, z, rectOf(q)) < 1)) return false;
     }
-    if (taken.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < 9)) return false;
+    if (taken.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < (tight ? 6 : 9))) return false;
     return edge.every(([x, z]) => { const [h, d] = this.ground(x, z); return d > 13 && Math.abs(h - level) < 6; });
   }
 
@@ -379,7 +388,7 @@ export class Land {
     for (const road of this.roads) {
       const near = this.nearby(road, apart, each);
       if (!near) continue;
-      const dist = road.def.kind === 'paved' ? paved : gravel, flat = road.half + 2.1, falloff = road.def.kind === 'steps' ? 5 : 10;
+      const flat = road.half + 2.1, falloff = road.def.kind === 'steps' ? 5 : 10;
       for (const [i, [d2, s]] of near) {
         // Refine the 1 m samples to a true distance from the centreline.
         const x = bx + (i % W) * step, z = bz + Math.floor(i / W) * step, p = road.pts[s], dir = road.dir(s);
@@ -387,6 +396,7 @@ export class Land {
         const d = Math.abs(along) < 1 ? Math.abs((x - p.x) * dir.z - (z - p.z) * dir.x) : Math.sqrt(d2);
         if (spanOf(this.spans, road, s)) continue; // the hill above carries on as it was
         const slope = (road.at(s + 1).y - road.at(s - 1).y) / (2 * road.step);
+        const dist = road.paved(s) ? paved : gravel;
         dist[i] = Math.min(dist[i], d - road.half);
         mark(i, p.y + slope * Math.max(-1, Math.min(1, along)), 1 - smoothstep(0, falloff, d - flat), 6);
       }
@@ -562,6 +572,10 @@ function paint(p: Patch, ground: (Site | null)[], forest: (x: number, z: number,
     // Between the buildings in town it's all yards and parking
     const town = smoothstep(0.1, 0.7, built(x, z) + n1 * 0.35) * smoothstep(26, 9, p.plot[i]);
     if (town) { c.lerp(PAL.gravel, town * (0.8 + n2 * 0.12)); grass *= 1 - town * 0.95; }
+
+    // Trodden ground between the houses of the old village
+    const lived = smoothstep(1, 0.72, Math.hypot((x - 62) / 128, (z - 112) / 44) + n1 * 0.3) * (within(ISLAND, x, z) ? 1 : 0);
+    if (lived) { c.lerp(PAL.dirt, lived * (0.6 + n2 * 0.2)); grass *= 1 - lived * smoothstep(-0.55, 0.15, n2 + n1) * 0.94; }
 
     const beach = smoothstep(17, 9, d + n1 * 9) * smoothstep(3.4, 2, h);
     c.lerp(PAL.sand, beach);

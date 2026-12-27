@@ -2,14 +2,16 @@ import { CircleGeometry, Group, InstancedMesh, Mesh, PlaneGeometry, SphereGeomet
 import type { Physics } from '../core/Physics';
 import * as build from './Buildings';
 import * as outer from './OuterBuildings';
-import { Country } from './Country';
+import { townBuilding } from './TownBuildings';
+import { Country, townKinds } from './Country';
+import { edgeLanes } from './Edging';
 import { Grass } from './Grass';
 import { buildHarbour, createBoat, type Boat } from './Harbour';
 import { Kit } from './Kit';
 import { Lamps } from './Lamps';
 import { shared } from './materials';
 import { Rain } from './Rain';
-import { onIsland, PADDIES, SITES } from './layout';
+import { by, onIsland, PADDIES, SITES } from './layout';
 import { raise } from './Landmarks';
 import { buildGuardRails, buildPowerLines, buildRoadMeshes, buildSigns } from './Roadside';
 import { spanFeatures } from './Spans';
@@ -20,6 +22,11 @@ import { createSea, paddyWaterMaterial } from './Water';
 
 /** Metres at which the air has swallowed everything but the shape of the land. */
 const HAZE = 1250;
+/** And at which a flowerpot isn't worth drawing. */
+const DOORSTEP = 95;
+
+/** Where people stop, stand and turn round. */
+const KEEP = [{ x: 62, z: 128, r: 9 }, { ...by('market', 8, 0), r: 11 }, { ...by('restaurant', 0, -6), r: 6 }];
 
 /** Assembles the whole island and animates the few things on it that move. */
 export class Island {
@@ -32,13 +39,15 @@ export class Island {
   readonly mist: ValleyMist;
   readonly country: Country;
   private parts: Mesh[] = [];
+  /** Small things, by the square. */
+  private near: Mesh[] = [];
 
   constructor(physics: Physics, lights: number) {
     const terrain = (this.terrain = new Terrain(physics));
     this.group.add(terrain.group, createSea(terrain.maps));
     buildRoadMeshes(terrain, this.group);
 
-    const kit = new Kit(physics);
+    const kit = new Kit(physics), tiny = kit.split(), dressing = new Group();
     this.buildSites(kit);
     this.buildPaddies(kit);
     this.buildSteps(kit);
@@ -48,7 +57,8 @@ export class Island {
     buildSigns(kit, terrain);
     for (const s of terrain.land.spans) if (!s.road.def.mainland) for (const f of spanFeatures(terrain, s)) f.build(kit);
     this.roadsideShelters(kit);
-    kit.build(this.group);
+    kit.build(this.group); tiny.build(dressing); this.group.add(dressing);
+    this.near = dressing.children as Mesh[];
 
     buildVegetation(terrain, physics, this.group);
     this.grass = new Grass(terrain);
@@ -69,7 +79,7 @@ export class Island {
     this.group.add(this.country.group);
     // What can be left out once the island is only a shape on the horizon
     for (const o of this.group.children) {
-      if (o === this.country.group || o === terrain.group) continue;
+      if (o === this.country.group || o === terrain.group || o === dressing) continue;
       o.traverse((m) => { if (!(m instanceof Mesh) || !m.visible || !m.frustumCulled) return; if (m instanceof InstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); } else if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const s = (m instanceof InstancedMesh ? m.boundingSphere : m.geometry.boundingSphere)!; if (s.radius > 0 && s.radius < 700) this.parts.push(m); });
     }
   }
@@ -79,6 +89,10 @@ export class Island {
       if (!onIsland(s)) continue; // the mainland is put up as you get to it
       if (s.kind === 'pond') kit.at(s.x, this.terrain.siteHeight(s), s.z, s.rot, () => this.buildPool(kit)); else raise(kit, s, this.terrain.siteHeight(s));
     }
+
+    for (const s of this.terrain.land.sites) if (townKinds.has(s.kind) && onIsland(s)) kit.stamp(townBuilding(s.kind, s.style ?? 0)!, s.x, this.terrain.siteHeight(s), s.z, s.rot, 0.94 + ((s.style ?? 0) % 4) * 0.04);
+
+    edgeLanes(kit, this.terrain, KEEP);
 
     kit.at(98, -0.2, -358, 0.1, () => outer.seaGate(kit));
     const spa = SITES.find((s) => s.kind === 'onsen')!, spring = new Mesh(new CircleGeometry(1, 40).rotateX(-Math.PI / 2).scale(3.3, 1, 2.7), paddyWaterMaterial());
@@ -184,6 +198,7 @@ export class Island {
 
   /** Drop whatever has gone into the haze. */
   private hideFar(eye: Vector3) {
+    for (const m of this.near) { const s = m.geometry.boundingSphere!; m.visible = Math.hypot(s.center.x - eye.x, s.center.z - eye.z) - s.radius < DOORSTEP; }
     for (const m of this.parts) {
       const s = (m instanceof InstancedMesh ? m.boundingSphere : m.geometry.boundingSphere)!, k = m.matrixWorld.elements;
       const gone = Math.hypot(s.center.x + k[12] - eye.x, s.center.z + k[14] - eye.z) - s.radius > HAZE;
