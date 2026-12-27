@@ -1,5 +1,3 @@
-import { QUESTS } from './quests';
-
 /** What comes through the letterbox while he's away, and how much of the ledger has to be done first. */
 export interface Postcard { jp: string; from: string; lines: string[]; done: number }
 export const POSTCARDS: Postcard[] = [
@@ -9,5 +7,6 @@ export const POSTCARDS: Postcard[] = [
   { jp: '三十八番札所', from: 'Temple 38, Cape Ashizuri', done: 11, lines: ['Dear you,', 'So you have done my last page. Genzo rang the temple. The TEMPLE. They brought me the telephone on a cushion.', 'He did not say very much. He said "hm". I had to sit down.', 'Grandpa'] },
   { jp: '五十一番札所', from: 'Temple 51, Matsuyama', done: 14, lines: ['Dear you,', 'There is a bath here three thousand years old, and so was the man next to me. He drove a truck too. We compared knees.', 'They tell me you have been over the pass, and that Nagi asked after me. Tell her I said the cleats were the easy part.', 'Grandpa'] },
   { jp: '六十六番札所', from: 'Temple 66, in the clouds', done: 17, lines: ['Dear you,', 'The highest one. There was a cable car. I will not be taking questions.', 'You can see right across the water from here. I waved, about where you would be. If you were on the coast road at ten past four, that was me.', 'Grandpa'] },
-  { jp: '八十八番札所', from: 'Temple 88', done: QUESTS.length, lines: ['Dear you,', 'That is the last one. You are meant to leave your stick here. I have left it. My legs feel very strange about it.', 'The custom is to walk back to the first temple and say thank you, so that it makes a circle. I may be some time. I have found I like the pace.', 'Do not go rushing back to the city on my account. I hear you wave at people now.', 'Grandpa'] },
+  { jp: '八十八番札所', from: 'Temple 88', done: 22, lines: ['Dear you,', 'That is the last one. You are meant to leave your stick here. I have left it. My legs feel very strange about it.', 'The custom is to walk back to the first temple and say thank you, so that it makes a circle. I may be some time. I have found I like the pace.', 'Do not go rushing back to the city on my account. I hear you wave at people now.', 'Grandpa'] },
+  { jp: '一番札所', from: 'Temple 1, again', done: 23, lines: ['Dear you,', 'So that is the whole circle. It looks just the same. I do not.', 'Haru has told the priest here, who has told me, that there is a boat with a sheet off it. I have read that part of the letter several times.', 'I am coming home the long way round. Look for a very silly hat.', 'Grandpa'] },
 ];

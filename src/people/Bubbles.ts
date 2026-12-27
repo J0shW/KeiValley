@@ -5,11 +5,14 @@ import type { Villager } from './Villager';
 
 type Mark = 'offer' | 'story' | 'ready';
 
+/** Anyone with something to say, and somewhere to say it from. */
+export type Speaker = Pick<Villager, 'position' | 'tall' | 'indoors' | 'talking'>;
+
 /** Over people's heads: a mark when they want you, and whatever they've just said out loud. */
 export class Bubbles {
   private marks = new Map<VillagerId, Sprite>();
   private icons: Record<Mark, CanvasTexture> = { offer: icon('…', '#fbf5e4', '#33413d'), story: icon('!', '#c8412e', '#fff6e2'), ready: icon('✓', '#fbf5e4', '#3f7a52') };
-  private said: { el: HTMLElement; v: Villager; t: number }[] = [];
+  private said: { el: HTMLElement; v: Speaker; t: number }[] = [];
   private layer = document.createElement('div');
 
   constructor(scene: Scene, private villagers: Map<VillagerId, Villager>) {
@@ -25,7 +28,7 @@ export class Bubbles {
     document.body.append(this.layer);
   }
 
-  say(v: Villager, text: string) {
+  say(v: Speaker, text: string) {
     const old = this.said.findIndex((s) => s.v === v);
     if (old >= 0) this.drop(old); else if (this.said.length > 2) this.drop(0);
     const el = document.createElement('p');

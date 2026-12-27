@@ -34,6 +34,8 @@ export const MAINLAND_ROADS: RoadDef[] = [
   road('capeway', 'paved', 5.6, [
     [1915, -1215, 7], [2065, -1150, 12], [2178, -1050, 22], [2128, -940, 28], [2215, -840, 26], [2353, -790, 18], [2403, -680, 10], [2315, -580, 12], [2365, -470, 22], [2503, -410, 30], [2565, -300, 34],
   ], { centre: true, look: 4.8 }),
+  // Down to the landing in the cove, where the coast boat calls
+  road('covelane', 'paved', 4, [[2402, -700, 10.6], [2386, -707, 8.6], [2368, -699, 5.6], [2354, -684, 3], [2338, -674, 1.86]]),
   road('paddies', 'paved', 3.6, [[185, -1200, 15], [60, -1240, 14], [-40, -1330, 15], [-50, -1460, 19], [40, -1560, 24], [170, -1590, 27]]),
   road('uptown', 'paved', 6, [[1565, -1230, 8], [1578, -1340, 8], [1740, -1400, 8], [1903, -1360, 8], [1915, -1215, 7]], { look: 5.4, centre: true }),
   road('harbourside', 'paved', 6, [[1740, -1240, 7], [1753, -1110, 3], [1830, -1092, 3], [1905, -1100, 3], [1915, -1215, 7]], { look: 5.4, centre: true }),
@@ -90,7 +92,8 @@ export const MAINLAND: Landmass = {
 /** Slabs of harbour front. `sea` is the side the water is on. */
 export const HARBOURS: Quay[] = [
   { x0: 1744, x1: 1920, z0: -1082, z1: -1056, y: 1.8, sea: 'south' },
-  { x0: -1180, x1: -1146, z0: -1298, z1: -1172, y: 1.8, sea: 'west' },
+  { x0: -1180, x1: -1146, z0: -1298, z1: -1172, y: 1.8, sea: 'west', slip: -1264 },
+  { x0: 2322, x1: 2344, z0: -686, z1: -662, y: 1.8, sea: 'west', slip: -674 },
 ];
 
 /** How built-up it is, 0 to 1. */

@@ -12,6 +12,7 @@ import type { Task } from '../story/Story';
 import { chalkRing, setDown } from './drops';
 import { FIX_MODELS } from './fixModels';
 import { FIXES, type Fix, type Need, type Stage } from './fixes';
+import { yen } from './goods';
 import { tidy, type Fares } from './fares';
 import { nearestSeller, SELLERS, yours, type Ware } from './market';
 import { PLACE } from './places';
@@ -40,7 +41,7 @@ export class Works {
   onStage: (f: Fix, stage: Stage, earned: number, done: boolean) => void = () => {};
 
   constructor(private state: State, private scene: Scene, private cargo: Cargo, private truck: Truck, private physics: Physics, private lamps: Lamps, spots: Spots, private ground: (x: number, z: number) => number, private fares: Fares, private paths: Paths) {
-    for (const f of FIXES) spots.add({ x: f.at.x, z: f.at.z, r: 2.6, prompt: () => this.prompt(f), keen: () => this.status(f) === 'on' && !this.here(f).missing.length, use: () => this.use(f) });
+    for (const f of FIXES) spots.add({ x: f.at.x, z: f.at.z, r: 2.6, prompt: () => this.prompt(f), keen: () => this.status(f) === 'on' && !this.here(f).missing.length && !this.short(f), use: () => this.use(f) });
   }
 
   // ---- where things stand ----
@@ -52,7 +53,7 @@ export class Works {
   get agreed() { return FIXES.filter((f) => this.status(f) === 'on'); }
   get noticed() { return FIXES.filter((f) => this.status(f) === 'seen'); }
   /** Is it something this person would bring up, now they know you this well? */
-  askFrom(id: VillagerId, tier: number) { return FIXES.find((f) => f.who === id && (f.tier ?? 0) <= tier && (this.status(f) === undefined || this.status(f) === 'seen')); }
+  askFrom(id: VillagerId, tier: number) { return FIXES.find((f) => f.who === id && (!f.since || this.state.s.quests[f.since] === 'done') && (f.tier ?? 0) <= tier && (this.status(f) === undefined || this.status(f) === 'seen')); }
 
   here(f: Fix) {
     const { need } = this.stage(f), all = setDown(this.cargo, this.truck, { ...f.at, r: REACH }, (k) => k in need).filter((i) => !i.job), use: CargoItem[] = [], missing: { kind: CargoKind; n: number }[] = [];
@@ -69,10 +70,19 @@ export class Works {
   }
   /** Materials at cost, and the trip, and something for your trouble. */
   pay(f: Fix, stage = this.stage(f)) {
+    if (stage.cost) return 0;
     const list = Object.entries(stage.need) as [Ware, number][], from = nearestSeller(list[0][0], [f.at.x, f.at.z], (p) => PLACE[p].drop);
     const cost = list.reduce((sum, [ware, n]) => sum + n * Math.min(...SELLERS.filter((s) => s.ware === ware).map((s) => s.price)), 0), n = list.reduce((sum, [, k]) => sum + k, 0);
     return tidy(cost * 1.05 + this.fares.haul(from.place, [f.at.x, f.at.z], n) + (f.kind === 'project' ? 0 : 260));
   }
+
+  /** What you're letting yourself in for, in a sentence or two. */
+  terms(f: Fix) {
+    const s = this.stage(f), takes = Works.list(s.need);
+    return s.cost ? `${f.stages.length > 1 ? `Stage ${this.built(f) + 1} of ${f.stages.length} takes` : 'It takes'} ${takes}, and ${yen(s.cost)}.` : `It takes ${takes}. Pays ${yen(this.pay(f))}, materials included.`;
+  }
+  /** Still to be saved up for this round. */
+  short(f: Fix) { return Math.max(0, (this.stage(f).cost ?? 0) - this.state.s.money); }
 
   notice(f: Fix) { this.state.s.fixes[f.id] ??= 'seen'; }
   agree(f: Fix) { if (!this.isDone(f.id)) { this.state.s.fixes[f.id] = 'on'; this.ring(f); } }
@@ -82,13 +92,13 @@ export class Works {
   // ---- doing it ----
   private prompt(f: Fix) {
     if (this.isDone(f.id)) return null;
-    if (this.status(f) === 'on' && !this.here(f).missing.length) { const k = this.swings.get(f.id) ?? 0; return k ? `Keep going (${k} of ${SWINGS})` : this.stage(f).verb; }
+    if (this.status(f) === 'on' && !this.here(f).missing.length && !this.short(f)) { const k = this.swings.get(f.id) ?? 0; return k ? `Keep going (${k} of ${SWINGS})` : this.stage(f).verb; }
     return `Look at ${f.sight}`;
   }
   private use(f: Fix) {
     if (this.status(f) !== 'on') { this.notice(f); this.onLook(f); return; }
     const { use, missing } = this.here(f);
-    if (missing.length) { this.onLook(f); return; }
+    if (missing.length || this.short(f)) { this.onLook(f); return; }
     const k = (this.swings.get(f.id) ?? 0) + 1;
     this.onSwing(f, new Vector3(f.at.x, this.ground(f.at.x, f.at.z), f.at.z));
     if (k < SWINGS) { this.swings.set(f.id, k); return; }
@@ -97,7 +107,7 @@ export class Works {
     for (const i of use) this.cargo.remove(i);
     this.state.s.built[f.id] = n;
     if (done) { this.state.s.fixes[f.id] = 'done'; this.unring(f.id); }
-    this.state.s.money += earned;
+    this.state.s.money += earned - (stage.cost ?? 0);
     this.show(f, true);
     this.onStage(f, stage, earned, done);
   }
@@ -145,7 +155,8 @@ export class Works {
   // ---- for the notebook ----
   tasks(): Task[] {
     return this.agreed.map((f) => {
-      const { missing } = this.here(f), title = f.title, round = f.stages.length > 1 ? ` (${this.built(f) + 1} of ${f.stages.length})` : '';
+      const { missing } = this.here(f), title = f.title, short = this.short(f), round = f.stages.length > 1 ? ` (${this.built(f) + 1} of ${f.stages.length})` : '';
+      if (short) return { title, detail: `Save up ${yen(this.stage(f).cost!)} (${yen(this.state.s.money)} so far)${round}`, ready: false, ...f.at };
       if (!missing.length) return { title, detail: this.stage(f).verb + round, ready: true, ...f.at };
       // Bought already, and somewhere about? Then it's a matter of getting it there
       const have = (m: { kind: CargoKind; n: number }) => yours(this.cargo.items, null, null, 0, (k) => k === m.kind).length >= m.n, buy = missing.find((m) => !have(m));

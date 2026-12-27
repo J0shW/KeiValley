@@ -5,13 +5,13 @@ export interface Upgrade { id: string; name: string; note: string; cost: number 
 /** Things that change how the truck works. */
 export const UPGRADES: Upgrade[] = [
   { id: 'tyres', name: 'Mud and gravel tyres', note: 'Far more grip off the tarmac, and in the wet', cost: 2400 },
-  { id: 'winter', name: 'Winter tyres', note: 'Snow and ice hardly matter. Stays on all year', cost: 1900 },
-  { id: 'plough', name: 'Snow plough', note: 'Goes on by itself when it snows. The hall pays for every road you clear', cost: 2200 },
+  { id: 'winter', name: 'Winter tyres', note: 'Snow and ice hardly matter. Stays on all year', cost: 2400 },
+  { id: 'plough', name: 'Snow plough', note: 'Goes on by itself when it snows. The hall pays for every road you clear', cost: 4800 },
   { id: 'springs', name: 'New springs', note: 'Soaks up rough roads. The load stays calmer', cost: 2800 },
   { id: 'net', name: 'Cargo net', note: 'Holds the load down through corners and bumps', cost: 1600 },
-  { id: 'boards', name: 'Tall side boards', note: 'Doubles the height of the bed, so you can stack', cost: 3600 },
+  { id: 'boards', name: 'Tall side boards', note: 'Doubles the height of the bed, so you can stack', cost: 4200 },
   { id: 'brakes', name: 'Fresh brakes', note: 'Stops a good deal shorter', cost: 1800 },
-  { id: 'engine', name: 'Engine rebuild', note: 'Pulls harder uphill and runs a little faster', cost: 4500 },
+  { id: 'engine', name: 'Engine rebuild', note: 'Pulls harder uphill and runs a little faster', cost: 6500 },
   { id: 'spots', name: 'Roof lamps', note: 'Lights up the whole road at night', cost: 2000 },
   { id: 'bag', name: 'Canvas satchel', note: 'Your bag holds twice as much', cost: 1500 },
 ];
@@ -24,7 +24,7 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'paint-moss', name: 'Moss green', note: 'Paint', slot: 'paint', color: '#7c8f62', cost: 900 },
   { id: 'paint-cream', name: 'Café cream', note: 'Paint', slot: 'paint', color: '#e8d6a8', cost: 900 },
   { id: 'paint-brick', name: 'Shrine red', note: 'Paint', slot: 'paint', color: '#b2503d', cost: 1100 },
-  { id: 'bodywork', name: 'Body repair', note: 'Cuts out the rust. Take it off again if you miss it', slot: 'extra', cost: 2600 },
+  { id: 'bodywork', name: 'Body repair', note: 'Cuts out the rust. Take it off again if you miss it', slot: 'extra', cost: 3800 },
   { id: 'rack', name: 'Roof rack', note: 'With a spare tyre and a rolled tarp', slot: 'extra', cost: 1400 },
   { id: 'covers', name: 'Woven seat covers', note: 'Warm in winter, less so in July', slot: 'extra', cost: 700 },
   { id: 'lucky-cat', name: 'Lucky cat', note: 'Waves from the dashboard', slot: 'extra', from: 'Haru' },
@@ -39,7 +39,7 @@ export const HOME: Upgrade[] = [
   { id: 'beds', name: 'Four more garden beds', note: 'The far end of the plot, dug over', cost: 1500 },
   { id: 'furniture', name: 'Garden table and parasol', note: 'Somewhere to sit and look at the truck', cost: 1100 },
   { id: 'sprinkler', name: 'Garden sprinkler', note: 'Waters every bed, every morning', cost: 2800 },
-  { id: 'greenhouse', name: 'Greenhouse cover', note: 'Everything is ready a day sooner', cost: 4500 },
+  { id: 'greenhouse', name: 'Greenhouse cover', note: 'Everything is ready a day sooner', cost: 5800 },
 ];
 
 const stock = structuredClone(HANDLING), worn = ENGINE.condition;

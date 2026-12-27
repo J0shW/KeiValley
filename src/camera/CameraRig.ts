@@ -14,6 +14,8 @@ export interface CameraSubject {
   truckSpeed: number;
   /** The truck as drawn, for views fixed to it. */
   body: Object3D;
+  /** Sit back this far instead, to take in more than one person. */
+  from?: number;
 }
 
 const SENSITIVITY = 0.0023;
@@ -144,7 +146,7 @@ export class CameraRig {
     this.focus.z = lerp(this.focus.z, goal.z, damp(lerp(22, 30, m), dt));
     this.focus.y = lerp(this.focus.y, goal.y, damp(lerp(12, 9, m), dt));
 
-    const want = lerp(WALK.dist, this.chase.dist + speedK * 0.5 + smoothstep(0, 1, this.calm) * 1.5, m) * this.zoom;
+    const want = lerp(s.from ?? WALK.dist, this.chase.dist + speedK * 0.5 + smoothstep(0, 1, this.calm) * 1.5, m) * this.zoom;
     const cp = Math.cos(this.pitch), back = new Vector3(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
     const clear = this.clearDistance(back, want);
     // Snap in when something blocks the view, drift back out afterwards.

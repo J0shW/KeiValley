@@ -4,7 +4,7 @@ import { by } from '../world/layout';
 
 export type Need = Partial<Record<CargoKind, number>>;
 /** One round of work: what it takes, and what your hands are doing. */
-export interface Stage { need: Need; verb: string; says?: string }
+export interface Stage { need: Need; verb: string; says?: string; /** Money it takes as well, when it's for yourself and nobody is paying you. */ cost?: number }
 export interface Fix {
   id: string;
   title: string;
@@ -19,7 +19,7 @@ export interface Fix {
   /** What you make of it, walking up unasked. */
   notice: string[];
   /** Whoever would ask, and how well they'd have to know you first. */
-  who?: VillagerId; tier?: number;
+  who?: VillagerId; tier?: number; /** The quest that has to come first. */ since?: string;
   ask?: string[];
   thanks: string[];
   stages: Stage[];
@@ -135,6 +135,19 @@ export const FIXES: Fix[] = [
     stages: [{ need: { lumber: 2, paint: 1, bulbs: 1 }, verb: 'Fit out the shop' }], after: 'The greengrocer in Hamasaki is open, and buying.',
   },
   // ---- Things a whole place takes on together, a bit at a time ----
+  {
+    id: 'coastboat', title: 'The coast boat', kind: 'project', at: { x: -1160.2, z: -1233 }, where: 'the slip at Kitaura', sight: 'the old boat', who: 'nagi', tier: 0, since: 'north', seen: 520, all: ['nagi', 'genzo', 'keeper', 'haru', 'riku', 'umeda', 'sachiko'],
+    notice: ['A boat under a sheet, long enough for one small truck and not much else. SHIOMI-MARU, it says, where the paint is still holding on.', 'She used to go round the coast: Minato, Kitaura, the cape, and home again. The big ferry finished her, and then the bridge finished the ferry.', 'It would take timber, an engine, paint, and rather a lot of money. A bit at a time, though.'],
+    ask: ['You keep looking at the boat under the sheet. Everyone does. My mother built her. The coast boat: Minato, here, the cape. One truck at a time.', 'Your grandfather put his truck on her every week. He said the bridge was for people in a hurry.', 'I can do the work. I cannot do the money. But if you were saving up for something, I would sooner it was her.'],
+    thanks: ['She floats! She actually floats. I have been saying she would for eleven years, and I did not believe a word of it.', 'Drive aboard and ring the bell. She will take you to Minato, or round to Cape Hino. There is a bell post at every landing if she is somewhere else.', 'Genzo\'s cousin has the wheel. He has been waiting since 1998 for somebody to ask.'],
+    stages: [
+      { need: { lumber: 3 }, cost: 4000, verb: 'Mend the hull', says: 'Sound! Every plank. You can take the sheet home, it was your grandfather\'s. Now she wants an engine. The building yard in Hamasaki can get one. It is heavy, so drive like it.' },
+      { need: { diesel: 1 }, cost: 5000, verb: 'Lower the engine in', says: 'Listen to that. No, it is not running. I just like to stand near it. Decks next, and a wheelhouse. More timber.' },
+      { need: { lumber: 3 }, cost: 7000, verb: 'Lay the deck', says: 'You could park on that. You are GOING to park on that. Paint now, and glass, and lamps.' },
+      { need: { paint: 2, bulbs: 1 }, cost: 8000, verb: 'Paint her and light her', says: 'I had forgotten she was that blue. Last thing: the landings. Somewhere to tie up at Minato, and here, and in the cove under the cape.' },
+      { need: { lumber: 2 }, cost: 10000, verb: 'Build the landings and launch her' },
+    ], after: 'The coast boat is running again: Minato, Kitaura and Cape Hino.',
+  },
   {
     id: 'seagarden', title: 'A garden by the harbour', kind: 'project', at: { x: -4, z: 137 }, where: 'the empty ground by the harbour', sight: 'the pegs and string', who: 'riku', tier: 1, all: ['riku', 'haru', 'genzo', 'mika', 'sachiko', 'umeda'],
     notice: ['Pegs, string, and a drawing of a garden in felt-tip. Somebody has a plan.', 'It would want three loads: timber for the beds, then benches and paint, then lights.'],

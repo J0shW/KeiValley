@@ -177,7 +177,7 @@ export const PADDIES: Paddy[] = [
   { x0: -73, x1: -42, z0: 117, z1: 136, level: 4.5 },
 ];
 
-export interface Quay { x0: number; x1: number; z0: number; z1: number; y: number; /** Which way the water is. */ sea?: 'south' | 'west' }
+export interface Quay { x0: number; x1: number; z0: number; z1: number; y: number; /** Which way the water is. */ sea?: 'south' | 'west'; /** Where along it a boat's ramp comes down, so there's no kerb. */ slip?: number }
 export const QUAY: Quay = { x0: 23, x1: 113, z0: 131, z1: 149, y: 1.7 };
 export const PIER = { x: 74, z0: 149, z1: 186, width: 4.4 };
 

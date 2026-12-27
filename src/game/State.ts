@@ -2,6 +2,7 @@ import type { CargoKind } from '../cargo/CrateModels';
 import type { VillagerId } from '../people/cast';
 import type { WeatherKind } from '../world/Weather';
 import type { Deed } from '../story/quests';
+import type { LandingId } from './CoastBoat';
 import type { Job } from './Deliveries';
 import type { Order } from './market';
 import { goodIds, GROWING, isGood, type CropId, type FishId, type GoodId } from './goods';
@@ -65,6 +66,8 @@ export interface GameState {
   met: boolean;
   /** Roads cleared of snow today. */
   ploughed?: { day: number; done: string[] };
+  /** Where the coast boat is tied up, once there is one. */
+  boat?: LandingId;
   /** How many of Grandpa's postcards have been read. */
   cards: number;
 }

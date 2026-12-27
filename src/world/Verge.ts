@@ -127,6 +127,7 @@ const BOARDS: { road: string; at: XZ; back?: boolean; lines: Line[] }[] = [
   { road: 'route', at: [1690, -1239], lines: [['← 奥山 2.5 km', 'Okuyama'], ['↑ 日野岬 1.6 km', 'Cape Hino']] },
   { road: 'route', at: [1800, -1234], back: true, lines: [['→ 奥山 2.5 km', 'Okuyama'], ['↑ 潮見島 2.8 km', 'Shiomi Island']] },
   { road: 'capeway', at: [1950, -1208], back: true, lines: [['↑ 浜崎', 'Hamasaki'], ['潮見島 3.0 km', 'Shiomi Island']] },
+  { road: 'capeway', at: [2372, -762], lines: [['→ 日野浜 船のりば', 'Boat landing'], ['↑ 日野岬灯台 0.6 km', 'Cape Hino Lighthouse']] }, { road: 'west', at: [-1100, -1160], lines: [['← 北浦 船のりば', 'Boat landing']] },
   { road: 'valley27', at: [228, -1272], lines: [['→ 湯の花温泉 0.8 km', 'Hot spring'], ['→ 浜崎 1.4 km', 'Bay road']] },
   { road: 'uptown', at: [1572, -1310], lines: [['← 湯の花温泉 0.6 km', 'Hot spring'], ['← 野川 1.4 km', 'Bay road']] },
   { road: 'paddies', at: [-46, -1410], lines: [['→ 霞茶園 0.4 km', 'Tea hills']] }, { road: 'cedar', at: [1105, -2576], lines: [['← 星見台 0.5 km', 'Observatory']] },

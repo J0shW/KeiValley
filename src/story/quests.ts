@@ -4,7 +4,7 @@ import type { PlaceId } from '../game/places';
 import type { VillagerId } from '../people/cast';
 
 /** Things you can be asked to do that aren't carrying or talking. Counted over the whole game. */
-export type Deed = 'accept' | 'deliver' | 'plant' | 'water' | 'sleep' | 'catch';
+export type Deed = 'accept' | 'deliver' | 'plant' | 'water' | 'sleep' | 'catch' | 'boat' | 'cross' | 'meet' | 'home';
 
 export type Step =
   /** Goods appear at `from` when the step begins, and are done once set down at `to` and `who` has been told. */
@@ -26,14 +26,15 @@ export interface Quest {
   entry: string;
 }
 
-export interface Chapter { jp: string; title: string; opening: string[] }
+export interface Chapter { jp: string; title: string; opening: string[]; /** Written by hand, by somebody else. */ letter?: boolean }
 
 /** The story, as data. Adding a quest means adding an entry; the engine needs nothing else. */
 export const CHAPTERS: Chapter[] = [
-  { jp: '一台の軽トラ', title: 'The Only Truck', opening: ['Dear you,', 'By now I am on Shikoku with a stick and a silly hat. Eighty-eight temples, on foot. The doctor said no more driving. He did not say anything about walking.', 'Look after the house, and the truck. It is the only one in the village, so it was never entirely mine. It will not be entirely yours either. You will see what I mean by about lunchtime.', 'I know it is a long way from the city. That is rather the idea. Haru next door will show you how things work. Let her.', 'Back when I am back. Grandpa Isamu'] },
+  { jp: '一台の軽トラ', title: 'The Only Truck', letter: true, opening: ['Dear you,', 'By now I am on Shikoku with a stick and a silly hat. Eighty-eight temples, on foot. The doctor said no more driving. He did not say anything about walking.', 'Look after the house, and the truck. It is the only one in the village, so it was never entirely mine. It will not be entirely yours either. You will see what I mean by about lunchtime.', 'I know it is a long way from the city. That is rather the idea. Haru next door will show you how things work. Let her.', 'Back when I am back. Grandpa Isamu'] },
   { jp: '最後の頁', title: 'The Last Page', opening: ['Your grandfather wrote down every delivery he ever made. Thirty-one years, in pencil.', 'Each line has a tick beside it, except on the last page.', 'Five lines. No ticks.'] },
   { jp: '峠の向こう', title: 'Over the Pass', opening: ['Riku has read the notice from the county twice, in case it improved.', 'The new bridge opened in April, and the ferry stopped the same evening. Now they are counting what crosses. If the village sends too little, it loses its post office and its school in October.', 'There is a whole coast over there, and the tea hills behind us, and nobody has driven to any of it since your grandfather did.'] },
   { jp: '六年ぶりの夏祭り', title: 'Six Summers', opening: ['Tea has gone over the hill. Planks have come down it. The school has a telescope.', 'People have started to say "we could" about things.', 'Father Asahi has gone to look for the lanterns.'] },
+  { jp: '海の道', title: 'The Way by Sea', letter: true, opening: ['Dear you,', 'So you found the ledger. I left it where Daigo would hear it.', 'I could have finished that last page. I had the time. But I thought, if I leave five things undone, somebody from the city will have to go and knock on five doors. That is all the job ever was. The rice was only an excuse.', 'I am nearly out of temples. I do not want the truck back. I want a lift from the harbour, and somebody to complain to about the driving.', 'I know, I know, there is a bridge. I did not walk round Shikoku to come home by bridge. Ask Genzo about the boat.', 'Grandpa Isamu'] },
 ];
 
 export const QUESTS: Quest[] = [
@@ -206,10 +207,39 @@ export const QUESTS: Quest[] = [
     ],
     entry: 'The harbour festival, the first in six years. The bigger bus.',
   },
+  // ---- 5. The Way by Sea ----
+  {
+    id: 'coast', chapter: 4, title: 'A lift from the harbour', from: 'genzo', after: ['festival'],
+    offer: ['He wants to come home by BOAT? To MY pier? Give me that. Let me read it. ...Hm.', 'He means the Shiomi-maru. The coast boat. Minato, Kitaura, the cape, and home again, with one truck on her. It was always the same truck.', 'She is up on the slip at Kitaura, by Nagi\'s yard. She wants a hull, an engine, a deck, paint, and more money than I have ever seen in one place.', 'You could do it a bit at a time. That is how he did everything.'],
+    steps: [
+      { kind: 'do', deed: 'boat', n: 1, task: 'Put the coast boat back in the water, with Nagi at Kitaura', at: [-1160.2, -1233] },
+      { kind: 'talk', who: 'nagi', task: 'Talk to Nagi about the boat', says: ['My mother built her, the spring before I was born. She used to say I was launched second.', 'I looked at that sheet every morning on my way to work. Eleven years. I do not know what I am going to look at now.', '...The sea, I suppose. There it is. Go on, take her out. And bring her BACK.'] },
+    ],
+    entry: 'The Shiomi-maru is in the water. Nagi says I may drive on her. Slowly.',
+  },
+  {
+    id: 'maiden', chapter: 4, title: 'Round by sea', from: 'nagi', after: ['coast'],
+    offer: ['Drive aboard, stop in the middle, and ring the bell. That is all there is to it.', 'Take her to Minato. Genzo has been standing on the end of that pier since Tuesday, pretending to look at the weather.'],
+    steps: [
+      { kind: 'do', deed: 'cross', n: 1, task: 'Drive aboard the coast boat, and take her to Minato', at: [-1176, -1264] },
+      { kind: 'talk', who: 'genzo', task: 'Tell Genzo she is running', says: ['I saw her. I saw her come round the point. I am not crying. It is the wind. It is from the south.', 'Thirty-one years I tied that boat up, twice a week, and he used to shout at me about the knots.', 'The TEMPLE rang, by the way. He is on his way back. You had better go and see Haru. She is cleaning things that are already clean.'] },
+    ],
+    entry: 'Round by sea. Genzo says it was the wind.',
+  },
+  {
+    id: 'homecoming', chapter: 4, title: 'Somebody at the cape', from: 'haru', after: ['maiden'],
+    offer: ['He is at Cape Hino! He got the bus as far as the lighthouse and he is sitting on the landing with his stick. He says he will not move until there is a boat.', 'He is eighty-three. He has walked eleven hundred kilometres. And he will not walk to a BUS STOP.', 'Go and fetch him, dear. Take the truck. He will say something about how you have looked after it. Let him.'],
+    steps: [
+      { kind: 'do', deed: 'meet', n: 1, task: 'Fetch Grandpa from the landing at Cape Hino', at: [2330, -668] },
+      { kind: 'do', deed: 'home', n: 1, task: 'Take Grandpa home, by sea', at: near('home', 4, 5) },
+      { kind: 'talk', who: 'haru', task: 'Tell Haru he is back', says: ['I heard the truck. I heard two people arguing about second gear. I had to put the kettle down.', 'He looks well. He looks like a mushroom. I shall tell him so when I have finished not crying.', 'You brought him home, dear. You brought rather a lot of things home. Go on. He will want to show you what you have been doing wrong.'] },
+    ],
+    entry: 'One grandfather, Cape Hino to Minato. Arrived in good order. Complained throughout.',
+  },
 ];
 
 /** Read when it's all done. */
 export const ENDING: Chapter = {
   jp: '次の頁', title: 'The Next Page',
-  opening: ['Dear you,', 'So you found the ledger. I left it where Daigo would hear it.', 'I could have finished that last page. I had the time. But I thought, if I leave five things undone, somebody from the city will have to go and knock on five doors.', 'That is all the job ever was. The rice was only an excuse.', 'I will be home when I run out of temples. I do not want the truck back. I want a lift from the station, and somebody to complain to about the driving.', 'There are plenty of blank pages. She pulls a little to the left. So do I. Grandpa Isamu'],
+  opening: ['He walked round the truck once, with his hands behind his back. He looked at the tyres. He looked at the bed. He ran a finger along the door where the rust is.', '"She still pulls to the left," he said.', 'Then he sat down on the step with the ledger, and read the whole of it, from the mikan onwards. It took him until dark. He laughed four times. Once he stopped, and looked at the harbour for a while.', 'At the end he took the pencil from behind his ear and ticked the last line himself.', 'Then he turned to a clean page, wrote tomorrow\'s date at the top, and held it out to you. "Well?" he said. "I am retired."'],
 };

@@ -8,7 +8,7 @@ import { canvasTexture, crateWood, JP_FONT } from '../world/textures';
 
 export type CargoKind = 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice'
   | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'mushroom' | 'loquat' | 'flower' | 'herb' | 'shoot' | 'chestnut' | 'persimmon' | 'yuzu'
-  | 'lumber' | 'tiles' | 'paint' | 'bulbs' | 'net' | 'tea';
+  | 'lumber' | 'tiles' | 'paint' | 'bulbs' | 'net' | 'tea' | 'diesel';
 
 export interface CargoSpec { size: [number, number, number]; mass: number; label: string }
 
@@ -48,6 +48,7 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   bulbs: { size: [0.44, 0.34, 0.44], mass: 6, label: 'box of lamps' },
   net: { size: [0.62, 0.3, 0.5], mass: 12, label: 'bundle of nets' },
   tea: { size: [0.46, 0.4, 0.4], mass: 9, label: 'chest of tea' },
+  diesel: { size: [0.74, 0.66, 1], mass: 130, label: 'boat engine' },
 };
 
 /** The way you'd say it: "a crate", "two boxes of fish". */
@@ -249,6 +250,18 @@ export function createCargoModel(kind: CargoKind) {
       const ice = [...Array(26)].map((_, i) => box(0.035, 0.03, 0.03, ((i * 37) % 100 / 100 - 0.5) * (w - 0.1), h / 2 - 0.082, ((i * 61) % 100 / 100 - 0.5) * (d - 0.1), '#eef7fa').rotateY(0));
       group.add(new Mesh(mergeGeometries([...parts, ...ice])!, plain), new Mesh(heap([w, h - 0.01, d], nx, nz, '#dcebf0', () => fishParts(kind)), plain));
       bothSides(() => label(kind, [{ mackerel: 'サバ', seabream: 'タイ', sardine: 'イワシ', squid: 'イカ', trout: 'マス' }[kind]], '#2a6a9c', null, 0.26, 0.16));
+      break;
+    }
+    case 'diesel': {
+      // On a pallet, strapped down, with everything that sticks out sticking out
+      const parts = [], green = '#4f7a5c', dark = '#33393b', pale = '#b9bdb8', y = -h / 2;
+      for (const x of [-0.27, 0, 0.27]) parts.push(box(0.09, 0.08, d, x, y + 0.04, 0, '#b18d5e'));
+      for (let i = 0; i < 6; i++) parts.push(box(w, 0.022, 0.13, 0, y + 0.09, (i - 2.5) * (d / 6), '#c9a468'));
+      parts.push(box(0.4, 0.3, 0.74, 0, y + 0.27, 0.02, green), box(0.28, 0.13, 0.66, 0, y + 0.48, 0.02, '#5b8a69'), box(0.12, 0.09, 0.56, 0.23, y + 0.42, 0.02, dark));
+      for (let i = 0; i < 3; i++) parts.push(tint(new CylinderGeometry(0.052, 0.052, 0.075, 12).translate(0, y + 0.57, -0.2 + i * 0.22), pale));
+      parts.push(tint(new CylinderGeometry(0.17, 0.17, 0.07, 22).rotateX(Math.PI / 2).translate(0, y + 0.27, 0.43), dark), tint(new CylinderGeometry(0.06, 0.06, 0.1, 14).rotateX(Math.PI / 2).translate(0, y + 0.27, 0.46), pale), tint(new CylinderGeometry(0.032, 0.032, 0.2, 10).translate(0.23, y + 0.54, -0.2), '#8f6a4a'));
+      for (const z of [-0.22, 0.26]) parts.push(box(0.43, 0.012, 0.04, 0, y + 0.551, z, '#d9782f'), box(0.012, 0.44, 0.04, 0.21, y + 0.33, z, '#d9782f'), box(0.012, 0.44, 0.04, -0.21, y + 0.33, z, '#d9782f'));
+      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
       break;
     }
     case 'lumber': {

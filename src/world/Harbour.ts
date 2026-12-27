@@ -39,7 +39,6 @@ export function buildHarbour(kit: Kit) {
     kit.box('concrete', '#b9b2a2', 0.28, 0.2, pl, PIER.x + s * (PIER.width / 2 - 0.14), QUAY.y + 0.1, (PIER.z0 + PIER.z1) / 2, { solid: true });
     for (let z = PIER.z0 + 4; z < PIER.z1; z += 6) kit.cyl('concrete', '#a9a294', 0.32, 0.32, 9, PIER.x + s * 1.5, QUAY.y - 4.7, z, { seg: 10 });
   }
-  kit.box('concrete', '#b9b2a2', PIER.width, 0.2, 0.28, PIER.x, QUAY.y + 0.1, PIER.z1 - 0.14, { solid: true });
   kit.cyl('metal', '#e6e4da', 0.06, 0.08, 3.2, PIER.x - 1.7, QUAY.y + 1.6, PIER.z1 - 1, { thin: true });
   kit.cyl('glow', '#ff8d6a', 0.16, 0.16, 0.34, PIER.x - 1.7, QUAY.y + 3.35, PIER.z1 - 1);
 

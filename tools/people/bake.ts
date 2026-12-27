@@ -8,7 +8,7 @@ import { cpus } from 'node:os';
 import { fork } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 import { Vector3 } from 'three';
-import { CAST, YOU } from '../../src/people/cast';
+import { CAST, GRANDPA, YOU } from '../../src/people/cast';
 import { CROWD } from '../../src/people/crowd';
 import { BONES, hem, only, PRINT, STUFF, trunk, type Look, type Weights } from '../../src/player/rig';
 import { sculpt } from '../../src/player/sculpt';
@@ -95,7 +95,7 @@ function pack(m: Raw): Buffer {
   return gzipSync(Buffer.concat(out), { level: 9 });
 }
 
-const looks: Record<string, Look> = { you: YOU, ...Object.fromEntries(CAST.map((c) => [c.id, c.look])), ...Object.fromEntries(Object.entries(CROWD).map(([id, c]) => [id, c.look])) };
+const looks: Record<string, Look> = { you: YOU, grandpa: GRANDPA, ...Object.fromEntries(CAST.map((c) => [c.id, c.look])), ...Object.fromEntries(Object.entries(CROWD).map(([id, c]) => [id, c.look])) };
 const [flag, ...rest] = process.argv.slice(2);
 if (flag === '--one') {
   const t0 = Date.now(), id = rest[0], said: string[] = [];

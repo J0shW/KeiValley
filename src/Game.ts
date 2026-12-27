@@ -25,7 +25,7 @@ import { goodIds, GOODS, yen, type CropId, type GoodId } from './game/goods';
 import { HomeYard, LETTERS } from './game/HomeYard';
 import { Menus } from './game/Menus';
 import { State } from './game/State';
-import { Spots } from './interaction/Spots';
+import { Spots, type Spot } from './interaction/Spots';
 import { TIER_NAMES } from './people/bonds';
 import { damp } from './core/math';
 import { Life } from './Life';
@@ -33,6 +33,8 @@ import { ALL, groups, Layer, Physics, RAPIER } from './core/Physics';
 import { findAction, type Action } from './interaction/Interaction';
 import { CAST, type VillagerId } from './people/cast';
 import { bark } from './people/barks';
+import { Grandpa, ON_THE_WATER } from './people/Grandpa';
+import { CoastBoat, LANDINGS, type LandingId } from './game/CoastBoat';
 import { Bubbles } from './people/Bubbles';
 import { createFestival } from './people/Festival';
 import { Paths } from './people/Paths';
@@ -89,6 +91,10 @@ const FIRST_VIEW = Math.PI * 0.68;
 /** What people call out when the island's only truck goes past. */
 const CALLS = ['Ah, the truck! Have you got a minute?', 'Over here! I was hoping you would come by.', 'Is that thing empty? I have an idea.', 'Just the person. Well, just the truck.'];
 const MORNING = 6.5;
+/** The chapter about the coast boat. */
+const BY_SEA = 4;
+/** Where Grandpa waits, at the cape landing. */
+const MEET = { x: 2330.5, z: -668.4, yaw: -1.9 };
 /** How far into the day (which starts at five) the evening's new notes go up. */
 const EVENING = 12;
 /** Hours since the island's day began, at five in the morning. */
@@ -126,6 +132,8 @@ export class Game {
   readonly deliveries: Deliveries;
   readonly market = new Market(this.state, (id) => this.friends.tier(id));
   readonly works: Works;
+  readonly boat: CoastBoat;
+  readonly grandpa: Grandpa;
   private life!: Life;
   private paths!: Paths;
   /** What the mist goes by. */
@@ -270,12 +278,20 @@ export class Game {
     this.friends.onPresent = (p) => { this.hud.toast(p.says); this.sound.done(); this.applyTruck(); };
 
     this.works = new Works(this.state, this.scene, this.cargo, this.truck, this.physics, this.island.lamps, this.spots, floor, fares, paths);
+    this.boat = new CoastBoat(this.physics, this.scene, this.truck, this.cargo, this.island.lamps, this.spots);
+    this.boat.onBell = () => { this.sound.bell(); this.panel.show(this.menus.boat); };
+    this.boat.onRing = (at) => { this.sound.bell(); this.transition(() => { this.boat.summon(at); this.state.s.boat = at; this.later(0.4); }); };
+    this.grandpa = new Grandpa(this.scene, floor);
+    this.grandpa.onSay = (text) => this.bubbles.say(this.grandpa, text);
+    this.spots.add({ x: MEET.x, z: MEET.z, r: 2.4, prompt: () => (this.grandpa.whereabouts === 'landing' ? 'Talk to Grandpa' : null), use: () => this.meetGrandpa() });
+    this.spots.add({ x: this.grandpa.step.x, z: this.grandpa.step.z, r: 2.1, prompt: () => (this.grandpa.whereabouts === 'home' && !this.grandpa.indoors ? 'Sit with Grandpa' : null), use: () => { this.grandpa.talking = true; this.dialogue.start('Grandpa', this.grandpa.chat(this.state.s.day), () => { this.grandpa.talking = false; }); } });
     this.shelves = new Shelves(this.scene, this.market, this.state, floor);
     this.works.onLook = (f) => this.lookAt(f);
     this.works.onSwing = (_, at) => { this.sound.knock(); for (let i = 0; i < 5; i++) this.dust.emit(at.clone().add(new Vector3(Math.random() - 0.5, 0.2, Math.random() - 0.5)), new Vector3(0, 0.5, 0), '#cbb994', 0.3, 0.4, 0.9); };
     this.works.onStage = (f, stage, earned, done) => {
       this.sound.done(); this.sound.coin();
-      this.hud.toast(`${f.title}: ${yen(earned)}`, done ? '直' : undefined);
+      this.hud.toast(stage.cost ? `${f.title}: ${done ? 'finished' : `${this.works.built(f)} of ${f.stages.length} done`}` : `${f.title}: ${yen(earned)}`, done ? '直' : undefined);
+      if (done && f.id === 'coastboat') { this.story.deed('boat'); this.sound.foghorn(); }
       if (f.who) { this.friends.add(f.who, 18); if (done) this.villagers.get(f.who)!.cheer(); }
       for (const id of f.all ?? []) this.friends.add(id, 6);
       if (done && this.state.s.following === f.title) this.follow('');
@@ -317,7 +333,10 @@ export class Game {
       this.input.lockPointer();
       this.sound.start();
       this.playing = true;
-      if (!this.state.s.met && !this.debug) setTimeout(() => this.openChapter(0), 700);
+      if (this.debug) return;
+      if (!this.state.s.met) setTimeout(() => this.openChapter(0), 700);
+      // Finished before there was any more of it: his last letter has come since
+      else if (this.story.chapter === BY_SEA && this.story.offers()[0]?.id === 'coast' && this.state.s.following !== this.story.offers()[0].title) setTimeout(() => this.openChapter(BY_SEA), 1200);
     });
     this.applySettings();
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
@@ -360,6 +379,7 @@ export class Game {
   /** Make the world match the saved state. Used for loading, and for starting again. */
   private applyState() {
     const s = this.state.s, t = this.island.terrain;
+    this.boat.launch(this.works.isDone('coastboat'), s.boat);
     if (!this.debug || s.day > 1) { this.weather.hour = s.hour; this.weather.set(s.weather, true); }
     this.lastHour = this.weather.hour;
     this.calendar(); this.weather.settle();
@@ -418,16 +438,19 @@ export class Game {
     this.island.lamps.setBeacon(this.works.isDone('lamp') ? 1 : 0.12);
     this.paths.shut(LANDSLIP.x, LANDSLIP.z, 9, (this.landslid = !this.works.isDone('landslip') && (this.state.s.built.landslip ?? 0) < 2));
     this.deliveries.reckon();
+    if (this.works.isDone('coastboat') !== this.boat.afloat) this.boat.launch(this.works.isDone('coastboat'), this.state.s.boat);
   }
   /** Stand and look at something that wants doing. */
   private lookAt(f: Fix) {
     const { missing } = this.works.here(f);
     if (this.works.status(f) === 'on') {
+      const { cost } = this.works.stage(f), short = this.works.short(f);
+      if (short && !missing.length) { this.dialogue.start(f.title, [`This round takes ${yen(cost!)}, and you have ${yen(this.state.s.money)}. There is no hurry. She has waited this long.`]); return; }
       const from = nearestSeller(missing[0].kind, [f.at.x, f.at.z], (p) => PLACE[p].drop);
-      this.dialogue.start(f.title, [`Still wants ${Works.list(missing)}. Set ${missing.reduce((n, m) => n + m.n, 0) > 1 ? 'them' : 'it'} down inside the chalk, and then get to work.`, `The nearest place to buy that is ${PLACE[from.place].name}.`]);
+      this.dialogue.start(f.title, [`Still wants ${Works.list(missing)}. Set ${missing.reduce((n, m) => n + m.n, 0) > 1 ? 'them' : 'it'} down inside the chalk, and then get to work.${cost ? ` You will need ${yen(cost)} as well.` : ''}`, `The nearest place to buy that is ${PLACE[from.place].name}.`]);
       return;
     }
-    this.dialogue.start(f.title, [...f.notice, `It takes ${Works.list(this.works.stage(f).need)}. The work pays ${yen(this.works.pay(f))}, materials included.`], undefined, [
+    this.dialogue.start(f.title, [...f.notice, this.works.terms(f)], undefined, [
       { label: 'I can put that right', act: () => { this.works.agree(f); this.sound.paper(); this.hud.toast(f.title, '受'); } }, { label: 'Another day' },
     ]);
   }
@@ -440,6 +463,7 @@ export class Game {
 
   private save() {
     if (!this.playing) return false;
+    if (this.boat.voyage) return true; // there's nowhere to come back to until she ties up
     const s = this.state.s, p = this.truck.body.translation(), q = this.truck.body.rotation();
     s.hour = this.weather.hour; s.weather = this.weather.kind;
     s.truck = [p.x, p.y, p.z, q.x, q.y, q.z, q.w];
@@ -453,6 +477,7 @@ export class Game {
   }
   startAgain() {
     this.panel.close();
+    this.boat.abandon();
     this.state.clear();
     this.applyState();
     this.called.clear(); this.refused.clear();
@@ -462,7 +487,8 @@ export class Game {
   /** A page turns. The first one is a letter. */
   private openChapter(n: number) {
     const c = CHAPTERS[n];
-    this.card.show({ jp: c.jp, title: c.title, over: n ? `Chapter ${n + 1}` : undefined, lines: c.opening, letter: !n, button: n ? 'Turn the page' : 'Fold it away' }, () => { this.state.s.met = true; this.input.lockPointer(); });
+    if (n === BY_SEA) this.follow(this.story.offers()[0]?.title ?? '');
+    this.card.show({ jp: c.jp, title: c.title, over: n ? `Chapter ${n + 1}` : undefined, lines: c.opening, letter: c.letter, button: c.letter ? 'Fold it away' : 'Turn the page' }, () => { this.state.s.met = true; this.input.lockPointer(); });
     this.sound.paper();
   }
   /** Postcards that have come and not been read. */
@@ -474,7 +500,7 @@ export class Game {
     this.sound.paper(); this.yard.post(this.post > 0); this.save();
   }
   private finale() {
-    this.card.show({ jp: ENDING.jp, title: ENDING.title, lines: ENDING.opening, letter: true, button: 'Fold it away' }, () => {
+    this.card.show({ jp: ENDING.jp, title: ENDING.title, lines: ENDING.opening, button: 'Take the pencil' }, () => {
       this.hud.announce('おかえり', 'Welcome home');
       this.hud.toast('The board will have new notes in the morning. It always does.');
       for (const v of this.villagers.values()) v.cheer();
@@ -659,11 +685,15 @@ export class Game {
     const move = { x: busy ? 0 : this.input.moveX, y: busy ? 0 : this.input.moveY, yaw: this.rig.heading, sprint: this.input.sprint, jump: false };
     this.truck.input = { throttle: this.holdSpeed(move.y, busy), steer: -move.x, handbrake: !busy && this.input.held('Space') };
     this.island.support([this.truck.body.translation(), this.player.position, ...this.cargo.items.map((i) => i.body.translation())]);
-    this.physics.update(dt, (step) => {
+    const { voyage } = this.boat;
+    if (!voyage) this.physics.update(dt, (step) => {
       this.truck.step(step);
       this.cargo.step(step);
       this.player.step(step, move);
     }, () => this.cargo.contain());
+    this.boat.update(dt);
+    if (voyage) this.sail(dt);
+    document.body.classList.toggle('sailing', !!this.boat.voyage);
 
     this.player.update(dt, this.physics.alpha);
     this.truck.update(dt);
@@ -673,7 +703,7 @@ export class Game {
     this.rig.update(dt, {
       driving: this.driving, aiming: !!this.cargo.held,
       walker: this.driving ? truckAt : this.player.position,
-      truck: truckAt, truckYaw: this.truck.yaw, truckSpeed: this.truck.speed, body: this.truck.model.group,
+      truck: truckAt, truckYaw: this.truck.yaw, truckSpeed: this.truck.speed, body: this.truck.model.group, from: voyage ? 8.4 : undefined,
     }, this.input.takeLook(), this.input.takeWheel());
 
     const inCab = this.driving && this.rig.inCab;
@@ -683,7 +713,8 @@ export class Game {
 
     this.updateVillagers(dt);
     this.life.update(dt, this.driving ? truckAt : this.player.position);
-    this.island.lamps.moving = this.life.traffic.lamps;
+    this.island.lamps.moving = this.boat.afloat ? [...this.life.traffic.lamps, ...this.boat.lamps] : this.life.traffic.lamps;
+    this.watchGrandpa(dt);
     this.findInteraction();
     this.cargo.update(dt);
     this.rescue();
@@ -821,12 +852,100 @@ export class Game {
     this.action = null;
   }
 
+  // ---- the coast boat, and who comes home on it -----------------------------------
+
+  /** An hour or so gone by, with whatever happens in it. */
+  private later(hours: number) { this.pass((this.weather.hour + hours) % 24); }
+  /** Off to somewhere else along the coast, truck and all. */
+  castOff(to: LandingId) {
+    this.panel.close();
+    this.transition(() => {
+      if (!this.boat.loaded) return;
+      this.driving = this.truck.occupied = false;
+      this.player.setActive(false);
+      this.boat.castOff(to);
+      this.sound.foghorn();
+      this.frame(2.5);
+    });
+  }
+  /** A fresh look at wherever she's got to. `side` is how far round from straight out over the rail. */
+  private frame(side: number) {
+    this.boat.sit(this.player.model.group, this.together ? 0.62 : 0.2);
+    this.player.position.copy(this.player.model.group.position);
+    this.island.prepare(this.player.position);
+    this.rig.cut(this.boat.course + side * this.boat.voyage!.nose, false); this.rig.pitch = 0.2;
+  }
+  private get together() { return this.grandpa.whereabouts === 'riding'; }
+  private seenWhale = false;
+  /** Still to happen on this stretch of water. */
+  private due: string[] = [];
+  private sail(dt: number) {
+    const { boat } = this, m = this.player.model, v = boat.voyage!;
+    boat.sit(m.group, this.together ? 0.62 : 0.2);
+    m.update(dt, { speed: 0, grounded: true, rising: 0, carrying: false, seated: false, steer: 0, doing: 'sit' });
+    this.player.position.copy(m.group.position);
+    if (Math.random() < dt * boat.speed * 1.6) { const side = Math.random() < 0.5 ? -1 : 1, c = boat.course; this.dust.emit(boat.bow(side), new Vector3(Math.sin(c) * 2 + Math.cos(c) * side * 2.2, 1.5 + Math.random(), Math.cos(c) * 2 - Math.sin(c) * side * 2.2), '#eef4f4', 0.22, 0.4, 0.8); }
+    if (v.leg === 'open' && this.due.includes('talk') && v.t > 1.4) { this.due = this.due.filter((d) => d !== 'talk'); this.grandpa.talking = true; this.dialogue.start('Grandpa', ON_THE_WATER, () => { this.grandpa.talking = false; }); }
+    if (v.leg === 'open' && this.due.includes('whale') && v.t > 2.2) { // off the side you're looking out of
+      this.due = []; this.seenWhale = true;
+      const c = boat.course, side = boat.abeam, at = new Vector3(boat.group.position.x + Math.sin(c) * 108 + Math.sin(side) * 46, 0, boat.group.position.z + Math.cos(c) * 108 + Math.cos(side) * 46);
+      this.whale.surface(() => this.sound.splash(true), at, c + 0.5);
+    }
+    // Two old friends talking don't care where the boat has got to
+    if (!boat.over || this.fading || this.dialogue.open) return;
+    this.transition(() => {
+      if (!boat.next()) { this.land(); return; }
+      this.frame(v.leg === 'open' ? -0.75 : 0.45);
+      if (v.leg !== 'open') { this.sound.foghorn(); return; }
+      this.due = [this.together ? 'talk' : '', [v.from, v.to].sort().join() === 'cape,minato' && (!this.seenWhale || Math.random() < 0.35) ? 'whale' : ''];
+    });
+  }
+  /** Tied up. You're behind the wheel, and pointing at the road. */
+  private land() {
+    const to = this.boat.voyage!.to;
+    this.boat.tieUp();
+    this.state.s.boat = to;
+    this.truck.model.group.updateMatrixWorld();
+    this.takeSeat(); this.seatBlend = 1;
+    this.player.position.copy(this.truck.model.group.position);
+    this.island.prepare(this.player.position);
+    this.rig.cut(this.truck.yaw, true);
+    this.later(0.7);
+    this.hud.announce(LANDINGS[to].jp, `${LANDINGS[to].name} landing`);
+    this.story.deed('cross');
+    this.save();
+  }
+  /** Straight to the other end. */
+  private skipSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => 'Skip ahead', use: () => { if (this.dialogue.open) return; this.transition(() => this.land()); } };
+  private boatSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => 'Ring the bell, or get out', use: () => { this.sound.bell(); this.panel.show(this.menus.boat); } };
+
+  private get homeward() { const q = this.state.s.quests.homecoming; return q === undefined ? 'away' : q === 0 ? 'landing' : q === 1 ? 'riding' : 'home'; }
+  private watchGrandpa(dt: number) {
+    const { grandpa: g, boat } = this, truck = this.truck.model.group.position;
+    g.whereabouts = this.homeward;
+    g.update(dt, { eye: this.rig.camera.position, hour: this.weather.hour, landing: MEET, truck: this.truck, driving: this.driving, horn: this.driving && this.input.held('KeyH'), bench: boat.voyage ? (who) => boat.sit(who, -0.42) : null });
+    const { drop } = PLACE.home;
+    if (g.whereabouts === 'riding' && this.driving && !this.fading && !this.dialogue.open && Math.hypot(truck.x - drop.x, truck.z - drop.z) < 13 && Math.abs(this.truck.speed) < 0.5) {
+      this.dialogue.start('Grandpa', ['...Well. Look at that. You painted nothing, you moved nothing, and it looks like somebody lives here.', 'Help me down. No, I can do it. No. Help me down.'], () => this.transition(() => { this.story.deed('home'); this.sound.door(); }));
+    }
+  }
+  private meetGrandpa() {
+    const near = this.truck.model.group.position.distanceTo(this.player.position) < 60;
+    this.grandpa.talking = true;
+    const done = () => { this.grandpa.talking = false; };
+    if (!near) { this.dialogue.start('Grandpa', ['You came! ...Where is she? You did not WALK here? That is my trick.', 'Go and get the truck. I am not in a hurry. I have learned not to be.'], done); return; }
+    this.dialogue.start('Grandpa', ['There she is. No, not you. Her. ...Hello, old girl.', 'And you. Let me look at you. You have got brown. And what have you done to those shoes?', 'I had a speech. I had eleven hundred kilometres to think of one. It has gone.', '...Is that seat taken?'], () => { done(); this.transition(() => { this.story.deed('meet'); this.sound.door(); if (!this.driving) this.takeSeat(); this.seatBlend = 1; this.rig.cut(this.truck.yaw, true); }); });
+  }
+
   private castLine() { this.fishing.use(this.weather.hour, this.weather.now.rain > 0.2); }
 
   private findInteraction() {
     const eye = this.rig.camera.position, look = this.rig.look;
     this.cargo.updatePlacement(eye, look);
     this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : findAction(this.player, this.truck, this.cargo, this.villagers.values(), this.spots, this.fishing, this.driving, eye, look);
+    const { boat } = this;
+    if (boat.voyage) this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : { type: 'use', spot: this.skipSpot, prompt: 'Skip ahead' };
+    else if (this.action?.type === 'exit' && Math.abs(this.truck.speed) < 0.6 && boat.loaded) this.action = { type: 'use', spot: this.boatSpot, prompt: this.boatSpot.prompt()! };
     document.body.classList.toggle('alt', this.action?.type === 'use' && this.action.prompt.startsWith('Plant') && this.garden.canSwitch());
     this.cargo.highlight(this.action?.type === 'pickUp' ? this.action.item : null);
     const flipped = this.truck.stuck && (this.driving || this.player.position.distanceTo(this.truck.model.group.position) < 4);
@@ -862,7 +981,7 @@ export class Game {
     const fix = this.refused.has(id) ? undefined : this.works.askFrom(id, this.friends.tier(id));
     if (fix) {
       this.works.notice(fix);
-      this.speak(v, [...fix.ask!, `It takes ${Works.list(this.works.stage(fix).need)}, and I would pay you ${yen(this.works.pay(fix))} for the lot.`], undefined, [
+      this.speak(v, [...fix.ask!, this.works.stage(fix).cost ? this.works.terms(fix) : `It takes ${Works.list(this.works.stage(fix).need)}, and I would pay you ${yen(this.works.pay(fix))} for the lot.`], undefined, [
         { label: 'Leave it with me', act: () => { this.works.agree(fix); this.sound.paper(); this.hud.toast(fix.title, '受'); this.refused.add(id); } },
         { label: 'Another time', act: () => { this.refused.add(id); } },
       ]);
@@ -967,7 +1086,7 @@ export class Game {
     this.player.setActive(false);
   }
 
-  private exitTruck() {
+  exitTruck() {
     // Driver's side first, then passenger side, tail, nose, and finally the roof.
     const spots: [number, number][] = [[-1.15, 0.85], [1.15, 0.85], [-1.15, -0.6], [1.15, -0.6], [0, -2.2], [0, 2.3]];
     const base = this.truck.model.group.position.y;
@@ -1023,7 +1142,7 @@ export class Game {
     this.hud.fade(() => { fn(); this.fading = false; });
   }
   private rescue() {
-    if (this.fading) return;
+    if (this.fading || this.boat.voyage) return;
     if (this.truck.submerged) this.resetTruck(true);
     else if (this.player.sunk) this.transition(() => this.player.washAshore());
   }
@@ -1104,8 +1223,8 @@ export class Game {
 
     const at = this.driving ? t.model.group.position : this.player.position;
     this.sound.update(dt, {
-      driving: this.driving, speed: this.driving ? t.speed : 0, revs: t.engine.revs, load: t.engine.load,
-      rough: HANDLING.surfaces[wheel.surface].rough, coast: this.island.terrain.coastAt(at.x, at.z), altitude: at.y, rain: this.weather.raining, wind: this.weather.now.wind + Math.min(1, Math.max(0, at.y - 45) / 130), night: this.weather.night, rice: this.riceAt(at.x, at.z), station: this.state.s.radio,
+      driving: this.driving || !!this.boat.voyage, speed: this.driving ? t.speed : 0, revs: this.boat.voyage ? 0.1 + this.boat.speed * 0.022 : t.engine.revs, load: this.boat.voyage ? 0.15 : t.engine.load,
+      rough: HANDLING.surfaces[wheel.surface].rough, coast: this.boat.voyage ? 0 : this.island.terrain.coastAt(at.x, at.z), altitude: at.y, rain: this.weather.raining, wind: this.weather.now.wind + Math.min(1, Math.max(0, at.y - 45) / 130), night: this.weather.night, rice: this.riceAt(at.x, at.z), station: this.state.s.radio,
       slip: this.driving ? Math.max(...t.wheels.map((w) => w.slip)) : 0, wet: this.weather.wet, gear: t.engine.gear, inside: this.island.terrain.indoors(at.x, at.y, at.z), passing: this.life.traffic.passing(at), season: season.t,
     });
   }

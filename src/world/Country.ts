@@ -413,6 +413,8 @@ function ribbon({ road, from, to }: Run) {
   return g;
 }
 
+/** Half the gap in the kerb where a boat's ramp comes down. */
+const SLIP = 2.2;
 /** A concrete harbour front, in lengths. */
 function quayFeatures(q: (typeof HARBOURS)[number]): Feature[] {
   const out: Feature[] = [], west = q.sea === 'west', long = west ? q.z1 - q.z0 : q.x1 - q.x0, deep = west ? q.x1 - q.x0 : q.z1 - q.z0, n = Math.round(long / 22), each = long / n;
@@ -420,8 +422,11 @@ function quayFeatures(q: (typeof HARBOURS)[number]): Feature[] {
     const s = -long / 2 + (k + 0.5) * each, x = west ? (q.x0 + q.x1) / 2 : (q.x0 + q.x1) / 2 + s, z = west ? (q.z0 + q.z1) / 2 + s : (q.z0 + q.z1) / 2;
     out.push({ x, z, build: (kit) => kit.at(x, q.y, z, west ? -Math.PI / 2 : 0, () => { // local +z is out to sea
       kit.box('concrete', k % 2 ? '#cbc5b7' : '#cfc9bb', each, 4.5, deep, 0, -2.25, 0, { solid: true });
-      kit.box('concrete', '#b9b2a2', each, 0.22, 0.4, 0, 0.08, deep / 2 - 0.2); kit.solid(each, 0.5, 0.4, 0, 0.1, deep / 2 - 0.2);
-      for (const u of [-each / 4, each / 4]) { kit.cyl('plain', '#40484c', 0.17, 0.2, 0.42, u, 0.2, deep / 2 - 1, { seg: 10, thin: true }); kit.cyl('plain', '#40484c', 0.25, 0.25, 0.09, u, 0.44, deep / 2 - 1, { seg: 10 }); }
+      // A kerb all along, but for where a ramp comes down
+      const mid = q.slip === undefined ? Infinity : q.slip - (west ? z : x), cut = [-each / 2, Math.max(-each / 2, Math.min(each / 2, mid - SLIP)), Math.max(-each / 2, Math.min(each / 2, mid + SLIP)), each / 2];
+      for (const [a, b] of mid === Infinity ? [[-each / 2, each / 2]] : [[cut[0], cut[1]], [cut[2], cut[3]]]) if (b - a > 0.05) { kit.box('concrete', '#b9b2a2', b - a, 0.22, 0.4, (a + b) / 2, 0.08, deep / 2 - 0.2); kit.solid(b - a, 0.5, 0.4, (a + b) / 2, 0.1, deep / 2 - 0.2); }
+      for (const u of [-each / 4, each / 4]) {
+        if (Math.abs(u - mid) < SLIP + 0.6) continue; kit.cyl('plain', '#40484c', 0.17, 0.2, 0.42, u, 0.2, deep / 2 - 1, { seg: 10, thin: true }); kit.cyl('plain', '#40484c', 0.25, 0.25, 0.09, u, 0.44, deep / 2 - 1, { seg: 10 }); }
       if (k % 3 === 1) { kit.cyl('metal', '#8f9693', 0.06, 0.09, 6, 0, 3, -deep / 2 + 1, { seg: 8, thin: true }); kit.box('glow', '#fff3d8', 0.6, 0.08, 0.2, 0, 5.95, -deep / 2 + 1.5); kit.lamp(0, 5.7, -deep / 2 + 1.6, 1.5); }
     }) });
   }

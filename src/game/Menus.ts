@@ -16,7 +16,7 @@ import type { Choices } from './Settings';
 import { FIXES } from './fixes';
 import { FINDS } from './finds';
 import { BUYERS, buyerIds, lineOf, LINES, Market, SELLERS, worth, yours, type BuyerId, type Line, type Ware } from './market';
-import { Works } from './Works';
+import { LANDINGS, landingIds } from './CoastBoat';
 import { count, cropIds, CROPS, GOODS, goodIds, isGood, yen, type CropId, type GoodId } from './goods';
 import { PLACE, type PlaceId } from './places';
 import { State } from './State';
@@ -25,8 +25,8 @@ type Tab = 'quests' | 'map' | 'bag' | 'people' | 'ledger' | 'options';
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** One of each, for quoting a price. */
 const SAMPLE: Record<Line, CargoKind> = { veg: 'tomato', fish: 'mackerel', wild: 'mushroom', rice: 'rice', tea: 'tea', lumber: 'lumber', net: 'net' };
-const WARE_COLOR: Record<Ware, string> = { rice: '#e8dcbc', tea: '#3f6b46', lumber: '#d9b27c', net: '#4f7d72', tiles: '#636e76', paint: '#c7392c', bulbs: '#f2d48a' };
-const WARE_NOTE: Record<Ware, string> = { rice: 'New rice. Hamasaki and the mountains pay well for it.', tea: 'Second flush, straight off the hill.', lumber: 'For building with. Lay it along the bed.', net: 'For fishing, or for goals.', tiles: 'For roofs. Heavy.', paint: 'Six colours to a tray.', bulbs: 'For anything that ought to shine. Drive gently.' };
+const WARE_COLOR: Record<Ware, string> = { rice: '#e8dcbc', tea: '#3f6b46', lumber: '#d9b27c', net: '#4f7d72', tiles: '#636e76', paint: '#c7392c', bulbs: '#f2d48a', diesel: '#4f7a5c' };
+const WARE_NOTE: Record<Ware, string> = { rice: 'New rice. Hamasaki and the mountains pay well for it.', tea: 'Second flush, straight off the hill.', lumber: 'For building with. Lay it along the bed.', net: 'For fishing, or for goals.', tiles: 'For roofs. Heavy.', paint: 'Six colours to a tray.', bulbs: 'For anything that ought to shine. Drive gently.', diesel: 'Three cylinders, second-hand, and heavier than you are. Goes in a boat.' };
 const SOLD_FROM = 16; // metres: near enough to carry in
 
 /** What's written on every counter, board and notebook page. Pure descriptions; Panel draws them. */
@@ -70,7 +70,7 @@ export class Menus {
     if (!open.length) return [];
     const some = [...new Set([open[day % open.length], open[(day * 3 + 1) % open.length]])];
     return [{ title: 'Handy with a hammer?', head: true }, ...some.map((f) => ({
-      title: f.title, stamp: '直', detail: `${cap(f.where)} could use somebody with a truck. It takes ${Works.list(works.stage(f).need)}.\nPays ${yen(works.pay(f))}, materials included.`,
+      title: f.title, stamp: '直', detail: `${cap(f.where)} could use somebody with a truck. ${works.terms(f)}`,
       buttons: [{ label: 'Take it on', act: () => { works.agree(f); this.g.follow(f.title); this.g.sound.paper(); } }],
     }))];
   }
@@ -112,6 +112,17 @@ export class Menus {
       return { title: cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed.length ? ` Wanted for: ${needed.join(', ')}.` : ''}`, buttons: [{ label: yen(price), off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
     })];
   }
+  /** The bell on the coast boat. */
+  boat = (): View => {
+    const { boat, driving } = this.g, ready = boat.loaded;
+    return {
+      title: 'The Shiomi-maru', aside: `At ${LANDINGS[boat.at].name}`,
+      rows: [
+        ...landingIds.filter((id) => id !== boat.at).map((id) => ({ title: LANDINGS[id].name, detail: ready ? `${LANDINGS[id].says}.` : 'Drive the truck aboard first, and stop in the middle.', buttons: [{ label: 'Cast off', off: !ready, act: () => this.g.castOff(id) }] })),
+        ...(driving ? [{ title: 'Stretch your legs', detail: 'She is not going anywhere without you.', buttons: [{ label: 'Get out', act: () => { this.g.panel.close(); this.g.exitTruck(); } }] }] : []),
+      ],
+    };
+  };
   /** Any counter where things change hands. */
   trade = (place: PlaceId) => (): View => {
     const b = buyerIds.find((k) => BUYERS[k].place === place && this.g.market.open(k));
@@ -239,7 +250,7 @@ export class Menus {
       const on = g.following(t), job = this.s.jobs.find((j) => j.title === t.title), fix = works.agreed.find((f) => f.title === t.title), far = g.away(t), flip = () => { g.follow(on ? '' : t.title); g.sound.paper(); };
       return {
         title: t.title, on, go: flip,
-        detail: `${cap(t.detail)}.${Number.isNaN(far) ? '' : far < 6 ? ' Right here.' : ` ${far > 950 ? `${(far / 1000).toFixed(1)} km` : `${Math.round(far / 5) * 5} m`} away.`}${job ? ` Pays ${yen(job.reward)}.` : fix ? ` Pays ${yen(works.pay(fix))}, materials included.` : ''}`,
+        detail: `${cap(t.detail)}.${Number.isNaN(far) ? '' : far < 6 ? ' Right here.' : ` ${far > 950 ? `${(far / 1000).toFixed(1)} km` : `${Math.round(far / 5) * 5} m`} away.`}${job ? ` Pays ${yen(job.reward)}.` : fix && !works.stage(fix).cost ? ` Pays ${yen(works.pay(fix))}, materials included.` : ''}`,
         buttons: [{ label: on ? 'Stop following' : 'Follow', act: flip }, ...(job ? [{ label: 'Hand back', act: () => g.deliveries.handBack(job.id) }] : fix ? [{ label: 'Not now', act: () => works.leave(fix) }] : [])],
       };
     };
@@ -248,7 +259,7 @@ export class Menus {
       title: 'Notebook', aside: `Day ${this.s.day} · ${this.purse}`,
       rows: [
         ...(now.length ? [{ title: 'Agreed', head: true }, ...now.map(row)] : []),
-        ...(seen.length ? [{ title: 'Noticed', head: true }, ...seen.map((f) => ({ title: f.title, detail: `${cap(f.where)}. Takes ${Works.list(works.stage(f).need)}, and pays ${yen(works.pay(f))}.`, buttons: [{ label: 'Take it on', act: () => { works.agree(f); g.sound.paper(); } }] }))] : []),
+        ...(seen.length ? [{ title: 'Noticed', head: true }, ...seen.map((f) => ({ title: f.title, detail: `${cap(f.where)}. ${works.terms(f)}`, buttons: [{ label: 'Take it on', act: () => { works.agree(f); g.sound.paper(); } }] }))] : []),
         ...(short.length ? [{ title: 'Running low', head: true }, ...short.map((q) => ({ title: `${cap(LINES[q.line])} at ${PLACE[BUYERS[q.buyer].place].name}`, detail: `${cap(market.mood(q.buyer, q.line))}. A box would fetch about ${yen(market.box(q.buyer, SAMPLE[q.line]))}.` }))] : []),
         ...(later.length ? [{ title: 'Somebody would like a word', head: true }, ...later.map(row)] : []),
         ...(done.length ? [{ title: 'Put right', head: true }, ...done.map((f) => ({ title: f.title, detail: f.after, stamp: '直' }))] : []),

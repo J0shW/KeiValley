@@ -41,6 +41,8 @@ export interface Look {
 
 /** Bones, their parents, and where they sit in the modelling pose (metres, feet at the origin). */
 export const HIP = 0.875;
+/** How high hips end up when somebody sits down of their own accord. */
+export const SITTING = HIP - 0.36;
 export const ARM_OUT = 0.42; // arms are modelled held away from the body, so sleeves don't fuse to it
 export const UPPER = 0.25, FORE = 0.235, SHOULDER = 1.305;
 /** Where a face is built from: between the eyes. */

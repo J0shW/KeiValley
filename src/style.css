@@ -2,6 +2,8 @@
 @font-face { font-family: 'Zen Maru'; font-weight: 500; font-display: swap; src: url('./fonts/zen-maru-500.woff2') format('woff2'); }
 @font-face { font-family: 'Zen Maru'; font-weight: 700; font-display: swap; src: url('./fonts/zen-maru-700.woff2') format('woff2'); }
 @font-face { font-family: 'Zen Maru'; font-weight: 900; font-display: swap; src: url('./fonts/zen-maru-900.woff2') format('woff2'); }
+@font-face { font-family: 'Zen Maru'; font-weight: 700; font-display: swap; src: url('./fonts/zen-maru-more-700.woff2') format('woff2'); unicode-range: U+4E09, U+4E8C, U+4E94, U+5165, U+516B, U+51AC, U+5341, U+56DB, U+5965, U+5CB8, U+5D0E, U+5DDD, U+65E7, U+6625, U+672D, U+6A4B, U+6C5F, U+6D77, U+6E7E, U+756A, U+79CB, U+7A32, U+7C60, U+9053, U+91CE, U+99C5; }
+@font-face { font-family: 'Zen Maru'; font-weight: 900; font-display: swap; src: url('./fonts/zen-maru-more-900.woff2') format('woff2'); unicode-range: U+4E09, U+4E8C, U+4E94, U+5165, U+516B, U+51AC, U+5341, U+56DB, U+5965, U+5CB8, U+5D0E, U+5DDD, U+65E7, U+6625, U+672D, U+6A4B, U+6C5F, U+6D77, U+6E7E, U+756A, U+79CB, U+7A32, U+7C60, U+9053, U+91CE, U+99C5; }
 
 /* Paper, indigo and a vermilion stamp: everything on screen is something you'd find in the truck. */
 :root {
@@ -350,3 +352,7 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
   .touch #coach.fresh { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) { #pin i, #coach.fresh, #tasks > div, #toast .on i { animation: none; } }
+
+/* Out on the water there's nothing to do but look */
+.sailing #guide, .sailing #coach, .sailing #tasks, .sailing #pin, .sailing #speed { opacity: 0 !important; pointer-events: none; }
+.sailing #touch .stick, .sailing #touch .a, .sailing #touch .b, .sailing #touch .top2 { opacity: 0; visibility: hidden; pointer-events: none; }

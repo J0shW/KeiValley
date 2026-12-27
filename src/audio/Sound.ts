@@ -168,6 +168,9 @@ export class Sound {
   coin() { this.chirp(1320, 1318, 0.16, 0.1); this.chirp(1760, 1757, 0.34, 0.1, 0.075); }
   /** Something finished, and somebody pleased about it. */
   done() { [523, 659, 784, 1047].forEach((f, i) => this.chirp(f, f * 0.999, 0.5, 0.09, i * 0.09)); }
+  /** The coast boat's horn: two notes that don't quite agree. */
+  foghorn() { this.chirp(164, 162, 1.5, 0.2); this.chirp(207, 205, 1.5, 0.15, 0.04); this.chirp(82, 81, 1.4, 0.14); }
+  bell() { for (const d of [0, 0.42]) { this.chirp(1244, 1240, 1.1, 0.12, d); this.chirp(2630, 2622, 0.6, 0.05, d); } }
   paper() { this.burst(3800, 0.1, 0.12, 'highpass'); }
   rustle() { this.burst(2400, 0.16, 0.14, 'bandpass'); setTimeout(() => this.burst(3000, 0.12, 0.09, 'bandpass'), 90); }
   /** Hammer on wood. */

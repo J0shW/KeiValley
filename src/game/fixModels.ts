@@ -1,6 +1,7 @@
 import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { bench, signFace, torii, WOOD } from '../world/Buildings';
 import type { Kit } from '../world/Kit';
+import { onTheSlip } from '../world/Ferry';
 import { site, type SiteId } from '../world/layout';
 import { board, crates } from '../world/MainlandBuildings';
 import { registerSign } from '../world/materials';
@@ -91,6 +92,7 @@ function goal(kit: Kit, x: number, z: number, ry: number) {
 }
 
 export const FIX_MODELS: Record<string, Model> = {
+  coastboat: (kit, built, done) => kit.at(-1166.4, 1.8, -1233, 0, () => onTheSlip(kit, built, done)),
   seagarden: (kit, built, done, g) => {
     const at = (x: number, z: number, fn: () => void, ry = 0) => kit.at(-4 + x, g(-4 + x, 142 + z), 142 + z, ry, fn);
     if (!built) {
