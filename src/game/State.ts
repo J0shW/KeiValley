@@ -63,12 +63,14 @@ export interface GameState {
   you: { p: number[]; yaw: number; driving: boolean } | null;
   /** The welcome has been read. */
   met: boolean;
+  /** How many of Grandpa's postcards have been read. */
+  cards: number;
 }
 
 const REV = 2;
 const fresh = (): GameState => ({
   version: 1, rev: REV, day: 1, hour: 7, weather: 'fair', money: 1200, bag: {}, seeds: { tomato: 3, negi: 3 }, store: {}, plots: [], board: [], jobs: [], delivered: 0,
-  bonds: {}, quests: {}, deeds: {}, stock: {}, fixes: {}, built: {}, found: [], orders: [], stall: { boxes: [], cash: 0, clock: 0 }, learned: [], festival: 0, upgrades: [], owned: ['paint-white'], worn: ['paint-white'], home: [], rod: 0, caught: {}, picked: [], radio: 0, following: '', cargo: null, truck: null, you: null, met: false,
+  bonds: {}, quests: {}, deeds: {}, stock: {}, fixes: {}, built: {}, found: [], orders: [], stall: { boxes: [], cash: 0, clock: 0 }, learned: [], festival: 0, upgrades: [], owned: ['paint-white'], worn: ['paint-white'], home: [], rod: 0, caught: {}, picked: [], radio: 0, following: '', cargo: null, truck: null, you: null, met: false, cards: 0,
 });
 
 type Old = Omit<GameState, 'cargo'> & { favours?: Record<string, string>; cargo: { kind: CargoKind; p: number[]; q: number[]; lent?: boolean }[] | null };

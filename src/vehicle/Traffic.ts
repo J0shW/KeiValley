@@ -198,10 +198,12 @@ class Car {
     this.point(this.at, F);
     const dirs = (yaw: number) => Math.cos(yaw - this.yaw);
     for (const o of cars) if (o !== this && o.on) { const h = o.size.L / 2 - 0.6; for (const q of [-1, 0, 1]) meet(o.position.x + Math.sin(o.yaw) * h * q, o.position.z + Math.cos(o.yaw) * h * q, o.size.W * 0.5, 1.6, o.speed, dirs(o.yaw)); }
-    for (const q of [-1.1, 0, 1.1]) truckAhead = meet(s.truck.x + Math.sin(s.truck.yaw) * q, s.truck.z + Math.cos(s.truck.yaw) * q, 0.72, 2, Math.abs(s.truck.speed), Math.sign(s.truck.speed) * dirs(s.truck.yaw)) || truckAhead;
     if (s.you) meet(s.you.x, s.you.z, 0.45, 1.8, 0, 0);
     for (const p of s.people) meet(p.x, p.z, p.r, 1.2, 0, 0, -0.02); // past them at a crawl, so long as they're to the side
     for (const p of s.blocked) meet(p.x, p.z, p.r, 2, 0, 0);
+
+    const without = want; // your truck last, since that can be driven round
+    for (const q of [-1.1, 0, 1.1]) truckAhead = meet(s.truck.x + Math.sin(s.truck.yaw) * q, s.truck.z + Math.cos(s.truck.yaw) * q, 0.72, 2 + SIZE[this.kind] * 1.3, Math.abs(s.truck.speed), Math.sign(s.truck.speed) * dirs(s.truck.yaw)) || truckAhead;
 
     // Give way to whatever is on the road we're joining
     const gate = this.gates.find((g) => g.at > this.at - 1);
@@ -215,11 +217,11 @@ class Car {
     const still = truckAhead && Math.abs(s.truck.speed) < 0.4 && this.speed < 0.6; this.held = still ? this.held + dt : 0;
     if (this.held > 2.6 && !this.aim) {
       const clear = !cars.some((c) => c !== this && c.on && c.position.distanceTo(this.position) < 48 && dirs(c.yaw) < 0 && (c.position.x - F.x) * Math.sin(this.yaw) + (c.position.z - F.z) * Math.cos(this.yaw) > -3);
-      if (clear) { this.aim = two ? 1.5 : 2.75; this.held = 0; } else if (this.held > 9) { this.net.onHorn(this.position); this.held = 3; }
+      if (clear) { this.aim = two ? 2 : 2.75; this.held = 0; } else if (this.held > 9) { this.net.onHorn(this.position); this.held = 3; }
     }
     if (this.aim) {
       const back = (this.position.x - s.truck.x) * Math.sin(this.yaw) + (this.position.z - s.truck.z) * Math.cos(this.yaw);
-      if (back > L / 2 + 4 || Math.hypot(this.position.x - s.truck.x, this.position.z - s.truck.z) > 26) this.aim = 0; else want = Math.min(Math.max(want, Math.abs(this.shift - this.aim) > 0.5 ? 1.5 : 0), 3.6);
+      if (back > L / 2 + 4 || Math.hypot(this.position.x - s.truck.x, this.position.z - s.truck.z) > 26) this.aim = 0; else want = Math.min(without, this.aim - this.shift > 0.4 ? 1.5 : 3.6);
     }
     this.limit = want;
   }

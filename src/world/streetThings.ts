@@ -30,7 +30,7 @@ export const pots = small((kit: Kit, x: number, z: number, n: number, seed: numb
 /** Something climbing the wall, or a post. */
 export const creeper = small((kit: Kit, x: number, z: number, h: number, seed: number = 0) => {
   // Spreads as it climbs, in overlapping handfuls flat against the wall
-  for (let i = 0, y = 0.1; y < h; i++, y += 0.19) { const w = 0.1 + (y / h) * 0.3; leafy(kit, x + Math.sin(i * 2.4 + seed) * w, y, z - 0.09 + Math.cos(i * 1.3 + seed) * 0.03, 0.2 - (y / h) * 0.05, seed + i, pick(['#6f9a45', '#86ad52', '#5d8a3f'], i)); }
+  for (let i = 0, y = 0.1; y < h; i++, y += 0.13) { const w = 0.2 + (y / h) * 0.3; leafy(kit, x + Math.sin(i * 2.4 + seed) * w, y, z - 0.09 + Math.cos(i * 1.3 + seed) * 0.03, 0.16 - (y / h) * 0.03, seed + i, pick(['#6f9a45', '#86ad52', '#5d8a3f'], i)); }
   if (seed % 2) for (let i = 0; i < 6; i++) dot(kit, '#7a6cc8', 0.055, x + Math.sin(i * 2.4) * 0.22, 0.5 + (i / 6) * (h - 0.6), z + 0.2);
 });
 

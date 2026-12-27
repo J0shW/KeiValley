@@ -5,6 +5,7 @@ import { CAST, type VillagerId } from '../people/cast';
 import { VIEWS, type DrivingView } from '../camera/CameraRig';
 import { STATIONS } from '../audio/Music';
 import type { Row, View } from '../ui/Panel';
+import { POSTCARDS } from '../story/postcards';
 import { CHAPTERS, ENDING, QUESTS } from '../story/quests';
 import type { Task } from '../story/Story';
 import { Deliveries, NAMES } from './Deliveries';
@@ -268,6 +269,8 @@ export class Menus {
         else if (open) rows.push({ title: q.title, detail: `Ask ${NAMES[q.from]}.`, quiet: true });
       }
     });
+    const cards = POSTCARDS.slice(0, this.s.cards);
+    if (cards.length) rows.push({ title: 'Postcards from Grandpa', head: true }, ...cards.map((c) => ({ title: c.from, detail: c.lines.slice(1, -1).join(' ') })));
     if (story.finished) rows.push({ title: 'The next page', head: true }, { title: ENDING.title, detail: ENDING.opening.slice(1).join('\n') });
     return { title: 'The delivery ledger', aside: `${QUESTS.filter((q) => story.isDone(q.id)).length} of ${QUESTS.length}`, rows };
   }

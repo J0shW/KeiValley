@@ -30,7 +30,7 @@ export interface Chapter { jp: string; title: string; opening: string[] }
 
 /** The story, as data. Adding a quest means adding an entry; the engine needs nothing else. */
 export const CHAPTERS: Chapter[] = [
-  { jp: '一台の軽トラ', title: 'The Only Truck', opening: ['Dear you,', 'If this letter has arrived, I have gone, and the house needs airing.', 'There is a truck in the yard. It is the only one in the village, so it was never entirely mine. It will not be entirely yours either. You will see what I mean by about lunchtime.', 'Haru next door will show you how things work. Let her.', 'Grandpa Isamu'] },
+  { jp: '一台の軽トラ', title: 'The Only Truck', opening: ['Dear you,', 'By now I am on Shikoku with a stick and a silly hat. Eighty-eight temples, on foot. The doctor said no more driving. He did not say anything about walking.', 'Look after the house, and the truck. It is the only one in the village, so it was never entirely mine. It will not be entirely yours either. You will see what I mean by about lunchtime.', 'I know it is a long way from the city. That is rather the idea. Haru next door will show you how things work. Let her.', 'Back when I am back. Grandpa Isamu'] },
   { jp: '最後の頁', title: 'The Last Page', opening: ['Your grandfather wrote down every delivery he ever made. Thirty-one years, in pencil.', 'Each line has a tick beside it, except on the last page.', 'Five lines. No ticks.'] },
   { jp: '峠の向こう', title: 'Over the Pass', opening: ['Riku has read the notice from the county twice, in case it improved.', 'The new bridge opened in April, and the ferry stopped the same evening. Now they are counting what crosses. If the village sends too little, it loses its post office and its school in October.', 'There is a whole coast over there, and the tea hills behind us, and nobody has driven to any of it since your grandfather did.'] },
   { jp: '六年ぶりの夏祭り', title: 'Six Summers', opening: ['Tea has gone over the hill. Planks have come down it. The school has a telescope.', 'People have started to say "we could" about things.', 'Father Asahi has gone to look for the lanterns.'] },
@@ -41,8 +41,8 @@ export const QUESTS: Quest[] = [
   {
     id: 'mikan', chapter: 0, title: 'Mikan for the shop', from: 'haru', after: [],
     offer: [
-      'You are here! Good. Isamu said you would come, and he was never wrong about anything except the weather.',
-      'The house is yours, and so is that. The only truck in the village. Everyone else sold up when they were told a bridge was coming. That was 1992.',
+      'You are here! And look at those shoes. White! Oh, you poor boy. Isamu said you would come, and he is never wrong about anything except the weather.',
+      'The house is yours until he gets back, and so is that. The only truck in the village. Everyone else sold up when they were told a bridge was coming. That was 1992.',
       'You will want to try it out, so I have a small job for you. Two crates of mikan, for Mrs. Hayashi at the shop.',
       'I have just put them down beside the truck. The shop is along the road on the left. You cannot miss it. He did once, but that was fog.',
     ],
@@ -64,12 +64,12 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'garden', chapter: 0, title: 'Three small beds', from: 'haru', after: ['board'],
-    offer: ['There you are. Isamu grew half of what the café cooked, in those beds beside your house.', 'Put three seeds in, and give each one a drink. There are some in your bag. I may have put them there.', 'When six of anything is ripe you can box it up and sell it. But that is for later in the week. Vegetables cannot be hurried. I have tried.'],
+    offer: ['There you are. Isamu grows half of what the café cooks, in those beds beside your house.', 'Put three seeds in, and give each one a drink. There are some in your bag. I may have put them there.', 'When six of anything is ripe you can box it up and sell it. But that is for later in the week. Vegetables cannot be hurried. I have tried.'],
     steps: [
       { kind: 'do', deed: 'plant', n: 3, task: 'Plant three seeds in the beds by your house', at: near('haru', -10.4, 2) },
       { kind: 'do', deed: 'water', n: 3, task: 'Water them', at: near('haru', -10.4, 2) },
       { kind: 'do', deed: 'sleep', n: 1, task: 'Go home and sleep', at: near('home', -0.5, 1.2) },
-      { kind: 'talk', who: 'haru', task: 'Say good morning to Haru', says: ['Did you sleep? Good. The house creaks at two in the morning. That is only the stairs remembering him.', 'Look, they are up already. Everything grows overnight here. Mushrooms, herbs, gossip.', 'Genzo down at the harbour says you ought to learn to fish. He says it like a threat, but he means it kindly.'] },
+      { kind: 'talk', who: 'haru', task: 'Say good morning to Haru', says: ['Did you sleep? Good. The house creaks at two in the morning. That is only the stairs, asking where he has got to.', 'Look, they are up already. Everything grows overnight here. Mushrooms, herbs, gossip. You will not have had that in your apartment.', 'Genzo down at the harbour says you ought to learn to fish. He says it like a threat, but he means it kindly.'] },
     ],
     entry: 'Three beds planted. Haru watched from her window and pretended to be dusting.',
   },
@@ -84,7 +84,7 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'ledger', chapter: 0, title: 'A cough in the engine', from: 'daigo', after: ['line'],
-    offer: ['I could hear that thing from the harbour! Bring her round, would you? I have not had her on the bench since your grandfather.', 'Just park out front. I will have a look while she is warm.'],
+    offer: ['I could hear that thing from the harbour! Bring her round, would you? I have not had her on the bench since your grandfather went off.', 'Just park out front. I will have a look while she is warm.'],
     steps: [
       { kind: 'go', to: 'garage', r: 9, task: 'Park the truck outside the garage' },
       { kind: 'talk', who: 'daigo', task: 'Talk to Daigo', says: ['There is your cough. This was wedged behind the seat, flapping against the fan.', 'It is a notebook. No. It is THE notebook. His delivery ledger.', 'Every trip for thirty-one years. He ticked them off when they were done. Except, look. The last page.', 'Five he never got to. Funny thing, I could tell you who every one of them is.', 'I think you had better hang on to this.'] },
@@ -95,7 +95,7 @@ export const QUESTS: Quest[] = [
   {
     id: 'fish', chapter: 1, title: 'Tomoe: two boxes, on ice', from: 'genzo', after: ['ledger'],
     offer: ['Let me see that. "Genzo to Tomoe. Two boxes, on ice." Hah. He remembered.', 'It was February. He was going to run them over after his cough cleared up. I ate them in the end. Took me a week.', 'I owe her two boxes, then. I will put them by the co-op door. She is at the farm, inland, past the paddies.'],
-    steps: [{ kind: 'carry', need: { fish: 2 }, from: near('market', 0.4, 9.6), to: 'farm', who: 'tomoe', remind: 'Two boxes, by the co-op door. Tomoe\'s farm is inland, past the paddies.', says: ['From Genzo? From FEBRUARY?', 'Oh. No, I see. These are new ones. He kept the promise and changed the fish.', 'Your grandfather used to park just there and tell me what was wrong with my scarecrow. I moved the hat. You can tell him. Well. You know what I mean.'] }],
+    steps: [{ kind: 'carry', need: { fish: 2 }, from: near('market', 0.4, 9.6), to: 'farm', who: 'tomoe', remind: 'Two boxes, by the co-op door. Tomoe\'s farm is inland, past the paddies.', says: ['From Genzo? From FEBRUARY?', 'Oh. No, I see. These are new ones. He kept the promise and changed the fish.', 'Your grandfather parks just there and tells me what is wrong with my scarecrow. I moved the hat. You can tell him that, when you write. If he ever gives you an address.'] }],
     entry: 'Genzo to Tomoe, two boxes, on ice. Ticked.',
   },
   {
@@ -107,13 +107,13 @@ export const QUESTS: Quest[] = [
   {
     id: 'lamp', chapter: 1, title: 'Shimizu: GLASS GLASS GLASS', from: 'hayashi', after: ['bento'],
     offer: ['"Shimizu. Glass, glass, glass." That will be the pane for the lighthouse. It has been under my counter since the winter.', 'Nobody else could get it there. You try carrying a window on a bicycle.', 'It is out at Cape Hino, over the water. Take the new bridge, follow Route 27 through Hamasaki, and keep going until you run out of road. Make a morning of it.'],
-    steps: [{ kind: 'carry', need: { parcel: 1 }, from: 'shop', to: 'lighthouse', who: 'keeper', remind: 'The parcel marked GLASS. Over the bridge, through Hamasaki on Route 27, then right out to the end of Cape Hino.', says: ['The new pane? I had given it up. I have been using a tea tray.', 'The light has been automatic for twenty years, you know. It does not need me. Isamu used to say, "No, but it likes the company."', 'Tonight, when it comes round, look up. That will be your window.'] }],
+    steps: [{ kind: 'carry', need: { parcel: 1 }, from: 'shop', to: 'lighthouse', who: 'keeper', remind: 'The parcel marked GLASS. Over the bridge, through Hamasaki on Route 27, then right out to the end of Cape Hino.', says: ['The new pane? I had given it up. I have been using a tea tray.', 'The light has been automatic for twenty years, you know. It does not need me. Isamu always says, "No, but it likes the company."', 'Tonight, when it comes round, look up. That will be your window.'] }],
     entry: 'Glass to the lighthouse, unbroken. It likes the company. Ticked.',
   },
   {
     id: 'rice', chapter: 1, title: 'Asahi: first sack', from: 'tomoe', after: ['fish'],
     offer: ['"Asahi. First sack." The first of the harvest goes to the shrine. It has done for two hundred years, and then last autumn it did not.', 'It is by the barn, tied with red string. Well, it was red.', 'You can drive as far as the steps. After that it is you, the sack, and your conscience.'],
-    steps: [{ kind: 'carry', need: { rice: 1 }, from: 'farm', to: 'shrine', who: 'priest', remind: 'One sack of rice for the hilltop shrine. The steps start from the lane behind the village.', says: ['You carried that up all of the steps? Sit. Breathe. The view is free.', 'I left the space for it empty. People asked me why. I said it was not empty, it was early.', 'He was not a religious man, your grandfather. But he never once sent it up with anybody else.'] }],
+    steps: [{ kind: 'carry', need: { rice: 1 }, from: 'farm', to: 'shrine', who: 'priest', remind: 'One sack of rice for the hilltop shrine. The steps start from the lane behind the village.', says: ['You carried that up all of the steps? Sit. Breathe. The view is free.', 'I left the space for it empty. People asked me why. I said it was not empty, it was early.', 'He is not a religious man, your grandfather. Eighty-eight temples, and he told me he was going for the noodles. But he never once sent this up with anybody else.'] }],
     entry: 'First sack to the shrine. Forty-one steps. He never mentioned the steps. Ticked.',
   },
   {
@@ -125,19 +125,19 @@ export const QUESTS: Quest[] = [
   {
     id: 'notice', chapter: 1, title: 'A letter from the county', from: 'riku', after: ['rice', 'tools'],
     offer: ['You did the last page. The whole village knows. Mrs. Hayashi cried on the till.', 'I wish I had better timing. This came over the bridge this morning, in a van, which then left.', '"In view of light traffic on the new crossing, services to Minato will be reviewed at the end of the summer."', 'The ferry stopped the day the bridge opened. Now they count what crosses it. If nothing does, there is no reason for a post office, or a school, or a shop with bread in it. Or me.'],
-    steps: [{ kind: 'talk', who: 'haru', task: 'Ask Haru about the letter', says: ['Reviewed! We were reviewed in 1987 as well. Isamu filled the ferry with watermelons until they went away.', 'The trouble is that we have forgotten everybody. Kitaura, the sawmill, the tea hills, the hot spring. They used to send us things every week, and we sent things back.', 'Then he got too tired for the long roads, and the ferry thinned out, and they got used to managing. People do. It is a terrible habit.', 'Take the roads. All of them. Remind people we are here.', 'It is steep, mind. If you have a bit put by, let Daigo rebuild that engine before you load up. He has been itching to.'] }],
+    steps: [{ kind: 'talk', who: 'haru', task: 'Ask Haru about the letter', says: ['Reviewed! We were reviewed in 1987 as well. Isamu filled the ferry with watermelons until they went away.', 'The trouble is that we have forgotten everybody. Kitaura, the sawmill, the tea hills, the hot spring. They used to send us things every week, and we sent things back.', 'Then his eyes got too poor for the long roads, and the ferry thinned out, and they got used to managing. People do. It is a terrible habit.', 'Take the roads. All of them. Remind people we are here.', 'It is steep, mind. If you have a bit put by, let Daigo rebuild that engine before you load up. He has been itching to.'] }],
     entry: 'We are under review. They count what crosses the bridge. Well, then. We will give them something to count.',
   },
   // ---- 3. Over the Pass ----
   {
     id: 'north', chapter: 2, title: 'North post', from: 'riku', after: ['notice'],
     offer: ['There is a crate for the boatyard in Kitaura. Brass fittings. It has been here so long that I have been using it as a chair.', 'It is over the bridge now, not round by the boat. Turn left at the far side and follow the west road to the end. You will smell the varnish.', 'The boatbuilder is called Nagi. She will pretend she was not waiting.'],
-    steps: [{ kind: 'carry', need: { crate: 1 }, from: 'hall', to: 'boatyard', who: 'nagi', remind: 'The crate of brass fittings outside the hall. Over the bridge, turn left, and follow the west road to Kitaura.', says: ['...That is the truck. I know that engine. But you are not him.', 'No. Sorry. Nobody told us. We thought he had just stopped coming.', 'These are the cleats for my boat. I ordered them with him, when I was sure I would finish her. Eleven years ago.', 'Well. Now I have no excuse, do I? Go and see Kiyo up at the tea hills. She will want to know. She will not say so.'] }],
+    steps: [{ kind: 'carry', need: { crate: 1 }, from: 'hall', to: 'boatyard', who: 'nagi', remind: 'The crate of brass fittings outside the hall. Over the bridge, turn left, and follow the west road to Kitaura.', says: ['...That is the truck. I know that engine. But you are not him.', 'Walking? All eighty-eight? At his age? Nobody told us. We thought he had just stopped coming.', 'These are the cleats for my boat. I ordered them with him, when I was sure I would finish her. Eleven years ago.', 'Well. Now I have no excuse, do I? Go and see Kiyo up at the tea hills. She will want to know. She will not say so.'] }],
     entry: 'Brass to Kitaura. They did not know. I should have come sooner.',
   },
   {
     id: 'tea', chapter: 2, title: 'Second flush', from: 'kiyo', after: ['north'],
-    offer: ['So it is true. I heard you change gear on the hill and thought, that is not Isamu, he is worse.', 'I have a chest of second flush here for Setsu, at the hot spring inn. She has been serving her guests barley tea. She thinks I do not know.', 'It is on the bay road, this side of Hamasaki. You may have to go round by the big bridge, the hill came down in the rains. Tell her it is a gift. Tell her not to argue.'],
+    offer: ['So it is true. I heard you change gear on the hill and thought, that is not Isamu, that is somebody who learned on a train.', 'I have a chest of second flush here for Setsu, at the hot spring inn. She has been serving her guests barley tea. She thinks I do not know.', 'It is on the bay road, this side of Hamasaki. You may have to go round by the big bridge, the hill came down in the rains. Tell her it is a gift. Tell her not to argue.'],
     steps: [{ kind: 'carry', need: { crate: 1 }, from: 'teahouse', to: 'onsen', who: 'setsu', remind: 'The tea chest, down by the drying trays. The inn is on the bay road, just outside Hamasaki.', says: ['Kiyo sent this? As a gift? Then I shall have to argue.', 'We had words, she and I. It was about a teapot. It was six years ago, and I cannot now remember which side I was on.', 'I will put the kettle on, and then I will write to her. Would you wait? No. No, I will need a week for the letter.'] }],
     entry: 'Tea to the inn. It was about a teapot. Letters have resumed.',
   },
@@ -202,7 +202,7 @@ export const QUESTS: Quest[] = [
     steps: [
       { kind: 'talk', who: 'genzo', task: 'Tell Genzo to light the lanterns', says: ['That is everything. Stand back a moment. No, further. Mind the rope.', 'EVERYONE! LANTERNS!'] },
       { kind: 'talk', who: 'riku', task: 'Find Riku at the festival', says: ['She came. The lady from the county. She is over there with a skewer in each hand, talking to Kiyo about bus routes.', 'I showed her the count. I had to use a second sheet of paper. She read it, and looked at all this, and she said...', '"We may need the bigger bus."', 'THE BIGGER BUS. I have to go and tell everyone. I have told everyone. I am going to tell them again.'] },
-      { kind: 'talk', who: 'haru', task: 'Find Haru', says: ['Come here, out of the noise. I have something of yours.', 'He gave it to me in the spring. He said, "When they have finished the last page, and not before."', 'I have wanted to steam it open every single day. I am eighty-one, I should be allowed. But here it is.'] },
+      { kind: 'talk', who: 'haru', task: 'Find Haru', says: ['Come here, out of the noise. I have something of yours.', 'He gave it to me the morning he left. He said, "When they have finished the last page, and not before."', 'I have wanted to steam it open every single day. I am eighty-one, I should be allowed. But here it is.'] },
     ],
     entry: 'The harbour festival, the first in six years. The bigger bus.',
   },
@@ -211,5 +211,5 @@ export const QUESTS: Quest[] = [
 /** Read when it's all done. */
 export const ENDING: Chapter = {
   jp: '次の頁', title: 'The Next Page',
-  opening: ['Dear you,', 'So you found the ledger. I left it where Daigo would hear it.', 'I could have finished that last page. I had the time. But I thought, if I leave five things undone, somebody will have to go and knock on five doors.', 'That is all the job ever was. The rice was only an excuse.', 'There are plenty of blank pages. The truck pulls a little to the left. So do I.', 'Grandpa Isamu'],
+  opening: ['Dear you,', 'So you found the ledger. I left it where Daigo would hear it.', 'I could have finished that last page. I had the time. But I thought, if I leave five things undone, somebody from the city will have to go and knock on five doors.', 'That is all the job ever was. The rice was only an excuse.', 'I will be home when I run out of temples. I do not want the truck back. I want a lift from the station, and somebody to complain to about the driving.', 'There are plenty of blank pages. She pulls a little to the left. So do I. Grandpa Isamu'],
 };

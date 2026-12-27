@@ -20,7 +20,7 @@ import { COSMETICS, tune } from './game/garage';
 import { Garden } from './game/Garden';
 import { Gathering } from './game/Gathering';
 import { goodIds, GOODS, yen, type CropId, type GoodId } from './game/goods';
-import { HomeYard } from './game/HomeYard';
+import { HomeYard, LETTERS } from './game/HomeYard';
 import { Menus } from './game/Menus';
 import { State } from './game/State';
 import { Spots } from './interaction/Spots';
@@ -40,7 +40,8 @@ import { Villager } from './people/Villager';
 import { Player } from './player/Player';
 import { WheelGrip } from './player/WheelGrip';
 import { Coach } from './story/Coach';
-import { CHAPTERS, ENDING } from './story/quests';
+import { POSTCARDS } from './story/postcards';
+import { CHAPTERS, ENDING, QUESTS } from './story/quests';
 import { Story, type Task } from './story/Story';
 import { Whale } from './story/Whale';
 import { Card } from './ui/Card';
@@ -226,6 +227,8 @@ export class Game {
       // The first chapter shows you round; after that, what to follow is up to you
       if (this.story.chapter === 0 && this.state.s.following === q.title) this.follow(this.story.offers()[0]?.title ?? '');
       this.hud.toast(q.title, '済');
+      if (this.post > 0) { this.yard.post(true); if (POSTCARDS.some((c) => c.done === QUESTS.filter((o) => this.story.isDone(o.id)).length)) setTimeout(() => this.hud.toast('The postman has been. There is a card from Grandpa in your letterbox'), 6000); }
+      this.yard.settle(this.story.chapter);
       this.sound.done();
       for (const id of new Set([q.from, ...q.steps.flatMap((s) => ('who' in s ? [s.who] : []))])) { this.friends.add(id, id === q.from ? 8 : 12); this.villagers.get(id)!.cheer(); }
       this.save();
@@ -326,6 +329,7 @@ export class Game {
   private placeSpots() {
     const T = this.island.terrain, home = SITES.find((s) => s.kind === 'home')!, hall = SITES.find((s) => s.kind === 'hall')!, y = T.siteHeight(home);
     this.spots.add({ ...by('home', -0.5, 1.2), y, r: 1.9, prompt: () => 'Sleep until morning', use: () => this.sleep() });
+    this.spots.add({ ...by('home', LETTERS.x, LETTERS.z), y, r: 1.7, prompt: () => (this.post > 0 ? 'Read the postcard' : null), use: () => this.readPost() });
     this.spots.add({ ...by('home', 3.4, -2), y, r: 1.7, prompt: () => 'Open the storage', use: () => this.panel.show(this.menus.store) });
     const c = Math.cos(hall.rot), s = Math.sin(hall.rot);
     const counter = (place: PlaceId, x: number, z: number, prompt: string) => this.spots.add({ ...by(place as SiteId, x, z), r: 2.6, prompt: () => (place !== 'grocer' || this.market.open('grocer') ? prompt : null), use: () => this.panel.show(this.menus.trade(place)) });
@@ -419,7 +423,7 @@ export class Game {
   /** A regular order, filled in full. */
   orderFilled(b: BuyerId) { const { who, title } = BUYERS[b]; if (who) this.friends.add(who, 8); this.hud.toast(`${title}: order filled. Same again in ${EVERY} days`, '済'); }
   private floor: (x: number, z: number, near?: number) => number = () => 0;
-  applyHome() { this.yard.show(this.state.s.home); }
+  applyHome() { this.yard.show(this.state.s.home); this.yard.settle(this.story.chapter); this.yard.post(this.post > 0); }
 
   private save() {
     if (!this.playing) return false;
@@ -447,6 +451,14 @@ export class Game {
     const c = CHAPTERS[n];
     this.card.show({ jp: c.jp, title: c.title, over: n ? `Chapter ${n + 1}` : undefined, lines: c.opening, letter: !n, button: n ? 'Turn the page' : 'Fold it away' }, () => { this.state.s.met = true; this.input.lockPointer(); });
     this.sound.paper();
+  }
+  /** Postcards that have come and not been read. */
+  private get post() { const done = QUESTS.filter((q) => this.story.isDone(q.id)).length; return POSTCARDS.filter((c) => c.done <= done).length - this.state.s.cards; }
+  private readPost() {
+    const c = POSTCARDS[this.state.s.cards];
+    this.state.s.cards++;
+    this.card.show({ jp: c.jp, title: c.from, over: 'A postcard', lines: c.lines, letter: true, button: this.post ? 'And the next one' : 'Keep it' }, () => { if (this.post) this.readPost(); else this.input.lockPointer(); });
+    this.sound.paper(); this.yard.post(this.post > 0); this.save();
   }
   private finale() {
     this.card.show({ jp: ENDING.jp, title: ENDING.title, lines: ENDING.opening, letter: true, button: 'Fold it away' }, () => {

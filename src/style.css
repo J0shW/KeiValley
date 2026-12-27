@@ -331,11 +331,11 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
   #card .sheet { padding: 18px 26px 18px 20px; }
   #card .jp { font-size: 22px; }
   #card h2 { font-size: 25px; margin-bottom: 6px; }
-  #card p { font-size: 15px; margin-bottom: 5px; line-height: 1.45; }
+  #card p { font-size: 15px; margin-bottom: 5px; line-height: 1.45; max-width: none; }
   #card .letter .words { background: none; }
-  #card .letter p { line-height: 1.5; margin-bottom: 3px; }
+  #card .letter p { line-height: 1.4; margin-bottom: 2px; }
   #card .sign { margin-top: 6px !important; }
-  #card button { margin-top: 8px; }
+  #card button { margin-top: 6px; padding: 6px 18px 7px; }
   .touch #coach { top: calc(var(--t) + 54px); max-width: 38vw; }
   .touch:has(#speed.on) #coach { top: calc(var(--t) + 106px); }
 }

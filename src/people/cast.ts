@@ -123,7 +123,7 @@ export const CAST: VillagerDef[] = [
     chat: [
       'I only have six tables. Somehow Genzo manages to sit at two of them.',
       'The trick to good coffee is telling people it is good coffee.',
-      'When your grandfather stopped driving, we ate a lot of whatever grew within walking distance. Welcome back, truck.',
+      'When your grandfather stopped driving, we ate a lot of whatever grew within walking distance. Welcome back, truck. Hello, you.',
     ],
   },
   {

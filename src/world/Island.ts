@@ -4,6 +4,8 @@ import * as build from './Buildings';
 import * as outer from './OuterBuildings';
 import { townBuilding } from './TownBuildings';
 import { Country, townKinds } from './Country';
+import { CAST } from '../people/cast';
+import { DAYS } from '../people/days';
 import { edgeLanes } from './Edging';
 import { Grass } from './Grass';
 import { buildHarbour, createBoat, type Boat } from './Harbour';
@@ -26,7 +28,7 @@ const HAZE = 1250;
 const DOORSTEP = 95;
 
 /** Where people stop, stand and turn round. */
-const KEEP = [{ x: 62, z: 128, r: 9 }, { ...by('market', 8, 0), r: 11 }, { ...by('restaurant', 0, -6), r: 6 }];
+const KEEP = [{ ...by('hall', -3, 8), r: 4.5 }, { x: 62, z: 128, r: 9 }, { ...by('market', 8, 0), r: 11 }, { ...by('restaurant', 0, -6), r: 6 }];
 
 /** Assembles the whole island and animates the few things on it that move. */
 export class Island {
@@ -92,7 +94,7 @@ export class Island {
 
     for (const s of this.terrain.land.sites) if (townKinds.has(s.kind) && onIsland(s)) kit.stamp(townBuilding(s.kind, s.style ?? 0)!, s.x, this.terrain.siteHeight(s), s.z, s.rot, 0.94 + ((s.style ?? 0) % 4) * 0.04);
 
-    edgeLanes(kit, this.terrain, KEEP);
+    edgeLanes(kit, this.terrain, [...KEEP, ...this.trodden()]);
 
     kit.at(98, -0.2, -358, 0.1, () => outer.seaGate(kit));
     const spa = SITES.find((s) => s.kind === 'onsen')!, spring = new Mesh(new CircleGeometry(1, 40).rotateX(-Math.PI / 2).scale(3.3, 1, 2.7), paddyWaterMaterial());
@@ -104,6 +106,17 @@ export class Island {
     for (let row = 0; row < 12; row++) kit.box('timber', '#7b5a3d', f.w - 1.6, 0.2, 0.75, f.x, y + 0.02, f.z - f.d / 2 + 1.5 + row * 1.75);
     kit.at(f.x + 6, y, f.z + 2.4, 0.4, () => scarecrow(kit));
     kit.at(PADDIES[8].x1 + 0.4, PADDIES[8].level + 0.1, PADDIES[8].z0 + 6, -0.9, () => scarecrow(kit));
+  }
+
+  /** Wherever anyone stands about in the course of a day, and the last few steps from the road to there. */
+  private trodden() {
+    const out: { x: number; z: number; r: number }[] = [];
+    for (const v of CAST) for (const s of [v, ...DAYS[v.id].hours]) {
+      let best: Vector3 | null = null, bd = 30;
+      for (const r of this.terrain.roads) { const hit = r.within(s.x, s.z, bd); if (hit) { best = hit.p; bd = hit.dist; } }
+      const n = best ? Math.ceil(bd / 1.5) : 0; for (let i = 0; i <= n; i++) { const t = n ? i / n : 0; out.push({ x: s.x + ((best?.x ?? s.x) - s.x) * t, z: s.z + ((best?.z ?? s.z) - s.z) * t, r: i ? 1.7 : 2.3 }); }
+    }
+    return out;
   }
 
   /** A pool on the mountain stream, with a little fall at the back. */

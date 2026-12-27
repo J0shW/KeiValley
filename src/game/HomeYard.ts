@@ -1,8 +1,12 @@
-import { ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, type Material, type Scene } from 'three';
+import { ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry, type Material, type Scene } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { SITES } from '../world/layout';
+import { by, SITES } from '../world/layout';
+import { canvasTexture } from '../world/textures';
 import type { Terrain } from '../world/Terrain';
 import { greenhouseFrame } from './Garden';
+
+/** Where the post comes, in the yard. */
+export const LETTERS = { x: 0.3, z: 6.7 };
 
 /** Improvements to the house that appear once you've bought them. */
 export class HomeYard {
@@ -28,8 +32,31 @@ export class HomeYard {
       add(new CylinderGeometry(0.02, 0.02, 11, 8).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: '#3f7a5c', roughness: 0.6 }), 0.05, 0.1, 0.6);
     });
     scene.add((this.pieces.greenhouse = greenhouseFrame(plot.x, gy, plot.z)));
-    this.show([]);
+    // You've only just got here. Everything you own is still on the veranda
+    const card = new MeshStandardMaterial({ color: '#c79a63', roughness: 0.95 }), tape = new MeshStandardMaterial({ color: '#e6d3a6', roughness: 0.6 }), dark = new MeshStandardMaterial({ color: '#23262b', roughness: 0.55 }), shell = new MeshStandardMaterial({ color: '#d8dcdc', roughness: 0.35, metalness: 0.25 }), white = new MeshStandardMaterial({ color: '#f6f5f1', roughness: 0.7 }), leaf = new MeshStandardMaterial({ color: '#4f8443', roughness: 0.8, side: 2 });
+    const at = (x: number, z: number) => by('home', x, z), porch = 0.44, box = (x: number, py: number, z: number, w: number, h: number, d: number, ry: number, label: string) => {
+      const p = at(x, z), g = new Group(), body = new Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.012), card), strip = new Mesh(new RoundedBoxGeometry(0.07, h + 0.008, d + 0.008, 1, 0.003), tape);
+      const words = new Mesh(new PlaneGeometry(w * 0.72, h * 0.42), new MeshStandardMaterial({ roughness: 0.9, transparent: true, map: canvasTexture(256, 96, (c, W, H) => { c.clearRect(0, 0, W, H); c.fillStyle = '#2b2724'; c.font = '700 54px "Hiragino Sans","Noto Sans JP",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, W / 2, H / 2, W * 0.94); }) }));
+      words.position.set(0, -0.02, d / 2 + 0.006); for (const m of [body, strip]) m.castShadow = m.receiveShadow = true; g.add(body, strip, words); g.position.set(p.x, y + py + h / 2, p.z); g.rotation.y = p.yaw + ry; return g;
+    };
+    const boxes = (this.pieces.boxes = new Group()); boxes.add(box(-3.0, porch, 0.62, 0.62, 0.42, 0.44, 0.08, '東京より'), box(-3.05, porch + 0.42, 0.6, 0.5, 0.34, 0.4, -0.14, '本'), box(-3.78, porch, 0.66, 0.6, 0.46, 0.44, -0.1, 'われもの'), box(-3.35, 0, 1.7, 0.55, 0.4, 0.42, 0.3, '冬服')); scene.add(boxes);
+    const case_ = at(-4.05, 1.62); piece('case', case_.x, y, case_.z, (add) => {
+      add(new RoundedBoxGeometry(0.44, 0.64, 0.27, 3, 0.05), shell, 0, 0.38, 0, 0, 0.35); for (const s of [-0.13, 0, 0.13]) add(new RoundedBoxGeometry(0.03, 0.6, 0.285, 1, 0.01), shell, s * Math.cos(0.35), 0.38, -s * Math.sin(0.35), 0, 0.35);
+      for (const s of [-1, 1]) add(new CylinderGeometry(0.009, 0.009, 0.36, 6), dark, s * 0.1, 0.86, -0.04); add(new RoundedBoxGeometry(0.24, 0.03, 0.035, 2, 0.01), dark, 0, 1.04, -0.04); for (const s of [-1, 1]) add(new CylinderGeometry(0.035, 0.035, 0.03, 10).rotateZ(Math.PI / 2), dark, s * 0.16, 0.035, 0.05);
+    });
+    // These stay: a guitar nobody has heard yet, the white shoes, and a plant that came on the train
+    const mine = at(-4.6, 0.36); piece('mine', mine.x, y + porch, mine.z, (add) => {
+      add(new RoundedBoxGeometry(0.4, 0.5, 0.13, 4, 0.06), dark, 0, 0.27, 0, 0.09); add(new RoundedBoxGeometry(0.3, 0.36, 0.12, 4, 0.06), dark, -0.045, 0.62, 0, 0.09); add(new RoundedBoxGeometry(0.13, 0.62, 0.09, 3, 0.03), dark, -0.09, 1.02, 0, 0.09);
+      add(new CylinderGeometry(0.11, 0.085, 0.17, 14), cream, 0.62, 0.09, 0.2); for (let i = 0; i < 9; i++) { const a = i * 2.4, o = new SphereGeometry(0.075, 8, 5).scale(0.6, 0.12, 1.3); add(o, leaf, 0.62 + Math.cos(a) * 0.08, 0.27 + (i % 3) * 0.05, 0.2 + Math.sin(a) * 0.08, 0.5, -a); }
+    });
+    const mail = at(LETTERS.x, LETTERS.z), red = new MeshStandardMaterial({ color: '#b83a2c', roughness: 0.5 });
+    const letters = (add: (g: Mesh['geometry'], m: Material, x: number, y: number, z: number, rz?: number, ry?: number) => void) => { add(new RoundedBoxGeometry(0.075, 1.02, 0.075, 1, 0.01), wood, 0, 0.5, 0); add(new RoundedBoxGeometry(0.36, 0.25, 0.23, 3, 0.03), red, 0, 1.13, 0); add(new RoundedBoxGeometry(0.41, 0.025, 0.29, 2, 0.01), wood, 0, 1.27, 0.01); add(new RoundedBoxGeometry(0.24, 0.022, 0.01, 1, 0.003), dark, 0, 1.18, 0.117); };
+    piece('letterbox', mail.x, y, mail.z, letters); piece('post', mail.x, y, mail.z, (add) => { add(new RoundedBoxGeometry(0.17, 0.12, 0.006, 1, 0.002), white, 0.02, 1.215, 0.135, 0.08); add(new RoundedBoxGeometry(0.012, 0.22, 0.012, 1, 0.003), steel, 0.2, 1.25, 0); add(new RoundedBoxGeometry(0.012, 0.09, 0.13, 1, 0.003), cloth, 0.2, 1.33, 0.06); });
+    this.show([]); this.settle(0); this.post(false);
   }
 
-  show(owned: string[]) { for (const id in this.pieces) this.pieces[id].visible = owned.includes(id); }
+  show(owned: string[]) { for (const id of ['furniture', 'sprinkler', 'greenhouse']) this.pieces[id].visible = owned.includes(id); }
+  /** By the second chapter you've finally unpacked. */
+  settle(chapter: number) { this.pieces.boxes.visible = this.pieces.case.visible = chapter < 1; }
+  post(waiting: boolean) { this.pieces.post.visible = waiting; }
 }

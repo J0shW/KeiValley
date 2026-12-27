@@ -10,7 +10,7 @@ import { propFor } from './props';
 
 const HALF = 0.52, RADIUS = 0.24;
 /** Metres at which they turn up, and are forgotten. In front of you they have to be a good way off to do either. */
-const COME = 82, GO = 118, BEHIND = 26;
+const CLEAR = 28, COME = 82, GO = 118, BEHIND = 26;
 
 /** Where there is anybody about: a stretch of road, how many it can hold, and who they tend to be. */
 interface Street { road: string; from: XZ; to: XZ; most: number; who: Role[]; /** Do they have the road to themselves? */ free?: boolean }
@@ -54,16 +54,16 @@ class Someone {
   private shaded = true;
 
   constructor(readonly id: string, readonly who: Passer, physics: Physics, private ground: (x: number, z: number, near?: number) => number, private parent: Group) {
-    this.model = new CharacterModel(id, who.look);
+    this.model = new CharacterModel(id, who.look); this.model.lead = true; // their nearer body is a simple one already
     this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
     physics.world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(groups(Layer.Thin, ALL)), this.body);
     this.body.setEnabled(false);
   }
 
-  appear(street: Street, road: Road, i: number, role: Role) {
+  appear(street: Street, road: Road, i: number, role: Role, eye: Vector3) {
     void this.model.sketch();
     this.street = street; this.road = road; this.i = i; this.on = true; this.friend = null; this.dodge = 0;
-    this.side = Math.random() < 0.5 ? 1 : -1; this.way = Math.random() < 0.5 ? 1 : -1;
+    this.side = Math.random() < 0.5 ? 1 : -1; this.way = Math.sign(road.nearest(eye.x, eye.z).i - i) || 1; if (Math.random() < 0.25) this.way *= -1; // mostly your way
     const keeper = role === 'keeper';
     this.lane = this.off = keeper ? 0.72 : street.free ? 0.05 - Math.random() * 1.3 : 0.05 - Math.random() * 0.22;
     this.pause = keeper ? 1e6 : 0; this.facing = 'street'; this.next = 2 + Math.random() * 10;
@@ -128,7 +128,8 @@ class Someone {
     const wet = s.rain > 0.15, still = this.pause > 0 && !this.friend, doing: Doing = still && !(wet && this.doing !== 'drink') ? this.doing : 'idle', need = still && ['sweep', 'drink', 'write'].includes(doing) ? doing : null;
     if (need !== this.held) { this.held = need; this.model.hold(need ? propFor(need) : null); }
     const talks = this.friend && Math.floor(performance.now() / 2900) % 2 === (this.id < this.friend.id ? 0 : 1);
-    this.model.detail(Math.max(10, away));
+    if (away < 40 && !this.model.finished) void this.model.refine();
+    this.model.detail(away < CLEAR ? 0 : 20);
     this.model.update(Math.min(0.1, this.owed), { speed: this.speed, grounded: true, rising: 0, carrying: false, seated: false, steer: 0, doing, talking: talks ? 1 : 0, umbrella: wet, gaze: 0 });
     this.owed = 0;
   }
@@ -162,17 +163,18 @@ export class Passersby {
     for (const p of this.cast) {
       if (!p.on) continue;
       const d = p.position.distanceTo(s.eye), seen = this.seen(p.position.x, p.position.z, s);
-      if (d > GO || (!seen && d > 60 && ![p.who.role, ...(p.who.also ?? [])].some((r) => about(r, s.hour))) || (this.light && !seen && d > 40)) p.leave();
+      if (d > GO || (!seen && d > 74) || (!seen && d > 60 && ![p.who.role, ...(p.who.also ?? [])].some((r) => about(r, s.hour))) || (this.light && !seen && d > 40)) p.leave();
     }
     const busy = this.out, room = (this.light ? 9 : 24) - busy.length; if (room <= 0) return;
     const quiet = (0.25 + 0.75 * smoothstep(5.5, 9, s.hour) * smoothstep(23, 19, s.hour)) * (1 - 0.45 * Math.min(1, s.rain * 2));
     const close = this.streets.filter((r) => Math.hypot(r.mid.x - s.eye.x, r.mid.z - s.eye.z) < r.reach + GO); if (!close.length) return;
-    const q = close[Math.floor(Math.random() * close.length)], here = q.road.nearest(s.eye.x, s.eye.z).i, i = Math.max(q.a, Math.min(q.b, Math.random() < 0.6 ? here + (Math.random() - 0.5) * 210 : q.a + Math.random() * (q.b - q.a))), at = q.road.at(Math.round(i)), d = Math.hypot(at.x - s.eye.x, at.z - s.eye.z);
+    const mine = close.find((r) => { const hit = r.road.within(s.eye.x, s.eye.z, 12); return hit && hit.i > r.a - 30 && hit.i < r.b + 30; });
+    const q = mine && Math.random() < 0.55 ? mine : close[Math.floor(Math.random() * close.length)], here = q.road.nearest(s.eye.x, s.eye.z).i, i = Math.max(q.a, Math.min(q.b, Math.random() < 0.6 ? here + (Math.random() - 0.5) * 210 : q.a + Math.random() * (q.b - q.a))), at = q.road.at(Math.round(i)), d = Math.hypot(at.x - s.eye.x, at.z - s.eye.z);
     if (d > GO - 12 || busy.filter((p) => p.street === q.street).length >= Math.ceil(q.street.most * quiet)) return;
     if (!sudden && d < (this.seen(at.x, at.z, s) ? COME : BEHIND)) return;
     if (sudden && d < 7) return;
     const role = q.street.who[Math.floor(Math.random() * q.street.who.length)]; if (!about(role, s.hour)) return;
     const free = this.cast.filter((p) => !p.on && (p.who.role === role || p.who.also?.includes(role))); if (!free.length) return;
-    free[Math.floor(Math.random() * free.length)].appear(q.street, q.road, i, role);
+    free[Math.floor(Math.random() * free.length)].appear(q.street, q.road, i, role, s.eye);
   }
 }

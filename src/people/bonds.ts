@@ -26,7 +26,7 @@ export const CHARACTER: Record<VillagerId, Character> = {
     stories: [
       ['Your grandfather and I went to school together. All eleven of us in one room.', 'He sat by the window so he could watch the road. There has only ever been one truck on it. You can guess the rest.'],
       ['That truck was bought to carry mikan. The first week, he used it to carry the whole class to the beach.', 'Eleven children and a watermelon. Nobody was sitting on anything you would call a seat.', 'This sat on the dashboard. I kept it safe. It should go home.'],
-      ['When he got too old to drive, he would still go and sit in it. I brought tea out. We talked about where we would go.', 'We never went far. It turns out that was never the point.', 'Keep it running, dear. I like hearing it come up the road.'],
+      ['When the doctor stopped him driving, he would still go and sit in it. I brought tea out. We talked about where we would go.', 'Then one morning he said, if they will not let me drive, I shall walk. And off he went, the old goat. In that hat.', 'Keep it running for him, dear. I like hearing it come up the road.'],
     ],
     present: { owned: 'lucky-cat', says: 'Haru gave you a lucky cat for the dashboard' },
   },
@@ -133,7 +133,7 @@ export const CHARACTER: Record<VillagerId, Character> = {
     loves: ['mackerel', 'carrot'], likes: ['herb', 'loquat', 'mushroom'],
     stories: [
       ['Forty years I have been picking tea. The first thirty-nine were practice.'],
-      ['Your grandfather asked for the second flush every June, and paid in mikan. We never wrote it down.', 'I have thought about it, and I believe I still owe him a tin.', 'You had better have it.'],
+      ['Your grandfather asks for the second flush every June, and pays in mikan. We never wrote it down.', 'I have thought about it, and I believe I still owe him a tin.', 'You had better have it. He would only drop it down a mountain.'],
       ['People say the mist ruins the view. The mist is the crop. The view is what is left over.', 'Come up at six one morning. I will show you nothing at all. It is lovely.'],
     ],
     present: { goods: ['herb', 5], says: 'Kiyo gave you 5 bunches of mountain herbs' },
