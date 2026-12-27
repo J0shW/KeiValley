@@ -9,6 +9,7 @@ import type { Road } from '../world/Road';
 import type { Terrain } from '../world/Terrain';
 import { canvasTexture } from '../world/textures';
 import { axle, PLANS, vehicle, type VehicleKind } from '../world/vehicles';
+import { Rider, type Saddle } from './Rider';
 
 /** Metres at which others turn up, and at which they're forgotten. */
 const COME = 190, GO = 330;
@@ -42,10 +43,10 @@ const pool = () => (POOL ??= new MeshBasicMaterial({ transparent: true, depthWri
 interface Shape { body: BufferGeometry; head: BufferGeometry; tail: BufferGeometry }
 const shapes = new Map<string, Shape>(), axles = new Map<VehicleKind, BufferGeometry>();
 function shapeOf(kind: VehicleKind, n: number): Shape {
-  const c = n % PLANS[kind].colors.length, two = kind === 'motorbike' || kind === 'scooter', key = `${kind}${two ? n % 6 : c}`;
+  const c = n % PLANS[kind].colors.length, key = `${kind}${c}`;
   let s = shapes.get(key);
   if (!s) {
-    const m = Kit.mould((kit) => vehicle(kit, kind, { color: PLANS[kind].colors[c], head: 'glow', tail: 'lit', wheels: false, seed: two || kind === 'ktruck' ? n : undefined })), take = (f: (mat: string) => boolean) => { const g = mergeGeometries(m.parts.filter((p) => f(p.mat)).map((p) => p.geo))!; g.computeBoundingSphere(); return g; };
+    const m = Kit.mould((kit) => vehicle(kit, kind, { color: PLANS[kind].colors[c], head: 'glow', tail: 'lit', wheels: false, seed: kind === 'ktruck' ? c : undefined })), take = (f: (mat: string) => boolean) => { const g = mergeGeometries(m.parts.filter((p) => f(p.mat)).map((p) => p.geo))!; g.computeBoundingSphere(); return g; };
     shapes.set(key, (s = { body: take((k) => k !== 'glow' && k !== 'lit'), head: take((k) => k === 'glow'), tail: take((k) => k === 'lit') }));
   }
   return s;
@@ -70,6 +71,7 @@ class Car {
   private ended = false;
   private body = new Mesh(undefined, SKIN); private head = new Mesh(undefined, HEAD); private tail = new Mesh(undefined, TAIL); private front = new Mesh(undefined, SKIN); private rear = new Mesh(undefined, SKIN);
   private beam: Mesh | null = null;
+  private rider: Rider | null = null;
   private solid: RAPIER.RigidBody;
   private shell: RAPIER.Collider | null = null;
   private shift = 0; private aim = 0; private held = 0; private lean = 0;
@@ -91,6 +93,7 @@ class Car {
     const s = shapeOf(kind, n), { axles: [f, r], r: radius, W, H, L } = PLANS[kind];
     this.body.geometry = s.body; this.head.geometry = s.head; this.tail.geometry = s.tail; this.front.geometry = this.rear.geometry = axleOf(kind);
     this.front.position.set(0, radius, f); this.rear.position.set(0, radius, r);
+    this.rider?.group.removeFromParent(); this.rider = kind === 'motorbike' || kind === 'scooter' ? this.net.rider(kind) : null; if (this.rider) this.group.add(this.rider.group);
     if (this.shell) this.physics.world.removeCollider(this.shell, false);
     this.shell = this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(W / 2, H * 0.42, L / 2).setTranslation(0, H * 0.5, 0).setCollisionGroups(groups(Layer.Thin, ALL)), this.solid);
     if (!this.beam) { this.beam = new Mesh(new PlaneGeometry(5, 13).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0.05, 6.4), pool()); this.beam.renderOrder = 2; this.group.add(this.beam); }
@@ -98,7 +101,7 @@ class Car {
     this.i = i - dir * 10; this.plan(60); this.at = Math.min(10, this.last - 1);
     this.speed = this.trail[Math.floor(this.at) * 4 + 3] * 0.8; this.on = true; this.pose(0); this.yaw = this.group.rotation.y; parent.add(this.group);
   }
-  stop() { this.on = false; this.group.removeFromParent(); this.solid.setEnabled(false); }
+  stop() { this.on = false; if (this.rider) { this.rider.group.removeFromParent(); this.net.spare(this.rider, this.kind as Saddle); this.rider = null; } this.group.removeFromParent(); this.solid.setEnabled(false); }
   private get last() { return this.trail.length / 4 - 1; }
 
   /** Lay the line out until there's `ahead` metres of it. */
@@ -152,6 +155,8 @@ class Car {
     const away = this.position.distanceTo(s.eye), near = away < 55;
     if (near !== this.solid.isEnabled()) { this.solid.setEnabled(near); if (near) { this.solid.setTranslation(this.position, false); this.solid.setRotation(this.group.quaternion, false); } }
     if (near) { this.solid.setNextKinematicTranslation(this.position); this.solid.setNextKinematicRotation(this.group.quaternion); }
+    this.rider?.update(dt, away, this.front.rotation.y);
+    this.front.castShadow = this.rear.castShadow = !!this.rider && away < 45;
     this.body.castShadow = away < 70; this.front.visible = this.rear.visible = away < 160;
     this.slow = this.limit < this.speed - 0.35 || this.speed < 0.3 ? 0.35 : this.slow - dt;
     this.tail.material = this.slow > 0 ? BRAKE : TAIL; this.beam!.visible = s.dark > 0.3 && away < 150;
@@ -250,6 +255,10 @@ export class Traffic {
     }
   }
   get out() { return this.cars.filter((c) => c.on); }
+  private idle: Record<Saddle, Rider[]> = { motorbike: [], scooter: [] };
+  /** Somebody to ride it: whoever got off last, or somebody new. */
+  rider(kind: Saddle) { return this.idle[kind].shift() ?? new Rider(kind); }
+  spare(r: Rider, kind: Saddle) { this.idle[kind].push(r); }
   /** Closed to through traffic, and everyone but you has read the sign. */
   private closed = new Set<Road>();
 
