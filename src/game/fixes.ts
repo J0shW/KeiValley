@@ -46,7 +46,7 @@ export const FIXES: Fix[] = [
     notice: ['A blue tarpaulin, tied down with rope and hope.', 'Two stacks of tiles ought to do it.'],
     ask: ['You have seen the hall roof. Everyone has seen the hall roof.', 'It has been under that tarpaulin since the typhoon, the year before last. Two stacks of tiles from the building yard in Hamasaki, and it is a roof again. The hall fund will pay you back, and then some.'],
     thanks: ['It is a roof! I can put the bucket away!', 'I am keeping the bucket nearby. But I am putting it away.'],
-    stages: [{ need: { tiles: 2 }, verb: 'Lay the tiles' }], after: 'The tarpaulin is gone from the hall.',
+    stages: [{ need: { tiles: 2 }, verb: 'Lay the tiles' }], after: 'The tarpaulin is gone from the hall, and Riku has found the projector. Film night is every third day, from seven.',
   },
   {
     id: 'quaylight', title: 'Lights on the quay', kind: 'fit', at: { x: 59.5, z: 135.6 }, where: 'the quay', sight: 'the dark lamps', who: 'genzo', tier: 0,
@@ -60,7 +60,7 @@ export const FIXES: Fix[] = [
     notice: ['Half of it is fence. The other half is an idea the wild boar had.', 'Two bundles of timber would mend it.'],
     ask: ['A boar came through the front fence. Straight through. He did not even look sorry.', 'I need two bundles of timber, and Kanbe has the good stuff up at the sawmill. Could you?'],
     thanks: ['That is a proper fence. Let him try it now.', 'He will, you know. But he will have to think about it first.'],
-    stages: [{ need: { lumber: 2 }, verb: 'Mend the fence' }], after: 'A new fence along the front of the farm.',
+    stages: [{ need: { lumber: 2 }, verb: 'Mend the fence' }], after: 'A new fence along the front of the farm. The boar has noticed. He comes by after seven, some nights, to see what it is made of.',
   },
   {
     id: 'busstop', title: 'The West Beach stop', kind: 'furnish', at: { x: -202.6, z: 19.2 }, where: 'the West Beach bus stop', sight: 'the empty flower boxes', who: 'ono', tier: 1,
@@ -114,7 +114,7 @@ export const FIXES: Fix[] = [
     id: 'foxgate', title: 'The fox shrine gates', kind: 'repair', at: by('foxshrine', 3.2, 5.6), where: 'the fox shrine on the pass', sight: 'the faded gates',
     notice: ['The gates have gone the colour of old tea, and one has lost its top.', 'Some timber and some red paint. Nobody has asked. It just seems wrong to drive past.'],
     thanks: ['There is a rice cake on the step that was not there before. Nobody is about.'],
-    stages: [{ need: { lumber: 1, paint: 1 }, verb: 'Mend and paint the gates' }], after: 'The gates on the pass are red again.',
+    stages: [{ need: { lumber: 1, paint: 1 }, verb: 'Mend and paint the gates' }], after: 'The gates on the pass are red again. There is a flat stone beside them, and something small has been keeping it clean.',
   },
   {
     id: 'passrail', title: 'The rail at the viewpoint', kind: 'repair', at: by('passview', 5.6, -1), where: 'the viewpoint on the pass', sight: 'the rope across the gap',

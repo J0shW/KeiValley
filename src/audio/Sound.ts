@@ -167,6 +167,12 @@ export class Sound {
   }
   /** Both axles over a gap in the road. */
   joint(speed: number) { const k = clamp(speed / 16, 0.2, 1); this.burst(190, 0.09, 0.2 * k); setTimeout(() => this.burst(170, 0.09, 0.17 * k), 1900 / speed); }
+  /** A projector, a tooth at a time. */
+  reel() { this.burst(2600, 0.03, 0.022, 'bandpass'); }
+  /** An upright piano that has been in the hall a long time. */
+  key(f: number, soft = 1) { this.chirp(f, f * 0.998, 0.75, 0.045 * soft); this.chirp(f * 2.01, f * 2, 0.3, 0.012 * soft); }
+  grunt() { for (const d of [0, 0.17]) this.chirp(96 - d * 60, 62, 0.13, 0.17, d); this.burst(420, 0.2, 0.12, 'bandpass'); }
+  yip() { this.chirp(720, 1180, 0.09, 0.06); this.chirp(1100, 640, 0.13, 0.05, 0.1); }
   coin() { this.chirp(1320, 1318, 0.16, 0.1); this.chirp(1760, 1757, 0.34, 0.1, 0.075); }
   /** Something finished, and somebody pleased about it. */
   done() { [523, 659, 784, 1047].forEach((f, i) => this.chirp(f, f * 0.999, 0.5, 0.09, i * 0.09)); }

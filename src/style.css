@@ -394,3 +394,10 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
 /* Out on the water there's nothing to do but look */
 .sailing #guide, .sailing #coach, .sailing #tasks, .sailing #pin, .sailing #speed { opacity: 0 !important; pointer-events: none; }
 .sailing #touch .stick, .sailing #touch .a, .sailing #touch .b, .sailing #touch .top2 { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* ---- film night ---- */
+#caption { position: fixed; left: 50%; bottom: calc(var(--b) + 104px); transform: translateX(-50%); width: max-content; max-width: min(620px, 82vw); padding: 7px 16px; border-radius: 9px; background: #0b0908b8; color: #f6ecd6; font-weight: 700; font-size: 17px; line-height: 1.4; text-align: center; opacity: 0; transition: opacity 0.35s; pointer-events: none; }
+.film #caption.on { opacity: 1; }
+.touch #caption { bottom: auto; top: 58%; font-size: 15px; }
+.film #corner, .film #tasks, .film #pin, .film #guide, .film #coach, .film #speed { opacity: 0 !important; visibility: hidden !important; pointer-events: none; }
+.film #touch .stick, .film #touch .b, .film #touch .top2 { opacity: 0; visibility: hidden; pointer-events: none; }

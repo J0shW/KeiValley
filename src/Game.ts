@@ -21,6 +21,9 @@ import { COSMETICS, tune } from './game/garage';
 import { Garden } from './game/Garden';
 import { IceRun } from './game/IceRun';
 import { ISAMU, IceStand, PRICE, type Flavour } from './game/IceStand';
+import { Boar } from './game/Boar';
+import { FilmNight } from './game/FilmNight';
+import { Fox } from './game/Fox';
 import { Penalties } from './game/Penalties';
 import { FORTUNE, Fortunes } from './game/Fortunes';
 import { COFFEE, CONE, Rests } from './game/Rests';
@@ -30,7 +33,7 @@ import { Plough } from './game/Plough';
 import { ROUND, SweetPotato } from './game/SweetPotato';
 import { about, TURNS } from './game/seasonal';
 import { Gathering } from './game/Gathering';
-import { goodIds, GOODS, yen, type CropId, type GoodId } from './game/goods';
+import { cropIds, goodIds, GOODS, yen, type CropId, type GoodId } from './game/goods';
 import { HomeYard, LETTERS } from './game/HomeYard';
 import { Menus } from './game/Menus';
 import { State } from './game/State';
@@ -115,6 +118,11 @@ const NEWS = 'Something new in Minato';
 const BY_SEA = 4;
 /** Where Grandpa waits, at the cape landing. */
 const MEET = { x: 2330.5, z: -668.4, yaw: -1.9 };
+/** What the hall piano plays under each film: semitones from an A, with rests. */
+const TUNES: (number | null)[][] = [
+  [0, 4, 7, 4, 9, 7, 4, null, 2, 5, 9, 5, 7, 4, 0, null], [0, null, 0, 1, 0, null, 6, null, 0, null, 0, 1, 8, 6, 1, null],
+  [0, null, 3, null, 7, null, 5, 3, 2, null, 0, null, -5, null, null, null], [0, 4, 7, 12, 11, 7, 4, 7, 9, 12, 9, 5, 7, 4, 2, null],
+];
 /** How far into the day (which starts at five) the evening's new notes go up. */
 const EVENING = 12;
 /** Hours since the island's day began, at five in the morning. */
@@ -394,6 +402,7 @@ export class Game {
     this.deliveries.bonus = () => (this.fortunes.has('road') ? 1.1 : 1);
     this.friends.warm = () => this.fortunes.has('people');
     this.squid = new Squid(this.scene);
+    this.wildAndFilms();
     this.rests.onBath = () => { this.sound.splash(true); if (this.bathed !== this.state.s.day) { this.bathed = this.state.s.day; this.friends.add('setsu', 3); } };
     this.rests.onThought = (line, stamp, id) => {
       if (id === 'tower') this.friends.add('keeper', 2);
@@ -534,7 +543,7 @@ export class Game {
     this.calendar(); this.weather.settle();
     this.island.mist.settle(...this.air);
     if (this.staying) this.player.setActive(true);
-    this.stand.forget(this.player.model); this.rests.forget(); this.penalties.forget();
+    this.stand.forget(this.player.model); this.rests.forget(); this.penalties.forget(); this.films.forget(); this.fox.forget(); this.boar.forget();
     if (this.driving) { this.driving = this.truck.occupied = false; this.player.setActive(true); }
     this.truck.model.group.updateMatrixWorld();
     // The ground has been reshaped here and there, so nothing is left buried in it
@@ -692,6 +701,7 @@ export class Game {
   private evening() {
     this.state.s.picked = [];
     if (this.deliveries.topUp(this.state.s.day)) this.hud.toast('A few new notes on the board');
+    if (this.films.tonight) this.hud.toast(`Film night at the hall, from seven: ${this.films.film.title}`, '映');
   }
 
   /** The things that happen overnight, whether or not you were in bed for them. */
@@ -706,6 +716,7 @@ export class Game {
     if (this.told !== season.id) this.turnOver(slept); else this.hud.announce(`${s.day}日目`, `Day ${s.day}`);
     const fresh = this.town.dawn();
     if (fresh) { this.hud.toast(`${fresh.news}.`, '新'); if (!s.following) this.follow(NEWS); }
+    if (s.owedVeg === s.day - 1) { const c = cropIds[s.day % cropIds.length]; if (this.state.add(c, 3)) this.hud.toast(`Tomoe has left you 3 ${GOODS[c].many}. The label says "for the pig person"`); }
     const blow = this.typhoon.dawn();
     if (blow) this.stormNews(blow, slept);
     const saved = this.save(), news = ready.length ? `Ready to harvest: ${ready.map((c) => GOODS[c].many).join(', ')}` : `${s.board.length} new notes on the board`;
@@ -775,9 +786,10 @@ export class Game {
   private fortunes!: Fortunes;
   private squid!: Squid;
   private penalties!: Penalties;
+  private films!: FilmNight; private fox!: Fox; private boar!: Boar;
   private bathed = 0;
   /** Sat down, or otherwise staying put on purpose. */
-  private get staying() { return this.stand.eating || this.rests.on || this.penalties.on; }
+  private get staying() { return this.stand.eating || this.rests.on || this.penalties.on || this.films.watching; }
   /** Stay put, looking about you, until it's time to get up. */
   private stay({ x, y, z, yaw }: { x: number; y: number; z: number; yaw: number }, side: number, pitch: number) {
     this.player.setActive(false);
@@ -786,9 +798,53 @@ export class Game {
     this.rig.cut(yaw + side, false); this.rig.pitch = pitch;
   }
   private getUp(to: Vector3, yaw: number) { this.player.setActive(true); this.player.teleport(to, yaw); }
-  private riseUp() { if (this.stand.eating) this.stand.rise(this.player.model); this.rests.rise(); this.penalties.stop(); }
+  private riseUp() { if (this.stand.eating) this.stand.rise(this.player.model); this.rests.rise(); this.penalties.stop(); if (this.films.watching) this.transition(() => this.films.leave()); }
+  /** The hall on film nights, and the two animals who come and see what you've mended. */
+  private wildAndFilms() {
+    const { state, scene, spots } = this, t = this.island.terrain, hour = () => this.weather.hour, ground = (x: number, z: number) => t.heightAt(x, z);
+    this.films = new FilmNight(state, scene, spots, this.villagers, this.player.model, t.siteHeight(SITES.find((x) => x.kind === 'hall')!), hour, () => this.works.isDone('hallroof'), () => this.typhoon.raging || this.festival.visible);
+    const line = document.createElement('div'); line.id = 'caption'; document.body.append(line);
+    this.films.onEnter = (go) => { if (!this.fading && !this.cargo.held) this.transition(() => { this.hour0 = this.weather.hour; go(); }); };
+    this.films.onSeat = (at) => this.stay(at, 0, 0);
+    this.films.onPoster = (lines) => this.dialogue.start('The film poster', lines);
+    this.films.onCaption = (text) => { if (text) line.textContent = text; line.classList.toggle('on', !!text); };
+    this.films.onAside = (v, says) => this.bubbles.say(v, says);
+    this.films.onReel = () => this.sound.reel();
+    this.films.onNote = (film, beat) => { const tune = TUNES[film], n = tune[beat % tune.length]; if (n) this.sound.key(220 * 2 ** (n / 12), 1); if (beat % 8 === 0) this.sound.key(110 * 2 ** ((tune[Math.floor(beat / 8) * 8 % tune.length] ?? 0) / 12), 0.8); };
+    this.films.onOver = (done) => this.transition(() => { this.later(1); done(); });
+    this.films.onLeave = (to, guests, film, finished) => {
+      this.getUp(new Vector3(to.x, t.heightAt(to.x, to.z), to.z), to.yaw);
+      this.rig.cut(to.yaw, false);
+      if (!finished) return;
+      for (const v of guests) this.friends.add(v.def.id, 2);
+      this.hud.toast(film.after, '映'); this.save();
+    };
+    this.fox = new Fox(state, scene, spots, ground, () => this.works.isDone('foxgate'));
+    this.fox.onLeave = (g) => { this.sound.rustle(); this.hud.toast(`You leave the ${GOODS[g].name} on the stone. It might be worth standing well back, around dusk`, '狐'); this.save(); };
+    this.fox.onLook = () => this.dialogue.start('A flat stone', ['Clean as a plate. Something has been licking it.', 'Fish, probably. Or mushrooms, or fruit. You have nothing on you that it would like.']);
+    this.fox.onEat = (says) => { this.hud.toast(says, '狐'); this.save(); };
+    this.fox.onYip = () => this.sound.yip();
+    this.fox.onTake = (gift, text) => {
+      if ('money' in gift) { state.s.money += gift.money; this.sound.coin(); } else if ('charm' in gift) { if (!state.s.owned.includes('fox-bell')) { state.s.owned.push('fox-bell'); state.s.worn.push('fox-bell'); this.applyTruck(); } this.sound.done(); } else { state.add(gift.good, gift.n); this.sound.rustle(); }
+      this.dialogue.start('On the stone', [text]); this.save();
+    };
+    this.boar = new Boar(state, scene, spots, this.dust, ground, () => this.works.isDone('farmfence'));
+    this.boar.onThud = (at) => { const k = clamp(1 - at.distanceTo(this.player.position) / 60, 0, 1); this.sound.thud(3.2 * k); this.rig.kick(0.25 * k); };
+    this.boar.onGrunt = () => this.sound.grunt();
+    this.boar.onShoo = (times) => { this.friends.add('tomoe', 3); state.s.owedVeg = state.s.day; this.hud.toast(['Off he goes, with some dignity.', 'He looked back this time. You would swear he was counting.', 'He stopped at the trees, and grunted at something behind him. Something small grunted back.'][Math.min(times, 3) - 1], '猪'); this.save(); };
+    this.boar.onGiveUp = () => this.hud.toast('The fence is still standing. He gives it a long look, and goes home', '猪');
+    this.boar.onYoung = () => { this.hud.toast('He has brought three little ones. So that is what he wanted in for', '猪'); this.save(); };
+    this.boar.onFeed = (c) => { this.sound.rustle(); this.friends.add('tomoe', 2); this.hud.toast(`The ${GOODS[c].name} lasts about four seconds. Tomoe did not see that. Tomoe is at the window, not seeing it`, '猪'); this.save(); };
+  }
+  private hour0 = 0;
+  private animals(dt: number) {
+    document.body.classList.toggle('film', this.films.watching);
+    if (this.films.watching) { this.weather.hour = this.lastHour = this.hour0; return; }
+    const v = { dt, hour: this.weather.hour, you: this.player.position, pace: this.player.speed, truck: this.truck.model.group.position, truckSpeed: this.truck.speed, horn: this.driving && this.input.held('KeyH'), driving: this.driving, calm: !this.typhoon.raging && this.weather.now.rain < 0.5 && !this.boat.voyage };
+    this.fox.update(v); this.boar.update(v);
+  }
   private kickSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.penalties.prompt, use: () => this.penalties.kick() };
-  private upSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.rests.leave, use: () => this.riseUp(), alt: () => { if (this.rests.on) this.transition(() => this.later(1)); } };
+  private upSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => (this.films.watching ? 'Slip out quietly' : this.rests.leave), use: () => this.riseUp(), alt: () => { if (this.rests.on) this.transition(() => this.later(1)); } };
   haveIce(f: Flavour) {
     this.panel.close();
     if (this.fading || this.cargo.held || (!this.stand.treat && !this.state.pay(PRICE))) return;
@@ -925,22 +981,24 @@ export class Game {
     this.player.update(dt, this.physics.alpha);
     if (this.stand.natsue.talking && !this.panel.open) this.stand.natsue.talking = false;
     if (this.staying && !busy && !this.fading && Math.hypot(this.input.moveX, this.input.moveY) > 0.5) this.riseUp();
-    this.rests.update(dt); this.penalties.update(dt);
+    this.rests.update(dt); this.penalties.update(dt); this.films.update(dt);
     this.stand.update(dt, this.rig.camera.position, this.weather.now.rain, this.player.model);
     this.truck.update(dt);
     this.poseDriver(dt);
 
     const truckAt = this.truck.model.group.position;
+    const look = this.input.takeLook();
     this.rig.update(dt, {
       driving: this.driving, aiming: !!this.cargo.held,
       walker: this.driving ? truckAt : this.player.position,
       truck: truckAt, truckYaw: this.truck.yaw, truckSpeed: this.truck.speed, body: this.truck.model.group, from: voyage ? 8.4 : undefined,
-    }, this.input.takeLook(), this.input.takeWheel());
+    }, look, this.input.takeWheel());
+    this.films.frame(this.rig.camera, look, dt);
 
     const inCab = this.driving && this.rig.inCab;
     this.player.model.hideHead(inCab);
     this.truck.model.lookThrough(inCab);
-    this.island.sheltered = inCab;
+    this.island.sheltered = inCab || this.films.watching;
 
     this.updateVillagers(dt);
     this.life.update(dt, this.driving ? truckAt : this.player.position);
@@ -1017,6 +1075,7 @@ export class Game {
     this.fishing.lamps = this.works.isDone('quaylight') && (this.weather.hour > 18.5 || this.weather.hour < 5);
     this.squid.update(this.time, this.fishing.lamps ? this.weather.night : 0, this.rig.camera.position);
     this.fishing.update(dt, this.time);
+    this.animals(dt);
     if (this.fishing.busy && (Math.abs(this.input.moveX) + Math.abs(this.input.moveY) > 0.3)) this.fishing.stop();
     this.cargo.tidy(this.driving ? this.truck.model.group.position : this.player.position);
     if ((this.saveIn -= dt) < 0) { this.saveIn = 30; this.save(); }

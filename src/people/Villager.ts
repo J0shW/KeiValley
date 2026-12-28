@@ -27,7 +27,7 @@ export class Villager {
   /** What's been mended, as far as anybody's plans depend on it. */
   static mended: (id: string) => boolean = () => false;
   /** Taken in hand for a game: where they are and how they lean. Their feet are at `y` above the ground. */
-  act: { x: number; y: number; z: number; yaw: number; roll: number; doing: Doing } | null = null;
+  act: { x: number; y: number; z: number; yaw: number; roll: number; doing: Doing; /** `y` is a height in the world, and not above the ground. */ set?: boolean } | null = null;
   private lift = 0;
   readonly model: CharacterModel;
   readonly position = new Vector3();
@@ -119,6 +119,13 @@ export class Villager {
   /** Back to whatever they were doing. */
   release() { if (!this.act) return; const { x, z, yaw } = this.act; this.act = null; this.position.set(x, this.ground(x, z), z); this.yaw = yaw; this.way = [this.home()]; this.sync(true); }
 
+  /** Taken out of the day altogether to be somewhere in particular, and afterwards left standing outside to walk home. */
+  attend(act: Villager['act'], after?: { x: number; z: number; yaw: number }) {
+    this.vanish(false); this.act = act; this.company = null; this.aside = null;
+    if (act) this.position.set(act.x, act.y, act.z);
+    if (after) { this.lift = 0; this.gather(after.x, after.z, after.yaw); this.model.group.rotation.z = 0; }
+  }
+
   /** Good news. */
   cheer() { this.cheerFor = 2.6; }
 
@@ -139,10 +146,10 @@ export class Villager {
 
     if (this.act) {
       const { act } = this;
-      this.position.set(act.x, this.ground(act.x, act.z), act.z); this.yaw = act.yaw; this.lift = act.y; this.sync(true);
+      this.position.set(act.x, act.set ? act.y : this.ground(act.x, act.z), act.z); this.yaw = act.yaw; this.lift = act.set ? 0 : act.y; this.sync(true);
       this.model.group.rotation.z = act.roll;
       if (this.prop) { this.prop = null; this.model.hold(null); }
-      this.model.update(dt, { speed: 0, grounded: act.y < 0.02, rising: 0, carrying: false, seated: false, steer: 0, doing: act.doing });
+      this.model.update(dt, { speed: 0, grounded: act.set || act.y < 0.02, rising: 0, carrying: false, seated: false, steer: 0, doing: act.doing });
       return;
     }
     this.minding(dt, a, away);

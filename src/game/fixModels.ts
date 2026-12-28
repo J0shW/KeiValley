@@ -1,4 +1,5 @@
 import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { STONE } from './Fox';
 import { bench, signFace, torii, WOOD } from '../world/Buildings';
 import type { Kit } from '../world/Kit';
 import { onTheSlip } from '../world/Ferry';
@@ -207,7 +208,7 @@ kit.at(u, 0.34, v, k, () => plant(kit, k + i * 11, full, built > 2 ? 1.25 : 1));
     for (const [i, x] of [-11, -7.6, -4.2].entries()) table(kit, x, 5 + (i % 2) * 1.2, ['#3f7a6a', '#d9674e', '#d3a23c'][i], ['#f0e6cc', '#3f7a6a', '#d9674e'][i]);
     planter(kit, -13.4, 4.6, 1.8, true, 1, Math.PI / 2); planter(kit, -2, 7, 1.8, true, 4, Math.PI / 2);
   }),
-  foxgate: (kit, _b, done, g) => on(kit, 'foxshrine', g, () => { for (let i = 0; i < 9; i++) kit.at(Math.sin(i * 0.5) * 0.25, 0, 5.6 - i * 1.05, Math.sin(i * 0.8) * 0.04, () => { if (done || i % 4 !== 1) torii(kit, 0.86, done ? (i % 3 === 1 ? '#a93a28' : '#c8412e') : ['#a08a78', '#94796a', '#a88f80'][i % 3]); else for (const s of [-1, 1]) kit.cyl('plain', '#94796a', 0.11, 0.14, 2.4, s * 1.18, 1.2, 0, { rz: s * -0.045, thin: true }); }); }),
+  foxgate: (kit, _b, done, g) => on(kit, 'foxshrine', g, () => { if (done) kit.at(STONE.x, 0, STONE.z, 0.3, () => { kit.box('stone', '#99948a', 0.8, 0.24, 0.62, 0, 0.1, 0, { solid: true }); kit.box('stone', '#aaa59a', 0.92, 0.07, 0.74, 0, 0.23, 0); }); for (let i = 0; i < 9; i++) kit.at(Math.sin(i * 0.5) * 0.25, 0, 5.6 - i * 1.05, Math.sin(i * 0.8) * 0.04, () => { if (done || i % 4 !== 1) torii(kit, 0.86, done ? (i % 3 === 1 ? '#a93a28' : '#c8412e') : ['#a08a78', '#94796a', '#a88f80'][i % 3]); else for (const s of [-1, 1]) kit.cyl('plain', '#94796a', 0.11, 0.14, 2.4, s * 1.18, 1.2, 0, { rz: s * -0.045, thin: true }); }); }),
   passrail: (kit, _b, done, g) => on(kit, 'passview', g, () => {
     if (done) { for (const x of [4.3, 6, 7.7]) kit.cyl('timber', '#b98d60', 0.08, 0.09, 1.1, x, 0.5, -4.8, { seg: 7 }); for (const y of [0.5, 0.95]) kit.box('timber', '#c69a6a', 4.4, 0.11, 0.08, 5.7, y, -4.8); planter(kit, 6.4, -3.2, 1.6, true, 3); return; }
     for (let i = 0; i < 12; i++) { const t = i / 11; kit.box('plain', '#d8c9a0', 0.4, 0.035, 0.035, 3.9 + t * 3.9, 0.92 - Math.sin(t * Math.PI) * 0.28, -4.8, { rz: Math.cos(t * Math.PI) * -0.22 }); }

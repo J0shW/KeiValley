@@ -32,6 +32,7 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'rack', name: 'Roof rack', note: 'With a spare tyre and a rolled tarp', slot: 'extra', cost: 1400 },
   { id: 'covers', name: 'Woven seat covers', note: 'Warm in winter, less so in July', slot: 'extra', cost: 700 },
   { id: 'lucky-cat', name: 'Lucky cat', note: 'Waves from the dashboard', slot: 'extra', from: 'Haru' },
+  { id: 'fox-bell', name: 'Fox bell', note: 'Red, old, and slightly chewed', slot: 'extra', from: 'the fox on the pass' },
   { id: 'mirrors', name: 'Chrome mirrors', note: 'Off a nicer truck, on the mainland', slot: 'extra', from: 'Daigo' },
   { id: 'bed-lanterns', name: 'Festival lanterns', note: 'Strung across the guard frame', slot: 'extra', from: 'Father Asahi' },
   { id: 'sticker-wave', name: 'Wave stripe', note: 'Leftover boat paint', slot: 'side', from: 'Genzo' },

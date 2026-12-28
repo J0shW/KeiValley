@@ -75,6 +75,14 @@ export interface GameState {
   sat?: { day: number; at: string[]; coffee?: boolean; /** Ono's stories heard, and the day of the last. */ tales?: number; tale?: number };
   /** The last paper fortune: the day it was drawn, and what it's good for. */
   fortune?: { day: number; luck?: 'sea' | 'road' | 'people' };
+  /** The day you last saw the boar off, for which Tomoe says thank you in vegetables. */
+  owedVeg?: number;
+  /** Films seen to the end at the hall. */
+  films?: number;
+  /** The fox on the pass: times it has eaten, the last day it did, what's on the stone now, and whether it owes you something. */
+  fox?: { times: number; day: number; out?: GoodId; owes?: boolean };
+  /** The boar at Tomoe's: times seen off, the last night he came, whether you've met the young ones, and the last night you fed them. */
+  boar?: { times: number; day: number; young?: boolean; fed?: number };
   /** Penalties: most scored out of five, and the last day you played. */
   goals?: { best: number; day: number };
   /** Today's sweet potatoes: how many are left, what they've made, and who has had one. `off` when the oven is at home. */
