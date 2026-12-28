@@ -14,7 +14,7 @@ export interface Destination {
 }
 
 export const PLACE: Record<PlaceId, Destination> = {
-  home: { name: 'home', drop: { ...by('home', 4, 5), r: 3 } },
+  home: { name: 'home', drop: { ...by('home', 4, 5), r: 3 }, pickup: near('home', 2.4, 3) },
   hall: { name: 'the community hall', drop: { ...by('hall', -2, 7.584), r: 2.6 }, pickup: near('hall', 4.1, 6.092), who: 'riku' },
   cafe: { name: 'the café', drop: { ...by('cafe', -1, 7.6), r: 2.8 }, pickup: near('cafe', 4.6, 6.4), who: 'sachiko' },
   shop: { name: 'the shop', drop: { ...by('shop', -5.646, 7.275), r: 3 }, pickup: near('shop', -5.83, 3.657), who: 'hayashi' },

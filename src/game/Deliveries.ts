@@ -154,7 +154,7 @@ const ASKS: Ask[] = [
 const TENTH = GROWTH.findIndex((c) => c.id === 'kubo');
 const ten = (note: string) => note.replace(/\bnine (children|yellow)/, 'ten $1').replace(/\bNine (children|yellow)/, 'Ten $1').replace('Eight of them', 'Nine of them');
 
-const FIRST: Draft = { kind: 'parcel', title: 'Round the corner', note: 'One parcel for the garage. Daigo has asked about it four times today.', need: { parcel: 1 }, from: 'hall', to: 'garage' };
+const FIRST: Draft = { kind: 'parcel', title: 'Out past the paddies', note: 'A parcel for Tomoe\'s farm. West along the coast, then up between the rice. The farm road brings you home round the back.', need: { parcel: 1 }, from: 'hall', to: 'farm' };
 const MAX_JOBS = 4;
 
 /**
@@ -166,6 +166,8 @@ export class Deliveries {
   private settle = new Map<string, number>();
   onDone: (job: Job, earned: number) => void = () => {};
   onAccept: () => void = () => {};
+  /** Does it go back somewhere other than the board? */
+  onBack: (job: Job) => boolean = () => false;
   /** Who has run out of what, emptiest first. */
   short: () => { to: PlaceId; kind: CargoKind; note: string; title: string }[] = () => [];
 
@@ -189,7 +191,7 @@ export class Deliveries {
       return true;
     };
     const some = (from: Template[], n: number) => { for (let tries = 0; n > 0 && tries < 20; tries++) if (push(pick(r, from)(r))) n--; };
-    if (day === 1) push(FIRST); // something close to home to start with
+    if (day === 1) push(FIRST); // somewhere new, and a different way home
     if (day > 1) some(SEASONAL[season.id], 1);
     some(PARCELS, 1);
     if (day >= 2 && Math.floor(day) % 2 === 0) some(OUTSIZE, 1);
@@ -224,11 +226,18 @@ export class Deliveries {
     this.lay(job);
     this.onAccept();
   }
+  /** One that never went up on the board. */
+  take(draft: Omit<Job, 'reward'>) {
+    const job: Job = { ...draft, reward: tidy(draft.from ? this.fares.haul(draft.from, draft.to, 3) : 500) };
+    this.state.s.jobs.push(job); this.lay(job);
+    return job;
+  }
   /** Changed your mind: it goes back on the board. */
   handBack(id: string) {
     const s = this.state.s, i = s.jobs.findIndex((j) => j.id === id);
     if (i < 0) return;
-    s.board.push(...s.jobs.splice(i, 1));
+    const [job] = s.jobs.splice(i, 1);
+    if (!this.onBack(job)) s.board.push(job);
     this.cargo.recall(id);
     this.lift(id);
   }

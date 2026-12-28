@@ -8,8 +8,8 @@ import type { Terrain } from './world/Terrain';
 export interface Now {
   look: Vector3; hour: number; dark: number; rain: number; wet: number; light: boolean;
   truck: { x: number; y: number; z: number; yaw: number; speed: number; velocity: { x: number; z: number } };
-  /** Is this inside the truck's outline? */
-  under: (p: Vector3) => boolean;
+  /** The way out from inside the truck's outline, or null. */
+  under: (p: Vector3) => Vector3 | null;
   /** You, if you're on foot. */
   you: Vector3 | null;
   people: Iterable<{ position: Vector3; indoors: boolean }>;
@@ -24,7 +24,7 @@ export class Life {
   private was = new Vector3(1e6, 0, 0);
   private hour = -1;
   private truck = new Vector3();
-  private under: Now['under'] = () => false;
+  private under: Now['under'] = () => null;
 
   constructor(terrain: Terrain, physics: Physics, ground: (x: number, z: number, near?: number) => number, private now: () => Now) {
     this.walkers = new Passersby(terrain, physics, ground, this.group);

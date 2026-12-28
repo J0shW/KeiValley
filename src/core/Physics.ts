@@ -3,16 +3,16 @@ import { Object3D, Quaternion, Vector3 } from 'three';
 
 export { RAPIER };
 
-/** Collision layers. `Thin` is scenery (poles, trunks) the camera should ignore. `Folk` is everybody but you, whom no wheel should ever climb. */
+/** Collision layers. `Thin` is scenery (poles, trunks) the camera should ignore. `Folk` is everybody but you, and what they drive: nothing a wheel should ever climb. */
 export const Layer = { Static: 1, Truck: 2, Cargo: 4, Player: 8, Thin: 16, Folk: 32 } as const;
 export const groups = (member: number, filter: number) => ((member << 16) | filter) >>> 0;
 export const ALL = 0xffff;
 export const SOLID = Layer.Static | Layer.Thin;
 /**
- * What somebody bumps into. People are moved, not pushed, so they shove with unlimited force: anyone the truck
- * has come to a stop on top of lets it be until they're out from under it, or they'd lift it off the ground.
+ * People and other people's cars are moved, not pushed, so they'd shove with unlimited force. They're felt, but
+ * never lean on the truck or its load: they step out of its way, or, for cars, `Traffic.bump` works out the knock.
  */
-export const folk = (under: boolean) => groups(Layer.Folk, under ? ALL & ~(Layer.Truck | Layer.Cargo) : ALL);
+export const yielding = (d: RAPIER.ColliderDesc) => d.setCollisionGroups(groups(Layer.Folk, ALL)).setSolverGroups(groups(Layer.Folk, ALL & ~(Layer.Truck | Layer.Cargo)));
 
 interface Tracked {
   body: RAPIER.RigidBody;

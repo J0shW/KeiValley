@@ -35,6 +35,8 @@ export class Story {
   constructor(private state: State, private scene: Scene, private cargo: Cargo, private truck: Truck, private ground: (x: number, z: number) => number, private where: (id: VillagerId) => XZ, private fares: Fares) {}
 
   private get log() { return this.state.s.quests; }
+  /** On offer, or under way. */
+  open(id: string) { return typeof this.log[id] === 'number' || this.offers().some((q) => q.id === id); }
   isDone(id: string) { return this.log[id] === 'done'; }
   /** Which chapter we're in; past the last one once everything is finished. */
   get chapter() { const next = QUESTS.find((q) => !this.isDone(q.id)); return next ? next.chapter : CHAPTERS.length; }
@@ -45,6 +47,8 @@ export class Story {
 
   /** Pick up where a save left off. */
   restore() {
+    // Quests have been known to get shorter
+    for (const q of this.active()) if ((this.log[q.id] as number) >= q.steps.length) this.log[q.id] = 'done';
     for (const id of [...this.rings.keys()]) this.unmark(id);
     for (const q of this.active()) { const s = this.step(q); if (s.kind === 'carry') this.mark(q.id, s); }
   }

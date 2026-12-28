@@ -5,8 +5,8 @@ import { canvasTexture } from '../world/textures';
 import type { Terrain } from '../world/Terrain';
 import { greenhouseFrame } from './Garden';
 
-/** Where the post comes, in the yard. */
-export const LETTERS = { x: 0.3, z: 6.7 };
+/** Where the post comes: by the road, out of the way of the truck. */
+export const LETTERS = { x: -4.4, z: 11 };
 
 /** Improvements to the house that appear once you've bought them. */
 export class HomeYard {

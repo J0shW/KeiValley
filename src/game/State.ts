@@ -114,6 +114,8 @@ export interface GameState {
   gulls?: { day: number; moves: number; left: number };
   /** How many of Grandpa's postcards have been read. */
   cards: number;
+  /** Letters opened, and the day of the last one. */
+  mail?: { read: string[]; day: number };
 }
 
 const REV = 3;

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { angleDelta, damp } from '../core/math';
-import { ALL, folk, groups, Layer, Physics, RAPIER } from '../core/Physics';
+import { ALL, groups, Layer, Physics, RAPIER, yielding } from '../core/Physics';
 import { CharacterModel, type Doing } from '../player/CharacterModel';
 import { SITTING } from '../player/rig';
 import type { XZ } from '../world/layout';
@@ -40,8 +40,6 @@ export class Villager {
   onBark: (v: Villager, what: Bark) => void = () => {};
   private spot = 'day';
   private body: RAPIER.RigidBody;
-  private shape: RAPIER.Collider;
-  private under = false;
   private yaw: number;
   private restYaw: number;
   private speed = 0;
@@ -65,7 +63,7 @@ export class Villager {
     this.model = new CharacterModel(def.id, def.look);
     this.yaw = this.restYaw = def.yaw;
     this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
-    this.shape = physics.world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(folk(false)), this.body);
+    physics.world.createCollider(yielding(RAPIER.ColliderDesc.capsule(HALF, RADIUS)), this.body);
     this.standAt(def.x, def.z, def.yaw);
   }
 
@@ -80,7 +78,7 @@ export class Villager {
   /** Where they ought to be by now. They set off on foot; `instantly` is for when time has jumped. */
   follow(hour: number, player: Vector3, wanted: boolean, instantly = false, upLate = false) {
     const d = DAYS[this.def.id], within = (a: number, b: number) => (a < b ? hour >= a && hour < b : hour >= a || hour < b);
-    const i = wanted ? -1 : d.hours.findIndex((h) => within(h.from, h.to) && (!h.needs || Villager.mended(h.needs))), asleep = !wanted && !upLate && !!d.bed && within(...d.bed);
+    const firm = d.hours.findIndex((h) => h.firm && Villager.mended(h.needs!)), i = firm >= 0 ? firm : wanted ? -1 : d.hours.findIndex((h) => !h.firm && within(h.from, h.to) && (!h.needs || Villager.mended(h.needs))), asleep = firm < 0 && !wanted && !upLate && !!d.bed && within(...d.bed);
     const spot = asleep ? 'bed' : i < 0 ? 'day' : `h${i}`;
     if ((spot === this.spot && !instantly) || this.talking || this.act) return;
     const waking = this.indoors && !asleep, to: Hours | null = d.hours[i] ?? null, x = to?.x ?? this.def.x, z = to?.z ?? this.def.z, yaw = to?.yaw ?? this.def.yaw;
@@ -158,8 +156,11 @@ export class Villager {
       return;
     }
     const out = a.clear(this.position);
-    if (!!out !== this.under) this.shape.setCollisionGroups(folk((this.under = !!out)));
-    if (out && !this.talking && Math.abs(a.truckSpeed) < 1.2) this.aside = { x: out.x, z: out.z, t: 2.2 };
+    if (out) { // slide along the side of it, or be nudged off by it
+      const dx = out.x - this.position.x, dz = out.z - this.position.z, k = Math.min(1, ((2.5 + Math.abs(a.truckSpeed)) * dt) / (Math.hypot(dx, dz) || 1));
+      this.position.x += dx * k; this.position.z += dz * k;
+    }
+    if (out && !this.talking && !this.way.length && Math.abs(a.truckSpeed) < 1.2) this.aside = { x: out.x, z: out.z, t: 2.2 };
     this.minding(dt, a, away);
     const toPlayer = Math.atan2(a.player.x - this.position.x, a.player.z - this.position.z), noticed = away < 5.5;
     let want = this.restYaw, go = 0;

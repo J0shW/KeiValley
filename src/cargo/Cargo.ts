@@ -85,7 +85,7 @@ export class Cargo {
     const r = 0.012;
     this.physics.world.createCollider(
       RAPIER.ColliderDesc.roundCuboid(half.x - r, half.y - r, half.z - r, r).setMass(spec.mass)
-        .setFriction(0.85).setRestitution(0.04).setCollisionGroups(groups(Layer.Cargo, ALL)), body);
+        .setFriction(0.85).setRestitution(0.04).setCollisionGroups(groups(Layer.Cargo, ALL)).setSolverGroups(groups(Layer.Cargo, ALL)), body);
     const item: CargoItem = { kind, half, body, model: createCargoModel(kind), home: p.clone() };
     this.scene.add(item.model);
     this.items.push(item);

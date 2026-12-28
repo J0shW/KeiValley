@@ -40,26 +40,25 @@ export const CHAPTERS: Chapter[] = [
 export const QUESTS: Quest[] = [
   // ---- 1. The Only Truck ----
   {
-    id: 'mikan', chapter: 0, title: 'Mikan for the shop', from: 'haru', after: [],
+    id: 'mikan', chapter: 0, title: 'Mikan for the café', from: 'haru', after: [],
     offer: [
       'You are here! And look at those shoes. White! Oh, you poor boy. Isamu said you would come, and he is never wrong about anything except the weather.',
       'The house is yours until he gets back, and so is that. The only truck in the village. Everyone else sold up when they were told a bridge was coming. That was 1992.',
-      'You will want to try it out, so I have a small job for you. Two crates of mikan, for Mrs. Hayashi at the shop.',
-      'I have just put them down beside the truck. The shop is along the road on the left. You cannot miss it. He did once, but that was fog.',
+      'You will want to try it out, so I have a small job for you. Two crates of mikan, for Sachiko at the café.',
+      'I have just put them down beside the truck. Out of the drive and turn right. It has a red parasol. You cannot miss it. He did once, but that was fog.',
     ],
     steps: [{
-      kind: 'carry', need: { mikan: 2 }, from: near('home', 4, 2), to: 'shop', who: 'hayashi', remind: 'Two crates of mikan, next to your truck. The shop is just along the road.',
-      says: ['Haru\'s mikan! And the truck! I heard it start and thought, well. It cannot be.', 'It has been sitting in that yard all winter. We have been carrying rice home on bicycles.', 'You should see Riku at the community hall. He keeps the delivery board. It is very full.'],
+      kind: 'carry', need: { mikan: 2 }, from: near('home', 4, 2), to: 'cafe', who: 'sachiko', remind: 'Two crates of mikan, next to your truck. The café is just along the road, on the right.',
+      says: ['Haru\'s mikan! And the truck! I heard it start and thought, well. It cannot be.', 'It has been sitting in that yard all winter. We have been carrying rice home on bicycles.', 'You should see Riku, at the community hall next door. He keeps the delivery board. It is very full.'],
     }],
-    entry: 'Two crates of mikan to the shop. One mikan short. Nobody said anything.',
+    entry: 'Two crates of mikan to the café. One mikan short. Nobody said anything.',
   },
   {
     id: 'board', chapter: 0, title: 'The delivery board', from: 'riku', after: ['mikan'],
-    offer: ['The truck runs? The actual truck? Hold on, I need to sit down.', 'This is the board. Anyone who needs something moved pins a note on it. There are notes under the notes.', 'Take one you like the look of. It pays, too. Not a lot. It is a village.'],
+    offer: ['The truck runs? The actual truck? Hold on, I need to sit down.', 'This is the board. Anyone who needs something moved pins a note on it. There are notes under the notes.', 'Take one you like the look of. It pays, too. Not a lot. It is a village. New ones go up every morning, and nothing goes stale once you have taken it.', 'No need to come back and tell me. I will hear about it. Everybody will. Haru wants you when you are home again, something about the vegetable beds.'],
     steps: [
       { kind: 'do', deed: 'accept', n: 1, task: 'Take a job from the board', at: near('hall', -2.91, 6.253) },
       { kind: 'do', deed: 'deliver', n: 1, task: 'Finish any job from the board' },
-      { kind: 'talk', who: 'riku', task: 'Tell Riku how it went', says: ['Done already? I had not even finished being surprised.', 'New notes go up every morning. Nothing goes stale once you have taken it, so go at your own speed.', 'Oh, and Haru was looking for you. Something about the vegetable beds.'] },
     ],
     entry: 'First job off the board. Riku wrote the time down, and then the date, and then underlined both.',
   },
@@ -78,7 +77,7 @@ export const QUESTS: Quest[] = [
     id: 'line', chapter: 0, title: 'A line in the water', from: 'genzo', after: ['garden'],
     offer: ['You are the one with the truck. Good. Mine is in the harbour. Do not ask.', 'Take this rod. Stand at the edge, face the sea, and cast. Then wait. When the float goes under, pull. Not before.', 'Catch one and come and show me. A small one is fine. I will be rude about it either way.'],
     steps: [
-      { kind: 'do', deed: 'catch', n: 1, task: 'Catch a fish off the quay', at: [52, 147] },
+      { kind: 'do', deed: 'catch', n: 1, task: 'Catch a fish off the pier', at: [72.6, 173] },
       { kind: 'talk', who: 'genzo', task: 'Show Genzo what you caught', says: ['Hm. I have seen bigger. I have also seen people go home with nothing for a month, so.', 'Three of a kind make a box, and I buy boxes. Chef Umeda does too, if you want to hear somebody cry about a mackerel.', 'Daigo wants the truck, by the way. He says the engine has a cough.'] },
     ],
     entry: 'One fish. Genzo said "hm". Haru says that is his highest mark.',

@@ -1,6 +1,6 @@
 import { Vector3, type Group } from 'three';
 import { angleDelta, damp, smoothstep } from '../core/math';
-import { folk, Physics, RAPIER } from '../core/Physics';
+import { yielding, Physics, RAPIER } from '../core/Physics';
 import { CharacterModel, type Doing } from '../player/CharacterModel';
 import type { Road } from '../world/Road';
 import type { Terrain } from '../world/Terrain';
@@ -33,7 +33,7 @@ const HOURS: Record<Role, [from: number, to: number][]> = { pupil: [[7, 8.6], [1
 const about = (r: Role, h: number) => HOURS[r].some(([a, b]) => h >= a && h < b);
 
 interface Ahead { x: number; z: number; r: number }
-export interface Scene { eye: Vector3; look: Vector3; hour: number; rain: number; truck: Vector3; truckVelocity: { x: number; z: number }; you: Vector3 | null; /** Is this under the truck? */ under: (p: Vector3) => boolean }
+export interface Scene { eye: Vector3; look: Vector3; hour: number; rain: number; truck: Vector3; truckVelocity: { x: number; z: number }; you: Vector3 | null; /** The way out from under the truck, for anyone who is. */ under: (p: Vector3) => Vector3 | null }
 
 /** Called away from whatever they were doing: somewhere to be, straight there, and what to do on arrival. */
 export interface Errand { to: Vector3; pace: number; /** What to look at once they're there. */ face: Vector3 | null; doing: Doing; hold: (() => Group) | null }
@@ -53,9 +53,8 @@ export class Someone {
   private doing: Doing = 'idle';
   private next = 5;
   private body: RAPIER.RigidBody;
-  private shape: RAPIER.Collider;
-  /** Somebody leaning on the side of a truck mustn't push it down the road. */
-  private lean(on: boolean) { this.shape.setCollisionGroups(folk(on)); }
+  /** Pushed off their line by the truck, and drifting back to it. */
+  private shoved = { x: 0, z: 0 };
   private owed = 0;
   private held: Doing | null = null;
   private dodge = 0;
@@ -63,9 +62,7 @@ export class Someone {
   private task: Errand | null = null;
   /** While there is one, the street has no say. */
   get errand() { return this.task; }
-  set errand(e: Errand | null) { if (e && !this.leaning) this.lean((this.leaning = true)); this.task = e; }
-  /** Until they're well clear of it again. */
-  private leaning = false;
+  set errand(e: Errand | null) { this.task = e; }
   private inHand: Errand['hold'] = null;
   readonly talking = false; readonly indoors = false;
   get tall() { return 1.72 * (this.who.look.height ?? 1) * (this.who.look.child ? 0.74 : 1); }
@@ -73,7 +70,7 @@ export class Someone {
   constructor(readonly id: string, readonly who: Passer, physics: Physics, private ground: (x: number, z: number, near?: number) => number, private parent: Group) {
     this.model = new CharacterModel(id, who.look); this.model.lead = true; // their nearer body is a simple one already
     this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
-    this.shape = physics.world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(folk(false)), this.body);
+    physics.world.createCollider(yielding(RAPIER.ColliderDesc.capsule(HALF, RADIUS)), this.body);
     this.body.setEnabled(false);
   }
 
@@ -83,7 +80,7 @@ export class Someone {
     this.side = Math.random() < 0.5 ? 1 : -1; this.way = Math.sign(road.nearest(eye.x, eye.z).i - i) || 1; if (Math.random() < 0.25) this.way *= -1; // mostly your way
     const keeper = role === 'keeper';
     this.lane = this.off = keeper ? 0.72 : street.free ? 0.05 - Math.random() * 1.3 : 0.05 - Math.random() * 0.22;
-    this.pause = keeper ? 1e6 : 0; this.facing = 'street'; this.next = 2 + Math.random() * 10;
+    this.shoved.x = this.shoved.z = 0; this.pause = keeper ? 1e6 : 0; this.facing = 'street'; this.next = 2 + Math.random() * 10;
     this.place(); this.position.y = this.ground(this.position.x, this.position.z);
     this.yaw = this.want();
     this.parent.add(this.model.group);
@@ -120,10 +117,18 @@ export class Someone {
     return Math.atan2(d.x * this.way, d.z * this.way);
   }
 
+  /** Round the outside of the truck, however the street would have them go. */
+  private sidle(dt: number, s: Scene, pace: number) {
+    const o = this.shoved, p = this.position; p.x += o.x; p.z += o.z;
+    const out = s.under(p);
+    if (out) { const dx = out.x - p.x, dz = out.z - p.z, k = Math.min(1, ((2.5 + pace) * dt) / (Math.hypot(dx, dz) || 1)); o.x += dx * k; o.z += dz * k; p.x += dx * k; p.z += dz * k; }
+    else if (o.x || o.z) { // back, unless that is where it still is
+      const l = Math.hypot(o.x, o.z), k = Math.min(1, (0.9 * dt) / l), nx = o.x * k, nz = o.z * k;
+      p.x -= nx; p.z -= nz; if (s.under(p)) { p.x += nx; p.z += nz; } else if (k === 1) o.x = o.z = 0; else { o.x -= nx; o.z -= nz; }
+    }
+  }
   update(dt: number, s: Scene, ends: [number, number], others: Someone[]) {
     if (this.errand) { this.run(dt, s, this.errand); return; }
-    if (!this.leaning && s.under(this.position)) this.lean((this.leaning = true));
-    if (this.leaning && Math.hypot(s.truck.x - this.position.x, s.truck.z - this.position.z) > 3.6) this.lean((this.leaning = false));
     const away = this.position.distanceTo(s.eye), near = away < 34;
     if (near !== this.body.isEnabled()) this.body.setEnabled(near);
     if (this.shaded !== away < 30) this.model.shadows = this.shaded = away < 30;
@@ -147,7 +152,7 @@ export class Someone {
     this.speed += (go - this.speed) * damp(5, dt);
     this.i += (this.way * this.speed * dt) / this.road.step;
     if (this.i < ends[0] || this.i > ends[1]) { this.i = Math.max(ends[0], Math.min(ends[1], this.i)); this.way *= -1; }
-    this.place();
+    this.place(); this.sidle(dt, s, Math.hypot(s.truckVelocity.x, s.truckVelocity.z));
     if (away < 60) this.position.y += (this.ground(this.position.x, this.position.z, this.position.y) - this.position.y) * damp(14, dt); else this.position.y = this.ground(this.position.x, this.position.z);
 
     // A window worth looking in, somebody they know

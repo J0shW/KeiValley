@@ -131,7 +131,7 @@ export class Truck {
         : RAPIER.ColliderDesc.cuboid(hx, hy, hz);
       return this.physics.world.createCollider(
         d.setTranslation(x, y, z).setDensity(0).setFriction(friction).setRestitution(0.05)
-          .setCollisionGroups(groups(Layer.Truck, ALL)), this.body);
+          .setCollisionGroups(groups(Layer.Truck, ALL)).setSolverGroups(groups(Layer.Truck, ALL)), this.body);
     };
     const wall = 0.03, gate = bed.gate / 2;
     add(0.7, 0.36, 0.63, 0, 0.7, 1.04, 0.15, 0.06);          // cab
@@ -139,7 +139,7 @@ export class Truck {
     // crash could punch through the panel behind the seats and stay there.
     const { roof } = TRUCK.cab, profile = [[0.6, bed.front], [0.6, 1.5], [1.1, 1.5], [roof, 1.1], [roof, bed.front]];
     const hull = RAPIER.ColliderDesc.convexHull(new Float32Array([-1, 1].flatMap((k) => profile.flatMap(([y, z]) => [k * (y > 1.2 ? 0.62 : 0.67), y, z]))))!;
-    this.physics.world.createCollider(hull.setDensity(0).setFriction(0.15).setRestitution(0.05).setCollisionGroups(groups(Layer.Truck, ALL)), this.body);
+    this.physics.world.createCollider(hull.setDensity(0).setFriction(0.15).setRestitution(0.05).setCollisionGroups(groups(Layer.Truck, ALL)).setSolverGroups(groups(Layer.Truck, ALL)), this.body);
     add(0.66, 0.07, 0.98, 0, bed.floor - 0.1, mid, 0.2);       // under-bed frame
     add(bed.halfWidth + 0.04, 0.03, len + 0.03, 0, bed.floor - 0.03, mid, 1); // bed floor
     for (const k of [1, -1]) this.walls[k > 0 ? 'left' : 'right'] = add(wall, gate, len, k * (bed.halfWidth + wall), bed.floor + gate, mid, 0.35);
@@ -162,7 +162,7 @@ export class Truck {
       if (upgrades.includes(id) === this.bolted.has(id)) continue;
       for (const c of this.bolted.get(id) ?? []) this.physics.world.removeCollider(c, true);
       this.bolted.delete(id);
-      if (upgrades.includes(id)) this.bolted.set(id, boxes.map(([hx, hy, hz, x, y, z]) => this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setDensity(0).setFriction(0.35).setCollisionGroups(groups(Layer.Truck, ALL)), this.body)));
+      if (upgrades.includes(id)) this.bolted.set(id, boxes.map(([hx, hy, hz, x, y, z]) => this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setDensity(0).setFriction(0.35).setCollisionGroups(groups(Layer.Truck, ALL)).setSolverGroups(groups(Layer.Truck, ALL)), this.body)));
     }
     this.shutter();
     this.ballast = (upgrades.includes('oven') ? 85 : 0) + (upgrades.includes('riders') ? 170 : 0);
@@ -234,7 +234,8 @@ export class Truck {
     if (Math.abs(l.x) > r.side || Math.abs(l.z) > r.end || Math.abs(l.y) > 1.7) return null;
     return this.toWorld(l.setX((l.x < 0 ? -1 : 1) * (r.side + 0.35)));
   }
-  private reach = { side: TRUCK.cab.halfWidth + 0.12, end: TRUCK.cab.front + 0.1 };
+  /** Half its width and length, near enough. */
+  readonly reach = { side: TRUCK.cab.halfWidth + 0.12, end: TRUCK.cab.front + 0.1 };
 
   private velocityAt(p: Vector3, out: Vector3) {
     return out.copy(p).sub(this.com).cross(this.ang).negate().add(this.vel);

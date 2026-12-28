@@ -333,6 +333,8 @@ export class Menus {
     });
     const cards = POSTCARDS.slice(0, this.s.cards);
     if (cards.length) rows.push({ title: 'Postcards from Grandpa', head: true }, ...cards.map((c) => ({ title: c.from, detail: c.lines.slice(1, -1).join(' ') })));
+    const { read } = this.g.mail;
+    if (read.length) rows.push({ title: 'Letters', head: true }, ...read.map((l) => ({ title: l.from, detail: l.lines.slice(1, -1).join(' ') })));
     if (story.finished) rows.push({ title: 'The next page', head: true }, { title: ENDING.title, detail: ENDING.opening.slice(1).join('\n') });
     const moved = this.g.families;
     if (town.count || moved.length) rows.push({ title: 'Minato, since you came', head: true }, ...[...moved].reverse().map((f) => ({ title: `${f.name[0].toUpperCase()}${f.name.slice(1)} moved in`, detail: `${f.news}.`, stamp: '新' })), ...[...town.done].reverse().map((c) => ({ title: c.title, detail: c.note, stamp: '新' })));

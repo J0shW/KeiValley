@@ -63,6 +63,7 @@ import { Villager } from './people/Villager';
 import { Player } from './player/Player';
 import { WheelGrip } from './player/WheelGrip';
 import { Coach } from './story/Coach';
+import { Mail, mailed } from './story/letters';
 import { POSTCARDS } from './story/postcards';
 import { CHAPTERS, ENDING, QUESTS } from './story/quests';
 import { Story, type Task } from './story/Story';
@@ -249,7 +250,13 @@ export class Game {
     // Never the truck, except for you: anybody standing on it as well as in its way would climb it as they pushed it up
     const floor = (x: number, z: number, near?: number, on = solid) => {
       const under = base(x, z, near);
-      if (near === undefined) return under;
+      if (near === undefined) {
+        if (under > 0.5) return under;
+        // Over water there ought to be a pier
+        ray.origin.x = x; ray.origin.y = 5; ray.origin.z = z;
+        const deck = this.physics.world.castRay(ray, 5 - under, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, solid);
+        return deck ? 5 - deck.timeOfImpact : under;
+      }
       ray.origin.x = x; ray.origin.y = near + 0.4; ray.origin.z = z;
       const hit = this.physics.world.castRay(ray, 0.8, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, on);
       if (hit && hit.timeOfImpact > 0) return Math.max(under, near + 0.4 - hit.timeOfImpact);
@@ -285,7 +292,7 @@ export class Game {
       // The first chapter shows you round; after that, what to follow is up to you
       if (this.story.chapter === 0 && this.state.s.following === q.title) this.follow(this.story.offers()[0]?.title ?? '');
       this.hud.toast(q.title, '済');
-      if (this.post > 0) { this.yard.post(true); if (POSTCARDS.some((c) => c.done === QUESTS.filter((o) => this.story.isDone(o.id)).length)) setTimeout(() => this.hud.toast('The postman has been. There is a card from Grandpa in your letterbox'), 6000); }
+      if (this.mailbox) { this.yard.post(true); if (POSTCARDS.some((c) => c.done === QUESTS.filter((o) => this.story.isDone(o.id)).length)) setTimeout(() => this.hud.toast('The postman has been. There is a card from Grandpa in the letterbox by the road'), 6000); }
       this.yard.settle(this.story.chapter);
       this.sound.done();
       for (const id of new Set([q.from, ...q.steps.flatMap((s) => ('who' in s ? [s.who] : []))])) { this.friends.add(id, id === q.from ? 8 : 12); this.villagers.get(id)!.cheer(); }
@@ -308,6 +315,8 @@ export class Game {
       const to = BUYERS[buyer].place, all = goodIds.filter((g) => GOODS[g].group === line && GOODS[g].box && g !== 'trout' && g !== 'yellowtail' && about(g, season.id)), kind = all[(this.state.s.day * 7 + buyer.length * 3) % all.length] as CargoKind;
       return { to, kind, title: `${LINES[line][0].toUpperCase()}${LINES[line].slice(1)} for ${PLACE[to].name.replace(/^the /, '')}`, note: 'The shelf is empty, and people have started to notice.' };
     });
+    this.mail = new Mail(this.state, (id) => this.story.isDone(id));
+    this.deliveries.onBack = (job) => { if (!mailed(job.id)) return false; this.mail.refold(job.id); return true; };
     this.deliveries.onAccept = () => { this.story.deed('accept'); };
     this.deliveries.onDone = (job, earned) => {
       this.hud.toast(`${job.title}: ${yen(earned)}`, '済');
@@ -323,7 +332,7 @@ export class Game {
     this.friends.onPresent = (p) => { this.hud.toast(p.says); this.sound.done(); this.applyTruck(); };
 
     this.works = new Works(this.state, this.scene, this.cargo, this.truck, this.physics, this.island.lamps, this.spots, floor, fares, paths);
-    this.town = new Town(this.state, this.physics, this.island.lamps, this.island.terrain, this.scene, this.spots, floor, () => [...this.villagers.keys()].reduce((n, id) => n + (this.state.s.bonds[id] ? this.friends.tier(id) : 0), 0), this.under);
+    this.town = new Town(this.state, this.physics, this.island.lamps, this.island.terrain, this.scene, this.spots, floor, () => [...this.villagers.keys()].reduce((n, id) => n + (this.state.s.bonds[id] ? this.friends.tier(id) : 0), 0));
     this.town.onSeen = (c) => { this.sound.done(); this.hud.announce(c.jp, c.title); if (c.people) this.hud.toast(`${this.town.people} people live in Minato now`, '新'); if (this.state.s.following === NEWS) this.follow(''); };
     this.town.onTalk = (r, lines) => { r.talking = true; this.dialogue.start(r.who.name, lines, () => { r.talking = false; }); };
     this.spots.add({ x: 82.8, z: 135.9, r: 3.2, prompt: () => (this.town.has('morning') && !this.town.hush && this.weather.hour >= 6 && this.weather.hour < 13 ? 'Look round the market' : null), use: () => this.panel.show(this.menus.trade('morning')) });
@@ -371,7 +380,7 @@ export class Game {
       if (f !== ISAMU && this.stand.flavours.includes(ISAMU) && !this.state.s.shaved!.tried.includes('isamu')) this.hud.toast('That is all four. Natsue is holding up a bigger bowl, and pointing at it');
       this.save();
     };
-    Villager.mended = (id) => this.works.isDone(id);
+    Villager.mended = (id) => (id.startsWith('quest:') ? this.story.open(id.slice(6)) : this.works.isDone(id));
     const kenta = this.villagers.get('kenta')!;
     this.penalties = new Penalties(this.state, this.scene, this.spots, this.player.model, kenta, floor, () => this.works.isDone('goals'), () => this.typhoon.raging || this.festival.visible);
     this.penalties.onStart = (at) => { if (!this.cargo.held) this.stay(at, 0, 0.12); };
@@ -528,7 +537,7 @@ export class Game {
   private placeSpots() {
     const T = this.island.terrain, home = SITES.find((s) => s.kind === 'home')!, hall = SITES.find((s) => s.kind === 'hall')!, y = T.siteHeight(home);
     this.spots.add({ ...by('home', -0.5, 1.2), y, r: 1.9, prompt: () => 'Sleep until morning', use: () => this.sleep() });
-    this.spots.add({ ...by('home', LETTERS.x, LETTERS.z), y, r: 1.7, prompt: () => (this.post > 0 ? 'Read the postcard' : null), use: () => this.readPost() });
+    this.spots.add({ ...by('home', LETTERS.x, LETTERS.z), y, r: 1.7, prompt: () => (this.post > 0 ? 'Read the postcard' : this.mail.waiting ? 'Read the letter' : null), use: () => (this.post > 0 ? this.readPost() : this.readLetter()) });
     this.spots.add({ ...by('home', 3.4, -2), y, r: 1.7, prompt: () => 'Open the storage', use: () => this.panel.show(this.menus.store) });
     const c = Math.cos(hall.rot), s = Math.sin(hall.rot);
     const counter = (place: PlaceId, x: number, z: number, prompt: string) => this.spots.add({ ...by(place as SiteId, x, z), r: 2.6, prompt: () => (place !== 'grocer' || this.market.open('grocer') ? prompt : null), use: () => this.panel.show(this.menus.trade(place)) });
@@ -621,7 +630,7 @@ export class Game {
     else for (const v of this.villagers.values()) v.follow(this.weather.hour, this.player.position, false, true);
     this.makeWay();
   }
-  private under = (p: Vector3) => !!this.truck.clear(p);
+  private under = (p: Vector3) => this.truck.clear(p);
   /** Everybody has just been put where they belong. Not underneath the truck. */
   private makeWay() { for (const v of this.villagers.values()) v.makeWay((p) => this.truck.clear(p)); }
   applyTruck() {
@@ -660,7 +669,7 @@ export class Game {
   /** A regular order, filled in full. */
   orderFilled(b: BuyerId) { const { who, title } = BUYERS[b]; if (who) this.friends.add(who, 8); this.hud.toast(`${title}: order filled. Same again in ${EVERY} days`, '済'); }
   private floor: (x: number, z: number, near?: number) => number = () => 0;
-  applyHome() { this.yard.show(this.state.s.home); this.yard.settle(this.story.chapter); this.yard.post(this.post > 0); }
+  applyHome() { this.yard.show(this.state.s.home); this.yard.settle(this.story.chapter); this.yard.post(this.mailbox); }
 
   private save() {
     if (!this.playing) return false;
@@ -695,12 +704,23 @@ export class Game {
     this.sound.paper();
   }
   /** Postcards that have come and not been read. */
+  mail!: Mail;
+  private get mailbox() { return this.post > 0 || !!this.mail.waiting; }
   private get post() { const done = QUESTS.filter((q) => this.story.isDone(q.id)).length; return POSTCARDS.filter((c) => c.done <= done).length - this.state.s.cards; }
   private readPost() {
     const c = POSTCARDS[this.state.s.cards];
     this.state.s.cards++;
     this.card.show({ jp: c.jp, title: c.from, over: 'A postcard', lines: c.lines, letter: true, button: this.post ? 'And the next one' : 'Keep it' }, () => { if (this.post) this.readPost(); else this.input.lockPointer(); });
-    this.sound.paper(); this.yard.post(this.post > 0); this.save();
+    this.sound.paper(); this.yard.post(this.mailbox); this.save();
+  }
+  /** Not a card this time: somebody wants something, and not the sort of thing that goes on a board. */
+  private readLetter() {
+    const l = this.mail.waiting; if (!l) return;
+    this.card.show({ jp: l.jp, title: l.from, over: 'A letter', lines: l.lines, letter: true, button: 'I will see to it' }, () => {
+      const job = this.deliveries.take(this.mail.open(l));
+      this.follow(job.title); this.hud.toast(job.title, '受'); this.yard.post(this.mailbox); this.save(); this.input.lockPointer();
+    });
+    this.sound.paper();
   }
   private finale() {
     this.card.show({ jp: ENDING.jp, title: ENDING.title, lines: ENDING.opening, button: 'Take the pencil' }, () => {
@@ -753,6 +773,7 @@ export class Game {
     const fresh = this.town.dawn();
     if (fresh) { this.hud.toast(`${fresh.news}.`, '新'); if (!s.following) this.follow(NEWS); }
     if (s.owedVeg === s.day - 1) { const c = cropIds[s.day % cropIds.length]; if (this.state.add(c, 3)) this.hud.toast(`Tomoe has left you 3 ${GOODS[c].many}. The label says "for the pig person"`); }
+    if (this.mailbox) { this.yard.post(true); if (this.mail.waiting) this.hud.toast('A letter has come for you. It is in the box by the road', '〒'); }
     const blow = this.typhoon.dawn();
     if (blow) this.stormNews(blow, slept);
     const saved = this.save(), news = ready.length ? `Ready to harvest: ${ready.map((c) => GOODS[c].many).join(', ')}` : `${s.board.length} new notes on the board`;
@@ -779,7 +800,8 @@ export class Game {
   tasks(): Task[] {
     const story = this.story.tasks();
     const orders: Task[] = this.market.due().map((o) => { const p = PLACE[BUYERS[o.buyer].place]; return { title: `Regular order: ${BUYERS[o.buyer].title}`, detail: `${o.left} ${o.left > 1 ? 'boxes' : 'box'} of ${LINES[o.line]}, whenever it suits`, ready: false, x: p.drop.x, z: p.drop.z }; });
-    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...story.filter((t) => t.lead)];
+    const box = by('home', LETTERS.x, LETTERS.z), post: Task[] = this.mailbox ? [{ title: 'Something in the letterbox', detail: this.post > 0 ? 'A card from Grandpa, at home' : 'A letter, at home', ready: true, lead: true, x: box.x, z: box.z }] : [];
+    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
   }
   /** The one the marker points to, if you've asked to follow anything. */
   tracked(tasks = this.tasks()): Task | undefined { const { following } = this.state.s; return following ? tasks.find((t) => t.title === following) : undefined; }
@@ -1055,6 +1077,7 @@ export class Game {
     const { voyage } = this.boat;
     if (!voyage) this.physics.update(dt, (step) => {
       this.truck.step(step);
+      this.life.traffic.bump(this.truck.body, this.truck.yaw, this.truck.reach);
       this.typhoon.blow(step);
       this.ride.step(step);
       this.benches.feel(step);

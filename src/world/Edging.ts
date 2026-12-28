@@ -39,6 +39,9 @@ const LANDWARD = ['wall', 'hydrangea', 'plaster', 'pine', 'slats', 'flowers', 'h
 const LENGTH: Record<string, number> = { wall: 4, plaster: 4, slats: 3, bamboo: 3, hedge: 3, hydrangea: 3, gap: 1, flowers: 1 };
 const LANES: { road: string; from: XZ; to: XZ; sea?: 1 | -1 }[] = [{ road: 'coast', from: [-70, 159], to: [190, 84], sea: 1 }, { road: 'lane', from: [119, 126], to: [53, 96] }, { road: 'mountain', from: [48, 117], to: [44, 60] }, { road: 'north', from: [30, -351], to: [150, -340] }];
 
+/** Where the truck comes out from beside the house. */
+const DRIVE = { x: 72.4, z: 118, along: 5.4 };
+
 export function edgeLanes(kit: Kit, terrain: Terrain, clear: { x: number; z: number; r: number }[]) {
   const moulds = new Map<string, Mould>(), get = (name: string, n: number) => { const key = name + n; let m = moulds.get(key); if (!m) moulds.set(key, (m = Kit.mould((k) => PIECES[name](k, n)))); return m; };
   const channel = Kit.mould((k) => { k.box('concrete', '#aaa598', LONG + 0.02, 0.16, 0.11, 0, 0.02, -0.17); k.box('concrete', '#aaa598', LONG + 0.02, 0.16, 0.11, 0, 0.02, 0.17); k.box('plain', '#25292a', LONG + 0.02, 0.026, 0.24, 0, -0.005, 0); k.fine(() => { for (const x of [-0.8, 0.35]) k.box('concrete', '#b7b2a6', 0.6, 0.05, 0.4, x, 0.1, 0); }); });
@@ -59,6 +62,8 @@ export function edgeLanes(kit: Kit, terrain: Terrain, clear: { x: number; z: num
         // Doors, drives and anywhere people stop
         if (clear.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.r)) continue;
         if (homes.some((s) => { const dx = p.x - s.x, dz = p.z - s.z; if (Math.hypot(dx, dz) > 24) return false; const c = Math.cos(s.rot), m = Math.sin(s.rot), u = dx * c - dz * m, v = dx * m + dz * c; return rectDistance(p.x, p.z, s) < 0.9 || (v > 0 && v < 20 && Math.abs(u) < (s.kind === 'home' || s.kind === 'garage' ? 7 : s.id ? 3.4 : 2.2)); })) continue;
+        // Whatever would stand across your own drive goes further along
+        if (Math.hypot(p.x - DRIVE.x, p.z - DRIVE.z) < 4.6) { p.x += d.x * DRIVE.along; p.z += d.z * DRIVE.along; p.y = terrain.heightAt(p.x, p.z); }
         kit.stamp(get(words[word], Math.floor(r() * 4)), p.x, p.y - 0.03, p.z, ry, 0.94 + r() * 0.12);
       }
     }

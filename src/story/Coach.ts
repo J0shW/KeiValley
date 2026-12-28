@@ -90,7 +90,7 @@ export class Coach {
     if (s.deed === 'plant') return ['Stand by a bed in your garden and press [E] to plant. [R] chooses a different seed.', 'Stand by a bed in your garden and tap Plant. Switch seed chooses another.'];
     if (s.deed === 'water') return ['Now press [E] at each bed to water it.', 'Now tap Water at each bed.'];
     if (s.deed === 'sleep') return ['Your front door is the end of the day. Press [E] there to sleep. Or do something else first, there is no hurry.', 'Your front door is the end of the day. Tap Sleep there. Or do something else first, there is no hurry.'];
-    if (s.deed === 'catch') return g.fishing.busy ? ['Wait for it. When the float goes under, press [E].', 'Wait for it. When the float goes under, tap Pull.'] : ['Stand at the edge of the quay, face the sea, and press [E] to cast.', 'Stand at the edge of the quay, face the sea, and tap Cast.'];
+    if (s.deed === 'catch') return g.fishing.busy ? ['Wait for it. When the float goes under, press [E].', 'Wait for it. When the float goes under, tap Pull.'] : ['Stand at the edge of the pier, face the sea, and press [E] to cast.', 'Stand at the edge of the pier, face the sea, and tap Cast.'];
     return null;
   }
 }

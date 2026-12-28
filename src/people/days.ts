@@ -21,7 +21,7 @@ const stop = (from: number, to: number, x: number, ...doing: Doing[]): Hours => 
 export const DAYS: Record<VillagerId, { hours: Hours[]; bed?: [number, number] }> = {
   haru: { bed: [22, 5], hours: [at(5, 6.4, 'haru', -5.4, 8.6, 0.1, 'sweep'), at(11, 12.2, 'haru', -9.6, 7.4, 2.6, 'lookOut'), at(16, 17.5, 'shop', -7.77, 5.945, 0.54, 'idle'), chair(17.5, 19, 0, 0, 'drink', 'sit'), bench(19, 20.8, -1.83, 'sit'), at(17.5, 19, 'cafe', 2.4, 8.4, -0.9, 'drink')] },
   hayashi: { bed: [22, 6], hours: [at(6, 7.2, 'shop', -1.853, 7.502, 0.04, 'sweep'), at(20.5, 21.8, 'restaurant', 3.6, 6.8, -0.9, 'drink')] },
-  genzo: { bed: [22, 4.5], hours: [at(4.5, 7, 'map', 74, 176, 0, 'lookOut', 'stretch'), at(12, 13, 'map', 62, 141.5, 0.2, 'lookOut', 'drink'), at(18, 21.8, 'restaurant', -3.4, 8.8, 1.4, 'drink')] },
+  genzo: { bed: [22, 4.5], hours: [{ ...at(0, 24, 'map', 74, 176, 0, 'lookOut', 'stretch'), needs: 'quest:line', firm: true }, at(4.5, 7, 'map', 74, 176, 0, 'lookOut', 'stretch'), at(12, 13, 'map', 62, 141.5, 0.2, 'lookOut', 'drink'), at(18, 21.8, 'restaurant', -3.4, 8.8, 1.4, 'drink')] },
   tomoe: { bed: [21.8, 4.8], hours: [at(4.8, 7.5, 'farm', 2, 17.5, 0.3, 'dig', 'stretch'), at(13, 15, 'farm', -5, 18, 0.4, 'dig', 'lookOut'), chair(18.5, 20.8, 0, 1, 'drink', 'sit'), at(18.5, 20.8, 'cafe', 3.2, 8.4, -1, 'drink')] },
   priest: { bed: [22.5, 5], hours: [at(5, 8, 'shrine', 0.718, 8.902, 0.075, 'sweep'), at(15.5, 17, 'shrine', 1.874, 8.746, -0.125, 'sweep'), bench(17.4, 19.6, -2.67, 'sit')] },
   keeper: { hours: [at(12.8, 14.4, 'lighthouse', -3.4, 7.6, 0.5, 'drink')] },
