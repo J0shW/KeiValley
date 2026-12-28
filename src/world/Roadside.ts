@@ -1,3 +1,4 @@
+import { bridgesOn, leadsOn } from './Land';
 import {
   BufferAttribute, BufferGeometry, type CanvasTexture, Color, Group, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, TorusGeometry, Vector3,
 } from 'three';
@@ -31,6 +32,8 @@ function surfaceOf({ kind, width, look = width, centre }: RoadDef, rank: number)
 
 /** Roughly how far above the ground a road is drawn. */
 export const ROAD_LIFT = 0.07;
+/** Around a bridge or tunnel the road goes by its own level until the ground is properly the ground again. */
+const LEVEL = 2;
 /** A length of road draped over the terrain. */
 export function roadRibbon(terrain: Terrain, road: Road, rank: number, from: number, to: number) {
   const { width } = road.def, kind = road.paved(from) ? 'paved' : 'gravel', across = 6, n = road.count;
@@ -38,13 +41,15 @@ export function roadRibbon(terrain: Terrain, road: Road, rank: number, from: num
   for (let i = from; i <= to; i++) shows.push(near.length ? showing(near, road, i) : 1);
   // Earlier (more important) roads sit a hair higher so they cover the ends of side roads.
   const lift = 0.06 - Math.min(rank, 11) * 0.005 + (kind === 'paved' ? 0.012 : 0), vScale = Math.round(road.length / 6) / (road.def.closed ? n + 1 : n);
-  const spans = terrain.land.spans.filter((s) => s.road === road && s.to + s.out >= from && s.from - s.out <= to);
+  const spans = terrain.land.spans.filter((s) => s.road === road && s.to + s.out + LEVEL >= from && s.from - s.out - LEVEL <= to);
   for (let i = from; i <= to; i++) for (let k = 0; k <= across; k++) {
-    const level = spans.some((s) => i >= s.from - s.out && i <= s.to + s.out) ? road.at(i).y : null;
+    const span = spans.find((s) => i >= s.from - s.out - LEVEL && i <= s.to + s.out + LEVEL), level = span ? road.at(i).y : null;
+    // The bank a bridge starts from may stand a little proud of it
+    const bank = span?.kind === 'bridge' && (i < span.from || i > span.to);
     road.side(i, (k / across - 0.5) * width, v);
     // Slight camber sheds rain and catches the light.
     const camber = kind === 'paved' ? 0.03 * (1 - Math.abs(k / across - 0.5) * 2) : 0;
-    pos.push(v.x, (level ?? terrain.heightAt(v.x, v.z)) + lift + camber, v.z);
+    pos.push(v.x, (level === null ? terrain.heightAt(v.x, v.z) : bank ? Math.max(level, terrain.heightAt(v.x, v.z)) : level) + lift + camber, v.z);
     uv.push(k / across, i * vScale); tint.push(1, 1, 1, shows[i - from]);
     if (i < to && k < across && shows[i - from] + shows[i - from + 1] > 0) {
       const a = (i - from) * (across + 1) + k, b = a + across + 1;
@@ -198,20 +203,25 @@ export function hang(wires: Wire[], parent: Group) {
 export function buildGuardRails(kit: Kit, terrain: Terrain) {
   for (const road of terrain.roads) {
     if (road.def.mainland || road.def.kind === 'steps' || road.def.id === 'paddy' || road.def.id === 'farm') continue;
+    const bridges = bridgesOn(terrain.land.spans, road);
     for (const side of [-1, 1]) {
       const want: boolean[] = [];
       for (let i = 0; i < road.count; i++) {
         const near = road.side(i, side * (road.half + 7)), y = road.at(i).y;
         const post = road.side(i, side * (road.half + 0.75));
-        want.push(y - terrain.heightAt(near.x, near.z) > 1.7 && terrain.roadClearance(post.x, post.z) > 0.55 && !terrain.deckAt(post.x, post.z));
+        want.push((y - terrain.heightAt(near.x, near.z) > 1.7 || leadsOn(bridges, i)) && terrain.roadClearance(post.x, post.z) > 0.55 && !terrain.deckAt(post.x, post.z));
       }
       const seg = 3;
       for (let i = 0; i + seg < road.count; i += seg) {
         // Extend each stretch a little so rails never appear as lone stubs.
         let hits = 0;
         for (let k = -6; k <= 9; k++) hits += want[(i + k + road.count) % road.count] ? 1 : 0;
-        const p = road.side(i, side * (road.half + 0.7)), q = road.side(i + seg, side * (road.half + 0.7));
-        if (hits < 9 || terrain.deckAt(p.x, p.z) || terrain.deckAt(q.x, q.z) || terrain.roadClearance(p.x, p.z) < 0.5 || terrain.roadClearance(q.x, q.z) < 0.5) continue;
+        // Right up to the end of a bridge, and no further
+        const over = bridges.find(([a, b]) => i < b && i + seg > a), i0 = over && i >= over[0] ? over[1] : i, i1 = over && i < over[0] ? over[0] : i + seg;
+        if (i1 <= i0 || (over && hits < 5)) continue;
+        const p = road.side(i0, side * (road.half + 0.7)), q = road.side(i1, side * (road.half + 0.7));
+        if (over) hits = 9;
+        if (hits < 9 || terrain.roadClearance(p.x, p.z) < 0.5 || terrain.roadClearance(q.x, q.z) < 0.5) continue;
         if (p.z > QUAY.z0 - 2 && p.x > QUAY.x0 - 2 && p.x < QUAY.x1 + 2) continue;
         p.y = terrain.heightAt(p.x, p.z); q.y = terrain.heightAt(q.x, q.z);
         const d = q.clone().sub(p), len = d.length(), m = p.clone().add(q).multiplyScalar(0.5);

@@ -1,3 +1,4 @@
+import { bridgesOn, leadsOn } from './Land';
 import { Group, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { signFace, bench, vendingMachine } from './Buildings';
 import { Kit, type Mould } from './Kit';
@@ -22,21 +23,23 @@ const mould = (key: string, fn: (kit: Kit) => void) => { let m = moulds.get(key)
 /** Guard rail wherever the ground falls away. */
 export function* rails(kit: Kit, terrain: Terrain, { road, from, to }: Run): Generator<void> {
   const post = mould('post', (k) => { k.cyl('metal', '#d8dad4', 0.06, 0.06, 1, 0, 0.3, 0, { seg: 6 }); }), home = new Vector3(), a = new Vector3(), b = new Vector3();
+  const bridges = bridgesOn(terrain.land.spans, road), on2 = (i: number) => bridges.find(([a, b]) => i > a && i < b);
   for (const side of [-1, 1]) {
     const x = side * (road.half + 0.75), steep: boolean[] = [], first = Math.max(0, from - 9), last = Math.min(road.count - 1, to + 9);
     for (let i = first; i <= last; i += POST) {
       road.side(i, side * (road.half + 7), a); road.side(i, x, b);
       const y = road.at(i).y;
-      steep.push(y - terrain.heightAt(a.x, a.z) > 1.5 && terrain.roadClearance(b.x, b.z) > 0.55 && !terrain.deckAt(b.x, b.z));
+      steep.push((y - terrain.heightAt(a.x, a.z) > 1.5 || leadsOn(bridges, i)) && terrain.roadClearance(b.x, b.z) > 0.55 && !terrain.deckAt(b.x, b.z));
       if (steep.length % 12 === 0) yield;
     }
     let start = -1;
     for (let k = 0; k <= steep.length; k++) {
       const i = first + k * POST, on = k < steep.length && i >= from && i < to && [k - 2, k - 1, k, k + 1, k + 2].filter((j) => steep[j]).length > 2 && terrain.roadClearance(road.side(i, x, a).x, a.z) > 0.4 && !terrain.deckAt(a.x, a.z);
-      if (on && start < 0) start = i;
+      // From where a bridge ends, or up to where one begins
+      if (on && start < 0) start = on2(i - POST)?.[1] ?? i;
       if (!on && start >= 0) {
-        const end = Math.min(i, road.count - 1);
-        if (end - start >= POST) {
+        const end = Math.min(on2(i)?.[0] ?? i, road.count - 1);
+        if (end - start >= 2) {
           const strip = (y: number, h: number, w: number) => sweep(road, start, end, [[x - w, y], [x + w, y], [x + w, y + h], [x - w, y + h], [x - w, y]], home);
           kit.geo('metal', '#eeeee6', strip(0.5, 0.13, 0.025)); kit.geo('metal', '#eeeee6', strip(0.68, 0.13, 0.025)); kit.geo('metal', '#c9cbc4', strip(0.6, 0.1, 0.012));
           for (let p = start; p <= end; p += POST) { road.side(p, x, a); kit.stamp(post, a.x, a.y, a.z); }

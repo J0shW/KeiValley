@@ -34,6 +34,8 @@ export interface Patch {
 
 /** How far a tunnel's bore sticks out of its hill, so the slope starts out of sight behind the face. */
 export const MOUTH = 3;
+/** How far a bridge's deck runs back over the bank at each end, so the two never have to meet at an edge. */
+const BANK = 3;
 
 /** A stretch of road that leaves the ground. */
 export interface Span { road: Road; kind: 'bridge' | 'tunnel'; from: number; to: number; box: Box; /** Metres built beyond each end. */ out: number }
@@ -231,7 +233,7 @@ export class Land {
       this.roads.push(road);
       for (const s of def.spans ?? []) {
         const a = road.nearest(...s.from).i, b = road.nearest(...s.to).i, from = Math.min(a, b), to = Math.max(a, b);
-        this.spans.push({ road, kind: s.kind, from, to, box: around(road, from, to, road.half + 6), out: s.kind === 'tunnel' ? MOUTH : 0 });
+        this.spans.push({ road, kind: s.kind, from, to, box: around(road, from, to, road.half + 6), out: s.kind === 'tunnel' ? MOUTH : BANK });
       }
       for (let i = 0; i < road.count; i += 40) { const to = Math.min(road.count - 1, i + 39); this.runs.push({ road, from: i, to, box: around(road, i, to, road.half + 13) }); }
     }
@@ -484,13 +486,14 @@ export class Land {
     for (const s of this.spans) {
       if (apart(s.box)) continue;
       each(s.box, (i, x, z) => {
-        const at = locate(s, x, z);
+        const at = locate(s, x, z, s.kind === 'bridge' ? s.out : 0);
         if (!at) return;
         if (s.kind === 'bridge' || at.in < 7 || height[i] < at.y + TUNNEL_HEIGHT + 4) plot[i] = Math.min(plot[i], at.across - s.road.half - 1);
         // The first of the slope stays below the parapet
         if (s.kind === 'tunnel' && at.in < MOUTH && at.across < s.road.half + 5) height[i] = Math.min(height[i], at.y + TUNNEL_HEIGHT + 1.5);
-        if (at.across > s.road.half + 2) return;
-        if (s.kind === 'bridge') height[i] = Math.min(height[i], at.y - 1.5);
+        if (at.across > s.road.half + 2 || at.in < 0) return;
+        // The bank only starts to fall away once it's well under the deck
+        if (s.kind === 'bridge') height[i] = Math.min(height[i], at.y - 0.12 - Math.min(1.38, Math.max(0, at.in) * 0.7));
         else if (at.in > 1) height[i] = Math.max(height[i], at.y + TUNNEL_HEIGHT + 1.2);
       });
       if (s.kind !== 'tunnel') continue;
@@ -524,6 +527,11 @@ function ease(y: Float32Array, pinned: Uint8Array, closed: boolean, rise: number
   const low = under(y), high = flip(under(flip(y)));
   for (let i = 0; i < n; i++) if (!pinned[i]) y[i] = (high[i] + low[i]) / 2;
 }
+
+/** Where the bridges on a road begin and end, counting the deck laid over the bank. */
+export const bridgesOn = (spans: Span[], road: Road) => spans.filter((s) => s.road === road && s.kind === 'bridge').map((s) => [Math.max(0, s.from - s.out), Math.min(road.count - 1, s.to + s.out)] as const);
+/** Close enough to the end of a bridge that there's always a guard rail leading up to it. */
+export const leadsOn = (bridges: (readonly [number, number])[], i: number) => bridges.some(([a, b]) => (i <= a && i > a - 13) || (i >= b && i < b + 13));
 
 const spanOf = (spans: Span[], road: Road, i: number) => spans.find((s) => s.road === road && i >= s.from && i <= s.to);
 

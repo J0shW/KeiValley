@@ -67,10 +67,15 @@ function lay(add: Add, span: Span, outline: Outline, color: string, from: number
 }
 
 function bridge(add: Add, terrain: Terrain, span: Span) {
-  const { road, from, to } = span, h = road.half, edge = h + 0.95, kerb = h + 0.25, PAINT = '#7fa8a2';
+  const { road } = span, from = Math.max(0, span.from - span.out), to = Math.min(road.count - 1, span.to + span.out), h = road.half, edge = h + 0.95, kerb = h + 0.25, PAINT = '#7fa8a2';
   lay(add, span, [
-    [-1.7, -1.2], [1.7, -1.2], [2.2, -0.5], [edge, -0.3], [edge, 0.2], [kerb, 0.2], [kerb, -0.01], [-kerb, -0.01], [-kerb, 0.2], [-edge, 0.2], [-edge, -0.3], [-2.2, -0.5], [-1.7, -1.2],
-  ], '#c9c5b8', Math.max(0, from - 1), Math.min(road.count - 1, to + 1));
+    [-1.7, -1.2], [1.7, -1.2], [2.2, -0.5], [edge, -0.3], [edge, 0.2], [kerb, 0.2], [kerb, 0.008], [-kerb, 0.008], [-kerb, 0.2], [-edge, 0.2], [-edge, -0.3], [-2.2, -0.5], [-1.7, -1.2],
+  ], '#c9c5b8', from, to);
+  // A stout post at each corner, where the kerb, the railing and the guard rail all come to an end
+  for (const [i, back] of [[from, 1], [to, -1]]) for (const side of [-1, 1]) add(i, (kit) => {
+    const p = road.side(i, side * (h + 0.6)), d = road.dir(i);
+    kit.at(p.x + d.x * back * 0.3, p.y, p.z + d.z * back * 0.3, heading(d), () => { kit.box('concrete', '#c4c0b3', 0.78, 1.95, 0.72, 0, 0.42, 0, { solid: true }); kit.box('concrete', '#d3cfc2', 0.9, 0.12, 0.84, 0, 1.44, 0); });
+  });
 
   const others = terrain.roads.filter((r) => r !== road);
   const crossing = (p: Vector3) => others.some((r) => r.within(p.x, p.z, r.half + 2.4));
@@ -87,7 +92,7 @@ function bridge(add: Add, terrain: Terrain, span: Span) {
   const bays = Math.max(1, Math.round((to - from) / (long ? 34 : 20)));
   for (let k = 1; k < bays; k++) stand(Math.round(from + ((to - from) * k) / bays));
   // Abutments: the bank the deck starts from
-  for (const [i, back] of [[from, 1], [to, -1]]) add(i, (kit) => {
+  for (const [i, back] of [[span.from, 1], [span.to, -1]]) add(i, (kit) => {
     const p = road.at(i), d = road.dir(i), foot = Math.min(terrain.heightAt(p.x + d.x * back * 3, p.z + d.z * back * 3), p.y - 1.5) - 1;
     kit.at(p.x + d.x * back * 0.8, 0, p.z + d.z * back * 0.8, heading(d), () => kit.box('concrete', '#b7b3a6', edge * 2 + 0.6, p.y - 0.32 - foot, 1.6, 0, (p.y - 0.32 + foot) / 2, 0, { solid: true }));
   });
@@ -110,8 +115,8 @@ function bridge(add: Add, terrain: Terrain, span: Span) {
       });
     }
     if (road.def.id === 'bridge') stays(add, span, edge);
-  } else for (const side of [-1, 1]) for (let i = from; i + seg <= to; i += seg) add(i, (kit) => {
-    const p = road.side(i, side * (edge - 0.12)), q = road.side(i + seg, side * (edge - 0.12)), d = q.clone().sub(p), len = d.length(), m = p.clone().add(q).multiplyScalar(0.5), rx = -Math.asin(d.y / len);
+  } else for (const side of [-1, 1]) for (let i = from; i < to; i += seg) add(i, (kit) => {
+    const p = road.side(i, side * (edge - 0.12)), q = road.side(Math.min(to, i + seg), side * (edge - 0.12)), d = q.clone().sub(p), len = d.length(), m = p.clone().add(q).multiplyScalar(0.5), rx = -Math.asin(d.y / len);
     kit.at(m.x, m.y + 0.2, m.z, heading(d), () => {
       kit.box('metal', PAINT, 0.09, 1.02, 0.09, 0, 0.5, -len / 2);
       kit.box('metal', PAINT, 0.13, 0.08, len + 0.04, 0, 1.04, 0, { rx });
@@ -174,7 +179,7 @@ function vault(half: number, spring: number, top: number) {
 
 function tunnel(add: Add, span: Span) {
   const road = span.road, from = span.from - span.out, to = span.to + span.out, half = road.half + 0.62, kerb = road.half + 0.12, spring = 2.3, arch = vault(half, spring, TUNNEL_HEIGHT);
-  lay(add, span, [[-half, 0.18], ...arch, [half, 0.18], [kerb, 0.18], [kerb, -0.01], [-kerb, -0.01], [-kerb, 0.18], [-half, 0.18]], '#8d877a', from, to);
+  lay(add, span, [[-half, 0.18], ...arch, [half, 0.18], [kerb, 0.18], [kerb, 0.008], [-kerb, 0.008], [-kerb, 0.18], [-half, 0.18]], '#8d877a', from, to);
 
   // Lamps down one side of the vault, always lit
   const bays = Math.max(2, Math.round((to - from) / 13));

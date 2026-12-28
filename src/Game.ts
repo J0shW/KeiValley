@@ -13,6 +13,7 @@ import { FINDS } from './game/finds';
 import { PACE, Settings, type Choices } from './game/Settings';
 import { PLACE, type PlaceId } from './game/places';
 import { Counters } from './game/Counters';
+import { COUNTERS, type Counter } from './world/counters';
 import { BUYERS, buyerIds, EVERY, lineOf, LINES, Market, nearestSeller, SELLERS, type BuyerId } from './game/market';
 import { SHELF, Shelves } from './game/Shelves';
 import { Gulls } from './game/Gulls';
@@ -88,7 +89,7 @@ import { Island } from './world/Island';
 import { quayAt } from './world/Land';
 import { openness } from './world/mainland';
 import { pullIn } from './world/Verge';
-import { by, onIsland, PADDIES, PLACES, SITES } from './world/layout';
+import { by, onIsland, PADDIES, PLACES, SITES, type SiteId } from './world/layout';
 import { BOARD_AT } from './world/VillageBuildings';
 import { shared } from './world/materials';
 import { season, year, SEASON_NAMES, type SeasonId } from './world/Season';
@@ -570,6 +571,14 @@ export class Game {
   private bringDown() {
     const s = this.state.s, at = s.truck;
     if (!at) return;
+    // Shops have put counters out since some saves were made, and it may have been parked just there
+    for (const [id, c] of Object.entries(COUNTERS) as [SiteId, Counter][]) {
+      const q = by(id, c.x, c.z, c.yaw);
+      if ((id === 'grocer' && !this.market.open('grocer')) || Math.hypot(q.x - at[0], q.z - at[2]) > 2.9) continue;
+      const dx = q.x + Math.sin(q.yaw) * 3.4 - at[0], dz = q.z + Math.cos(q.yaw) * 3.4 - at[2];
+      for (const k of s.cargo ?? []) if (Math.hypot(k.p[0] - at[0], k.p[2] - at[2]) < 3) { k.p[0] += dx; k.p[2] += dz; }
+      at[0] += dx; at[2] += dz;
+    }
     const [x, y, z] = at, ground = quayAt(x, z)?.y ?? this.island.terrain.groundAt(x, z, y + 1), drop = y - ground;
     if (drop < 1.6 || ground < 0.4 || this.boat.carries({ x, y, z })) return;
     for (const c of s.cargo ?? []) if (Math.hypot(c.p[0] - x, c.p[2] - z) < 3 && Math.abs(c.p[1] - y) < 3) c.p[1] -= drop - 0.05;
