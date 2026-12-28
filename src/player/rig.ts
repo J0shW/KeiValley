@@ -48,6 +48,8 @@ export const UPPER = 0.25, FORE = 0.235, SHOULDER = 1.305;
 /** Where a face is built from: between the eyes. */
 export const FACE: V3 = [0, 1.512, 0.022], FACE_SIZE = 1.1;
 const face = (x: number, y: number, z: number): V3 => [FACE[0] + x * FACE_SIZE, FACE[1] + y * FACE_SIZE, FACE[2] + z * FACE_SIZE];
+/** A young face is short below the nose, so the mouth sits higher. */
+export const mouthUp = (L: Look) => (L.young ? 0.0065 : 0);
 /** Middle of an eyeball, in face space. */
 export const EYE: V3 = [0.0325, -0.002, 0.0672];
 export const BONES = ['hips', 'spine', 'chest', 'head', 'jaw', 'eyeR', 'eyeL', 'lids', 'brows', 'mouth', 'clavR', 'deltR', 'armR', 'elbR', 'foreR', 'twistR', 'handR', 'clavL', 'deltL', 'armL', 'elbL', 'foreL', 'twistL', 'handL', 'seatR', 'legR', 'kneeR', 'shinR', 'footR', 'seatL', 'legL', 'kneeL', 'shinL', 'footL'] as const;
@@ -68,7 +70,7 @@ export const armAt = (L: Look, d: number): [number, number] => [span(L) + Math.s
 export function rest(L: Look): Record<Bone, V3> {
   const w = span(L), [ex, ey] = armAt(L, UPPER), [hx, hy] = armAt(L, UPPER + FORE), eye = face(...EYE);
   return {
-    hips: [0, HIP, 0], spine: [0, 0.985, 0], chest: [0, 1.135, 0], head: [0, 1.392, 0.004], jaw: face(0, -0.03, 0.005), eyeR: [-eye[0], eye[1], eye[2]], eyeL: eye, lids: [0, eye[1], eye[2]], brows: face(0, 0.025, 0.08), mouth: face(0, -0.0635, 0.08),
+    hips: [0, HIP, 0], spine: [0, 0.985, 0], chest: [0, 1.135, 0], head: [0, 1.392, 0.004], jaw: face(0, -0.03, 0.005), eyeR: [-eye[0], eye[1], eye[2]], eyeL: eye, lids: [0, eye[1], eye[2]], brows: face(0, 0.025, 0.08), mouth: face(0, -0.0635 + mouthUp(L), 0.08),
     clavR: [-0.022, SHOULDER + 0.012, 0], deltR: [-w, SHOULDER, 0], armR: [-w, SHOULDER, 0], elbR: [-ex, ey, 0], foreR: [-ex, ey, 0], twistR: [-hx, hy, 0], handR: [-hx, hy, 0],
     clavL: [0.022, SHOULDER + 0.012, 0], deltL: [w, SHOULDER, 0], armL: [w, SHOULDER, 0], elbL: [ex, ey, 0], foreL: [ex, ey, 0], twistL: [hx, hy, 0], handL: [hx, hy, 0],
     seatR: [-0.084, HIP, 0], legR: [-0.084, HIP, 0], kneeR: [-0.095, 0.475, 0.006], shinR: [-0.095, 0.475, 0.006], footR: [-0.1, 0.088, -0.006],
@@ -108,8 +110,8 @@ export const flank = (L: Look, wear: 'shirt' | 'jacket' | 'vest' = 'shirt'): Bin
   };
 };
 /** The head's own skin: neck, skull, and a jaw that opens a little. */
-export const visage: Bind = (_x, y, z) => {
-  const hd = smoothstep(1.34, 1.41, y), low = (FACE[1] - y) / FACE_SIZE, jaw = smoothstep(0.058, 0.068, low) * smoothstep(-0.005, 0.045, (z - FACE[2]) / FACE_SIZE) * smoothstep(0.128, 0.104, low);
+export const visage = (L: Look): Bind => (_x, y, z) => {
+  const hd = smoothstep(1.34, 1.41, y), low = (FACE[1] - y) / FACE_SIZE + mouthUp(L), jaw = smoothstep(0.058, 0.068, low) * smoothstep(-0.005, 0.045, (z - FACE[2]) / FACE_SIZE) * smoothstep(0.128, 0.104, low);
   return [['chest', 1 - hd], ['head', hd * (1 - jaw)], ['jaw', hd * jaw]];
 };
 export const legs: Bind = (x, y) => {

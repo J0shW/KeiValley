@@ -23,7 +23,7 @@ export interface VillagerDef {
 }
 
 /** You. */
-export const YOU: Look = { hair: '#2a1f1a', hairStyle: 'crop', hat: 'ballcap', hatColor: '#efe5cc', peak: '#1c1b1e', top: '#f3f0ea', sleeves: 'elbow', outfit: 'dungarees', bottoms: '#6e4630', boots: false, shoes: '#c28c26', socks: ['#f1eee6', '#f1eee6'], towel: null, hands: 'pockets', eyes: 'calm', jaw: 0.95, chin: 0.94, wide: 0.95, nose: 0.86, cheeks: 0.96, smile: 0.42, broad: 1.04, neck: 0.82, young: true };
+export const YOU: Look = { hair: '#2a1f1a', hairStyle: 'crop', hat: 'ballcap', hatColor: '#efe5cc', peak: '#1c1b1e', top: '#f3f0ea', sleeves: 'elbow', outfit: 'dungarees', bottoms: '#6e4630', boots: false, shoes: '#c28c26', socks: ['#f1eee6', '#f1eee6'], towel: null, hands: 'pockets', eyes: 'calm', iris: '#4b3020', jaw: 0.88, chin: 0.84, wide: 0.95, nose: 0.8, cheeks: 0.98, smile: 0.34, broad: 1.04, neck: 0.82, young: true };
 
 /** You, in the bath: no hat, and in up to the neck. */
 export const BATHER: Look = { ...YOU, hat: 'none' };

@@ -10,7 +10,7 @@ import { gzipSync } from 'node:zlib';
 import { Vector3 } from 'three';
 import { BATHER, CAST, GRANDPA, YOU } from '../../src/people/cast';
 import { CROWD } from '../../src/people/crowd';
-import { BONES, hem, only, PRINT, STUFF, trunk, type Look, type Weights } from '../../src/player/rig';
+import { BONES, hem, only, PRINT, rest as joints, STUFF, trunk, type Look, type Weights } from '../../src/player/rig';
 import { sculpt } from '../../src/player/sculpt';
 import { clothes } from './clothes';
 import { head } from './head';
@@ -27,6 +27,8 @@ function build(look: Look, coarse: number): Raw {
   const field = (x: number, y: number, z: number) => { let d = 0.2; for (const q of solid) { if (x < q.min[0] - 0.08 || x > q.max[0] + 0.08 || y < q.min[1] - 0.08 || y > q.max[1] + 0.08 || z < q.min[2] - 0.08 || z > q.max[2] + 0.08) continue; d = Math.min(d, q.form(x, y, z)); } return d; };
   /** How much sky a point sees past everything near it. */
   const open = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => { let o = 0, w = 0.5; for (const d of [0.006, 0.014, 0.03, 0.06]) { o += (Math.max(0, d - field(x + nx * d, y + ny * d, z + nz * d)) / d) * w; w *= 0.8; } return Math.min(1, Math.max(0, 1 - o * 0.66)); };
+  /** Young eyes haven't any shadows under them. */
+  const eye = joints(look).eyeL, fresh = (x: number, y: number, z: number, o: number) => (look.young ? o + (1 - o) * 0.75 * Math.max(0, 1 - (Math.hypot(Math.abs(x) - eye[0], (y - eye[1] + 0.006) * 1.1, z - eye[2] - 0.015) / 0.042) ** 2) : o);
   const push = (p: V3, n: V3, c: { r: number; g: number; b: number }, ao: number, stuff: number, uv: readonly [number, number], w: Weights) => {
     out.pos.push(...p); out.nor.push(...n); out.col.push(c.r, c.g, c.b, ao); out.stuff.push(stuff); out.uv.push(...uv);
     const sums = new Map<string, number>(); for (const [k, v] of w) sums.set(k, (sums.get(k) ?? 0) + v);
@@ -38,7 +40,7 @@ function build(look: Look, coarse: number): Raw {
     const m = sculpt(q.form, q.min, q.max, q.cell * (q.cell > 0.0056 ? CLOTH : 1) * (small ? Math.min(coarse, 1.5) : q.bind === hem || q.bind === trunk ? Math.min(coarse, coarse > 3 ? 2 : 1.3) : coarse)), start = out.pos.length / 3;
     for (let i = 0; i < m.pos.length; i += 3) {
       const x = m.pos[i], y = m.pos[i + 1], z = m.pos[i + 2], n: V3 = [m.nor[i], m.nor[i + 1], m.nor[i + 2]], k = typeof q.paint === 'string' ? hue(q.paint) : q.paint(x, y, z);
-      push([x, y, z], n, k.clone().convertLinearToSRGB(), q.ghost ? 1 : open(x, y, z, ...n), STUFF[q.stuff] + 16 * PRINT[q.print ?? 'none'], q.uv?.(x, y, z) ?? [0, 0], q.bind(x, y, z));
+      push([x, y, z], n, k.clone().convertLinearToSRGB(), q.ghost ? 1 : fresh(x, y, z, open(x, y, z, ...n)), STUFF[q.stuff] + 16 * PRINT[q.print ?? 'none'], q.uv?.(x, y, z) ?? [0, 0], q.bind(x, y, z));
     }
     // Whatever is buried inside something else is never seen, so long as the two move together: the underarm of a sleeve
     // sits inside the jacket until the arm goes up
