@@ -1132,7 +1132,7 @@ export class Game {
       this.cargo.step(step);
       this.moves.feel(step);
       this.player.step(step, move);
-    }, () => { this.cargo.surface(); this.cargo.contain(); });
+    }, () => { this.cargo.surface(); this.cargo.keep(Physics.STEP); this.cargo.contain(); });
     this.boat.update(dt);
     if (voyage) this.sail(dt);
     document.body.classList.toggle('sailing', !!this.boat.voyage);

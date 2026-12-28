@@ -425,6 +425,31 @@ export class Cargo {
   }
 
   /**
+   * Run after each physics step, once the truck has moved: whatever is sitting still on the bed goes exactly
+   * with it, or the hair it lags behind by in every bend adds up and the load creeps across the bed.
+   * Anything really sliding, from hard braking or a knock, is left to slide.
+   */
+  keep(dt: number) {
+    const T = this.truck.body, tq = this.truck.rotation(), up = UP.clone().applyQuaternion(tq);
+    if (up.y < 0.7) return;
+    const tv = new Vector3().copy(T.linvel()), tw = new Vector3().copy(T.angvel()), com = new Vector3().copy(T.worldCom());
+    const c = new Vector3(), l = new Vector3(), v = new Vector3(), rel = new Vector3(), pull = new Vector3();
+    for (const [item, seat] of this.seats) {
+      const b = item.body;
+      if (!b.isEnabled()) continue;
+      c.copy(b.translation()); v.copy(b.linvel());
+      rel.copy(c).sub(com).cross(tw).negate().add(tv).sub(v);
+      rel.addScaledVector(up, -rel.dot(up));
+      if (rel.length() > BED_GRIP * dt) continue;
+      b.setLinvel(v.add(rel), true);
+      // Ease it back to its resting spot, too slowly to see
+      this.truck.toLocal(c, l);
+      const off = pull.copy(seat).sub(l).setY(0).length();
+      if (off > 0.002) b.setTranslation(c.add(pull.multiplyScalar(Math.min(0.1, 0.002 / off)).applyQuaternion(tq)), true);
+    }
+  }
+
+  /**
    * Run after each physics step: nothing may end up inside the cab. A hard crash can drive a
    * heavy load some way into the panel before the solver catches up, so anything that got in
    * is put back where it came from, before it is ever drawn.
