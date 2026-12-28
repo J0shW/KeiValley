@@ -52,6 +52,8 @@ export class Player {
   }
 
   get speed() { return Math.hypot(this.velocity.x, this.velocity.z); }
+  /** Ground really covered, whatever was asked for: less in water, nothing against a wall. */
+  private going = 0;
   forward(out = new Vector3()) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
 
   /** Switch the capsule off while driving. */
@@ -59,7 +61,7 @@ export class Player {
     this.active = on;
     this.body.setEnabled(on);
     this.velocity.set(0, 0, 0);
-    this.fall = 0;
+    this.fall = this.going = 0;
   }
 
   teleport(feet: Vector3, yaw = this.yaw) {
@@ -131,6 +133,7 @@ export class Player {
     if (this.grounded && next.y > 0.4 && this.terrain.heightAt(next.x, next.z) > 0) this.lastDry.copy(next);
     this.p0.copy(this.p1);
     this.p1.copy(next);
+    this.going = Math.hypot(next.x - this.p0.x, next.z - this.p0.z) / dt;
     this.body.setNextKinematicTranslation({ x: next.x, y: next.y + FOOT, z: next.z });
   }
 
@@ -164,6 +167,6 @@ export class Player {
     this.model.group.position.copy(this.position);
     if (this.grounded) this.model.group.position.y += this.raise(this.position.x, this.position.z);
     this.model.group.rotation.set(0, this.yaw, 0);
-    this.model.update(dt, { speed: this.speed, grounded: this.grounded, rising: this.fall, carrying: this.carrying, seated: false, steer: 0 });
+    this.model.update(dt, { speed: this.going, grounded: this.grounded, rising: this.fall, carrying: this.carrying, seated: false, steer: 0 });
   }
 }

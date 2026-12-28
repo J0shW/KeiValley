@@ -3,6 +3,7 @@ import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { Arm, type Reach } from './Arm';
 import { bodyOf } from './bodies';
 import { ARM_OUT, BONES, HIP, PARENT, rest, type Bone, type Look } from './rig';
+import { bend, HEEL, running, SOLE, step, stride, TOE, type Step } from './gait';
 import { personMaterial } from './skin';
 
 export type { Look } from './rig';
@@ -33,8 +34,7 @@ export type Floor = (x: number, z: number, y: number) => number;
 
 /** Beyond this nobody can see where a foot lands. */
 const FEET_SEEN = 32;
-/** Sole, from the ankle: how far down, and to the heel and the toe. */
-const SOLE = 0.088, HEEL = -0.06, TOE = 0.15, SPOT = new Vector3();
+const SPOT = new Vector3(), FOOT: Step = { z: 0, y: 0, pitch: 0, planted: false };
 /** Ends of a long tool: where the upper hand holds it, and where it meets the ground. */
 const TOP = new Vector3(), TIP = new Vector3(), ALONG = new Vector3(), DOWN = new Vector3(0, -1, 0);
 
@@ -63,6 +63,7 @@ export class CharacterModel {
   /** People celebrate in their own ways. */
   private manner: number;
   private phase = 0;
+  private landed = [true, true];
   private time = Math.random() * 20;
   private run = 0;
   private air = 0;
@@ -245,9 +246,9 @@ export class CharacterModel {
     this.shelter = lerp(this.shelter, p.umbrella ? 1 : 0, k(5));
     if (this.brolly) { this.brolly.visible = this.shelter > 0.05; this.brolly.scale.setScalar(0.2 + this.shelter * 0.8); }
     const move = clamp(this.run / 2.2, 0, 1), sprint = clamp((this.run - 3.4) / 2.6, 0, 1), t = this.time;
-    const before = Math.floor(this.phase / Math.PI);
-    this.phase += dt * (this.run < 0.1 ? 0 : 3.6 + this.run * 1.5);
-    if (Math.floor(this.phase / Math.PI) !== before && p.grounded && !p.seated && move > 0.3) this.footfalls++;
+    // The cycle turns with the ground covered, not with the clock: short legs take more steps to go as far
+    const pace = this.run / this.group.scale.y, going = smoothstep(0.02, 0.45, this.run);
+    this.phase += ((dt * p.speed) / this.group.scale.y / stride(pace)) * Math.PI * 2;
     const s = Math.sin(this.phase), c = Math.cos(this.phase), walk = move * (1 - this.air) * (1 - this.sit);
     const still = 1 - move, breathe = Math.sin(t * 1.6) * still, shift = Math.sin(t * 0.37) * still * (1 - this.sit);
     const stoop = this.look.stoop ?? 0, act = this.act, busy = smoothstep(0, 1, this.busy) * (act === 'wave' ? 1 : still); // a wave can be given in passing
@@ -267,7 +268,9 @@ export class CharacterModel {
     B.brows.position.y = this.at.brows[1] - this.at.head[1] + (Math.sin(t * 1.9) * 0.5 + 0.5) * 0.004 * this.talk + this.air * 0.004;
 
     const drop = this.sit * (p.seated ? 0 : 0.36);
-    B.hips.position.y = HIP - 0.012 * walk + Math.abs(c) * 0.028 * walk * (1 + sprint * 0.7) - drop;
+    // Up and over each leg when walking; when running, down on to it and up into the air between
+    const jog = running(pace), stepping = going * (1 - this.air) * (1 - this.sit);
+    B.hips.position.y = HIP + (lerp(-0.034, -0.062, jog) + Math.cos(this.phase * 2) * lerp(0.017, -0.034, jog)) * stepping - drop;
     B.hips.position.x = shift * 0.014 + s * 0.012 * walk;
     B.hips.rotation.y = s * 0.12 * walk;
     B.hips.rotation.z = c * 0.03 * walk + shift * 0.03;
@@ -295,18 +298,22 @@ export class CharacterModel {
     const bounce = act === 'cheer' ? (0.5 - 0.5 * Math.cos(t * 7.4)) * busy * (this.manner === 2 ? 0.35 : 1) : 0;
     this.legs.forEach((leg, i) => {
       // Knees lead when running: thigh up in front, heel up behind, and never quite straight
-      const f = i ? 1 : -1, swing = s * f, lift = Math.max(0, Math.cos(this.phase - 0.5 * sprint) * f), amp = 0.44 + sprint * 0.34, jump = i ? -0.8 : -0.05;
-      const front = Math.max(0, swing), give = Math.max(0, -c * f) * 0.16 + 0.05;
+      const jump = i ? -0.8 : -0.05, a = -leg.lower.position.y, b = -leg.foot.position.y, was = this.landed[i];
+      // Where the foot has to be, and the knee follows. Turning the hips carries the joints fore and aft, so allow for that
+      const at = step(this.phase / (Math.PI * 2) + i * 0.5, pace, FOOT); this.landed[i] = at.planted;
+      if (at.planted && !was && p.grounded && !p.seated && move > 0.3) this.footfalls++;
+      const hip = B.hips.position.y + drop, joint = -leg.side * 0.084 * Math.sin(B.hips.rotation.y);
+      const [thigh, shin] = bend(a, b, hip - lerp(SOLE, at.y, going) - bounce * 0.03, (at.z - joint) * going);
       const over = p.astride ?? 0;
-      const ux = lerp(lerp((-swing * amp - front * 0.26 * sprint - give * 0.5) * walk - bounce * 0.2, jump * (p.rising > 0 ? 1 : 0.6), this.air), -1.45 + over * 0.4, this.sit);
-      const lx = lerp(lerp((lift * (0.92 + sprint * 0.75) + front * 0.42 * sprint + give) * walk + bounce * 0.4, i ? 1.15 : 0.7, this.air), 1.3 + over * 0.42, this.sit);
+      const ux = lerp(lerp(thigh, jump * (p.rising > 0 ? 1 : 0.6), this.air), -1.45 + over * 0.4, this.sit);
+      const lx = lerp(lerp(shin, i ? 1.15 : 0.7, this.air), 1.3 + over * 0.42, this.sit);
       leg.upper.rotation.x = ux; leg.lower.rotation.x = lx;
       leg.upper.rotation.z = lerp(leg.side * (0.035 - 0.05 * walk) - shift * 0.03, leg.side * (0.13 + over * 0.17), this.sit);
       leg.upper.rotation.y = leg.side * 0.1 * (1 - over);
-      leg.foot.rotation.x = lerp(clamp(-(ux + lx) * 0.75, -0.5, 0.5) + Math.max(0, -swing) * lift * 0.3 * walk + this.air * 0.35, 0.1 - over * 0.5, this.sit);
+      leg.foot.rotation.x = lerp(lerp(at.pitch * going - ux - lx, 0.2, this.air), 0.1 - over * 0.5, this.sit);
     });
     if (p.kick !== undefined) { const { upper, lower } = this.legs[0], q = p.kick; upper.rotation.x = q < 0 ? -q * 0.75 : -q * 1.15; lower.rotation.x = q < 0 ? 0.15 - q * 1.25 : 0.15; }
-    this.plant(dt, p.kick === undefined ? (1 - this.sit) * (1 - this.air) : 0, sprint * 0.7);
+    this.plant(dt, p.kick === undefined ? (1 - this.sit) * (1 - this.air) : 0, smoothstep(1.8, 2.8, pace));
     this.legs.forEach(({ upper, lower, seat, knee }) => {
       seat.quaternion.copy(NONE).slerp(upper.quaternion, 0.5);
       knee.rotation.x = lower.rotation.x / 2; knee.position.z = lower.position.z + 0.014 * Math.sin(Math.min(2.2, Math.max(0, lower.rotation.x)) / 2);
