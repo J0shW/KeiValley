@@ -49,7 +49,7 @@ export const UPPER = 0.25, FORE = 0.235, SHOULDER = 1.305;
 export const FACE: V3 = [0, 1.512, 0.022], FACE_SIZE = 1.1;
 const face = (x: number, y: number, z: number): V3 => [FACE[0] + x * FACE_SIZE, FACE[1] + y * FACE_SIZE, FACE[2] + z * FACE_SIZE];
 /** A young face is short below the nose, so the mouth sits higher. */
-export const mouthUp = (L: Look) => (L.young ? 0.0065 : 0);
+export const mouthUp = (L: Look) => (L.young ? 0.002 : 0);
 /** Middle of an eyeball, in face space. */
 export const EYE: V3 = [0.0325, -0.002, 0.0672];
 export const BONES = ['hips', 'spine', 'chest', 'head', 'jaw', 'eyeR', 'eyeL', 'lids', 'brows', 'mouth', 'clavR', 'deltR', 'armR', 'elbR', 'foreR', 'twistR', 'handR', 'clavL', 'deltL', 'armL', 'elbL', 'foreL', 'twistL', 'handL', 'seatR', 'legR', 'kneeR', 'shinR', 'footR', 'seatL', 'legL', 'kneeL', 'shinL', 'footL'] as const;

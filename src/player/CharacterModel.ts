@@ -260,7 +260,7 @@ export class CharacterModel {
     B.lids.rotation.x = -1.5 + shut * 1.5; B.lids.scale.setScalar(shut > 0.05 ? 1 : 0.001); // out of sight inside the head
     // Eyes wander a little, and get there before the head does
     if (Math.random() < dt * 0.7) this.stray = (Math.random() - 0.5) * 0.3 * (1 - this.talk);
-    const glance = clamp((clamp(p.gaze ?? 0, -1.1, 1.1) - this.gaze) * 0.5 + this.stray, -0.38, 0.38);
+    const glance = clamp((clamp(p.gaze ?? 0, -1.1, 1.1) - this.gaze) * 0.5 + this.stray, -0.24, 0.24);
     B.eyeL.rotation.y = B.eyeR.rotation.y = lerp(B.eyeR.rotation.y, glance, k(14));
     const voice = this.talk * Math.max(0, Math.sin(t * 11) * 0.6 + Math.sin(t * 17.3) * 0.5 + 0.1);
     B.jaw.rotation.x = voice * 0.085;
