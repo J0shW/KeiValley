@@ -1,0 +1,9 @@
+/** What Ono tells you, on the bench at West Beach. In order, one a day. */
+export const ONO: string[][] = [
+  ['Mind the short plank. That is your grandfather\'s end.', 'He measured it twice. I watched him do it. Then he cut it somewhere else.', 'So he sat there, for thirty years, and I sat here. You are in his place. No, no. Stay.'],
+  ['We raced, once. The bus against that truck, from the harbour to here.', 'I had twenty-two horsepower more, and eleven passengers shouting. He had the short cut through the paddies.', 'He won, and he arrived with a duck in the back. Neither of them would discuss it.'],
+  ['The day your father was born, Isamu drove past this stop four times. I counted.', 'He was going to the hospital, you see. He kept remembering things. The bag. The blanket. Your grandmother.', 'After that he was never late for anything. He had used it all up.'],
+  ['He taught himself to sing in that cab. Badly. You could hear him coming before you could hear the engine.', 'When she was ill, your grandmother had the window open, so she would know when to put the kettle on.', 'He still sings it. I heard him do it on the hill, the week before he left. Same wrong note.'],
+  ['There was a winter the bus could not get through. Nine days. I sat at home and felt useless.', 'On the third morning he knocked. He had a shovel, and a thermos, and he said, "You know the road better than I do."', 'We dug from here to the school. He never once said it was my job. I have thought about that more than I have told him.'],
+  ['You know what he said to me, before he went off with his stick? He said, "I am leaving them the truck."', 'I said, they will not know how to drive it. He said, "No. But everybody will have to talk to them."', 'I thought it was a terrible plan. It is a nice afternoon, though, is it not?'],
+];

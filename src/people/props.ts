@@ -4,6 +4,16 @@ import type { Doing } from '../player/CharacterModel';
 const mat = (color: string, roughness = 0.8) => new MeshStandardMaterial({ color, roughness });
 let made: Partial<Record<Doing, () => Group>> | null = null;
 
+/** A soft ice cream in a cone. The top is separate, since that's the part that goes. */
+export function cone(color: string) {
+  const group = new Group(), top = new Group(), ice = mat(color, 0.5), wafer = mat('#d9a662', 0.9), put = (to: Group, g: BufferGeometry, m: MeshStandardMaterial) => { const o = new Mesh(g, m); o.castShadow = true; to.add(o); };
+  put(group, new CylinderGeometry(0.03, 0.009, 0.1, 14), wafer); put(group, new CylinderGeometry(0.035, 0.032, 0.022, 16).translate(0, 0.055, 0), wafer);
+  for (const [r, y] of [[0.037, 0], [0.03, 0.022], [0.021, 0.042], [0.011, 0.06]]) put(top, new SphereGeometry(r, 14, 9).scale(1, 0.52, 1).translate(r * 0.12, y, 0), ice);
+  top.position.y = 0.072; group.add(top);
+  group.position.set(0, -0.115, 0.05); group.userData.level = true; group.userData.tip = 0.12; group.userData.lick = true;
+  return { group, top };
+}
+
 /** What goes in the hand for each bit of business. */
 export function propFor(doing: Doing): Group | null {
   made ??= (() => {

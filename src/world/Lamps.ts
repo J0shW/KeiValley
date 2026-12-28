@@ -92,7 +92,7 @@ export class Lamps {
     this.halos.uniforms.uScale.value = viewportHeight;
     this.beam.rotation.y = time * 0.42;
     this.beam.visible = on > 0;
-    this.beamMaterial.uniforms.uOn.value = on * this.brightness * (0.1 + shared.uMist.value * 0.16 + shared.uRain.value * 0.06);
+    this.beamMaterial.uniforms.uOn.value = on * this.brightness * (1 + 9 * (1 - smoothstep(14, 70, focus.distanceTo(this.beacon.at)))) * (0.1 + shared.uMist.value * 0.16 + shared.uRain.value * 0.06);
 
     const all = this.moving.length && on > 0 ? [...this.lamps, ...this.moving] : this.lamps;
     const n = this.lights.length, want = Math.max(n, LAMPS), near: { d: number; i: number }[] = [];

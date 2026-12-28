@@ -69,6 +69,8 @@ export class Villager {
 
   /** Minding the shop, so to speak. */
   get atWork() { return this.spot === 'day' && !this.indoors && !this.way.length; }
+  /** Sat down somewhere, and staying there. */
+  get sitting() { return !this.indoors && this.seat > 0; }
   get walking() { return this.way.length > 0; }
   get heading() { return this.yaw; }
   get tall() { return 1.72 * (this.def.look.height ?? 1) * (this.def.look.child ? 0.72 : 1); }

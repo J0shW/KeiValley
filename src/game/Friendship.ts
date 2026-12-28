@@ -20,9 +20,11 @@ export class Friendship {
   bond(id: VillagerId): Bond { return (this.state.s.bonds[id] ??= { points: 0, talked: 0, gifted: 0, told: 0 }); }
   tier(id: VillagerId) { return tierOf(this.bond(id).points); }
   tierName(id: VillagerId) { return TIER_NAMES[this.tier(id)]; }
+  /** People are taking to you quicker than usual. */
+  warm = () => false;
   add(id: VillagerId, points: number) {
     const b = this.bond(id), before = tierOf(b.points);
-    b.points += points;
+    b.points += points + (points > 1 && this.warm() ? 1 : 0);
     if (tierOf(b.points) > before) this.onTier(id, tierOf(b.points));
   }
 

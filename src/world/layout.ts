@@ -179,6 +179,10 @@ export const PADDIES: Paddy[] = [
 
 export interface Quay { x0: number; x1: number; z0: number; z1: number; y: number; /** Which way the water is. */ sea?: 'south' | 'west'; /** Where along it a boat's ramp comes down, so there's no kerb. */ slip?: number }
 export const QUAY: Quay = { x0: 23, x1: 113, z0: 131, z1: 149, y: 1.7 };
+/** The bus shelter at West Beach, where the coast road puts it. */
+export const SHELTER = { x: -205.107, z: 18.005, rot: 2.0224 };
+/** The bench by the paddies at Nogawa, looking across the water. */
+export const PADDY_BENCH = { x: -32, z: -1327.2, yaw: 1.87 };
 export const PIER = { x: 74, z0: 149, z1: 186, width: 4.4 };
 
 export type SiteKind =

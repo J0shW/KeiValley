@@ -270,12 +270,15 @@ export class Deliveries {
     if (missing.length) return;
     s.jobs.splice(i, 1);
     for (const item of use) this.cargo.retire(item);
-    const earned = job.reward + (job.tip && s.day <= job.tip.by ? job.tip.yen : 0);
+    const earned = tidy((job.reward + (job.tip && s.day <= job.tip.by ? job.tip.yen : 0)) * this.bonus());
     s.money += earned;
     s.delivered++;
     this.lift(job.id);
     this.onDone(job, earned);
   }
+
+  /** More than usual, for the lucky. */
+  bonus = () => 1;
 
   update(dt: number) {
     for (const job of [...this.state.s.jobs]) {

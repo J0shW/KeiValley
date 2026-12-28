@@ -52,8 +52,8 @@ export const FIXES: Fix[] = [
     id: 'quaylight', title: 'Lights on the quay', kind: 'fit', at: { x: 59.5, z: 135.6 }, where: 'the quay', sight: 'the dark lamps', who: 'genzo', tier: 0,
     notice: ['A row of lamp posts along the front, and every one of them dead.', 'One box of lamps would do the lot.'],
     ask: ['See those posts? Lamps. They were lamps.', 'I have tied up in the dark for three winters. I know where the edge is. I found it twice. One box, from the yard in Hamasaki. If you are going that way.'],
-    thanks: ['Hm. I can see my own boat.', 'Needs painting. I was happier before.'],
-    stages: [{ need: { bulbs: 1 }, verb: 'Change the lamps' }], after: 'The quay is lit after dark.',
+    thanks: ['Hm. I can see my own boat.', 'Needs painting. I was happier before.', 'Squid like a lamp. Bring a rod down after dark, and stand at the edge.'],
+    stages: [{ need: { bulbs: 1 }, verb: 'Change the lamps' }], after: 'The quay is lit after dark, and squid come in under the lamps to look.',
   },
   {
     id: 'farmfence', title: 'Tomoe\'s fence', kind: 'repair', at: by('farm', 1, 13.6), where: "Tomoe's farm", sight: 'the broken fence', who: 'tomoe', tier: 1,
@@ -67,7 +67,7 @@ export const FIXES: Fix[] = [
     notice: ['The bench is fine. Everything round it has given up.', 'Timber for the planters, and some paint.'],
     ask: ['It is a good bench. But a bench likes company.', 'Isamu and I always meant to put flowers either side. Some timber, some paint. I would do it myself, but then I would have to stand up.'],
     thanks: ['Well now. That is what we meant.', 'The bus driver will want to stop. She will not have to. But she will want to.'],
-    stages: [{ need: { lumber: 1, paint: 1 }, verb: 'Build the planters' }], after: 'Flowers either side of the bench at West Beach.',
+    stages: [{ need: { lumber: 1, paint: 1 }, verb: 'Build the planters' }], after: 'Flowers either side of the bench at West Beach. Ono sits there most afternoons, and there is room beside him.',
   },
   {
     id: 'goals', title: 'Two goals', kind: 'furnish', at: by('playground', 0.5, 8.4), where: 'the school', sight: 'the two pairs of shoes', who: 'aoi', tier: 0,
@@ -80,16 +80,16 @@ export const FIXES: Fix[] = [
     id: 'shrinelights', title: 'Lanterns for the shrine', kind: 'fit', at: by('shrine', 3.4, 9), where: 'the shrine', sight: 'the bare posts', who: 'priest', tier: 1,
     notice: ['Eight bare posts, where lanterns used to hang.', 'Some timber for the frames, and a box of lamps.'],
     ask: ['There were lanterns up here once. You could see them from the boats.', 'The frames went first, and then the wiring, and then the habit. Timber and a box of lamps would bring all three back. There are still forty-one steps, I am afraid.'],
-    thanks: ['Come back after dark, and look up from the harbour.', 'You will not need me to say anything then. It is a great relief, in my profession.'],
-    stages: [{ need: { lumber: 1, bulbs: 1 }, verb: 'Hang the lanterns' }], after: 'Lanterns at the shrine, seen from the sea.',
+    thanks: ['Come back after dark, and look up from the harbour.', 'You will not need me to say anything then. It is a great relief, in my profession.', 'I have put the fortune box out as well. One a night, a hundred yen. The bad ones you leave with me.'],
+    stages: [{ need: { lumber: 1, bulbs: 1 }, verb: 'Hang the lanterns' }], after: 'Lanterns at the shrine, seen from the sea, and light enough to draw a paper fortune by.',
   },
   // ---- over the bridge ----
   {
     id: 'lamp', title: 'The big lamp', kind: 'fit', at: by('lighthouse', 0, 5), where: 'the lighthouse', sight: 'the tired light', who: 'keeper', tier: 0,
     notice: ['The light is on, just about. It would not guide a moth.', 'It wants a new box of lamps.'],
     ask: ['You will have noticed the light. Or rather, you will not have.', 'It has been fading since March. It needs new lamps, from the yard in Hamasaki. They are fragile, and the cape road is not. I would be very glad of them.'],
-    thanks: ['Stand here. Wait for it to come round. There.', 'Twenty miles, on a clear night. Somebody out there has just stopped worrying.'],
-    stages: [{ need: { bulbs: 1 }, verb: 'Carry the lamps up and fit them' }], after: 'The light at Cape Hino can be seen for twenty miles.',
+    thanks: ['Stand here. Wait for it to come round. There.', 'Twenty miles, on a clear night. Somebody out there has just stopped worrying.', 'The door is open, if you like stairs. Go up after dark, and mind your eyes when it comes round.'],
+    stages: [{ need: { bulbs: 1 }, verb: 'Carry the lamps up and fit them' }], after: 'The light at Cape Hino can be seen for twenty miles. The tower is not locked, and the stairs go all the way up.',
   },
   {
     id: 'skiff', title: 'A small boat', kind: 'repair', at: by('boatyard', -11.6, 1.6), where: 'the Kitaura boatyard', sight: 'the upturned skiff', who: 'nagi', tier: 1,
@@ -108,7 +108,7 @@ export const FIXES: Fix[] = [
     id: 'stationseats', title: 'Shade at the station', kind: 'furnish', at: by('station', -7, 6.4), where: 'Nogawa roadside station', sight: 'the note on the forecourt',
     notice: ['There is a note: "Seats and shade wanted. We have the ice cream. We do not have the seats."', 'Two bundles of timber and some paint.'],
     thanks: ['Somebody has already sat down. They have ice cream, and they are not getting up.'],
-    stages: [{ need: { lumber: 2, paint: 1 }, verb: 'Build the seats' }], after: 'Benches and parasols at the roadside station.',
+    stages: [{ need: { lumber: 2, paint: 1 }, verb: 'Build the seats' }], after: 'Tables and parasols at the roadside station, for sitting at with an ice cream.',
   },
   {
     id: 'foxgate', title: 'The fox shrine gates', kind: 'repair', at: by('foxshrine', 3.2, 5.6), where: 'the fox shrine on the pass', sight: 'the faded gates',
@@ -174,12 +174,12 @@ export const FIXES: Fix[] = [
     id: 'paddylights', title: 'Lanterns through the paddies', kind: 'project', at: { x: -29.6, z: -1321.4 }, where: 'the paddy road at Nogawa', sight: 'the bare posts', who: 'tomoe', tier: 1, seen: 480, all: ['tomoe', 'kiyo', 'haru', 'hoshino', 'aoi'],
     notice: ['There used to be lanterns along here, all the way round the paddies. You can see where the posts stood.', 'Timber for posts, then paper and paint, then lamps. Three loads.'],
     ask: ['When I was small there were lanterns all round the paddies at Nogawa. You could see them in the water. Twice as many lanterns as there were lanterns.', 'My cousins still farm there, and they would put them back up tomorrow if anyone brought the posts.'],
-    thanks: ['Drive it at night. Slowly, with the window down.', 'I had forgotten how they look in the water. I thought I had made it up.'],
+    thanks: ['Drive it at night. Slowly, with the window down.', 'I had forgotten how they look in the water. I thought I had made it up.', 'My cousins put a bench by the road. In early summer, sit there and do nothing. They come to you.'],
     stages: [
       { need: { lumber: 2 }, verb: 'Set the posts', says: 'Posts all the way round. The herons are using them already. Paint and a little more timber, and there can be lanterns.' },
       { need: { lumber: 1, paint: 1 }, verb: 'Make the lanterns', says: 'Forty-one paper lanterns, and every child in the valley painted one. Two of them are dogs. Now they need lamps in them.' },
       { need: { bulbs: 1 }, verb: 'Light them' },
-    ], after: 'Lanterns all round the paddies, and again in the water.',
+    ], after: 'Lanterns all round the paddies, and again in the water. There is a bench, for the fireflies.',
   },
 ];
 export const fixOf = (id: string) => FIXES.find((f) => f.id === id)!;

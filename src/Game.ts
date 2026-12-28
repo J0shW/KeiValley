@@ -22,7 +22,10 @@ import { Garden } from './game/Garden';
 import { IceRun } from './game/IceRun';
 import { ISAMU, IceStand, PRICE, type Flavour } from './game/IceStand';
 import { Penalties } from './game/Penalties';
-import { COFFEE, Rests } from './game/Rests';
+import { FORTUNE, Fortunes } from './game/Fortunes';
+import { COFFEE, CONE, Rests } from './game/Rests';
+import { ONO } from './people/tales';
+import { Squid } from './world/Squid';
 import { Plough } from './game/Plough';
 import { ROUND, SweetPotato } from './game/SweetPotato';
 import { about, TURNS } from './game/seasonal';
@@ -375,8 +378,31 @@ export class Game {
       if (!this.state.pay(COFFEE)) { this.hud.toast('Not enough for a coffee just now'); return false; }
       this.sound.coin(); return true;
     };
+    this.rests.look = () => this.rig.yaw;
+    this.rests.onMove = (at) => this.player.position.set(at.x, at.y + 0.1, at.z);
+    this.rests.onCone = () => {
+      if (this.cargo.held) return false;
+      if (!this.state.pay(CONE)) { this.hud.toast('Not enough for an ice cream just now'); return false; }
+      this.sound.coin(); return true;
+    };
+    const ono = this.villagers.get('ono')!;
+    this.rests.company = () => ono.sitting;
+    this.rests.glowing = () => this.island.fireflies > 0.3 && this.weather.now.rain < 0.2;
+    this.fortunes = new Fortunes(this.state, this.spots, () => this.weather.hour, () => this.works.isDone('shrinelights') && !this.typhoon.raging);
+    this.fortunes.onDraw = (title, lines) => { this.sound.coin(); this.dialogue.start(title, lines); };
+    this.fortunes.onShort = () => this.hud.toast(`A fortune is ${yen(FORTUNE)}, and you have not got it. That may be the fortune`);
+    this.deliveries.bonus = () => (this.fortunes.has('road') ? 1.1 : 1);
+    this.friends.warm = () => this.fortunes.has('people');
+    this.squid = new Squid(this.scene);
     this.rests.onBath = () => { this.sound.splash(true); if (this.bathed !== this.state.s.day) { this.bathed = this.state.s.day; this.friends.add('setsu', 3); } };
-    this.rests.onThought = (line, stamp) => {
+    this.rests.onThought = (line, stamp, id) => {
+      if (id === 'tower') this.friends.add('keeper', 2);
+      // Ono has a story, one a day until he runs out
+      const sat = this.rests.log, told = sat.tales ?? 0;
+      if (id === 'stop' && ono.sitting) {
+        this.friends.add('ono', 3);
+        if (told < ONO.length && sat.tale !== this.state.s.day && !this.dialogue.open && !this.panel.open) { sat.tales = told + 1; sat.tale = this.state.s.day; this.speak(ono, ONO[told]); return; }
+      }
       this.hud.toast(line, stamp);
       // Whoever is sitting nearby has something to say too
       const next = [...this.villagers].find(([, v]) => !v.indoors && !v.walking && v.position.distanceTo(this.player.position) < 3.4);
@@ -746,6 +772,8 @@ export class Game {
   private ice!: IceRun;
   stand!: IceStand;
   private rests!: Rests;
+  private fortunes!: Fortunes;
+  private squid!: Squid;
   private penalties!: Penalties;
   private bathed = 0;
   /** Sat down, or otherwise staying put on purpose. */
@@ -760,7 +788,7 @@ export class Game {
   private getUp(to: Vector3, yaw: number) { this.player.setActive(true); this.player.teleport(to, yaw); }
   private riseUp() { if (this.stand.eating) this.stand.rise(this.player.model); this.rests.rise(); this.penalties.stop(); }
   private kickSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.penalties.prompt, use: () => this.penalties.kick() };
-  private upSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => 'Get up', use: () => this.riseUp(), alt: () => { if (this.rests.on) this.transition(() => this.later(1)); } };
+  private upSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.rests.leave, use: () => this.riseUp(), alt: () => { if (this.rests.on) this.transition(() => this.later(1)); } };
   haveIce(f: Flavour) {
     this.panel.close();
     if (this.fading || this.cargo.held || (!this.stand.treat && !this.state.pay(PRICE))) return;
@@ -936,7 +964,7 @@ export class Game {
     this.hud.setMoney(this.state.s.money, yen(this.state.s.money));
     this.hud.setHint(this.coach.hint());
     this.island.snowing = this.weather.snowing;
-    { const f = this.driving ? this.truck.model.group.position : this.player.position; this.island.fireflies = season.t > 0.8 && season.t < 1.95 ? this.weather.night * this.riceAt(f.x, f.z) : 0; }
+    { const f = this.driving ? this.truck.model.group.position : this.player.position; const lit = this.works.isDone('paddylights'); this.island.fireflies = season.t > (lit ? 0.6 : 0.8) && season.t < (lit ? 2.1 : 1.95) ? this.weather.night * this.riceAt(f.x, f.z) : 0; }
     this.island.update(this.time, this.rig.camera.position, this.rig.look, focus, this.weather.dark, this.renderer.domElement.height);
     this.festival.userData.glow.emissiveIntensity = 0.25 + this.weather.dark * 0.4;
     this.announcePlaces(focus);
@@ -985,7 +1013,9 @@ export class Game {
       this.sound.setSong(p.singing, (this.driving ? 0.8 : 1) / (1 + (far / 14) ** 2));
       document.body.classList.toggle('oven', p.aboard && p.left > 0); document.body.classList.toggle('singing', p.singing); }
     this.deliveries.update(dt);
-    this.fishing.luck = this.friends.tier('genzo') >= 3 ? 0.6 : 1;
+    this.fishing.luck = (this.friends.tier('genzo') >= 3 ? 0.6 : 1) * (this.fortunes.has('sea') ? 0.65 : 1);
+    this.fishing.lamps = this.works.isDone('quaylight') && (this.weather.hour > 18.5 || this.weather.hour < 5);
+    this.squid.update(this.time, this.fishing.lamps ? this.weather.night : 0, this.rig.camera.position);
     this.fishing.update(dt, this.time);
     if (this.fishing.busy && (Math.abs(this.input.moveX) + Math.abs(this.input.moveY) > 0.3)) this.fishing.stop();
     this.cargo.tidy(this.driving ? this.truck.model.group.position : this.player.position);

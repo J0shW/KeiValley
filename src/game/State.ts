@@ -72,7 +72,9 @@ export interface GameState {
   /** Shaved ice: flavours finished, the colour of your tongue and the day it was, and the last day you brought the ice. */
   shaved?: { tried: string[]; day: number; tongue: string; treat: number };
   /** Places to sit: what's been said about them today, and whether Sachiko has stood you that coffee. */
-  sat?: { day: number; at: string[]; coffee?: boolean };
+  sat?: { day: number; at: string[]; coffee?: boolean; /** Ono's stories heard, and the day of the last. */ tales?: number; tale?: number };
+  /** The last paper fortune: the day it was drawn, and what it's good for. */
+  fortune?: { day: number; luck?: 'sea' | 'road' | 'people' };
   /** Penalties: most scored out of five, and the last day you played. */
   goals?: { best: number; day: number };
   /** Today's sweet potatoes: how many are left, what they've made, and who has had one. `off` when the oven is at home. */

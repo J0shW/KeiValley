@@ -149,10 +149,10 @@ export class CharacterModel {
   wear(what: Group) { this.bones.head.add(what); }
 
   /** Standing up, with empty hands and no umbrella, for having their likeness taken. */
-  private before: [number, number] = [0, 0];
+  private before: [number, number, number] = [0, 0, 0];
   pose(sitting: boolean) {
-    if (sitting) { this.before = [this.sit, this.busy]; this.sit = this.busy = 0; this.update(0, { speed: 0, grounded: true, rising: 0, carrying: false, seated: false, steer: 0 }); this.group.updateMatrixWorld(true); }
-    else [this.sit, this.busy] = this.before;
+    if (sitting) { this.before = [this.sit, this.busy, this.talk]; this.sit = this.busy = this.talk = 0; this.update(1, { speed: 0, grounded: true, rising: 0, carrying: false, seated: false, steer: 0 }); this.group.updateMatrixWorld(true); }
+    else [this.sit, this.busy, this.talk] = this.before;
     for (const o of [this.brolly, this.prop]) if (o) { if (sitting) { o.userData.was = o.visible; o.visible = false; } else o.visible = o.userData.was; }
   }
   /** Pick the mesh to suit the distance. */
@@ -281,7 +281,7 @@ export class CharacterModel {
     if (act === 'cheer') { lean -= 0.05 * busy; nod = -0.1 * busy; }
     if (act === 'lean') { lean += 0.42 * busy; nod = 0.04 * busy; }
     if (act === 'write') nod = 0.3 * busy;
-    if (act === 'drink') nod = -this.sip(t) * 0.2 * busy;
+    if (act === 'drink') nod = this.sip(t) * (this.prop?.userData.lick ? 0.12 : -0.2) * busy;
     B.spine.rotation.x = lean * 0.45; B.chest.rotation.x = lean * 0.55;
     const turn = -s * (0.17 + sprint * 0.12) * walk * (1 - this.carry * 0.8) + this.gaze * 0.24 + twist;
     B.spine.rotation.y = turn * 0.4; B.chest.rotation.y = turn * 0.6;
@@ -337,7 +337,8 @@ export class CharacterModel {
         if (act === 'stretch') { const sway = Math.sin(t * 0.9) * 0.06; arm.reach(AT.set(side * 0.03 + sway, 0.745, 0.01), a, { elbow: [1, 0, 0.35], turn: 1.2, wrist: 0.15 }); }
         if (act === 'lean') to(0.1, -0.04, 0.3, a, { elbow: [1, -0.5, -0.1], turn: -0.2, wrist: 0 });
         if (act === 'write') { if (right) to(0.015 + Math.sin(t * 5) * 0.014, 0.0 + Math.sin(t * 7.3) * 0.006, 0.245, a, { elbow: [0.9, -1, -0.3], turn: 0.75, wrist: 0.1 }); else to(0.055, -0.035, 0.235, a, { elbow: [0.6, -1, -0.3], turn: -1.05, wrist: 0 }); }
-        if (act === 'drink' && right) { const up = this.sip(t); to(lerp(0.11, 0.05, up), lerp(0.02, 0.262, up), lerp(0.25, 0.185, up), a, { elbow: [lerp(0.4, 0.9, up), -1, 0], turn: 0, wrist: up * 0.2 }); }
+        if (act === 'drink' && right && this.prop?.userData.lick) { const up = this.sip(t); to(lerp(0.11, 0.035, up), lerp(0.02, 0.055, up), lerp(0.25, 0.215, up), a, { elbow: [0.4, -1, 0], turn: 0, wrist: 0 }); } // a cone is held upright, and met half way
+        else if (act === 'drink' && right) { const up = this.sip(t); to(lerp(0.11, 0.05, up), lerp(0.02, 0.262, up), lerp(0.25, 0.185, up), a, { elbow: [lerp(0.4, 0.9, up), -1, 0], turn: 0, wrist: up * 0.2 }); }
       }
       // Small, unhurried gestures while speaking: a hand opens, turns over, comes back
       const say = this.talk * (right ? 0.95 : 0.85) * (1 - this.shelter * (right ? 1 : 0)) * (1 - this.carry), slow = Math.sin(t * 1.25 + i * 2.6), quick = Math.sin(t * 2.9 + i * 1.7) * Math.max(0, slow), open = Math.max(0, slow);

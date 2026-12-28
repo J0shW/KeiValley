@@ -386,8 +386,9 @@ export function lighthouse(kit: Kit) {
   kit.cyl('concrete', '#e8e3d6', 2, 1.5, 0.35, 0, y, 0, { seg: 24 });
   for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; kit.cyl('plain', '#f7f4ea', 0.025, 0.025, 0.9, Math.cos(a) * 1.85, y + 0.6, Math.sin(a) * 1.85, { seg: 5 }); }
   for (const k of [0.6, 1.05]) kit.geo('plain', '#f7f4ea', new TorusGeometry(1.85, 0.03, 5, 28).rotateX(Math.PI / 2), 0, y + k, 0);
-  kit.cyl('glass', '#bfe0e2', 0.95, 0.95, 1.5, 0, y + 0.95, 0, { seg: 12 });
-  kit.cyl('glow', '#ffeeb8', 0.35, 0.35, 1.1, 0, y + 0.95, 0, { seg: 10 });
+  // The lens: a barrel of glass rings with the lamp inside it. You can stand right next to this one
+  kit.cyl('metal', '#6d7674', 0.5, 0.62, 0.34, 0, y + 0.34, 0, { seg: 20 });
+  for (let i = 0; i < 7; i++) { const k = (i - 3) / 3; kit.cyl('glow', '#ffeeb8', 0.6 - k * k * 0.2, 0.6 - k * k * 0.2, 0.1, 0, y + 1 + i * 0.13 - 0.39, 0, { seg: 24 }); kit.cyl('metal', '#c9a25a', 0.62 - k * k * 0.2, 0.62 - k * k * 0.2, 0.02, 0, y + 1.065 + i * 0.13 - 0.39, 0, { seg: 24 }); }
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; kit.box('plain', '#f7f4ea', 0.07, 1.5, 0.07, Math.cos(a) * 0.96, y + 0.95, Math.sin(a) * 0.96); }
   kit.geo('plain', '#c94a38', new SphereGeometry(1.15, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1), 0, y + 1.7, 0);
   kit.cyl('metal', '#d9dedb', 0.03, 0.03, 1.2, 0, y + 3, 0, { seg: 5 });

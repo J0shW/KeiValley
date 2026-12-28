@@ -4,6 +4,7 @@ import { fishParts } from '../cargo/CrateModels';
 import { clamp, damp } from '../core/math';
 import type { Player } from '../player/Player';
 import { PIER, QUAY, SITES } from '../world/layout';
+import { LIT } from '../world/Squid';
 import type { Terrain } from '../world/Terrain';
 import { GOODS, type FishId } from './goods';
 import type { State } from './State';
@@ -14,10 +15,10 @@ type Water = 'harbour' | 'beach' | 'rocks' | 'pool';
 const SIZE: Record<FishId, [number, number]> = { mackerel: [24, 46], seabream: [26, 62], sardine: [11, 22], squid: [18, 44], trout: [18, 48] };
 
 /** Who's about, by place, hour and rain. Bigger numbers bite more often. */
-function shoal(water: Water, hour: number, wet: boolean): [FishId, number][] {
+function shoal(water: Water, hour: number, wet: boolean, lamps: boolean): [FishId, number][] {
   const night = hour > 18.5 || hour < 5, dawn = hour > 4.5 && hour < 9;
   switch (water) {
-    case 'harbour': return [['sardine', dawn ? 5 : 3], ['mackerel', 4], ['squid', night ? 6 : wet ? 2 : 0.6]];
+    case 'harbour': return [['sardine', dawn ? 5 : 3], ['mackerel', 4], ['squid', night ? (lamps ? 22 : 6) : wet ? 2 : 0.6]];
     case 'beach': return [['sardine', 4], ['seabream', dawn || night ? 3 : 1.5], ['mackerel', 1.5]];
     case 'rocks': return [['seabream', 4], ['mackerel', 3], ['squid', night ? 4 : 0.5]];
     case 'pool': return [['trout', 1]];
@@ -43,6 +44,9 @@ export class Fishing {
   onSplash: (big: boolean) => void = () => {};
   /** Shortens the wait. Genzo's advice, mostly. */
   luck = 1;
+  /** Lamps on the quay, and it's dark: the squid come in to look. */
+  lamps = false;
+  private get lit() { const { x } = this.at; return this.lamps && this.water === 'harbour' && x > LIT.x0 && x < LIT.x1; }
 
   constructor(private state: State, private scene: Scene, private player: Player, private terrain: Terrain) {
     const mat = new MeshStandardMaterial({ color: '#3c2f28', roughness: 0.45 }), cork = new MeshStandardMaterial({ color: '#b48a5c', roughness: 0.9 });
@@ -84,7 +88,7 @@ export class Fishing {
       this.at.copy(a.at); this.water = a.water;
       this.phase = 'cast'; this.t = 0;
       const quick = (hour > 4.5 && hour < 9) || (hour > 16.5 && hour < 20) || wet ? 0.7 : 1;
-      this.until = (5 + Math.random() * 7.5) * quick * this.luck;
+      this.until = (5 + Math.random() * 7.5) * quick * this.luck * (this.lit ? 0.6 : 1);
       this.player.carrying = true; // both hands forward
       this.rod.visible = this.float.visible = this.line.visible = true;
     } else if (this.phase === 'bite') this.land(hour, wet);
@@ -92,7 +96,7 @@ export class Fishing {
   }
 
   private land(hour: number, wet: boolean) {
-    const from = shoal(this.water, hour, wet).map(([k, w]) => [k, w * (RUN[season.id][k] ?? 1)] as [FishId, number]), all = from.reduce((n, [, w]) => n + w, 0);
+    const from = shoal(this.water, hour, wet, this.lit).map(([k, w]) => [k, w * (RUN[season.id][k] ?? 1)] as [FishId, number]), all = from.reduce((n, [, w]) => n + w, 0);
     let r = Math.random() * all;
     const kind = (from.find(([, w]) => (r -= w) < 0) ?? from[0])[0], [a, b] = SIZE[kind], k = Math.random() ** 1.7;
     const cm = Math.round(a + (b - a) * clamp(k + this.state.s.rod * 0.12, 0, 1)), best = this.state.s.caught[kind] ?? 0;

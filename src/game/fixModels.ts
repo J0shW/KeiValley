@@ -2,7 +2,7 @@ import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { bench, signFace, torii, WOOD } from '../world/Buildings';
 import type { Kit } from '../world/Kit';
 import { onTheSlip } from '../world/Ferry';
-import { site, type SiteId } from '../world/layout';
+import { PADDY_BENCH, site, type SiteId } from '../world/layout';
 import { board, crates } from '../world/MainlandBuildings';
 import { registerSign } from '../world/materials';
 import { signTexture } from '../world/textures';
@@ -153,13 +153,13 @@ kit.at(u, 0.34, v, k, () => plant(kit, k + i * 11, full, built > 2 ? 1.25 : 1));
       for (const z of [-7, 0, 7]) lampPost(kit, -4.2, z, 0, true, 0);
     });
   },
-  paddylights: (kit, built, done, g) => PADDY_ROAD.forEach(([x, z], i) => kit.at(x, g(x, z), z, i * 0.4, () => {
+  paddylights: (kit, built, done, g) => { if (done) kit.at(PADDY_BENCH.x, g(PADDY_BENCH.x, PADDY_BENCH.z), PADDY_BENCH.z, PADDY_BENCH.yaw, () => bench(kit, 0, 0, 0)); PADDY_ROAD.forEach(([x, z], i) => kit.at(x, g(x, z), z, i * 0.4, () => {
     if (!built) { kit.box('timber', '#7d6a55', 0.1, 0.35, 0.1, 0, 0.12, 0, { rz: (i % 3) * 0.12 }); if (i === 15) note(kit, 0.5, 0.2); return; }
     kit.cyl('timber', '#8a6a4c', 0.05, 0.065, 2.3, 0, 1.1, 0, { seg: 8, thin: true }); kit.box('timber', '#8a6a4c', 0.62, 0.06, 0.06, 0.22, 2.12, 0);
     if (built < 2) return;
     if (done) { lantern(kit, 0.44, 1.74, 0, 0.25, ['#ffd08a', '#ffb98a', '#ffe2ae'][i % 3], 1.15); return; }
     kit.geo('plain', '#e9dfc8', new SphereGeometry(0.25, 12, 9).scale(1, 1.2, 1), 0.44, 1.74, 0); for (const s of [-1, 1]) kit.cyl('plain', '#2b2624', 0.1, 0.1, 0.04, 0.44, 1.74 + s * 0.3, 0, { seg: 10 });
-  })),
+  })); },
   cafeseats: (kit, _b, done, g) => on(kit, 'cafe', g, () => { if (!done) return; table(kit, 4.6, 4.2, '#d9674e', '#d9674e'); table(kit, 6.1, 6.6, '#3f7a6a'); planter(kit, 6.6, 2.4, 1.6, true, 2); }),
   hallroof: (kit, _b, done, g) => on(kit, 'hall', g, () => kit.at(0, 0, -1.6, 0, () => roofPatch(kit, { d: 6.6, y: 3.3, rise: 2.1, over: 1 }, 2.9, 3.4, done ? '#4f7f7a' : null))),
   quaylight: (kit, _b, done, g) => { for (let i = 0; i < 5; i++) { const x = 46 + i * 9; lampPost(kit, x, 134.4, g(x, 134.4), done, i); } },
@@ -174,6 +174,16 @@ kit.at(u, 0.34, v, k, () => plant(kit, k + i * 11, full, built > 2 ? 1.25 : 1));
       kit.box('timber', done ? '#7a4a34' : '#74675a', 0.09, 2.1, 0.09, 0, 1.05, 0, { thin: true });
       if (!done) return;
       kit.box('timber', '#7a4a34', 0.5, 0.06, 0.06, -s * 0.18, 2.05, 0); lantern(kit, -s * 0.36, 1.72, 0, 0.17, '#ffd7a0');
+    });
+    if (done) kit.at(5.5, 0, 2.6, -Math.PI / 2, () => { // paper fortunes: a box to draw from, and strings to leave the bad ones on
+      for (const x of [-1.25, 1.25]) kit.box('timber', '#7a4a34', 0.09, 1.7, 0.09, x, 0.85, -0.25, { thin: true });
+      kit.box('timber', '#7a4a34', 2.8, 0.08, 0.1, 0, 1.68, -0.25);
+      for (let r = 0; r < 4; r++) {
+        kit.box('plain', '#c8412e', 2.45, 0.012, 0.012, 0, 1.45 - r * 0.24, -0.25);
+        for (let i = 0; i < 15; i++) if ((i * 5 + r * 3) % 7) kit.box('plain', (i + r) % 4 ? '#fbfaf4' : '#efe9da', 0.05, 0.13 + ((i * 3 + r) % 3) * 0.02, 0.018, -1.12 + i * 0.16, 1.4 - r * 0.24, -0.25, { rz: ((i * 7 + r * 5) % 5 - 2) * 0.09 });
+      }
+      kit.box('planks', '#8d5a3c', 0.6, 0.78, 0.42, 0, 0.39, 0.25, { solid: true }); kit.box('plain', '#b8442f', 0.3, 0.24, 0.3, 0, 0.9, 0.25); kit.cyl('plain', '#2e2a28', 0.035, 0.035, 0.01, 0, 1.025, 0.25, { seg: 10 });
+      lantern(kit, 0, 1.94, -0.1, 0.13, '#ffd7a0');
     });
   }),
   // The lamp itself is up in the tower; this is only the crate it came in
