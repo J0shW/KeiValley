@@ -56,7 +56,10 @@ import { Whale } from './story/Whale';
 import { Card } from './ui/Card';
 import { Dialogue, type Choice } from './ui/Dialogue';
 import { Hud, type Slip } from './ui/Hud';
-import { IslandMap } from './ui/IslandMap';
+import { IslandMap, type Marks } from './ui/IslandMap';
+import { CornerMap } from './ui/CornerMap';
+import { MapView } from './ui/MapView';
+import { Ticker } from './ui/Ticker';
 import { Panel } from './ui/Panel';
 import { Portraits } from './ui/Portraits';
 import { TouchControls } from './ui/TouchControls';
@@ -158,6 +161,11 @@ export class Game {
   readonly menus: Menus;
   private yard: HomeYard;
   private map: IslandMap;
+  mapView!: MapView;
+  private corner!: CornerMap;
+  private readonly ticker = new Ticker();
+  /** What's being followed, as of this frame. */
+  private goal: Task | undefined;
   private called = new Set<VillagerId>();
   private refused = new Set<VillagerId>();
   private saveIn = 30;
@@ -367,6 +375,8 @@ export class Game {
     this.fishing = new Fishing(this.state, this.scene, this.player, t);
     this.yard = new HomeYard(this.scene, t);
     this.map = new IslandMap(t);
+    this.corner = new CornerMap(this.map, () => { if (this.free) this.menus.open('map'); });
+    this.mapView = new MapView(this.map, () => this.marks, { get: () => this.settings.now.corner, flip: () => this.settings.set('corner', !this.settings.now.corner) });
     this.menus = new Menus(this);
     for (const s of [this.garden, this.gathering, this.fishing]) s.say = (text) => this.hud.toast(text);
     this.garden.onWork = (what) => { if (what === 'water') this.sound.pour(); else if (what === 'plant') this.sound.dig(); else this.sound.rustle(); if (what !== 'harvest') this.story.deed(what); };
@@ -397,6 +407,10 @@ export class Game {
     });
     if (!saved && !this.debug) void this.radio.fresh();
     this.radio.onChange = () => { if (this.menus.tuning) this.panel.refresh(); };
+    // Two pictures it would be a pity to stop and draw on the road
+    const warm = () => { if (this.island.terrain.charted) this.map.warm(); else setTimeout(warm, 500); };
+    if (!this.debug) setTimeout(warm, 300);
+    this.radio.onAir = (station, song) => { if (this.settings.now.songs) this.ticker.say(song ? [song.artist, song.title].filter(Boolean).join(' · ') : station.name, song ? station.name : 'On the radio'); };
     this.radio.onNews = (text) => { if (!this.menus.tuning) this.hud.toast(text); };
     this.applySettings();
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
@@ -630,13 +644,13 @@ export class Game {
     if (line) { this.speaker = v; v.talking = true; this.sound.rustle(); this.speak(v, [line]); }
   }
   /** `whole` for the region, otherwise just the island. */
-  drawMap(whole: boolean) {
-    const at = this.driving ? this.truck.model.group.position : this.player.position;
-    return this.map.draw({
-      player: at, yaw: this.driving ? this.truck.yaw : this.player.yaw, truck: this.truck.model.group.position,
+  private get marks(): Marks {
+    const { driving } = this;
+    return {
+      player: driving ? this.truck.model.group.position : this.player.position, yaw: driving ? this.truck.yaw : this.player.yaw, driving, truck: this.truck.model.group.position,
       people: [...this.villagers.values()].filter((v) => !v.indoors && this.state.s.bonds[v.def.id]).map((v) => ({ id: v.def.id, x: v.position.x, z: v.position.z })),
       goals: this.tasks().map((t) => ({ x: t.x, z: t.z, on: this.following(t) })),
-    }, whole);
+    };
   }
   tasks(): Task[] {
     const story = this.story.tasks();
@@ -721,6 +735,8 @@ export class Game {
     this.rig.sensitivity = s.look;
     this.sound.setLevel(s.sound);
     this.hud.showGuide(s.guide);
+    this.corner.show(s.corner);
+    if (!s.songs) this.ticker.hush();
   }
   private nextView() {
     const all = Object.keys(VIEWS) as DrivingView[], view = all[(all.indexOf(this.settings.now.view) + 1) % all.length];
@@ -833,9 +849,11 @@ export class Game {
     this.effects(dt);
     this.liveDay(dt);
 
-    const focus = this.driving ? truckAt : this.player.position;
+    const focus = this.driving ? truckAt : this.player.position, goal = this.goal;
     this.sky.shade = 1 - 0.5 * Math.min(1, this.island.terrain.indoors(focus.x, focus.y, focus.z) / 16);
     this.sky.update(focus.clone().addScaledVector(this.rig.look.setY(0).normalize(), 20), this.rig.camera, this.weather);
+    this.ticker.update(this.playing && !this.panel.open && !this.dialogue.open && !this.card.open);
+    this.corner.update(dt, focus, this.rig.yaw, this.driving ? this.truck.yaw : this.player.yaw, this.driving ? null : truckAt, goal && !Number.isNaN(goal.x) ? goal : null);
     this.hud.setClock(this.weather.clock, this.state.s.day, this.weather.sort, this.weather.night, this.weather.raining > 0.12 ? 'rain' : this.weather.snowing > 0.12 ? 'snow' : null, season.id, season.day);
     this.hud.setMoney(this.state.s.money, yen(this.state.s.money));
     this.hud.setHint(this.coach.hint());
@@ -947,6 +965,7 @@ export class Game {
     if (this.driving && i.hit('KeyT') && this.potato.aboard) this.song();
     if (this.driving && i.hit('KeyC')) { const slow = this.potato.singing; this.cruise = this.cruise === null && this.truck.speed > (slow ? 0.5 : 4) ? (slow ? 2.8 : this.truck.speed) : null; this.sound.paper(); }
     if (i.hit('KeyO')) { this.fishing.stop(); this.menus.open('options'); return; }
+    if (i.hit('KeyG')) this.settings.set('corner', !this.settings.now.corner);
     if (i.hit('KeyJ')) { this.fishing.stop(); this.menus.open('map'); return; }
     if (i.hit('KeyL')) { this.fishing.stop(); this.menus.open('quests'); return; }
     if (i.hit('Escape')) { this.fishing.stop(); this.menus.open(); return; }
@@ -1180,7 +1199,7 @@ export class Game {
     const tasks = this.tasks(), slips: Slip[] = tasks.map((t) => {
       const dx = t.x - at.x, dz = t.z - at.z;
       return { ...t, distance: Math.hypot(dx, dz), bearing: this.rig.yaw - Math.atan2(dx, dz) };
-    }), first = this.tracked(tasks), i = first ? tasks.indexOf(first) : -1;
+    }), first = this.tracked(tasks); this.goal = first; const i = first ? tasks.indexOf(first) : -1;
     if (i > 0) slips.unshift(...slips.splice(i, 1));
     const { notes } = this.settings.now, shown = slips.slice(0, notes === 'none' ? 0 : notes === 'one' ? (first ? 1 : 0) : this.input.touch ? 3 : 5);
     this.hud.setTasks(shown, notes === 'none' || !shown.length ? 0 : slips.length - shown.length);

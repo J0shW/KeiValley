@@ -2,109 +2,154 @@ import { CAST, type VillagerId } from '../people/cast';
 import { onIsland, PLACES, QUAY, PIER } from '../world/layout';
 import type { Terrain } from '../world/Terrain';
 
-const SIZE = 900;
-/** Somewhere to look at: the island by itself, or everything the roads reach. */
+/** What's in view: the middle of it, how far across the shorter side goes in metres, and the size of the paper. */
+export interface Frame { cx: number; cz: number; span: number; w: number; h: number }
+interface At { x: number; z: number }
+export interface Marks { player: At; yaw: number; driving: boolean; truck: At; people: { id: VillagerId; x: number; z: number }[]; goals: (At & { on: boolean })[] }
 interface Sheet { span: number; cx: number; cz: number; whole: boolean }
+
 const ISLAND_SHEET: Sheet = { span: 720, cx: 78, cz: -84, whole: false }, REGION_SHEET: Sheet = { span: 4260, cx: 640, cz: -1190, whole: true };
+const SIZE = 900;
 const BANDS = [[222, 205, 160], [178, 196, 128], [158, 182, 112], [137, 167, 98], [118, 152, 88], [102, 137, 80], [90, 123, 74]];
+export const scaleOf = (f: Frame) => Math.min(f.w, f.h) / f.span;
 
 /** The sort of map you'd find on a board at a roadside station: flat colours, big lettering, slightly proud. */
 export class IslandMap {
-  private kept = new Map<Sheet, HTMLCanvasElement>();
+  private kept = new Map<Sheet, { c: HTMLCanvasElement; /** Made once the far country was all known. */ whole: boolean }>();
   constructor(private terrain: Terrain) {}
 
-  private background(s: Sheet) {
-    const old = this.kept.get(s);
-    if (old) return old;
-    const c = document.createElement('canvas'), T = this.terrain;
-    if (!s.whole || T.charted) this.kept.set(s, c);
-    c.width = c.height = SIZE;
-    const g = c.getContext('2d')!, img = g.createImageData(SIZE, SIZE), { span, cx, cz } = s;
-    const px = (x: number) => ((x - cx) / span + 0.5) * SIZE, pz = (z: number) => ((z - cz) / span + 0.5) * SIZE, len = (v: number) => (v / span) * SIZE;
-    const high = (x: number, z: number) => (s.whole ? T.roughAt(x, z) : T.heightAt(x, z)), lean = s.whole ? 9 : 2, steps = s.whole ? 26 : 9;
-    for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) {
-      const x = (i / SIZE - 0.5) * span + cx, z = (j / SIZE - 0.5) * span + cz, h = high(x, z), k = (j * SIZE + i) * 4, edge = !s.whole && Math.max(Math.abs(x - cx), Math.abs(z - cz)) > 350;
+  /** The whole of a sheet, in one go. */
+  static readonly island = ISLAND_SHEET;
+  static readonly region = REGION_SHEET;
+
+  /** Sea, sand and hills, with nothing drawn on them. */
+  private ground(cx: number, cz: number, span: number, n: number, whole: boolean) {
+    const T = this.terrain, c = document.createElement('canvas');
+    c.width = c.height = n;
+    const g = c.getContext('2d')!, img = g.createImageData(n, n);
+    const high = (x: number, z: number) => (whole ? T.roughAt(x, z) : T.heightAt(x, z)), lean = whole ? 9 : 2, steps = whole ? 26 : 9;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = ((i + 0.5) / n - 0.5) * span + cx, z = ((j + 0.5) / n - 0.5) * span + cz, h = high(x, z);
       let col: number[];
-      if (h < 0 || edge) { const near = !edge && h > -0.9; col = near ? [172, 211, 213] : h > -3 && !edge ? [146, 194, 203] : [128, 180, 193]; }
+      if (h < 0) col = h > -0.9 ? [172, 211, 213] : h > -3 ? [146, 194, 203] : [128, 180, 193];
       else {
-        const b = h < 2 ? 0 : Math.min(6, 1 + Math.floor((h - 2) / steps)), lit = Math.max(-1, Math.min(1, (high(x - lean, z - lean) - h) * (s.whole ? -0.12 : -0.35)));
+        const b = h < 2 ? 0 : Math.min(6, 1 + Math.floor((h - 2) / steps)), lit = Math.max(-1, Math.min(1, (high(x - lean, z - lean) - h) * (whole ? -0.12 : -0.35)));
         col = BANDS[b].map((v) => v * (1 + lit * 0.13));
       }
-      img.data.set([col[0], col[1], col[2], 255], k);
+      img.data.set([col[0], col[1], col[2], 255], (j * n + i) * 4);
     }
     g.putImageData(img, 0, 0);
-    g.fillStyle = '#c4d6b4';
-    for (const p of T.land.paddies) g.fillRect(px(p.x0), pz(p.z0), len(p.x1 - p.x0), len(p.z1 - p.z0));
-    g.fillStyle = '#d5cfbf';
-    g.fillRect(px(QUAY.x0), pz(QUAY.z0), len(QUAY.x1 - QUAY.x0), len(QUAY.z1 - QUAY.z0));
-    g.fillRect(px(PIER.x - 2.2), pz(PIER.z0), len(4.4), len(PIER.z1 - PIER.z0));
-    g.lineCap = g.lineJoin = 'round';
-    if (s.whole) for (const r of T.land.rivers) { g.beginPath(); for (let i = 0; i < r.count; i += 6) { const p = r.at(i); g.lineTo(px(p.x), pz(p.z)); } g.lineWidth = 4; g.strokeStyle = '#92c2cb'; g.stroke(); }
-    for (const pass of [0, 1]) for (const r of T.roads) {
-      g.beginPath();
-      const bores = T.land.spans.filter((q) => q.road === r && q.kind === 'tunnel'), dash = s.whole ? [30, 17] : [12, 7];
-      let gap = true;
-      for (let i = 0; i < r.count; i++) { const p = r.at(i); if (bores.some((q) => i > q.from && i < q.to && i % dash[0] < dash[1])) { gap = true; continue; } if (!gap) g.lineTo(px(p.x), pz(p.z)); else g.moveTo(px(p.x), pz(p.z)); gap = false; }
-      if (r.def.closed) g.closePath();
-      const paved = r.def.kind === 'paved', w = s.whole ? (r.def.mainland ? 6 : 2.6) : paved ? 6 : 4;
-      g.setLineDash(pass && !paved && !s.whole ? [5, 5] : []);
-      g.lineWidth = pass ? w * 0.6 : w;
-      g.strokeStyle = pass ? (paved ? '#fffaf0' : '#f2e2b8') : '#8d8265';
-      g.stroke();
-    }
-    g.setLineDash([]);
-    g.fillStyle = '#8c4a38';
-    const size = s.whole ? 0.5 : 1;
-    for (const b of T.land.sites) if (!['field', 'sunflowers', 'garden', 'pond'].includes(b.kind)) { g.save(); g.translate(px(b.x), pz(b.z)); g.rotate(-b.rot); g.fillRect(-4.2 * size, -3.4 * size, 8.4 * size, 6.8 * size); g.restore(); }
+    return c;
+  }
+  /** Draw both ahead of time, while nobody is waiting. */
+  warm() { this.sheet(ISLAND_SHEET); this.sheet(REGION_SHEET); }
+  private sheet(s: Sheet) {
+    const old = this.kept.get(s), whole = !s.whole || this.terrain.charted;
+    if (old && (old.whole || !whole)) return old.c;
+    const c = this.ground(s.cx, s.cz, s.span, SIZE, s.whole);
+    this.kept.set(s, { c, whole });
     return c;
   }
 
-  draw(o: { player: { x: number; z: number }; yaw: number; truck: { x: number; z: number }; people: { id: VillagerId; x: number; z: number }[]; goals: { x: number; z: number; on: boolean }[] }, whole: boolean) {
-    const sheet = whole ? REGION_SHEET : ISLAND_SHEET, px = (x: number) => ((x - sheet.cx) / sheet.span + 0.5) * SIZE, pz = (z: number) => ((z - sheet.cz) / sheet.span + 0.5) * SIZE, seen = (p: { x: number; z: number }) => whole || (Math.abs(p.x - sheet.cx) < sheet.span / 2 && Math.abs(p.z - sheet.cz) < sheet.span / 2);
-    const c = document.createElement('canvas'), k = 2;
-    c.width = c.height = SIZE * k;
-    c.className = 'map';
-    const g = c.getContext('2d')!;
-    g.scale(k, k);
-    g.drawImage(this.background(sheet), 0, 0, SIZE, SIZE);
+  /** Land, fields, rivers, roads and roofs, at any size. The lines are drawn afresh, so they stay sharp close up. */
+  land(g: CanvasRenderingContext2D, f: Frame) {
+    const T = this.terrain, s = scaleOf(f), px = (x: number) => (x - f.cx) * s + f.w / 2, pz = (z: number) => (z - f.cz) * s + f.h / 2;
+    const x0 = f.cx - f.w / 2 / s, x1 = f.cx + f.w / 2 / s, z0 = f.cz - f.h / 2 / s, z1 = f.cz + f.h / 2 / s, inside = (x: number, z: number, m: number) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m;
+    g.fillStyle = 'rgb(128,180,193)'; g.fillRect(0, 0, f.w, f.h);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    for (const q of [REGION_SHEET, ISLAND_SHEET]) {
+      if (q.cx - q.span / 2 > x1 || q.cx + q.span / 2 < x0 || q.cz - q.span / 2 > z1 || q.cz + q.span / 2 < z0) continue;
+      if (q === ISLAND_SHEET && s < 0.25) continue;
+      // The island's own sheet stops at its edges, where the bridge goes on
+      if (q === REGION_SHEET && x0 > ISLAND_SHEET.cx - 350 && x1 < ISLAND_SHEET.cx + 350 && z0 > ISLAND_SHEET.cz - 350 && z1 < ISLAND_SHEET.cz + 350) continue;
+      g.drawImage(this.sheet(q), px(q.cx - q.span / 2), pz(q.cz - q.span / 2), q.span * s, q.span * s);
+    }
+    g.fillStyle = '#c4d6b4';
+    for (const p of T.land.paddies) if (inside((p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, 120)) g.fillRect(px(p.x0), pz(p.z0), (p.x1 - p.x0) * s, (p.z1 - p.z0) * s);
+    g.fillStyle = '#d5cfbf';
+    g.fillRect(px(QUAY.x0), pz(QUAY.z0), (QUAY.x1 - QUAY.x0) * s, (QUAY.z1 - QUAY.z0) * s);
+    g.fillRect(px(PIER.x - 2.2), pz(PIER.z0), 4.4 * s, (PIER.z1 - PIER.z0) * s);
+    g.lineCap = g.lineJoin = 'round';
+    /** Follow a line, leaving out what's off the paper and what's too close together to see. */
+    const trace = (line: { count: number; at(i: number): At }, closed = false, skip: (i: number) => boolean = () => false) => {
+      const a = line.at(0), b = line.at(1), step = Math.max(1, Math.floor(2 / (Math.hypot(b.x - a.x, b.z - a.z) * s || 1))), n = closed ? line.count + 1 : line.count;
+      g.beginPath();
+      let pen = false;
+      for (let i = 0; i < n; i = i === n - 1 ? n : Math.min(n - 1, i + step)) { const p = line.at(i % line.count); if (skip(i) || !inside(p.x, p.z, 40 + step * 4)) { pen = false; continue; } if (pen) g.lineTo(px(p.x), pz(p.z)); else g.moveTo(px(p.x), pz(p.z)); pen = true; }
+      g.stroke();
+    };
+    g.strokeStyle = '#92c2cb'; g.lineWidth = Math.max(1.8, Math.min(18, 9 * s));
+    for (const r of T.land.rivers) trace(r);
+    const near = s > 0.3;
+    for (const pass of [0, 1]) for (const r of T.roads) {
+      const paved = r.def.kind === 'paved', w = Math.max(near ? (paved ? 3.4 : 2.4) : r.def.mainland ? 3 : 1.5, (paved ? 5.4 : 3.6) * s), bores = T.land.spans.filter((q) => q.road === r && q.kind === 'tunnel');
+      g.setLineDash(pass && !paved && near ? [w, w * 1.6] : []);
+      g.lineWidth = pass ? w * 0.62 : w;
+      g.strokeStyle = pass ? (paved ? '#fffaf0' : '#f2e2b8') : '#8d8265';
+      const dash = Math.max(8, Math.round(9 / s)), bare = Math.round(dash * 0.57);
+      trace(r, r.def.closed, (i) => bores.some((q) => i > q.from && i < q.to && i % dash < bare));
+    }
+    g.setLineDash([]);
+    g.fillStyle = '#8c4a38';
+    const size = Math.max(near ? 0.75 : 0.32, s);
+    for (const b of T.land.sites) if (!['field', 'sunflowers', 'garden', 'pond'].includes(b.kind) && inside(b.x, b.z, 12)) { g.save(); g.translate(px(b.x), pz(b.z)); g.rotate(-b.rot); g.fillRect(-3.6 * size, -2.9 * size, 7.2 * size, 5.8 * size); g.restore(); }
+  }
+
+  /** Names, people, where you're going, and where you are. Always the same size, however close in. */
+  marks(g: CanvasRenderingContext2D, f: Frame, o: Marks) {
+    const s = scaleOf(f), px = (x: number) => (x - f.cx) * s + f.w / 2, pz = (z: number) => (z - f.cz) * s + f.h / 2, seen = (p: At) => { const x = px(p.x), y = pz(p.z); return x > -8 && x < f.w + 8 && y > -8 && y < f.h + 8; };
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    const taken: number[][] = [];
-    const write = (text: string, x: number, y: number, size: number, color: string, always = false) => {
-      g.font = `600 ${size}px 'Avenir Next', 'Nunito Sans', 'Segoe UI', sans-serif`;
-      const w = g.measureText(text).width / 2 + 3;
-      const tx = Math.max(w + 4, Math.min(SIZE - w - 4, x));
+    const you = { x: px(o.player.x), y: pz(o.player.z) }, taken: number[][] = [[you.x, you.y, 15]];
+    const write = (text: string, x: number, y: number, size: number, color: string) => {
+      g.font = `700 ${size}px 'Zen Maru', 'Avenir Next', 'Segoe UI', sans-serif`;
+      const w = g.measureText(text).width / 2 + 3, tx = Math.max(w + 4, Math.min(f.w - w - 4, x));
       for (const dy of [0, 15, -29, 30, -44]) {
         const ty = y + dy;
-        if (!always && taken.some(([a, b, r]) => Math.abs(a - tx) < r + w && Math.abs(b - ty) < size)) continue;
+        if (taken.some(([a, b, r]) => Math.abs(a - tx) < r + w && Math.abs(b - ty) < size)) continue;
         taken.push([tx, ty, w]);
         g.lineWidth = 3.4; g.strokeStyle = '#fbf5e4e6'; g.strokeText(text, tx, ty);
         g.fillStyle = color; g.fillText(text, tx, ty);
         return;
       }
     };
-    if (whole) {
-      write('Minato', px(90), pz(120), 17, '#33413d', true);
-      write('Shiomi Island', px(78), pz(330), 13, '#5b6a66', true);
-    }
-    for (const p of [...PLACES].sort((a, b) => b.r - a.r)) if (whole ? !onIsland(p) : seen(p)) { const town = whole && p.r > 85; write(p.name, px(p.x), pz(p.z) - (p.r > 40 && !whole ? 0 : 14), town ? 17 : 13.5, town ? '#33413d' : '#5b6a66', !whole || town); }
-    // The one being followed goes on last, in red, over the others
-    for (const t of [...o.goals].filter((t) => !Number.isNaN(t.x) && seen(t)).sort((a, b) => +a.on - +b.on)) {
-      const x = px(t.x), y = pz(t.z);
-      g.beginPath(); g.arc(x, y - 13, 7.5, Math.PI * 0.85, Math.PI * 0.15); g.lineTo(x, y); g.closePath();
-      g.fillStyle = t.on ? '#c8412e' : '#8a7f6c'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#fbf5e4'; g.stroke();
-      g.beginPath(); g.arc(x, y - 13, 2.6, 0, 7); g.fillStyle = '#fbf5e4'; g.fill();
-    }
-    if (!whole) for (const p of o.people) {
+    const near = s > 0.3;
+    if (s > 0.36) for (const p of o.people) if (seen(p)) taken.push([px(p.x), pz(p.z), 6]);
+    if (!near) write('Shiomi Island', px(78), pz(330), 13, '#33413d');
+    for (const p of [...PLACES].sort((a, b) => b.r - a.r)) if (seen(p) && (near || !onIsland(p))) { const town = p.r > 85; write(p.name, px(p.x), pz(p.z) - 14, town ? 16 : 13, town ? '#33413d' : '#5b6a66'); }
+    if (s > 0.36) for (const p of o.people) {
       if (!seen(p)) continue;
       const x = px(p.x), y = pz(p.z);
       g.beginPath(); g.arc(x, y, 4.4, 0, 7); g.fillStyle = '#3f6f8f'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fbf5e4'; g.stroke();
-      write(CAST.find((v) => v.id === p.id)!.name, x, y + 13, 11, '#2c536e');
+      write(CAST.find((v) => v.id === p.id)!.name, x, y + 13, 11.5, '#2c536e');
     }
-    const tx = px(o.truck.x), tz = pz(o.truck.z);
-    g.beginPath(); g.roundRect(tx - 6, tz - 4, 12, 8, 2); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#33413d'; g.stroke();
-    g.save(); g.translate(px(o.player.x), pz(o.player.z)); g.rotate(Math.PI - o.yaw);
-    g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 7); g.lineTo(0, 3.5); g.lineTo(-7, 7); g.closePath();
-    g.fillStyle = '#e8a52e'; g.fill(); g.lineWidth = 1.8; g.strokeStyle = '#33413d'; g.stroke(); g.restore();
+    if (!o.driving) {
+      const x = px(o.truck.x), y = pz(o.truck.z);
+      g.beginPath(); g.roundRect(x - 8, y - 5.5, 16, 11, 3); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.8; g.strokeStyle = '#33413d'; g.stroke();
+      write('Truck', x, y + 14, 11.5, '#33413d');
+    }
+    // The one being followed goes on last, in red, over the others
+    for (const t of [...o.goals].filter((t) => !Number.isNaN(t.x) && seen(t)).sort((a, b) => +a.on - +b.on)) pin(g, px(t.x), pz(t.z), t.on);
+    g.beginPath(); g.arc(you.x, you.y, 21, 0, 7); g.fillStyle = '#e8a52e3d'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#e8a52ecc'; g.stroke();
+    arrow(g, you.x, you.y, Math.PI - o.yaw, 1.25);
+  }
+
+  /** A square of land by itself, for the small map to slide about under its window. */
+  patch(cx: number, cz: number, span: number, size: number) {
+    const c = document.createElement('canvas'), g = c.getContext('2d')!;
+    c.width = c.height = size;
+    this.land(g, { cx, cz, span, w: size, h: size });
     return c;
   }
 }
+
+export const pin = (g: CanvasRenderingContext2D, x: number, y: number, on: boolean) => {
+  g.beginPath(); g.arc(x, y - 13, 7.5, Math.PI * 0.85, Math.PI * 0.15); g.lineTo(x, y); g.closePath();
+  g.fillStyle = on ? '#c8412e' : '#8a7f6c'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#fbf5e4'; g.stroke();
+  g.beginPath(); g.arc(x, y - 13, 2.6, 0, 7); g.fillStyle = '#fbf5e4'; g.fill();
+};
+/** You. Points up the paper until it's turned. */
+export const arrow = (g: CanvasRenderingContext2D, x: number, y: number, turn: number, k = 1) => {
+  g.save(); g.translate(x, y); g.rotate(turn); g.scale(k, k);
+  g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 7); g.lineTo(0, 3.5); g.lineTo(-7, 7); g.closePath();
+  g.fillStyle = '#e8a52e'; g.fill(); g.lineWidth = 1.8; g.strokeStyle = '#33413d'; g.stroke(); g.restore();
+};

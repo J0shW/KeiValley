@@ -16,6 +16,10 @@ export interface Choices {
   season: 'auto' | SeasonId;
   /** The list of keys in the corner. */
   guide: boolean;
+  /** The strip along the bottom that names the song. */
+  songs: boolean;
+  /** The small round map on screen. */
+  corner: boolean;
 }
 
 /** How much faster the clock runs for each length of day: about 88, 44 and 22 minutes. */
@@ -23,7 +27,7 @@ export const PACE = { long: 1, medium: 2, short: 4 };
 const KEY = 'kei-truck-island-settings', REV = 2;
 
 export class Settings {
-  readonly now: Choices = { view: 'close', notes: 'one', sound: 1, look: 1, day: 'medium', season: 'auto', guide: true };
+  readonly now: Choices = { view: 'close', notes: 'one', sound: 1, look: 1, day: 'medium', season: 'auto', guide: true, songs: true, corner: true };
   onChange: () => void = () => {};
 
   constructor() {

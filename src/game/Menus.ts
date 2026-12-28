@@ -241,10 +241,10 @@ export class Menus {
 
   // ---- the notebook ----
 
-  open(tab: Tab = 'quests') { this.tab = tab; this.reading = this.sure = false; this.g.panel.show(this.notebook, true); }
+  open(tab: Tab = 'quests') { this.tab = tab; this.reading = this.sure = false; if (tab === 'map') this.g.mapView.home(); this.g.panel.show(this.notebook, true); }
 
   private notebook = (): View => {
-    const tabs = ([['quests', 'Notes'], ['map', 'Map'], ['bag', 'Bag'], ['people', 'People'], ['ledger', 'Ledger'], ['radio', 'Radio'], ['options', 'Options']] as [Tab, string][]).map(([id, label]) => ({ label, icon: id, on: this.tab === id, go: () => { this.tab = id; this.reading = this.sure = false; } }));
+    const tabs = ([['quests', 'Notes'], ['map', 'Map'], ['bag', 'Bag'], ['people', 'People'], ['ledger', 'Ledger'], ['radio', 'Radio'], ['options', 'Options']] as [Tab, string][]).map(([id, label]) => ({ label, icon: id, on: this.tab === id, go: () => { this.tab = id; this.reading = this.sure = false; if (id === 'map') this.g.mapView.home(); } }));
     return { tabs, ...(this.reading ? this.help() : this[this.tab]()) };
   };
 
@@ -318,19 +318,14 @@ export class Menus {
       }),
     };
   }
-  private map(): View {
-    const whole = this.whole ?? !this.g.onIsland;
-    return { title: whole ? 'Shiomi Bay' : 'Shiomi Island', picture: this.g.drawMap(whole), rows: [{ title: 'Show', pick: ([['The island', false], ['Everywhere', true]] as const).map(([label, on]) => ({ label, on: whole === on, act: () => { this.whole = on; } })) }] };
-  }
-  /** Which map is out. Until you choose, the one you're on. */
-  private whole: boolean | null = null;
+  private map(): View { this.g.mapView.draw(); return { title: 'Map', picture: this.g.mapView.root }; }
   /** What's typed in the box on the radio page, and what was wrong with it. */
   private wanting = ''; private wrong = '';
   private radio(): View {
     const { radio } = this.g, { kept, station } = radio, island = !radio.outside;
     const row = (s: Station): Row => {
       const on = station?.id === s.id, mine = radio.has(s), play = () => radio.tune(on ? null : s);
-      return { title: s.name, detail: on ? `${RECEPTION[radio.reception]}${s.about ? `. ${s.about}` : ''}` : s.about, on, go: play, buttons: [{ label: on ? 'Stop' : 'Listen', act: play }, mine ? { label: 'Forget', act: () => radio.forget(s) } : { label: 'Keep', act: () => radio.keep(s) }] };
+      return { title: s.name, detail: on ? `${RECEPTION[radio.reception]}. ${radio.song ? `♪ ${[radio.song.artist, radio.song.title].filter(Boolean).join(' · ')}` : s.about}` : s.about, on, go: play, buttons: [{ label: on ? 'Stop' : 'Listen', act: play }, mine ? { label: 'Forget', act: () => radio.forget(s) } : { label: 'Keep', act: () => radio.keep(s) }] };
     };
     const ask = () => {
       const q = this.wanting.trim(); this.wrong = '';
@@ -352,6 +347,7 @@ export class Menus {
         ...radio.found.filter((s) => !radio.has(s)).map(row),
         { title: 'Listening', head: true },
         ...(radio.adjustable ? [{ title: 'Loudness', detail: 'Against the engine.', pick: ([['Soft', 0.3], ['Middling', 0.6], ['Loud', 1]] as const).map(([label, volume]) => ({ label, on: kept.volume === volume, act: () => radio.set({ volume }) })) }] : []),
+        this.choose('songs', 'Song titles', [[true, 'Show'], [false, 'Hide']], 'Along the bottom of the screen when the song changes. Some stations do not say.'),
         { title: 'When you get out', pick: ([['It stays in the truck', false], ['It comes with you', true]] as const).map(([label, keep]) => ({ label, on: kept.keep === keep, act: () => radio.set({ keep }) })) },
       ],
     };
@@ -367,6 +363,8 @@ export class Menus {
         { title: 'The truck', detail: 'Stuck somewhere? The load comes too.', buttons: [{ label: 'Back to the road', act: () => g.toRoad() }] },
         { title: 'Screen and sound', head: true },
         this.choose('notes', 'Notes on screen', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]),
+        this.choose('corner', 'Small map', [[true, 'Show'], [false, 'Hide']], touch ? 'Tap it to open the big one.' : 'G shows and hides it.'),
+        this.choose('songs', 'Song titles', [[true, 'Show'], [false, 'Hide']]),
         ...(touch ? [] : [this.choose('guide', 'Keys in the corner', [[true, 'Show'], [false, 'Hide']])]),
         this.choose('look', 'Looking around', [[0.6, 'Slow'], [1, 'Normal'], [1.6, 'Fast']]),
         this.choose('sound', 'Sound', [[1, 'Full'], [0.45, 'Quiet'], [0, 'Off']]),
@@ -393,7 +391,7 @@ export class Menus {
         { title: 'Friends', detail: 'A chat a day, a present now and then. People remember.' },
         { title: 'Home', detail: 'Sleep at your front door to start the next day, or rest your eyes anywhere from the options page. The game saves as you go.' },
         { title: 'The arrow', detail: `It leads to whatever you follow in the notebook, one thing at a time, or nothing at all. ${touch ? 'Tap the note' : 'Press F for the next one, or L'} to pick another.` },
-        ...(touch ? [] : [{ title: 'Other keys', detail: 'Esc menu, L notebook, B bag, J map, F next thing to follow, V change view and Q next station (in the truck), M mute, Tab hide the keys.' }]),
+        ...(touch ? [] : [{ title: 'Other keys', detail: 'Esc menu, L notebook, B bag, J map, G small map, F next thing to follow, V change view and Q next station (in the truck), M mute, Tab hide the keys.' }]),
       ],
     };
   }

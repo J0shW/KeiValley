@@ -1,3 +1,5 @@
+import { NowPlaying, type Song } from './NowPlaying';
+
 /** Real radio, from real places, over the internet. */
 export interface Station { id: string; name: string; url: string; /** Where it is and what it plays. */ about: string; /** In the public directory, which likes to be told when somebody tunes in. */ listed?: boolean }
 export type Reception = 'off' | 'tuning' | 'on' | 'tap' | 'lost';
@@ -17,6 +19,8 @@ const TAGS = 9;
 export const OWN = 'own';
 /** Seconds to stay connected with the sound down, for when you hop out to drop off a box. And how long a station gets to answer. */
 const HOLD = 40, PATIENCE = 14;
+/** Seconds to wait for the name of a song before giving the station's name by itself. */
+const NAMELESS = 4;
 /** Seconds before each further try once a station has gone. */
 const AGAIN = [1.5, 5, 12];
 const KEY = 'kei-truck-island-radio', MOST = 12;
@@ -41,11 +45,17 @@ export class Radio {
   onChange: () => void = () => {};
   /** Something worth saying aloud. */
   onNews: (text: string) => void = () => {};
+  /** Something new is on, or a station that doesn't say what it's playing. */
+  onAir: (station: Station, song: Song | null) => void = () => {};
+  private playing = new NowPlaying((song) => { const s = this.station; if (!s) return; this.label(s); if (song) { this.told = s.id; this.onAir(s, song); } this.onChange(); });
+  /** What's on now, if the station says. */
+  get song() { return this.playing.song; }
   private el: HTMLAudioElement | null = null;
   private url = '';
   private idle = 0; private waited = 0; private retry = 0; private tries = 0;
   private asked = 0;
   private told = '';
+  private sung = 0;
 
   constructor() {
     try {
@@ -73,7 +83,7 @@ export class Radio {
     const s = to && to !== OWN ? to : null; this.hopes = null;
     this.kept.guest = s && !this.has(s) ? s : null;
     this.kept.at = to === OWN ? OWN : s?.id ?? '';
-    this.drop(); this.told = ''; this.save(); this.share();
+    this.drop(); this.playing.forget(); this.told = ''; this.save(); this.share();
     if (s) {
       this.connect(); // straight away, while the tap still counts
       if (s.listed) void fetch(`${DIRECTORY[0]}/json/url/${encodeURIComponent(s.id)}`).catch(() => {});
@@ -137,7 +147,7 @@ export class Radio {
     const s = this.hopes?.shift();
     if (!s) { this.hopes = null; this.kept.at = ''; this.kept.guest = null; this.drop(); this.save(); return; }
     this.kept.guest = this.has(s) ? null : s; this.kept.at = s.id; this.save();
-    this.drop(); if (this.begun) this.connect(); this.onChange();
+    this.drop(); this.playing.forget(); if (this.begun) this.connect(); this.onChange();
   }
   /** Only what this browser can play, and each station once. `kind`: by kind, so a station has to mean it. */
   private sift(list: Listing[], kind: boolean) {
@@ -196,14 +206,17 @@ export class Radio {
 
   /** Every frame. `near`: you're where you can hear it. `level`: the game's own loudness, 0 to 1. */
   update(dt: number, near: boolean, level: number) {
-    if (!this.station) return;
+    if (!this.station) { this.playing.follow(''); return; }
     const heard = (near || this.kept.keep) && level > 0, el = this.element();
     this.idle = heard ? 0 : this.idle + dt;
+    const on = heard && this.reception === 'on';
+    if (on || !heard || this.reception === 'off') this.playing.follow(on ? this.station.url : '');
+    this.sung = on ? this.sung + dt : 0;
     if (this.idle > HOLD) { if (this.reception !== 'off') this.drop(); return; }
     if (el.muted === heard) el.muted = !heard;
     const v = level * this.kept.volume; if (Math.abs(el.volume - v) > 0.01) el.volume = v;
     if (this.retry > 0) { if ((this.retry -= dt) <= 0) { this.retry = 0; this.connect(); } return; }
-    if (this.reception === 'on' && heard && this.told !== this.station.id) { this.told = this.station.id; this.onNews(`On air: ${this.station.name}`); this.label(this.station); }
+    if (this.sung > NAMELESS && this.told !== this.station.id) { this.told = this.station.id; this.onAir(this.station, null); this.label(this.station); }
     if (this.reception === 'off' && heard) this.connect();
     // Paused from outside: a phone call, or the headphones came out
     else if (this.reception === 'on' && el.paused) { this.release(); this.say('tap'); }
@@ -212,5 +225,5 @@ export class Radio {
 
   /** Let other apps play alongside, or not. Only some phones ask. */
   private share() { const s = (navigator as { audioSession?: { type: string } }).audioSession; if (s) try { s.type = this.own ? 'ambient' : 'auto'; } catch { /* as it was, then */ } }
-  private label(s: Station) { if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: s.name, artist: 'Kei Truck Island' }); }
+  private label(s: Station) { if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata(this.song ? { title: this.song.title, artist: this.song.artist, album: s.name } : { title: s.name, artist: 'Kei Truck Island' }); }
 }

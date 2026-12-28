@@ -1,0 +1,53 @@
+import { arrow, type IslandMap } from './IslandMap';
+
+/** Metres across the window, across the piece of land kept behind it, and how far you go before it needs another. */
+const SPAN = 300, KEPT = 620, SLACK = 140;
+/** Seconds between drawings: it doesn't have to be smoother than the eye can follow. */
+const EVERY = 1 / 24;
+interface At { x: number; z: number }
+
+/** The small round one on screen. Whatever is ahead of you is at the top. */
+export class CornerMap {
+  private root = document.createElement('div');
+  private canvas = document.createElement('canvas');
+  private land: HTMLCanvasElement | null = null;
+  private mid = { x: 0, z: 0 };
+  private wide = 0; private scale = 1;
+  private wait = 0;
+  private shown = false;
+
+  constructor(private map: IslandMap, onTap: () => void) {
+    this.root.id = 'corner'; this.root.append(this.canvas);
+    this.root.addEventListener('click', onTap);
+    document.body.append(this.root);
+    new ResizeObserver(() => { this.wide = 0; }).observe(this.root);
+  }
+
+  show(on: boolean) { if (on === this.shown) return; this.shown = on; document.body.classList.toggle('mapped', on); this.wait = 0; }
+
+  /** `ahead` is the way the view faces, and `facing` the way you do. */
+  update(dt: number, at: At, ahead: number, facing: number, truck: At | null, goal: At | null) {
+    if (!this.shown || (this.wait -= dt) > 0) return;
+    this.wait = EVERY;
+    if (!this.wide) {
+      this.wide = this.root.clientWidth; if (!this.wide) return;
+      this.scale = Math.min(devicePixelRatio, 2.5); this.canvas.width = this.canvas.height = Math.round(this.wide * this.scale); this.land = null;
+    }
+    const w = this.wide, s = w / SPAN, half = w / 2, size = KEPT * s;
+    if (!this.land || Math.max(Math.abs(at.x - this.mid.x), Math.abs(at.z - this.mid.z)) > SLACK) { this.mid = { x: at.x, z: at.z }; this.land = this.map.patch(at.x, at.z, KEPT, Math.round(size * this.scale)); }
+    const g = this.canvas.getContext('2d')!, turn = ahead - Math.PI;
+    g.setTransform(this.scale, 0, 0, this.scale, 0, 0);
+    g.clearRect(0, 0, w, w);
+    g.save(); g.beginPath(); g.arc(half, half, half, 0, 7); g.clip();
+    g.translate(half, half); g.rotate(turn);
+    g.drawImage(this.land, (this.mid.x - at.x) * s - size / 2, (this.mid.z - at.z) * s - size / 2, size, size);
+    g.restore();
+    /** Where something goes, brought in to the rim if it's further off than that. */
+    const place = (p: At, rim: number) => { const x = (p.x - at.x) * s, y = (p.z - at.z) * s, a = x * Math.cos(turn) - y * Math.sin(turn), b = x * Math.sin(turn) + y * Math.cos(turn), d = Math.hypot(a, b), k = d > rim ? rim / d : 1; return [half + a * k, half + b * k, k] as const; };
+    if (truck) { const [x, y] = place(truck, half - 9); g.beginPath(); g.roundRect(x - 6, y - 4.5, 12, 9, 2.5); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#33413d'; g.stroke(); }
+    if (goal) { const [x, y] = place(goal, half - 8); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#c8412e'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fbf5e4'; g.stroke(); }
+    const [nx, ny] = [half + Math.sin(turn) * (half - 9), half - Math.cos(turn) * (half - 9)];
+    g.font = "900 11px 'Zen Maru', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = '#22364b'; g.strokeText('N', nx, ny); g.fillStyle = '#fdf6e6'; g.fillText('N', nx, ny);
+    arrow(g, half, half, ahead - facing, 0.85);
+  }
+}

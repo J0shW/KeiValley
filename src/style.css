@@ -241,7 +241,36 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #panel .hearts i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--red); }
 #panel .hearts i.on { background: var(--red); }
 #panel .empty { margin: 10px 0 14px; font-size: 16px; max-width: 46ch; }
-#panel .map { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(min(740px, 100dvh - 20px) - 142px); margin: 0 auto; border-radius: 6px; box-shadow: 0 0 0 4px #fffaf0, 0 3px 12px #14222c40; }
+#panel .rows:has(.mapview) { padding: 0; overflow: hidden; }
+#panel .mapview { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.mapview canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.mapview canvas:active { cursor: grabbing; }
+.mapview div { position: absolute; display: flex; gap: 6px; }
+.mapview .zoom { right: 12px; bottom: 12px; flex-direction: column; }
+.mapview .go { left: 12px; bottom: 12px; }
+.mapview .corner { left: 12px; top: 12px; }
+#panel .mapview button { min-height: 42px; padding: 5px 14px 7px; border: 0; border-radius: 9px; font-size: 14px; background: var(--paper); box-shadow: 0 2px 0 #b9a677, 0 3px 9px #14222c40; }
+#panel .mapview .zoom button { width: 46px; height: 46px; padding: 0 0 4px; font-size: 25px; line-height: 1; }
+#panel .mapview button:active { transform: translateY(1px); }
+
+/* ---- the small map, and what's on the radio ---- */
+#corner { position: fixed; right: var(--r); bottom: var(--b); width: 168px; height: 168px; border-radius: 50%; box-shadow: 0 0 0 4px #22364b, 0 0 0 6px #d9d3c2, 0 5px 14px #14222c66; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity 0.35s; }
+#corner canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.playing.mapped #corner { opacity: 1; visibility: visible; }
+.talking #corner, .paneled #corner, .reading #corner, .sailing #corner { opacity: 0 !important; visibility: hidden !important; }
+.mapped #speed { right: calc(var(--r) + 186px); }
+.touch #corner { width: 92px; height: 92px; right: auto; left: calc(50% + 60px); box-shadow: 0 0 0 3px #22364b, 0 0 0 4.5px #d9d3c2, 0 3px 9px #14222c55; }
+
+#ticker { position: fixed; left: 50%; bottom: 0; z-index: 2; width: min(520px, 100vw); padding: 0 0 env(safe-area-inset-bottom); border-radius: 8px 8px 0 0; overflow: hidden; pointer-events: none; color: #fdf6e6; background: #1b2b3ce0; opacity: 0; transform: translate(-50%, 100%); transition: opacity 0.4s, transform 0.4s; }
+.playing #ticker.on { opacity: 1; transform: translate(-50%, 0); }
+.talking #ticker, .paneled #ticker, .reading #ticker { opacity: 0 !important; }
+#ticker p { display: flex; gap: 9px; width: max-content; margin: 0; font-size: 12.5px; line-height: 17px; white-space: nowrap; will-change: transform; }
+#ticker i { font-style: normal; color: #f2b84b; }
+#ticker b { font-weight: 700; }
+#ticker span { opacity: 0.66; }
+#ticker.still p { max-width: 100%; margin: 0 auto; padding: 0 12px; }
+#ticker.still b { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 560px) { #ticker { border-radius: 0; } }
 
 /* ---- touch ---- */
 #touch { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.35s; touch-action: none; }
@@ -327,12 +356,12 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
   .touch #coach { top: calc(var(--t) + 142px); }
   .touch #place { top: calc(var(--t) + 210px); }
   .touch #speed { left: var(--l); bottom: calc(var(--b) + 104px); width: 78px; height: 78px; }
+  .touch #corner { left: calc(var(--l) + 2px); bottom: calc(var(--b) + 196px); width: 96px; height: 96px; }
   #touch .top3 { top: auto; right: calc(var(--r) + 170px); bottom: var(--b); width: 56px; height: 56px; border-radius: 50%; font-size: 12px; }
 }
 @media (max-height: 460px) {
   #title h1 { font-size: 46px; margin-bottom: 14px; }
   #title .jp { font-size: 20px; padding: 10px 8px 18px; }
-  #panel .map { max-height: none; width: 100%; }
   #panel.book { grid-template-columns: 80px minmax(0, 1fr); }
   #panel nav { gap: 3px; padding: 7px 0 7px 7px; }
   #panel nav button { font-size: 12px; gap: 0; }
@@ -357,6 +386,7 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
   .touch #coach, .touch:has(#speed.on) #coach { top: var(--t); left: calc(var(--l) + 268px); right: calc(var(--r) + 236px); width: auto; max-width: none; padding: 6px 12px 7px; font-size: 13px; line-height: 1.35; transform: translateY(-8px); }
   .touch.playing #coach.on { transform: none; }
   .touch #speed { left: calc(var(--l) + 140px); }
+  .touch #corner { left: calc(var(--l) + 246px); }
   .touch #coach.fresh { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) { #pin i, #coach.fresh, #tasks > div, #toast .on i { animation: none; } }
