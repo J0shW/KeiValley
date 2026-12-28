@@ -353,3 +353,6 @@ export const PLACES = [
   ...MAINLAND_PLACES,
   ...ISLET_PLACES,
 ];
+
+/** The tables in front of the café, one at each end of the deck, where there's room to pull up a chair. */
+export const CAFE_TABLES: XZ[] = [[6, 4.4], [-5.4, 4.6]];

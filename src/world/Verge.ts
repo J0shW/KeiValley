@@ -289,6 +289,6 @@ function shelter(kit: Kit) {
   kit.box('planks', '#7a5f49', 3.2, 2.1, 0.08, 0, 1.15, -0.85, { solid: true });
   for (const s of [-1, 1]) { kit.box('planks', '#7a5f49', 0.08, 2.1, 1.5, s * 1.58, 1.15, -0.12, { solid: true }); kit.box('timber', '#5f4636', 0.1, 2.3, 0.1, s * 1.58, 1.2, 0.7); }
   kit.box('corrugated', '#7f9aa3', 3.8, 0.07, 2.4, 0, 2.4, 0, { rx: 0.1 });
-  kit.box('timber', '#8f6c4b', 2.6, 0.08, 0.42, 0, 0.5, -0.55, { solid: true });
+  kit.box('timber', '#8f6c4b', 2.6, 0.08, 0.42, 0, 0.5, -0.55, { solid: true }); kit.seat(0, 0.54, -0.52, 0, 2.6);
   kit.cyl('metal', '#c9ccc6', 0.03, 0.03, 2.3, 2.3, 1.15, 0.8, { seg: 7, thin: true }); kit.cyl('plain', '#d9d4c4', 0.3, 0.3, 0.04, 2.3, 2.3, 0.8, { rx: Math.PI / 2, seg: 20 });
 }

@@ -105,7 +105,7 @@ export const display = small((kit: Kit, w: number, x: number, z: number, seed: n
   }
   kit.box('timber', '#6d4f38', w, 0.34, 0.8, x, 0.17, z + 0.2, { solid: true });
 });
-export const stool = small((kit: Kit, x: number, z: number, c: string = '#3f6f9a') => { kit.cyl('plain', c, 0.17, 0.17, 0.05, x, 0.43, z, { seg: 10 }); kit.cyl('metal', '#9a9f9c', 0.03, 0.12, 0.42, x, 0.21, z, { seg: 7 }); });
+export const stool = small((kit: Kit, x: number, z: number, c: string = '#3f6f9a') => { kit.seat(x, 0.455, z); kit.cyl('plain', c, 0.17, 0.17, 0.05, x, 0.43, z, { seg: 10 }); kit.cyl('metal', '#9a9f9c', 0.03, 0.12, 0.42, x, 0.21, z, { seg: 7 }); });
 export const crateStack = small((kit: Kit, x: number, z: number, n: number, c: string = '#d8b23c') => { for (let i = 0; i < n; i++) { kit.box('plain', pick([c, c, '#b8432f', '#3f6f5a'], i), 0.44, 0.27, 0.34, x, 0.14 + i * 0.285, z, { ry: (i * 37) % 7 * 0.03 }); kit.box('plain', '#2c2a28', 0.36, 0.02, 0.27, x, 0.28 + i * 0.285, z); } });
 /** Round red box, still collected twice a day. */
 export function postBox(kit: Kit, x: number, z: number) { kit.cyl('plain', '#c2331f', 0.2, 0.2, 1.05, x, 0.72, z, { seg: 16, thin: true }); kit.cyl('plain', '#a52a1a', 0.24, 0.26, 0.2, x, 0.1, z, { seg: 16 }); kit.geo('plain', '#c2331f', new SphereGeometry(0.24, 14, 6, 0, 6.29, 0, 1.57).scale(1, 0.6, 1), x, 1.25, z); kit.box('plain', '#1e1b1a', 0.22, 0.035, 0.03, x, 1.08, z + 0.19); }

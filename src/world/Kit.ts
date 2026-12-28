@@ -4,11 +4,18 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Physics, RAPIER } from '../core/Physics';
 import { buildMaterial, mute, type BuildMaterial } from './materials';
+import type { Seat } from './seats';
 
 const CHUNK = 80;
 
 /** Somewhere that shines: after dark, or always. */
-export interface Lamp { at: Vector3; power: number; always: boolean }
+export interface Lamp {
+  at: Vector3; power: number; always: boolean;
+  /** Metres above whatever it shines on. */
+  up?: number;
+  /** Part of a bridge or a tunnel: lights the road there, and nothing above or below. */
+  deck?: boolean;
+}
 
 export interface Place {
   rx?: number; ry?: number; rz?: number;
@@ -77,7 +84,7 @@ export function bevelBox(w: number, h: number, d: number, b: number) {
 /** Something solid, remembered so that copies of it can be put down elsewhere. */
 interface Solid { desc: RAPIER.ColliderDesc; at: Matrix4; thin: boolean }
 /** One building, sign or post, worked out once and then stamped wherever it's wanted. */
-export interface Mould { parts: Part[]; /** Things too small to be worth drawing from down the street. */ fine: Part[]; solids: Solid[]; lamps: Lamp[] }
+export interface Mould { parts: Part[]; /** Things too small to be worth drawing from down the street. */ fine: Part[]; solids: Solid[]; lamps: Lamp[]; seats: Seat[] }
 interface Part { mat: BuildMaterial; geo: BufferGeometry }
 
 /** Geometry already in place, or a stamp still to be moved to where it goes. */
@@ -99,6 +106,8 @@ export class Kit {
   private parts = 0;
   /** Places that shine after dark. */
   readonly lamps: Lamp[] = [];
+  /** Places to sit down. */
+  readonly seats: Seat[] = [];
 
   /** Everything solid put down so far, so it can be taken up again. */
   readonly colliders: RAPIER.Collider[] = [];
@@ -115,7 +124,7 @@ export class Kit {
     const tiny = kit.split();
     fn(kit);
     const merge = (k: Kit) => [...k.buckets.values()].map(({ mat, geos }): Part => { const geo = mergeGeometries(geos.map((g) => g.geo))!; geos.forEach((g) => g.geo.dispose()); return { mat, geo }; });
-    return { parts: merge(kit), fine: merge(tiny), solids: kit.solids, lamps: kit.lamps };
+    return { parts: merge(kit), fine: merge(tiny), solids: kit.solids, lamps: kit.lamps, seats: kit.seats };
   }
   /** Where small things go, if they are being kept apart to be drawn only from close by. */
   private tiny: Kit | null = null;
@@ -131,6 +140,7 @@ export class Kit {
     for (const p of m.parts) this.bucket(p.mat, at).geos.push({ geo: p.geo, at, base, shade });
     for (const s of m.solids) this.settle(s.desc, at.clone().multiply(s.at), s.thin);
     for (const l of m.lamps) this.lamps.push({ ...l, at: l.at.clone().applyMatrix4(at) });
+    for (const s of m.seats) this.seats.push({ ...s, at: s.at.clone().applyMatrix4(at), yaw: s.yaw + turn(at) });
   }
   private bucket(mat: BuildMaterial, m: Matrix4): { mat: BuildMaterial; geos: Piece[] } {
     if (this.small && this.tiny) return this.tiny.bucket(mat, m);
@@ -150,7 +160,10 @@ export class Kit {
     this.floor = floor; this.depth--;
   }
 
-  lamp(x: number, y: number, z: number, power = 1, always = false) { this.lamps.push({ at: this.toWorld(x, y, z), power, always }); }
+  lamp(x: number, y: number, z: number, power = 1, always = false, deck = false) { const at = this.toWorld(x, y, z); this.lamps.push({ at, power, always, up: this.floor > -1e3 && !deck ? at.y - this.floor : y, deck }); }
+
+  /** Something that can be sat on, with its top at `y`, facing along `ry`. */
+  seat(x: number, y: number, z: number, ry = 0, wide = 0.4, open = false) { this.seats.push({ at: this.toWorld(x, y, z), yaw: ry + turn(this.frame), wide, open }); }
 
   toWorld(x: number, y: number, z: number) { return new Vector3(x, y, z).applyMatrix4(this.frame); }
 
@@ -230,6 +243,9 @@ export class Kit {
     this.buckets.clear();
   }
 }
+
+/** How far round something has been turned, on the level. */
+const turn = (m: Matrix4) => Math.atan2(m.elements[8], m.elements[10]);
 
 /** Copy pieces into one geometry, moving the stamps into place on the way. */
 function* join(pieces: Piece[]): Generator<void, BufferGeometry> {

@@ -193,7 +193,7 @@ export function playground(kit: Kit) {
   kit.at(-5, 0, -4, 0, () => {
     for (const x of [-2.4, 2.4]) for (const s of [-1, 1]) kit.cyl('metal', BLUE, 0.05, 0.05, 2.7, x, 1.25, s * 0.55, { rx: -s * 0.42, seg: 8, thin: true });
     kit.cyl('metal', BLUE, 0.05, 0.05, 5, 0, 2.45, 0, { rz: Math.PI / 2, seg: 8 });
-    for (const x of [-1.1, 1.1]) { for (const s of [-0.24, 0.24]) kit.cyl('metal', '#8b8f90', 0.012, 0.012, 1.95, x + s, 1.48, 0, { seg: 5 }); kit.box('timber', '#a97f52', 0.6, 0.05, 0.24, x, 0.5, 0); }
+    for (const x of [-1.1, 1.1]) { for (const s of [-0.24, 0.24]) kit.cyl('metal', '#8b8f90', 0.012, 0.012, 1.95, x + s, 1.48, 0, { seg: 5 }); kit.box('timber', '#a97f52', 0.6, 0.05, 0.24, x, 0.5, 0); kit.seat(x, 0.525, 0); }
   });
   kit.at(4.5, 0, -4.5, 0, () => [0, 1, 2].forEach((i) => { for (const s of [-0.75, 0.75]) kit.cyl('metal', [RED, YEL, BLUE][i], 0.04, 0.04, 1.1 + i * 0.4, i * 1.6 - 1.6 + s, 0.55 + i * 0.2, 0, { seg: 8, thin: true }); kit.cyl('metal', '#c3c7c6', 0.03, 0.03, 1.5, i * 1.6 - 1.6, 1.05 + i * 0.4, 0, { rz: Math.PI / 2, seg: 8 }); }));
   for (let i = 0; i < 7; i++) kit.geo('plain', [RED, YEL, BLUE, '#5b9a5a'][i % 4], new TorusGeometry(0.3, 0.12, 10, 20), -8 + i * 0.95, 0.12, 5.6, { ry: 0 });

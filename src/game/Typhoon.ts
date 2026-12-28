@@ -38,7 +38,7 @@ const ROOM = 2.1;
 interface Loose { id: string; name: string; at: { x: number; z: number; yaw: number }; look: LooseLook; who: VillagerId; thanks: string; lost: string }
 /** Things that will not be there in the morning unless somebody does something about it. */
 export const LOOSE: Loose[] = [
-  { id: 'cafe', name: 'the café parasols', at: by('cafe', 5.2, 4.6), look: 'parasols', who: 'sachiko', thanks: 'Sachiko found her parasols exactly where she left them', lost: 'The café parasols are in the harbour. Both of them' },
+  { id: 'cafe', name: 'the café parasols', at: by('cafe', 6, 4.4), look: 'parasols', who: 'sachiko', thanks: 'Sachiko found her parasols exactly where she left them', lost: 'The café parasols are in the harbour. Both of them' },
   { id: 'quay', name: 'the skiff on the quay', at: { x: 50, z: 139.5, yaw: 0.3 }, look: 'skiff', who: 'genzo', thanks: 'Genzo tapped the skiff twice, and then tapped you', lost: 'The skiff went for a walk along the quay in the night' },
   { id: 'farm', name: "Tomoe's seedlings", at: by('farm', 5, 8), look: 'frames', who: 'tomoe', thanks: 'Tomoe has not lost one seedling. She counted', lost: "Tomoe's seedlings are now everybody's seedlings" },
   { id: 'beach', name: "Ono's ice stand", at: { x: -202.4, z: 29, yaw: Math.PI / 2 }, look: 'stand', who: 'ono', thanks: "Ono's stand did not move. Ono did a small dance", lost: "Ono's stand is upside down. He says it has never been so clean underneath" },

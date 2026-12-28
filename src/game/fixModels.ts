@@ -3,7 +3,7 @@ import { STONE } from './Fox';
 import { bench, signFace, torii, WOOD } from '../world/Buildings';
 import type { Kit } from '../world/Kit';
 import { onTheSlip } from '../world/Ferry';
-import { PADDY_BENCH, site, type SiteId } from '../world/layout';
+import { CAFE_TABLES, PADDY_BENCH, site, type SiteId } from '../world/layout';
 import { board, crates } from '../world/MainlandBuildings';
 import { registerSign } from '../world/materials';
 import { signTexture } from '../world/textures';
@@ -60,7 +60,7 @@ export function plant(kit: Kit, k: number, flowers: boolean, size: number) {
 function table(kit: Kit, x: number, z: number, cloth: string, shade?: string) {
   kit.at(x, 0, z, 0, () => {
     kit.cyl('planks', '#c69a6a', 0.55, 0.55, 0.05, 0, 0.74, 0, { seg: 22 }); kit.cyl('metal', '#4a5150', 0.04, 0.05, 0.72, 0, 0.36, 0, { seg: 8 }); kit.cyl('metal', '#4a5150', 0.24, 0.28, 0.04, 0, 0.03, 0, { seg: 16 }); kit.solid(0.7, 0.78, 0.7, 0, 0.39, 0);
-    for (let i = 0; i < 3; i++) { const a = i * 2.09 + 0.6; kit.at(Math.cos(a) * 0.95, 0, Math.sin(a) * 0.95, -a, () => { kit.box('plain', cloth, 0.4, 0.05, 0.4, 0, 0.45, 0); kit.box('plain', cloth, 0.05, 0.42, 0.38, 0.19, 0.7, 0, { rz: -0.12 }); for (const u of [-0.16, 0.16]) for (const v of [-0.16, 0.16]) kit.cyl('metal', '#4a5150', 0.014, 0.014, 0.44, u, 0.22, v, { seg: 5 }); }); }
+    for (let i = 0; i < 3; i++) { const a = i * 2.09 + 0.6; kit.at(Math.cos(a) * 0.95, 0, Math.sin(a) * 0.95, -a, () => { kit.seat(-0.02, 0.475, 0, -Math.PI / 2); kit.box('plain', cloth, 0.4, 0.05, 0.4, 0, 0.45, 0); kit.box('plain', cloth, 0.05, 0.42, 0.38, 0.19, 0.7, 0, { rz: -0.12 }); for (const u of [-0.16, 0.16]) for (const v of [-0.16, 0.16]) kit.cyl('metal', '#4a5150', 0.014, 0.014, 0.44, u, 0.22, v, { seg: 5 }); }); }
     kit.cyl('plain', '#f3ede0', 0.045, 0.035, 0.08, 0.2, 0.81, 0.1, { seg: 12 }); kit.cyl('plain', '#f3ede0', 0.045, 0.035, 0.08, -0.22, 0.81, -0.08, { seg: 12 });
     if (shade) { kit.cyl('timber', '#c6a273', 0.025, 0.025, 2.5, 0, 1.3, 0, { seg: 8, thin: true }); kit.geo('plain', shade, new CylinderGeometry(0.06, 1.5, 0.5, 8), 0, 2.45, 0); kit.geo('plain', '#f4eedd', new CylinderGeometry(0.05, 0.42, 0.16, 8), 0, 2.66, 0); }
   });
@@ -161,7 +161,7 @@ kit.at(u, 0.34, v, k, () => plant(kit, k + i * 11, full, built > 2 ? 1.25 : 1));
     if (done) { lantern(kit, 0.44, 1.74, 0, 0.25, ['#ffd08a', '#ffb98a', '#ffe2ae'][i % 3], 1.15); return; }
     kit.geo('plain', '#e9dfc8', new SphereGeometry(0.25, 12, 9).scale(1, 1.2, 1), 0.44, 1.74, 0); for (const s of [-1, 1]) kit.cyl('plain', '#2b2624', 0.1, 0.1, 0.04, 0.44, 1.74 + s * 0.3, 0, { seg: 10 });
   })); },
-  cafeseats: (kit, _b, done, g) => on(kit, 'cafe', g, () => { if (!done) return; table(kit, 4.6, 4.2, '#d9674e', '#d9674e'); table(kit, 6.1, 6.6, '#3f7a6a'); planter(kit, 6.6, 2.4, 1.6, true, 2); }),
+  cafeseats: (kit, _b, done, g) => on(kit, 'cafe', g, () => { if (!done) return; CAFE_TABLES.forEach(([x, z], i) => table(kit, x, z, i ? '#3f7a6a' : '#d9674e', i ? undefined : '#d9674e')); planter(kit, 6.6, 2.4, 1.6, true, 2); }),
   hallroof: (kit, _b, done, g) => on(kit, 'hall', g, () => kit.at(0, 0, -1.6, 0, () => roofPatch(kit, { d: 6.6, y: 3.3, rise: 2.1, over: 1 }, 2.9, 3.4, done ? '#4f7f7a' : null))),
   quaylight: (kit, _b, done, g) => { for (let i = 0; i < 5; i++) { const x = 46 + i * 9; lampPost(kit, x, 134.4, g(x, 134.4), done, i); } },
   farmfence: (kit, _b, done, g) => on(kit, 'farm', g, () => { fenceRun(kit, -8.6, 3.8, 14.6, done); }),
@@ -231,7 +231,7 @@ kit.at(u, 0.34, v, k, () => plant(kit, k + i * 11, full, built > 2 ? 1.25 : 1));
     if (done) on(kit, 'beachstop', g, () => kit.at(0.1, 0, -5.2, 0, () => {
     // A bench in a red cloth, under a paper parasol, looking at the sea
     kit.box('timber', '#8f6c4b', 1.9, 0.06, 0.62, 0, 0.38, 0, { solid: true }); for (const x of [-0.8, 0.8]) for (const z of [-0.23, 0.23]) kit.box('timber', '#7a5a3e', 0.07, 0.36, 0.07, x, 0.18, z);
-    kit.box('plain', '#b8372c', 1.7, 0.025, 0.66, 0, 0.42, 0); for (const s of [-1, 1]) kit.box('plain', '#b8372c', 1.7, 0.2, 0.02, 0, 0.33, s * 0.33);
+    kit.seat(0, 0.435, 0.05, 0, 1.9, true); kit.box('plain', '#b8372c', 1.7, 0.025, 0.66, 0, 0.42, 0); for (const s of [-1, 1]) kit.box('plain', '#b8372c', 1.7, 0.2, 0.02, 0, 0.33, s * 0.33);
     kit.cyl('timber', '#5b4334', 0.025, 0.03, 2.5, 1.25, 1.25, 0.45, { seg: 8, thin: true }); kit.cyl('plain', '#c8412e', 0.05, 1.45, 0.42, 1.0, 2.42, 0.25, { seg: 24, rx: -0.12, rz: 0.12 });
     }));
   },

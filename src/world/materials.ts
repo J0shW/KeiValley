@@ -3,6 +3,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { aged, noiseTexture, windowGlass, type Surface } from './ageing';
+import { pooled } from './pools';
 import { SNOW_GLSL, withYear } from './Season';
 import { TRACKS_GLSL, tracks } from './Tracks';
 import * as tex from './textures';
@@ -73,6 +74,7 @@ export function mute(c: Color, amount = 0.24) {
 export const terrainMaterial = () => once('terrain', () => {
   const m = new MeshLambertMaterial({ vertexColors: true, map: tex.grassDetail() });
   return patch(m, 'terrain', (s) => {
+    pooled(s, 'open');
     s.uniforms.uRock = { value: tex.rockFace() }; s.uniforms.uNoise = { value: noiseTexture() };
     s.uniforms.uWet = shared.uWet; withYear(s.uniforms); Object.assign(s.uniforms, tracks.uniforms);
     s.vertexShader = s.vertexShader
@@ -128,7 +130,7 @@ export const terrainMaterial = () => once('terrain', () => {
   });
 });
 
-type SurfaceName = 'plain' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'block' | 'stone' | 'glass' | 'glow' | 'lit' | 'metal' | 'thatch' | 'turf';
+type SurfaceName = 'plain' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'lining' | 'block' | 'stone' | 'glass' | 'glow' | 'lit' | 'metal' | 'thatch' | 'turf';
 export type BuildMaterial = SurfaceName | `sign:${string}`;
 
 const signs = new Map<string, Texture>();
@@ -155,6 +157,7 @@ export const buildMaterial = (name: BuildMaterial): Material => once(`build:${na
     case 'tiles': return aged(new MeshStandardMaterial({ vertexColors: true, map: tex.roofTiles(), bumpMap: tex.roofBump(), bumpScale: 3.4, roughness: 0.55, envMapIntensity: 0.6 }), 'tiles');
     case 'corrugated': return rough('corrugated', tex.corrugated(), 3, 0.6);
     case 'concrete': return rough('concrete', tex.concrete(), 1.2);
+    case 'lining': return aged(new MeshStandardMaterial({ vertexColors: true, map: tex.concrete(), bumpMap: tex.heightOf(tex.concrete()), bumpScale: 1.2, roughness: 0.92, envMapIntensity: 0.4 }), 'concrete', 'deck');
     case 'block': return rough('block', tex.blockWall(), 2.5);
     case 'stone': return rough('stone', tex.stoneWall(), 5);
     case 'glass': return windowGlass(new MeshStandardMaterial({ vertexColors: true, roughness: 0.05, envMapIntensity: 1.5 }));
@@ -178,6 +181,7 @@ const MEETING = (paved: boolean) => paved ? `
 /** Tarmac and gravel: dark when wet, with standing water in the hollows. */
 export function roadMaterial(m: MeshStandardMaterial, paved: boolean, meeting = false) {
   return patch(m, `road${paved}${meeting}`, (s) => {
+    pooled(s, 'both');
     s.uniforms.uWet = shared.uWet; s.uniforms.uMid = shared.uMid; s.uniforms.uHorizon = shared.uHorizon; s.uniforms.uLamps = shared.uLamps; withYear(s.uniforms); Object.assign(s.uniforms, tracks.uniforms);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; varying float vAcross;${meeting ? ' attribute vec2 aEdge; varying vec2 vEdge;' : ''}`)

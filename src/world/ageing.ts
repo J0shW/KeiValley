@@ -1,5 +1,6 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, type Material, type MeshStandardMaterial } from 'three';
 import { patch, shared } from './materials';
+import { pooled, type Under } from './pools';
 import { SNOW_GLSL, year } from './Season';
 
 /**
@@ -129,9 +130,11 @@ const HOW: Record<Surface, string> = {
 /** How thickly snow settles on each. What stands under a roof is left alone, since a shader can't tell. */
 const HOLDS: Partial<Record<Surface, number>> = { tiles: 1, corrugated: 1, thatch: 1, turf: 1, concrete: 0.55, stone: 0.8, block: 0.8 };
 
-export function aged(m: MeshStandardMaterial, kind: Surface): MeshStandardMaterial;
-export function aged<T extends Material>(m: T, kind: Surface): T {
-  return patch(m, `aged-${kind}`, (s) => {
+export function aged(m: MeshStandardMaterial, kind: Surface, under?: Under): MeshStandardMaterial;
+export function aged<T extends Material>(m: T, kind: Surface, under: Under = 'open'): T {
+  return patch(m, `aged-${kind}-${under}`, (s) => {
+    // Walls catch less of it than the street does, and it doesn't reach the roofs
+    pooled(s, under, under === 'deck' ? '0.85' : '0.65 * (1.0 - smoothstep(2.6, 5.4, vUp))');
     s.uniforms.uWet = shared.uWet; s.uniforms.uSnow = year.uSnow; s.uniforms.uCold = year.uCold; s.uniforms.uStraw = year.uStraw;
     s.uniforms.uNoise = { value: noiseTexture() };
     s.vertexShader = s.vertexShader

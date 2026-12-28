@@ -8,12 +8,14 @@ import { clamp, damp, lerp } from '../core/math';
 import type { Dust } from '../world/Dust';
 import { by, PADDY_BENCH, SHELTER } from '../world/layout';
 import { season, type SeasonId } from '../world/Season';
-import type { Spots } from '../interaction/Spots';
+import type { Spot, Spots } from '../interaction/Spots';
+import { Villager } from '../people/Villager';
+import { seating, type Place } from '../world/seats';
 import type { State } from './State';
 import { DRIFTWOOD } from './Islets';
 
-type RestId = 'coffee' | 'view' | 'garden' | 'bath' | 'cone' | 'stop' | 'tower' | 'paddy' | 'drift';
-interface At { x: number; z: number; yaw: number }
+type RestId = 'coffee' | 'view' | 'garden' | 'bath' | 'cone' | 'stop' | 'tower' | 'paddy' | 'drift' | 'seat';
+interface At { x: number; z: number; yaw: number; /** Top of the seat, if it's known. */ y?: number }
 interface Rest {
   id: RestId;
   /** The repair that made it possible. */
@@ -25,6 +27,8 @@ interface Rest {
   doing: Doing;
   /** Which way to look, off to the side of straight ahead, and how far down. */
   side: number; pitch: number;
+  /** Any seat within this far of `at` will do. */
+  within?: number;
 }
 /** How far out from the middle of the lighthouse you stand. */
 const GALLERY = 1.42;
@@ -33,17 +37,19 @@ export const COFFEE = 350, CONE = 280;
 const CONES: Record<SeasonId, [string, string]> = { spring: ['cherry blossom', '#f3c3cf'], summer: ['melon', '#cfe3a0'], autumn: ['chestnut', '#d9b48c'], winter: ['yuzu', '#f4e3a0'] };
 const off = (o: { x: number; z: number }, r: number, x: number, z: number, yaw = 0): At => ({ x: o.x + x * Math.cos(r) + z * Math.sin(r), z: o.z - x * Math.sin(r) + z * Math.cos(r), yaw: r + yaw });
 const RESTS: Rest[] = [
-  { id: 'coffee', fix: 'cafeseats', from: by('cafe', 3.5, 3.1, 0.6), r: 1.8, at: by('cafe', 4.66, 3.27, -0.07), seat: 0.475, doing: 'drink', side: 0.35, pitch: 0.2 },
+  { id: 'coffee', fix: 'cafeseats', from: by('cafe', 2.4, 4.6, 0.6), r: 1.8, within: 7.6, at: by('cafe', 0.8, 4.4), seat: 0.475, doing: 'drink', side: 0.35, pitch: 0.2 },
   { id: 'view', fix: 'passrail', from: by('passview', 5, -4.34, Math.PI), r: 1.9, at: by('passview', 5, -4.36, Math.PI), seat: 0, doing: 'lean', side: 0.22, pitch: 0.06 },
-  { id: 'garden', fix: 'seagarden', from: { x: -6.17, z: 147.5, yaw: 0 }, r: 1.7, at: { x: -6.17, z: 146.62, yaw: 0 }, seat: 0.465, doing: 'sit', side: 0.3, pitch: 0.14 },
+  { id: 'garden', fix: 'seagarden', within: 5, from: { x: -6.17, z: 147.5, yaw: 0 }, r: 1.7, at: { x: -6.17, z: 146.62, yaw: 0 }, seat: 0.465, doing: 'sit', side: 0.3, pitch: 0.14 },
   // In up to the chin, so the seat is well below the ground
   { id: 'bath', fix: 'landslip', from: by('onsen', 5.4, 2.4, Math.PI), r: 2.4, at: by('onsen', 9.3, -2.7, -0.12), seat: -0.25, doing: 'sit', side: 0.1, pitch: 0.2 },
-  { id: 'cone', fix: 'stationseats', from: by('station', -8.9, 4.9, 0.5), r: 1.9, at: by('station', -7.54, 5.27, -0.07), seat: 0.475, doing: 'drink', side: 0.35, pitch: 0.2 },
-  { id: 'stop', fix: 'busstop', from: off(SHELTER, SHELTER.rot, -0.3, 0.7), r: 1.8, at: off(SHELTER, SHELTER.rot, -0.35, -0.5), seat: 0.495, doing: 'sit', side: 2.5, pitch: 0.12 },
+  { id: 'cone', fix: 'stationseats', within: 4.6, from: by('station', -8.9, 4.9, 0.5), r: 1.9, at: by('station', -7.54, 5.27, -0.07), seat: 0.475, doing: 'drink', side: 0.35, pitch: 0.2 },
+  { id: 'stop', fix: 'busstop', within: 1.6, from: off(SHELTER, SHELTER.rot, -0.3, 0.7), r: 1.8, at: off(SHELTER, SHELTER.rot, -0.35, -0.5), seat: 0.495, doing: 'sit', side: 2.5, pitch: 0.12 },
   { id: 'tower', fix: 'lamp', from: by('lighthouse', 0, 5, 0), r: 2.4, at: by('lighthouse', 0, -GALLERY, Math.PI), seat: 0, up: 9.575, doing: 'lean', side: 1.2, pitch: 0.16 },
   { id: 'drift', fix: 'skiff', from: off(DRIFTWOOD, DRIFTWOOD.yaw, 0.2, 1), r: 1.9, at: off(DRIFTWOOD, DRIFTWOOD.yaw, 0.2, 0.04), seat: 0.42, doing: 'sit', side: 0.3, pitch: 0.14 },
-  { id: 'paddy', fix: 'paddylights', from: off(PADDY_BENCH, PADDY_BENCH.yaw, 0, 1), r: 1.9, at: off(PADDY_BENCH, PADDY_BENCH.yaw, 0.4, 0.05), seat: 0.465, doing: 'sit', side: 0.3, pitch: 0.12 },
+  { id: 'paddy', fix: 'paddylights', within: 1.4, from: off(PADDY_BENCH, PADDY_BENCH.yaw, 0, 1), r: 1.9, at: off(PADDY_BENCH, PADDY_BENCH.yaw, 0.4, 0.05), seat: 0.465, doing: 'sit', side: 0.3, pitch: 0.12 },
 ];
+/** And anywhere else there's something to sit on. */
+const ANYWHERE: Rest = { id: 'seat', fix: '', from: { x: 0, z: 0, yaw: 0 }, r: 1.6, at: { x: 0, z: 0, yaw: 0 }, seat: 0.465, doing: 'sit', side: 0.3, pitch: 0.14 };
 const SURFACE = 0.34;
 
 /** Places you mended, to stop at for a while: a chair, a rail, a bench, a bath. */
@@ -72,7 +78,34 @@ export class Rests {
   onCoffee: (first: boolean) => boolean = () => true;
 
   constructor(private state: State, private scene: Scene, spots: Spots, private you: CharacterModel, private dust: Dust, private ground: (x: number, z: number) => number, private hour: () => number, private mended: (id: string) => boolean, private shut: () => boolean) {
-    for (const r of RESTS) spots.add({ x: r.from.x, z: r.from.z, r: r.r, seat: true, prompt: () => (this.mended(r.fix) && !this.shut() ? this.ask(r) : null), use: () => this.choose(r) });
+    // Most of them are at a seat, and any seat there will do as well as another
+    spots.add(this.seat);
+    for (const r of RESTS) if (!r.within) spots.add({ x: r.from.x, z: r.from.z, r: r.r, seat: true, prompt: () => (this.mended(r.fix) && !this.shut() ? this.ask(r) : null), use: () => this.choose(r) });
+  }
+
+  /** People who may be sitting there already. */
+  others: () => Iterable<{ x: number; z: number }> = () => [];
+  private place: Place | null = null;
+  /** Whatever there is to sit on where you're standing. */
+  private readonly seat: Spot = {
+    x: 0, z: 0, r: 1.6, seat: true, shy: true,
+    prompt: () => { const r = this.place && !this.shut() ? this.here(this.place) : null; return r ? this.ask(r) ?? 'Sit down' : null; },
+    use: () => { if (this.place) { const r = this.here(this.place); this.choose(this.ask(r) ? r : this.plain(this.place)); } },
+    alt: () => { if (this.place && this.price) this.choose(this.plain(this.place)); },
+  };
+  /** Sitting down here would cost something, and needn't. */
+  get price() { const r = !this.now && this.place && this.here(this.place); return !!r && !!this.ask(r) && (r.id === 'cone' || (r.id === 'coffee' && !!this.log.coffee)); }
+  /** What there is to be had at a seat, besides the seat. */
+  private here(p: Place): Rest {
+    const r = RESTS.find((o) => o.within && this.mended(o.fix) && Math.hypot(o.at.x - p.x, o.at.z - p.z) < o.within);
+    return r ? { ...r, from: this.standing(p), at: p } : this.plain(p);
+  }
+  private plain(p: Place): Rest { return { ...ANYWHERE, from: this.standing(p), at: p }; }
+  private standing(p: Place): At { const { x, z } = this.you.group.position; return { x, z, yaw: p.yaw }; }
+  /** Look about for somewhere to sit. */
+  seek(from: Vector3) {
+    const p = (this.place = this.now ? null : seating.near(from, this.others));
+    this.seat.x = p?.x ?? 1e6; this.seat.z = p?.z ?? 1e6; this.seat.y = p ? p.y - 0.45 : undefined;
   }
 
   /** What it's called when you've had enough. */
@@ -82,6 +115,7 @@ export class Rests {
 
   private ask(r: Rest) {
     const h = this.hour();
+    if (r.id === 'seat') return 'Sit down';
     if (r.id === 'coffee') return h < 7.5 || h >= 18 ? null : this.log.coffee ? `Sit down for a coffee (¥${COFFEE})` : 'Sit down for that coffee';
     if (r.id === 'view') return 'Lean on the rail and look out';
     if (r.id === 'garden') return 'Sit down for a while';
@@ -111,8 +145,9 @@ export class Rests {
   }
 
   private settle(r: Rest) {
+    Villager.taken = r.at;
     this.now = r; this.t = this.puff = this.stroll = 0; this.round = r.at.yaw; this.sipped = 0;
-    const { x, z, yaw } = r.at, y = this.ground(x, z) + (r.up ?? 0) + (r.seat ? r.seat + 0.035 - SITTING : 0);
+    const { x, z, yaw } = r.at, y = r.at.y !== undefined ? r.at.y + 0.035 - SITTING : this.ground(x, z) + (r.up ?? 0) + (r.seat ? r.seat + 0.035 - SITTING : 0);
     this.onSettle({ x, y, z, yaw }, r.side, r.pitch);
     if (r.id === 'cone') { const c = cone(CONES[season.id][1]); this.scoop = c.top; this.you.hold(c.group); } else this.you.hold(r.id === 'coffee' ? propFor('drink') : null);
     if (r.id !== 'bath') return;
@@ -126,7 +161,7 @@ export class Rests {
     this.forget();
     this.onUp(new Vector3(r.from.x, this.ground(r.from.x, r.from.z), r.from.z), r.id === 'bath' ? r.from.yaw + Math.PI : r.from.yaw);
   }
-  forget() { if (!this.now) return; this.now = null; this.you.hold(null); this.you.group.visible = true; this.bather?.group.removeFromParent(); }
+  forget() { if (!this.now) return; this.now = null; Villager.taken = null; this.you.hold(null); this.you.group.visible = true; this.bather?.group.removeFromParent(); }
 
   update(dt: number) {
     const r = this.now; if (!r) return;
@@ -153,12 +188,13 @@ export class Rests {
       this.onMove(g.position);
       this.you.update(dt, { ...pose, speed: this.stroll * 1.3 * GALLERY, doing: walking ? 'idle' : doing });
     } else this.you.update(dt, pose);
-    if (before < 5 && this.t >= 5 && !this.log.at.includes(r.id)) { this.log.at.push(r.id); this.onThought(this.thought(r.id), { coffee: '珈', view: '峠', garden: '庭', bath: '湯', cone: '甘', stop: '停', tower: '灯', paddy: '田', drift: '島' }[r.id], r.id); }
+    if (before < 5 && this.t >= 5 && !this.log.at.includes(r.id)) { this.log.at.push(r.id); this.onThought(this.thought(r.id), { coffee: '珈', view: '峠', garden: '庭', bath: '湯', cone: '甘', stop: '停', tower: '灯', paddy: '田', drift: '島', seat: '道' }[r.id], r.id); }
   }
 
   private thought(id: RestId) {
     const h = this.hour(), night = h >= 19 || h < 5, late = h >= 16.5 && !night, early = h < 9.5 && !night, day = this.state.s.day, pick = (...a: string[]) => a[day % a.length], s = season.id;
     if (id === 'coffee') return pick('The cup is hot, the chair wobbles a bit, and nobody needs you for ten minutes.', 'Sachiko looked over to see if you were still sitting down. You were.', 'You can hear three conversations from here. One of them is about you.');
+    if (id === 'seat') return s === 'winter' ? 'Cold, for sitting. You give it a minute, on principle.' : night ? pick('Nobody about. Something small is having a conversation in the grass.', 'You had forgotten how many stars there are when nobody is selling anything.') : late ? pick('The day has got long and yellow. No hurry.', 'Somebody is frying something, somewhere. Your stomach has noticed.') : early ? 'Early enough that the bench is still a little damp. Never mind.' : pick('Five minutes. The boxes are not going anywhere.', 'Nobody in the city ever just sat. You are getting good at it.', 'A cat considers you, and decides against it.', 'Your grandfather probably had an opinion about this seat.');
     if (id === 'view') return night ? 'The valley is a handful of lights. One of them is moving, very slowly.' : early ? 'Mist in the bottom of the valley, like milk in a saucer.' : late ? pick('The sun is going down into the sea, taking its time.', 'Your grandfather must have stopped here. Everybody stops here.') : pick('You can see the road you came up. It looks like somebody dropped it.', 'All that way down, and then the sea.', 'The truck ticks as it cools. It has earned it.');
     if (id === 'garden') return night ? 'The string of lights moves a little when the wind does.' : late ? 'People come down about now, when the shutters are shut.' : s === 'summer' ? 'Something in the beds smells wonderful. Haru would know what.' : pick('Forty years of people stood here waiting to leave.', 'A gull is looking at your shoes.');
     if (id === 'cone') return s === 'winter' ? 'Ice cream, in this weather. The lady at the counter did not even blink.' : pick('It is winning. You have to go round and round it.', 'A family goes by with five cones and one napkin.', 'It tastes the way the valley smells.');

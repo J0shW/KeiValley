@@ -219,7 +219,7 @@ export function townhouse(kit: Kit, n: number) {
   // What people put out: hydrangeas, a bench, wood for the bath
   pots(kit, lx - w * 0.22, f + 0.52, 4 + (n % 3), n);
   if (n % 3 === 0) creeper(kit, -right * (w / 2 - 0.35), f + 0.42, 2.5, n);
-  if (n % 3 === 2) { kit.box('timber', '#6d5340', 1.5, 0.07, 0.4, lx + 0.4, 0.46, f + 0.95, { solid: true }); for (const s of [-0.6, 0.6]) kit.box('timber', '#5a4434', 0.08, 0.44, 0.36, lx + 0.4 + s, 0.22, f + 0.95); if (n % 2 === 0) things.cat(kit, lx + 0.1, 0.5, f + 0.95, 0.4, n, true); }
+  if (n % 3 === 2) { kit.box('timber', '#6d5340', 1.5, 0.07, 0.4, lx + 0.4, 0.46, f + 0.95, { solid: true }); kit.seat(lx + 0.4, 0.495, f + 0.95, 0, 1.5); for (const s of [-0.6, 0.6]) kit.box('timber', '#5a4434', 0.08, 0.44, 0.36, lx + 0.4 + s, 0.22, f + 0.95); if (n % 2 === 0) things.cat(kit, lx + 0.1, 0.5, f + 0.95, 0.4, n, true); }
   if (n % 5 === 1) { kit.cyl('timber', '#6b513c', 0.56, 0.56, 0.07, lx, 1.4, f + 0.33, { rx: Math.PI / 2, seg: 18 }); kit.cyl('planks', wood, 0.47, 0.47, 0.075, lx, 1.4, f + 0.335, { rx: Math.PI / 2, seg: 18 }); for (let i = 0; i < 4; i++) kit.box('timber', '#6b513c', 0.05, 1, 0.05, lx, 1.4, f + 0.38, { rz: (i * Math.PI) / 4 }); }
   // Round the back
   const r = z - d / 2; pane(kit, 1, 1.9, -w / 4, 1.2, r, { ry: Math.PI, n: 1, frame: wood }); pane(kit, 1.5, 0.8, w / 4, 1.7, r, { ry: Math.PI, frame: wood }); pane(kit, 1.6, 0.8, 0, h + 1.3, r + 0.26, { ry: Math.PI, frame: wood }); cooler(kit, 0.3, 0.1, r, Math.PI);

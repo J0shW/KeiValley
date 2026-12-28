@@ -24,6 +24,7 @@ import { Terrain } from './Terrain';
 import { buildVegetation, thinOut } from './Vegetation';
 import { ValleyMist } from './ValleyMist';
 import { createSea, paddyWaterMaterial } from './Water';
+import { seating } from './seats';
 
 /** Metres at which the air has swallowed everything but the shape of the land. */
 const HAZE = 1250;
@@ -76,6 +77,7 @@ export class Island {
     this.carpet = new Carpet(terrain);
     const tower = SITES.find((s) => s.kind === 'lighthouse')!;
     this.lamps = new Lamps(kit.lamps, new Vector3(tower.x, terrain.siteHeight(tower) + 10.35, tower.z), lights);
+    seating.add(kit.seats);
     this.mist = new ValleyMist(terrain);
     this.group.add(this.mist.mesh, this.grass.mesh, this.rain.group, this.flurry.group, this.carpet.mesh, this.lamps.group);
 
@@ -263,7 +265,7 @@ export class Island {
     a.snow.value = this.snowing; a.petals.value = petals * this.carpet.cherries * still; a.leaves.value = leaves * this.carpet.leaves * still;
     a.fireflies.value = Math.min(1, this.fireflies * 1.6) * (1 - Math.min(1, year.uCold.value + shared.uRain.value * 3));
     this.flurry.update(eye, look, a.fireflies.value > 0 ? this.terrain.heightAt(player.x, player.z) : 0);
-    this.lamps.update(time, dark, player, viewportHeight);
+    this.lamps.update(time, dark, player, look, viewportHeight);
     const swell = 0.6 + shared.uGust.value * 0.5;
     for (const b of this.boats) {
       b.group.position.y = b.y + Math.sin(time * 0.9 + b.phase) * 0.08 * swell;

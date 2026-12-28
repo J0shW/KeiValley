@@ -98,6 +98,7 @@ export function cafe(kit: Kit) {
       kit.cyl('metal', '#3a3d3c', 0.03, 0.03, 0.7, 0, 0.35, 0, { seg: 8 }); kit.cyl('metal', '#3a3d3c', 0.2, 0.24, 0.03, 0, 0.02, 0, { seg: 14 });
       kit.cyl('planks', '#b88d5e', 0.4, 0.4, 0.04, 0, 0.72, 0, { seg: 20 }); kit.solid(0.6, 0.74, 0.6, 0, 0.37, 0);
       for (const s of [-1, 1]) { // chairs
+        kit.seat(s * 0.66, 0.46, 0, -s * Math.PI / 2);
         kit.box('planks', '#7a5a40', 0.38, 0.04, 0.38, s * 0.68, 0.44, 0); kit.box('planks', '#7a5a40', 0.04, 0.42, 0.36, s * 0.87, 0.68, 0, { rz: -s * 0.12 });
         for (const a of [-0.15, 0.15]) for (const b of [-0.15, 0.15]) kit.cyl('plain', '#5a4230', 0.015, 0.015, 0.44, s * 0.68 + a, 0.22, b, { seg: 5 });
       }

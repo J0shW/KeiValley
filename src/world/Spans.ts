@@ -59,7 +59,7 @@ function lay(add: Add, span: Span, outline: Outline, color: string, from: number
     const end = Math.min(to, i + LENGTH), middle = Math.round((i + end) / 2);
     add(middle, (kit) => {
       const mid = span.road.at(middle), solid = sweep(span.road, i, end, outline, home);
-      kit.geo('concrete', color, sweep(span.road, i, end, outline, mid), mid.x, mid.y, mid.z);
+      kit.geo('lining', color, sweep(span.road, i, end, outline, mid), mid.x, mid.y, mid.z);
       kit.mesh(solid.attributes.position.array as Float32Array, new Uint32Array(solid.index!.array));
       solid.dispose();
     });
@@ -129,7 +129,7 @@ function bridge(add: Add, terrain: Terrain, span: Span) {
       kit.box('metal', PAINT, 1.5, 0.06, 0.06, inward * 0.7, 5.36, 0, { rz: inward * 0.06 });
       kit.box('metal', '#a9b0ac', 0.62, 0.09, 0.2, inward * 1.5, 5.4, 0);
       kit.box('glow', '#fff3d8', 0.5, 0.04, 0.15, inward * 1.5, 5.34, 0);
-      kit.lamp(inward * 1.5, 5.15, 0, 1.5);
+      kit.lamp(inward * 1.5, 5.15, 0, 1.5, false, true);
     });
     });
   }
@@ -152,7 +152,7 @@ function stays(add: Add, span: Span, edge: number) {
         kit.box('concrete', WHITE, out * 1.8, 1.3, 1.3, 0, HIGH * 0.52, 0); kit.box('concrete', WHITE, out * 1.65, 1.3, 1.3, 0, HIGH * 0.88, 0);
         kit.box('concrete', '#a9a598', out * 2 + 6, 2.2, 6, 0, -p.y - 0.4, 0, { solid: true });
       });
-      kit.lamps.push({ at: new Vector3(p.x, p.y + HIGH - 1, p.z), power: 1.1, always: true });
+      kit.lamps.push({ at: new Vector3(p.x, p.y + HIGH - 1, p.z), power: 1.1, always: true, up: 40, deck: true });
       const a = new Vector3(), b = new Vector3();
       for (const s of [-1, 1]) for (const way of [-1, 1]) for (let k = 1; k <= 8; k++) {
         const j = i + way * (8 + k * 11);
@@ -183,7 +183,7 @@ function tunnel(add: Add, span: Span) {
     add(i, (kit) => kit.at(p.x, p.y, p.z, heading(road.dir(i)), () => {
       kit.box('metal', '#6f6c66', 0.34, 0.16, 1.3, side * 1.55, TUNNEL_HEIGHT - 0.42, 0, { rz: side * 0.6 });
       kit.box('lit', '#ffd9a0', 0.24, 0.05, 1.15, side * 1.49, TUNNEL_HEIGHT - 0.51, 0, { rz: side * 0.6 });
-      kit.lamp(side * 1.35, TUNNEL_HEIGHT - 0.95, 0, 0.62, true);
+      kit.lamp(side * 1.35, TUNNEL_HEIGHT - 0.95, 0, 0.62, true, true);
     }));
   }
 

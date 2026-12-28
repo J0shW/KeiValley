@@ -270,7 +270,7 @@ export function bench(kit: Kit, x: number, z: number, ry: number) {
     kit.box('plain', '#5f9bb0', 1.7, 0.05, 0.42, 0, 0.44, 0);
     kit.box('plain', '#5f9bb0', 1.7, 0.34, 0.05, 0, 0.74, -0.22, { rx: -0.12 });
     for (const s of [-0.7, 0.7]) kit.box('metal', '#c9ccc8', 0.05, 0.44, 0.38, s, 0.22, 0);
-    kit.solid(1.7, 0.47, 0.42, 0, 0.235, 0);
+    kit.solid(1.7, 0.47, 0.42, 0, 0.235, 0); kit.seat(0, 0.465, 0.02, 0, 1.7);
   });
 }
 
@@ -466,7 +466,7 @@ export function lookout(kit: Kit) {
       });
     }
     kit.box('planks', '#b08a62', 2.6, 0.08, 0.5, 0, 0.62, -1.2);
-    kit.solid(2.6, 0.5, 0.5, 0, 0.4, -1.2);
+    kit.solid(2.6, 0.5, 0.5, 0, 0.4, -1.2); kit.seat(0, 0.66, -1.16, 0, 2.6);
     for (const x of [-1.1, 1.1]) kit.box('timber', WOOD, 0.1, 0.45, 0.45, x, 0.4, -1.2);
   });
   const s = registerSign('lookout', signTexture('潮見山 展望台', { bg: '#7a5a3c', fg: '#f7efd9', w: 512, h: 110 }));
@@ -492,7 +492,7 @@ export function busStop(kit: Kit, name = '西浜') {
     kit.box('timber', DARK, 0.12, 2.35, 0.12, s * 1.7, 1.17, 0.75);
   }
   kit.box('corrugated', '#5f8f9b', 4, 0.07, 2.4, 0, 2.38, -0.05, { rx: 0.1, solid: true });
-  kit.box('planks', '#b08a62', 3, 0.07, 0.45, 0, 0.46, -0.6);
+  kit.box('planks', '#b08a62', 3, 0.07, 0.45, 0, 0.46, -0.6); kit.seat(0, 0.495, -0.5, 0, 3);
   kit.solid(3, 0.48, 0.45, 0, 0.24, -0.6);
   const t = registerSign('timetable', signTexture('時刻表', { bg: '#f4efdf', fg: '#40566a', w: 256, h: 320, vertical: true, size: 78 }));
   signFace(kit, t, 0.55, 0.7, -0.9, 1.5, -0.84);

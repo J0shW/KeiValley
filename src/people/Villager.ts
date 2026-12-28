@@ -26,6 +26,8 @@ export interface Around {
 export class Villager {
   /** What's been mended, as far as anybody's plans depend on it. */
   static mended: (id: string) => boolean = () => false;
+  /** A seat that's been taken by you. */
+  static taken: { x: number; z: number } | null = null;
   /** Taken in hand for a game: where they are and how they lean. Their feet are at `y` above the ground. */
   act: { x: number; y: number; z: number; yaw: number; roll: number; doing: Doing; /** `y` is a height in the world, and not above the ground. */ set?: boolean } | null = null;
   private lift = 0;
@@ -78,7 +80,7 @@ export class Villager {
   /** Where they ought to be by now. They set off on foot; `instantly` is for when time has jumped. */
   follow(hour: number, player: Vector3, wanted: boolean, instantly = false, upLate = false) {
     const d = DAYS[this.def.id], within = (a: number, b: number) => (a < b ? hour >= a && hour < b : hour >= a || hour < b);
-    const firm = d.hours.findIndex((h) => h.firm && Villager.mended(h.needs!)), i = firm >= 0 ? firm : wanted ? -1 : d.hours.findIndex((h) => !h.firm && within(h.from, h.to) && (!h.needs || Villager.mended(h.needs))), asleep = firm < 0 && !wanted && !upLate && !!d.bed && within(...d.bed);
+    const firm = d.hours.findIndex((h) => h.firm && Villager.mended(h.needs!)), i = firm >= 0 ? firm : wanted ? -1 : d.hours.findIndex((h) => !h.firm && within(h.from, h.to) && (!h.needs || Villager.mended(h.needs)) && !(h.seat && Villager.taken && Math.hypot(h.x - Villager.taken.x, h.z - Villager.taken.z) < 0.5)), asleep = firm < 0 && !wanted && !upLate && !!d.bed && within(...d.bed);
     const spot = asleep ? 'bed' : i < 0 ? 'day' : `h${i}`;
     if ((spot === this.spot && !instantly) || this.talking || this.act) return;
     const waking = this.indoors && !asleep, to: Hours | null = d.hours[i] ?? null, x = to?.x ?? this.def.x, z = to?.z ?? this.def.z, yaw = to?.yaw ?? this.def.yaw;

@@ -1,13 +1,17 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, DoubleSide, Group, Mesh, MeshLambertMaterial, PointLight, Points, ShaderMaterial, Vector3,
+  AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, DoubleSide, Group, Mesh, MeshLambertMaterial, PointLight, Points, ShaderMaterial, Vector3, type WebGLRenderer,
 } from 'three';
 import { smoothstep } from '../core/math';
 import type { Lamp } from './Kit';
 import { buildMaterial, hasSheet, LAMPS, shared } from './materials';
+import { FADE, LAMP_COLOR, Pools, STRENGTH, THROW } from './pools';
+
+const AHEAD = new Vector3();
 
 /**
  * Everything that comes on after dark. Every lamp has a halo, but only the nearest few cast real
- * light: each fades to nothing at the distance of the next lamp in line, so swaps never show.
+ * light: each fades to nothing at the distance of the next lamp in line, so swaps never show. The
+ * others light the ground from a picture of it.
  */
 export class Lamps {
   readonly group = new Group();
@@ -19,12 +23,14 @@ export class Lamps {
   private lamps: Lamp[] = [];
   private points: Points;
   private beacon: Lamp;
+  private pools = new Pools();
+  private drawn = { ahead: new Vector3(), from: new Vector3(), cut: 1, on: 0 };
   /** How well the lighthouse is doing, 0 to 1. */
   brightness = 0.12;
 
   constructor(lamps: Lamp[], beacon: Vector3, count: number) {
     this.beacon = { at: beacon, power: 5, always: false };
-    this.lights = Array.from({ length: count }, () => new PointLight('#ffc27a', 0, 26, 1.6));
+    this.lights = Array.from({ length: count }, () => new PointLight(LAMP_COLOR, 0, THROW, FADE));
     this.group.add(...this.lights);
 
     this.halos = new ShaderMaterial({
@@ -78,14 +84,17 @@ export class Lamps {
     g.setAttribute('always', new BufferAttribute(new Float32Array(all.map((l) => (l.always ? 0.7 : 0))), 1));
     this.points.geometry.dispose();
     this.points.geometry = g;
+    this.pools.gather(this.lamps);
   }
 
   /** Lamps that are going somewhere. */
   moving: Lamp[] = [];
 
   get scale() { return this.halos.uniforms.uScale; }
-  update(time: number, dark: number, focus: Vector3, viewportHeight: number) {
+  /** `look` is the way the camera faces. */
+  update(time: number, dark: number, player: Vector3, look: Vector3, viewportHeight: number) {
     if (this.stale) this.gather();
+    const focus = this.drawn.from.copy(player);
     const on = smoothstep(0.36, 0.64, dark);
     (buildMaterial('glow') as MeshLambertMaterial).emissiveIntensity = 0.12 + on * 0.85;
     if (hasSheet()) (buildMaterial('sign:town-lit') as MeshLambertMaterial).emissiveIntensity = 0.08 + on * 0.8;
@@ -93,7 +102,7 @@ export class Lamps {
     this.halos.uniforms.uScale.value = viewportHeight;
     this.beam.rotation.y = time * 0.42;
     this.beam.visible = on > 0;
-    this.beamMaterial.uniforms.uOn.value = on * this.brightness * (1 + 9 * (1 - smoothstep(14, 70, focus.distanceTo(this.beacon.at)))) * (0.1 + shared.uMist.value * 0.16 + shared.uRain.value * 0.06);
+    this.beamMaterial.uniforms.uOn.value = on * this.brightness * (1 + 9 * (1 - smoothstep(14, 70, player.distanceTo(this.beacon.at)))) * (0.1 + shared.uMist.value * 0.16 + shared.uRain.value * 0.06);
 
     const all = this.moving.length && on > 0 ? [...this.lamps, ...this.moving] : this.lamps;
     const n = this.lights.length, want = Math.max(n, LAMPS), near: { d: number; i: number }[] = [];
@@ -111,11 +120,15 @@ export class Lamps {
       const q = near[k]; if (!q) { v.w = 0; return; }
       const l = all[q.i]; v.set(l.at.x, l.at.y, l.at.z, (l.always ? 1 : on) * Math.min(1.2, l.power) * (1 - smoothstep(edge * 0.75, edge, Math.sqrt(q.d))));
     });
-    const cut = Math.min(48, Math.sqrt(near[n]?.d ?? 1e6));
+    const cut = this.drawn.cut = Math.min(48, Math.sqrt(near[n]?.d ?? 1e6));
     this.lights.forEach((light, k) => {
       const l = all[near[k].i], d = Math.sqrt(near[k].d);
       light.position.copy(l.at);
-      light.intensity = (l.always ? 1 : on) * 17 * l.power * (1 - smoothstep(cut * 0.72, cut, d));
+      light.intensity = (l.always ? 1 : on) * STRENGTH * l.power * (1 - smoothstep(cut * 0.72, cut, d));
     });
+    this.drawn.ahead.copy(player).addScaledVector(AHEAD.set(look.x, 0, look.z).normalize(), 130); this.drawn.on = on;
   }
+
+  /** Before the scene is drawn. */
+  paint(renderer: WebGLRenderer) { const { ahead, from, cut, on } = this.drawn; this.pools.paint(renderer, ahead, from, cut, on); }
 }

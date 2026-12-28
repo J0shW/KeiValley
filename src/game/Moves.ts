@@ -19,6 +19,7 @@ import { homeFront } from './moveModels';
 import { PLACE, type PlaceId } from './places';
 import type { State } from './State';
 import { Resident } from './Town';
+import { seating } from '../world/seats';
 
 export interface Family {
   id: string; house: SiteId; name: string; jp: string; bike: string;
@@ -193,11 +194,11 @@ export class Moves {
   private show(f: Family, eye: Vector3) {
     const s = site(f.house), near = Math.hypot(s.x - eye.x, s.z - eye.z) < 300, on = this.moved.includes(f.id), key = `${on}`, was = this.shown.get(f.id);
     if (was && near && was.key === key) return;
-    if (was) { this.scene.remove(was.group); was.group.traverse((o) => (o as Mesh).geometry?.dispose()); for (const c of was.kit.colliders) this.physics.world.removeCollider(c, true); this.lamps.remove(was.kit.lamps as Lamp[]); this.shown.delete(f.id); }
+    if (was) { this.scene.remove(was.group); was.group.traverse((o) => (o as Mesh).geometry?.dispose()); for (const c of was.kit.colliders) this.physics.world.removeCollider(c, true); this.lamps.remove(was.kit.lamps as Lamp[]); seating.remove(was.kit.seats); this.shown.delete(f.id); }
     if (!near) return;
     const kit = new Kit(this.physics, Infinity), group = new Group();
     kit.at(s.x, this.ground(s.x, s.z), s.z, s.rot, () => homeFront(kit, s, on, { id: f.id, text: f.jp, bike: f.bike }));
-    kit.build(group); this.scene.add(group); this.lamps.add(kit.lamps as Lamp[]); this.shown.set(f.id, { group, kit, key });
+    kit.build(group); this.scene.add(group); this.lamps.add(kit.lamps as Lamp[]); seating.add(kit.seats); this.shown.set(f.id, { group, kit, key });
   }
 }
 const TINK: Partial<Record<CargoKind, string>> = { tansu: 'Every drawer in the chest just opened and shut', fridge: 'Something in the fridge rolled from one end to the other', clock: 'The clock struck. It is not the hour', table: 'That was a table leg. It is probably still a table leg', futon: 'The futon did not mind that at all', plantpot: 'The little tree lost a leaf. One leaf', crate: 'A clink, from in among the straw' };

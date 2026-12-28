@@ -194,7 +194,7 @@ export function beachStop(kit: Kit) {
   kit.box('concrete', '#c4bca8', 16, 0.3, 5.4, 0, -0.12, 3.6, { solid: true });
   for (const s of [-1, 1]) kit.at(s * 4.2, 0, -2.6, 0, () => {
     for (const x of [-1.5, 1.5]) for (const z of [-1.1, 1.1]) kit.box('timber', WOOD, 0.13, 2.4, 0.13, x, 1.2, z, { thin: true });
-    kit.box('thatch', '#b89f6c', 3.9, 0.22, 3.1, 0, 2.5, 0); kit.box('timber', '#a07c58', 2.2, 0.07, 0.8, 0, 0.72, 0, { solid: true }); for (const z of [-0.8, 0.8]) kit.box('timber', '#8f6c4b', 2.2, 0.06, 0.34, 0, 0.42, z, { solid: true });
+    kit.box('thatch', '#b89f6c', 3.9, 0.22, 3.1, 0, 2.5, 0); kit.box('timber', '#a07c58', 2.2, 0.07, 0.8, 0, 0.72, 0, { solid: true }); for (const z of [-0.8, 0.8]) kit.box('timber', '#8f6c4b', 2.2, 0.06, 0.34, 0, 0.42, z, { solid: true }); for (const s of [-1, 1]) kit.seat(0, 0.45, s * 0.84, s > 0 ? Math.PI : 0, 2.2, true);
   });
   vendingMachine(kit, 0, -0.4, '#2f7d9a'); kit.cyl('metal', '#c9ccc6', 0.05, 0.05, 2.2, 7, 1.1, -1, { seg: 8, thin: true });
   for (let i = 0; i < 3; i++) kit.geo('plain', ['#e8743b', '#3f9bb0', '#f2ede0'][i], new SphereGeometry(1, 14, 8).scale(0.26, 1.3, 0.05), -7 + i * 0.6, 1.25, -2.4, { rx: -0.12 });

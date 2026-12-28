@@ -17,6 +17,7 @@ import { tidy, type Fares } from './fares';
 import { nearestSeller, SELLERS, yours, type Ware } from './market';
 import { PLACE } from './places';
 import type { State } from './State';
+import { seating } from '../world/seats';
 
 /** How close to the job the materials have to be. */
 const REACH = 3.4;
@@ -138,7 +139,7 @@ export class Works {
     FIX_MODELS[f.id]?.(kit, this.built(f), this.isDone(f.id), this.ground);
     kit.build(group);
     this.scene.add(group);
-    this.lamps.add(kit.lamps as Lamp[]);
+    this.lamps.add(kit.lamps as Lamp[]); seating.add(kit.seats);
     this.shown.set(f.id, { group, kit, key });
     if (fresh) this.cargo.wake();
   }
@@ -148,7 +149,7 @@ export class Works {
     this.scene.remove(s.group);
     s.group.traverse((o) => (o as Mesh).geometry?.dispose());
     for (const c of s.kit.colliders) this.physics.world.removeCollider(c, true);
-    this.lamps.remove(s.kit.lamps as Lamp[]);
+    this.lamps.remove(s.kit.lamps as Lamp[]); seating.remove(s.kit.seats);
     this.shown.delete(id);
   }
 

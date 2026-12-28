@@ -20,6 +20,7 @@ import { shedding } from './Carpet';
 import { bushModel, isCherry, rapeMaterial, rapeseed, rockModel, sheaf, TINTS, trees } from './Vegetation';
 import { poles, pullIns, rails, reflectors, roadFeatures, type Run } from './Verge';
 import { paddyWaterMaterial } from './Water';
+import { seating, type Seat } from './seats';
 
 /** Scenery comes and goes in the same squares as the ground. */
 const TILE = CELL * CELLS;
@@ -33,7 +34,7 @@ const EASY = 2.2, HURRY = 7;
 /** Trees nearer than this get all their leaves, then a third, and beyond that they're just shapes. */
 const FULL = 62, SHAPES = 150;
 
-interface Layer { group: Group; work: Generator<void> | null; done: boolean; lamps: Lamp[]; colliders: RAPIER.Collider[]; stands: Stand[]; own: { dispose(): void }[] }
+interface Layer { group: Group; work: Generator<void> | null; done: boolean; lamps: Lamp[]; seats: Seat[]; colliders: RAPIER.Collider[]; stands: Stand[]; own: { dispose(): void }[] }
 /** One kind of tree in one square, drawn three ways. */
 interface Stand { trunk: InstancedMesh | null; leaves: InstancedMesh; shapes: InstancedMesh | null; near: BufferGeometry; far: BufferGeometry; trunkNear?: BufferGeometry; trunkFar?: BufferGeometry }
 interface Cell { ix: number; iz: number; runs: Run[]; features: Feature[]; dressing: ((kit: Kit) => void)[]; paint: Marking[]; layers: Map<LayerName, Layer>; bare: boolean }
@@ -121,7 +122,7 @@ export class Country {
       if (!known) c.bare = !this.terrain.land.mainlandNear((ix + 0.5) * TILE, (iz + 0.5) * TILE, TILE);
       if (c.bare) continue;
       const d = this.gap(c, x, z);
-      for (const n of NAMES) if (d < REACH[n] && !c.layers.has(n)) { c.layers.set(n, { group: new Group(), work: null, done: false, lamps: [], colliders: [], stands: [], own: [] }); this.live.add(c); }
+      for (const n of NAMES) if (d < REACH[n] && !c.layers.has(n)) { c.layers.set(n, { group: new Group(), work: null, done: false, lamps: [], seats: [], colliders: [], stands: [], own: [] }); this.live.add(c); }
     }
     for (const c of this.live) {
       const d = this.gap(c, x, z);
@@ -160,6 +161,7 @@ export class Country {
     l.group.traverse((o) => { o.updateMatrixWorld(); o.matrixAutoUpdate = false; });
     this.group.add(l.group);
     if (l.lamps.length) this.lamps.add(l.lamps);
+    seating.add(l.seats);
     const d = this.gap(c, this.eye.x, this.eye.z);
     for (const s of l.stands) dress(s, d, this.light ? FULL * 0.5 : FULL);
   }
@@ -175,6 +177,7 @@ export class Country {
     if (this.busy?.layer === l) this.busy = null;
     this.group.remove(l.group);
     if (l.lamps.length && l.done) this.lamps.remove(l.lamps);
+    seating.remove(l.seats);
     for (const k of l.colliders) this.physics.world.removeCollider(k, false);
     for (const o of l.own) o.dispose();
     c.layers.delete(name);
@@ -199,7 +202,7 @@ export class Country {
   /** Roads, bridges, buildings, paddies and rivers. */
   private *solid(c: Cell, l: Layer): Generator<void> {
     const { terrain } = this, kit = new Kit(this.physics, Infinity), first = terrain.roads.findIndex((r) => r.def.mainland);
-    l.lamps = kit.lamps; l.colliders = kit.colliders;
+    l.lamps = kit.lamps; l.seats = kit.seats; l.colliders = kit.colliders;
     for (const run of c.runs) for (let i = run.from; i < run.to; i += 40) { l.group.add(roadRibbon(terrain, run.road, terrain.roads.indexOf(run.road) - first, i, Math.min(run.to, i + 40))); yield; }
     for (const j of terrain.land.junctions) if (Math.floor(j.x / TILE) === c.ix && Math.floor(j.z / TILE) === c.iz && j.arms.some((m) => m.road.def.mainland)) { l.group.add(junctionMesh(terrain, j)); yield; }
     for (const f of c.features) { f.build(kit); yield; }
@@ -290,7 +293,7 @@ export class Country {
   /** Rails, poles, bushes, rocks and rice: things too small to see from far off. */
   private *trim(c: Cell, l: Layer): Generator<void> {
     const { terrain } = this, kit = new Kit(this.physics, Infinity), x0 = c.ix * TILE, z0 = c.iz * TILE, r = seeded(c.ix * 31 + c.iz * 977 + 5);
-    l.lamps = kit.lamps; l.colliders = kit.colliders;
+    l.lamps = kit.lamps; l.seats = kit.seats; l.colliders = kit.colliders;
     for (const run of c.runs) { yield* rails(kit, terrain, run); yield* reflectors(kit, terrain, run); yield* poles(kit, terrain, l.group, run); }
     if (c.paint.length) l.group.add(paintMesh(c.paint));
     yield* kit.assemble(l.group);

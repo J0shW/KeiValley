@@ -12,6 +12,7 @@ import { FIXES } from './fixes';
 import { BEFORE, GROWTH, WORTH, type Change, type ChangeId, type Neighbour } from './growth';
 import type { State } from './State';
 import { TOWN_MODELS, welcome } from './townModels';
+import { seating } from '../world/seats';
 
 /** Beyond this none of it can be made out. */
 const SEEN = 300, NEAR = 70;
@@ -137,11 +138,11 @@ export class Town {
     if (was) {
       this.group.remove(was.group); was.group.traverse((o) => (o as Mesh).geometry?.dispose());
       for (const c of was.kit.colliders) this.physics.world.removeCollider(c, true);
-      this.lamps.remove(was.kit.lamps as Lamp[]); this.shown.delete(id);
+      this.lamps.remove(was.kit.lamps as Lamp[]); seating.remove(was.kit.seats); this.shown.delete(id);
     }
     if (!near) return;
     const kit = new Kit(this.physics, Infinity), group = new Group();
-    make(kit); kit.build(group); this.group.add(group); this.lamps.add(kit.lamps as Lamp[]);
+    make(kit); kit.build(group); this.group.add(group); this.lamps.add(kit.lamps as Lamp[]); seating.add(kit.seats);
     this.shown.set(id, { group, kit, key });
   }
 

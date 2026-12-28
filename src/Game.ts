@@ -412,6 +412,7 @@ export class Game {
       this.sound.coin(); return true;
     };
     this.rests.look = () => this.rig.yaw;
+    this.rests.others = () => this.people();
     this.rests.onMove = (at) => this.player.position.set(at.x, at.y + 0.1, at.z);
     this.rests.onCone = () => {
       if (this.cargo.held) return false;
@@ -1021,6 +1022,7 @@ export class Game {
 
   draw() {
     if (this.panel.open) this.rear.hide();
+    this.island.lamps.paint(this.renderer);
     this.rear.before(this.renderer, this.scene);
     this.renderer.render(this.scene, this.rig.camera);
     this.rear.after(this.renderer);
@@ -1386,10 +1388,13 @@ export class Game {
 
   /** In reverse, or about to be. */
   private get reversing() { const v = this.truck.speed; return this.driving && this.free && this.settings.now.rear && (v < -0.25 || (v < 0.3 && this.input.moveY < -0.2)); }
-  private waiting = false;
+  private waiting = '';
+  /** Where everybody is who's out and about. */
+  private *people() { for (const v of this.villagers.values()) if (!v.indoors) yield v.position; for (const p of this.life.walkers.out) yield p.position; }
   private findInteraction(dt: number) {
     const eye = this.rig.camera.position, look = this.rig.look;
     this.cargo.updatePlacement(eye, look);
+    if (!this.driving) this.rests.seek(this.player.position);
     this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : findAction(this.player, this.truck, this.cargo, this.villagers.values(), this.spots, this.fishing, this.driving, eye, look);
     const { boat } = this;
     if (boat.voyage) this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : { type: 'use', spot: this.skipSpot, prompt: 'Skip ahead' };
@@ -1402,9 +1407,10 @@ export class Game {
       this.action = !prompt || this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : { type: 'use', spot, prompt: this.rests.on && !this.input.touch ? `${prompt}, or R to let an hour go by` : prompt };
     }
     else if (this.action?.type === 'exit' && Math.abs(this.truck.speed) < 0.6 && boat.loaded) this.action = { type: 'use', spot: this.boatSpot, prompt: this.boatSpot.prompt()! };
-    const wait = !!this.action && this.rests.on;
-    document.body.classList.toggle('alt', wait || (this.action?.type === 'use' && this.action.prompt.startsWith('Plant') && this.garden.canSwitch()));
-    if (wait !== this.waiting) { this.waiting = wait; const b = document.querySelector('#touch .swap'); if (b) b.textContent = wait ? 'Wait an hour' : 'Switch seed'; }
+    if (this.action?.type === 'use' && this.action.spot.seat && this.rests.price && !this.input.touch) this.action.prompt += ', or R just to sit';
+    const wait = !this.action ? '' : this.rests.on ? 'Wait an hour' : this.action.type === 'use' && this.action.spot.seat && this.rests.price ? 'Just sit' : '';
+    document.body.classList.toggle('alt', !!wait || (this.action?.type === 'use' && this.action.prompt.startsWith('Plant') && this.garden.canSwitch()));
+    if (wait !== this.waiting) { this.waiting = wait; const b = document.querySelector('#touch .swap'); if (b) b.textContent = wait || 'Switch seed'; }
     this.cargo.highlight(this.action?.type === 'pickUp' ? this.action.item : null);
     const flipped = this.truck.stuck && (this.driving || this.player.position.distanceTo(this.truck.model.group.position) < 4);
     // "Get out" is in the guide; only nag about it when parked.

@@ -1,5 +1,5 @@
 import type { Doing } from '../player/CharacterModel';
-import { by, SHELTER, type SiteId } from '../world/layout';
+import { by, CAFE_TABLES, SHELTER, type SiteId } from '../world/layout';
 import type { Hours } from './bonds';
 import type { VillagerId } from './cast';
 
@@ -8,7 +8,7 @@ const at = (from: number, to: number, place: SiteId | 'map', x: number, z: numbe
 
 /** One of the three chairs at either of the café's tables, once there are any. */
 const chair = (from: number, to: number, table: 0 | 1, i: number, ...doing: Doing[]): Hours => {
-  const a = i * 2.09 + 0.6, [x, z] = [[4.6, 4.2], [6.1, 6.6]][table];
+  const a = i * 2.09 + 0.6, [x, z] = CAFE_TABLES[table];
   return { ...at(from, to, 'cafe', x + Math.cos(a) * 0.93, z + Math.sin(a) * 0.93, Math.atan2(-Math.cos(a), -Math.sin(a)), ...doing), needs: 'cafeseats', seat: 0.475 };
 };
 /** On a bench in the garden by the harbour, looking at the sea. */

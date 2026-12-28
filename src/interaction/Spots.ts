@@ -14,6 +14,8 @@ export interface Spot {
   keen?(): boolean;
   /** Next to where somebody sits, so it wins over talking to them unless you're facing them squarely. */
   seat?: boolean;
+  /** Can wait: anything else within reach comes first. */
+  shy?: boolean;
   /** What R would do here, if anything. */
   alt?(): void;
 }
@@ -32,7 +34,7 @@ export class Spots {
       if (dist > spot.r || (spot.y !== undefined && Math.abs(spot.y - at.y) > 1.6)) continue;
       const ahead = dist < 0.4 ? 1 : (dx * facing.x + dz * facing.z) / dist;
       if (ahead < -0.1) continue;
-      const s = dist - ahead * 0.8 - (spot.keen?.() ? 2 : 0);
+      const s = dist - ahead * 0.8 - (spot.keen?.() ? 2 : 0) + (spot.shy ? 1.2 : 0);
       if (s >= score) continue;
       const prompt = spot.prompt();
       if (prompt) { best = { spot, prompt, dist }; score = s; }
