@@ -204,7 +204,7 @@ kit.at(u, 0.34, v, k, () => plant(kit, k + i * 11, full, built > 2 ? 1.25 : 1));
     for (const t of [0.3, 0.6]) kit.box('plain', '#d9563f', 0.03, 0.3, 0.12, 3.9 + t * 3.9, 0.52, -4.8);
     for (const x of [3.9, 7.8]) kit.cyl('timber', '#8a6a4c', 0.08, 0.09, 1.1, x, 0.5, -4.8, { seg: 7 });
   }),
-  beachhut: (kit, _b, done, g) => on(kit, 'beachstop', g, () => kit.at(-5.6, 0, 1.2, 0.15, () => {
+  beachhut: (kit, _b, done, g) => { on(kit, 'beachstop', g, () => kit.at(-5.6, 0, 1.2, 0.15, () => {
     const wall = done ? '#5fa3b5' : '#8d8f86';
     for (const x of [-1.4, 1.4]) for (const z of [-1, 1]) kit.box('timber', done ? '#f4f1e6' : '#7d6a55', 0.12, 2.3, 0.12, x, 1.15, z, { thin: true });
     kit.box('planks', wall, 2.8, done ? 2.2 : 1.5, 0.08, 0, done ? 1.1 : 0.75, -1, { solid: true }); for (const s of [-1, 1]) kit.box('planks', wall, 0.08, done ? 2.2 : 1.1, 2, s * 1.4, done ? 1.1 : 0.55, 0, { solid: true });
@@ -214,7 +214,17 @@ kit.at(u, 0.34, v, k, () => plant(kit, k + i * 11, full, built > 2 ? 1.25 : 1));
     board(kit, 'icehut', '氷', 0, 1.95, 1.12, 0.7, '#f7fafa', '#c8412e', 0.6);
     for (let i = 0; i < 4; i++) kit.cyl('plain', ['#e2574c', '#6fbf5a', '#f2c14e', '#5aa0d8'][i], 0.05, 0.05, 0.26, -0.9 + i * 0.16, 1.14, 1.05, { seg: 10 });
     lantern(kit, -1.2, 2, 1.25, 0.15); lantern(kit, 1.2, 2, 1.25, 0.15);
-  })),
+    // The machine: a wheel to turn, and a block under it
+    kit.box('metal', '#3f6f7a', 0.3, 0.05, 0.3, 0.75, 1.04, 1.05); kit.box('metal', '#3f6f7a', 0.05, 0.5, 0.08, 0.75, 1.28, 0.95); kit.box('metal', '#3f6f7a', 0.22, 0.06, 0.24, 0.75, 1.52, 1.03); kit.box('plain', '#dff0f4', 0.15, 0.13, 0.15, 0.75, 1.42, 1.05);
+    kit.geo('metal', '#c8412e', new TorusGeometry(0.13, 0.014, 6, 20), 0.89, 1.42, 1.02, { ry: Math.PI / 2 });
+  }));
+    if (done) on(kit, 'beachstop', g, () => kit.at(0.1, 0, -5.2, 0, () => {
+    // A bench in a red cloth, under a paper parasol, looking at the sea
+    kit.box('timber', '#8f6c4b', 1.9, 0.06, 0.62, 0, 0.38, 0, { solid: true }); for (const x of [-0.8, 0.8]) for (const z of [-0.23, 0.23]) kit.box('timber', '#7a5a3e', 0.07, 0.36, 0.07, x, 0.18, z);
+    kit.box('plain', '#b8372c', 1.7, 0.025, 0.66, 0, 0.42, 0); for (const s of [-1, 1]) kit.box('plain', '#b8372c', 1.7, 0.2, 0.02, 0, 0.33, s * 0.33);
+    kit.cyl('timber', '#5b4334', 0.025, 0.03, 2.5, 1.25, 1.25, 0.45, { seg: 8, thin: true }); kit.cyl('plain', '#c8412e', 0.05, 1.45, 0.42, 1.0, 2.42, 0.25, { seg: 24, rx: -0.12, rz: 0.12 });
+    }));
+  },
   grocer: (kit, _b, done, g) => on(kit, 'grocer', g, () => {
     const f = 2.45;
     if (!done) {

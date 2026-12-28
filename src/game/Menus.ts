@@ -6,6 +6,7 @@ import { CHARACTER, TIERS } from '../people/bonds';
 import { CAST, type VillagerId } from '../people/cast';
 import { VIEWS, type DrivingView } from '../camera/CameraRig';
 import { STATIONS } from '../audio/Music';
+import { PRICE } from './IceStand';
 import { KINDS, OWN, type Reception, type Station } from '../audio/Radio';
 import type { Row, View } from '../ui/Panel';
 import { POSTCARDS } from '../story/postcards';
@@ -189,6 +190,18 @@ export class Menus {
           buttons: [{ label: o.done ? 'Done' : 'Take it', off: o.done || !!on || !run.open, act: () => this.g.takeIce(o.i) }],
         })),
         ...(run.open ? [] : [{ title: 'Shut for the day', detail: 'New orders go up on the slate at six in the morning.' }]),
+      ],
+    };
+  };
+
+  shavedIce = (): View => {
+    const { stand } = this.g, free = stand.treat, { log } = stand;
+    return {
+      title: 'Shaved ice', aside: this.purse,
+      rows: [
+        ...(free ? [{ title: 'On the house', stamp: '氷', detail: '"Not a word. That is your ice in the machine."' }] : []),
+        ...stand.flavours.map((f): Row => ({ title: f.name, color: f.color, detail: f.note, stamp: log.tried.includes(f.id) ? '済' : undefined, buttons: [{ label: free ? 'Have it' : `Have it, ${yen(PRICE)}`, off: !free && this.s.money < PRICE, act: () => this.g.haveIce(f) }] })),
+        { title: stand.flavours.length > 4 ? 'There is a bench round the back, facing the sea.' : 'Natsue says there is one more, for anybody who has been through all four.', quiet: true },
       ],
     };
   };

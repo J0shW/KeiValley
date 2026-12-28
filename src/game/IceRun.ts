@@ -15,7 +15,7 @@ import { iceHouse } from './iceHouse';
 import { PLACE, type PlaceId } from './places';
 import type { State } from './State';
 
-interface Wish { to: PlaceId; n: number; title: string; note: string; thanks: string }
+interface Wish { to: PlaceId; n: number; title: string; note: string; thanks: string; /** How fast it melts, packed the way this one is. */ pack?: number }
 /** Who wants ice, on a day like this. */
 const WISHES: Wish[] = [
   { to: 'beach', n: 3, title: 'Shaved ice at the beach', note: 'Ono has a queue already, and nothing to shave.', thanks: 'Ono has started on the strawberry.' },
@@ -27,6 +27,8 @@ const WISHES: Wish[] = [
   { to: 'farm', n: 2, title: 'Barley tea for the farm', note: 'Tomoe has everybody out in the beans. They are drinking it warm.', thanks: 'The whole field stopped to look.' },
   { to: 'onsen', n: 3, title: 'Ice for the inn', note: 'All the way over the bridge. Setsu says the guests come out of the water and go straight back to being hot.', thanks: 'Setsu could not believe there was any left.' },
 ];
+/** The hut you mended. A long way for a block of ice, so it goes in sawdust. */
+const STAND: Wish = { to: 'icehut', n: 3, title: 'Ice for the stand', note: 'Natsue at Hino Beach, over the bridge and all the way round. Packed in sawdust, so it keeps.', thanks: 'Natsue says yours is free today.', pack: 0.4 };
 /** Orders are taken while the ice house is open. Deliver them any time that day. */
 const OPEN = 6, SHUT = 17;
 const JOB = 'ice', NAME = 'Ice run';
@@ -50,12 +52,12 @@ export class IceRun {
   private look = 0;
   private now = 0;
   private glare = 0;
-  onDone: (title: string, yen: number, left: number, thanks: string) => void = () => {};
+  onDone: (title: string, yen: number, left: number, thanks: string, to: PlaceId) => void = () => {};
   onLost: (title: string) => void = () => {};
   onDrip: (at: Vector3) => void = () => {};
 
   constructor(private state: State, physics: Physics, terrain: Terrain, private truck: Truck, private cargo: Cargo, private weather: Weather, private scene: Scene, lamps: Lamps, spots: Spots,
-    private ground: (x: number, z: number) => number, private fares: Fares, open: () => void) {
+    private ground: (x: number, z: number) => number, private fares: Fares, open: () => void, private stand: () => boolean) {
     this.shade = new Shade(physics, terrain);
     // On the flat where the mountain road comes down to the shore road
     const road = terrain.road('coast'), i = road.nearest(5, -207).i, d = road.dir(i), s = road.side(i, 1).z < road.at(i).z ? 1 : -1;
@@ -77,12 +79,13 @@ export class IceRun {
     spots.add({ x: door.x, z: door.z, r: 2.6, prompt: () => (cargo.held ? null : 'Look in the ice house'), use: open });
   }
 
-  private get log() { const s = this.state.s; if (s.ice?.day !== s.day) s.ice = { day: s.day, done: [], on: null }; return s.ice!; }
-  /** Three people a day, one of them a good way off. */
+  private get log() { const s = this.state.s; if (s.ice?.day !== s.day) s.ice = { day: s.day, done: [], on: null, stand: this.stand() }; return s.ice!; }
+  /** Three people a day, one of them a good way off, and the stand if there is one. */
   get orders() {
     const r = seeded(this.state.s.day * 7919 + 11), from = WISHES.slice(0, -1), out: Wish[] = [];
     while (out.length < 3) out.push(from.splice(Math.floor(r() * from.length), 1)[0]);
     if (r() < 0.45) out[2] = WISHES[WISHES.length - 1];
+    if (this.log.stand) out.push(STAND);
     return out.map((w, i) => ({ ...w, i, done: this.log.done.includes(i), pay: this.pay(w) }));
   }
   private pay(w: Wish) { return tidy(180 + this.fares.effort([this.at.x, this.at.z], w.to) * 0.44 + w.n * 160); }
@@ -122,7 +125,7 @@ export class IceRun {
   }
 
   /** Hours went by with nobody watching. */
-  wait(hours: number) { for (const i of this.blocks) if (!this.cool(i)) i.left = Math.max(GONE, (i.left ?? 1) - hours * 0.2); }
+  wait(hours: number) { for (const i of this.blocks) if (!this.cool(i)) i.left = Math.max(GONE, (i.left ?? 1) - hours * 0.2 * (this.current?.pack ?? 1)); }
   /** Under the eaves, or already where it was wanted. */
   private cool(i: CargoItem) {
     const t = i.body.translation(), w = this.current, here = (x: number, z: number, r: number) => Math.hypot(t.x - x, t.z - z) < r;
@@ -144,7 +147,7 @@ export class IceRun {
     }
     this.sun += (this.now - this.sun) * damp(2.2, dt);
     for (const i of all) {
-      if (!this.cool(i)) i.left = Math.max(0, (i.left ?? 1) - dt * (SEEP + MELT * this.sun));
+      if (!this.cool(i)) i.left = Math.max(0, (i.left ?? 1) - dt * (SEEP + MELT * this.sun) * (w.pack ?? 1));
       melt(i);
       if (this.sun > 0.3 && !this.cool(i) && Math.random() < dt * 2.2 * this.sun) this.onDrip(i.model.position);
       if ((i.left ?? 1) < GONE) this.cargo.remove(i);
@@ -157,7 +160,7 @@ export class IceRun {
     for (const i of here) this.cargo.retire(i);
     this.log.done.push(w.i); this.log.on = null; this.lay();
     this.state.s.money += pay;
-    this.onDone(w.title, pay, left, w.thanks);
+    this.onDone(w.title, pay, left, w.thanks, w.to);
   }
 }
 

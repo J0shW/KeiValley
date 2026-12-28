@@ -41,6 +41,8 @@ export class IslandMap {
     g.putImageData(img, 0, 0);
     return c;
   }
+  /** The far country is all known. */
+  get sure() { return this.terrain.charted; }
   /** Draw both ahead of time, while nobody is waiting. */
   warm() { this.sheet(ISLAND_SHEET); this.sheet(REGION_SHEET); }
   private sheet(s: Sheet) {

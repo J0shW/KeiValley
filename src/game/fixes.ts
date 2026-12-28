@@ -125,8 +125,8 @@ export const FIXES: Fix[] = [
   {
     id: 'beachhut', title: 'The beach hut', kind: 'repair', at: by('beachstop', -4.6, 3.4), where: 'the beach on the cape road', sight: 'the note on the old hut',
     notice: ['A note on a hut with no roof: "Shaved ice, every summer since 1968." Someone has crossed out "every".', 'Two bundles of timber and some paint.'],
-    thanks: ['By the afternoon there was a flag out: 氷. Ice.'],
-    stages: [{ need: { lumber: 2, paint: 1 }, verb: 'Put the hut back together' }], after: 'Shaved ice at the beach, every summer.',
+    thanks: ['By the afternoon there was a flag out: 氷. Ice.', 'Natsue opens at half past nine, every day of the summer. There is a bench round the back, facing the sea.'],
+    stages: [{ need: { lumber: 2, paint: 1 }, verb: 'Put the hut back together' }], after: 'Natsue sells shaved ice at Hino Beach every summer day, and buys the ice from the ice house.',
   },
   {
     id: 'grocer', title: 'The empty greengrocer', kind: 'repair', at: by('grocer', 0, 5.6), where: 'the shopping street in Hamasaki', sight: 'the note on the shutter',

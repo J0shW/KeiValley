@@ -20,6 +20,7 @@ import { Friendship } from './game/Friendship';
 import { COSMETICS, tune } from './game/garage';
 import { Garden } from './game/Garden';
 import { IceRun } from './game/IceRun';
+import { ISAMU, IceStand, PRICE, type Flavour } from './game/IceStand';
 import { Plough } from './game/Plough';
 import { ROUND, SweetPotato } from './game/SweetPotato';
 import { about, TURNS } from './game/seasonal';
@@ -332,8 +333,25 @@ export class Game {
     this.garden = new Garden(this.state, this.scene, t, this.spots);
     this.plough = new Plough(this.state, t, this.truck);
     this.plough.onDone = (title, pay) => { this.hud.toast(`${title}: ${yen(pay)}`, '済'); this.sound.done(); this.friends.add('riku', 2); };
-    this.ice = new IceRun(this.state, this.physics, t, this.truck, this.cargo, this.weather, this.scene, this.island.lamps, this.spots, floor, fares, () => this.iceHouse());
-    this.ice.onDone = (title, pay, left, thanks) => { this.hud.toast(`${title}: ${Math.round(left * 100)}% of it got here. ${yen(pay)}`, '済'); this.hud.toast(thanks); this.sound.done(); if (this.state.s.following === title) this.follow(''); this.save(); };
+    this.ice = new IceRun(this.state, this.physics, t, this.truck, this.cargo, this.weather, this.scene, this.island.lamps, this.spots, floor, fares, () => this.iceHouse(), () => this.stand.trading);
+    this.stand = new IceStand(this.state, this.physics, this.scene, this.spots, floor, () => this.weather.hour, () => this.works.isDone('beachhut'), () => this.typhoon.raging);
+    this.stand.onTalk = this.town.onTalk;
+    this.stand.onLook = () => { this.stand.natsue.talking = true; this.panel.show(this.menus.shavedIce); };
+    this.stand.onSign = () => this.dialogue.start('The ice stand', season.is('summer') ? ['"Half past nine until half past five. If it is raining sideways, I have gone home."'] : ['"Closed until the summer. The bottles are wrapped in newspaper, and so am I. Natsue."']);
+    this.stand.onSit = ({ x, y, z, yaw }) => {
+      this.player.setActive(false);
+      this.player.position.set(x, y + 0.1, z); this.player.yaw = yaw;
+      const g = this.player.model.group; g.position.set(x, y, z); g.rotation.set(0, yaw, 0);
+      this.rig.cut(yaw + 0.3, false); this.rig.pitch = 0.16;
+    };
+    this.stand.onUp = (to, yaw, f, done) => {
+      this.player.setActive(true); this.player.teleport(to, yaw);
+      if (!done) return;
+      this.hud.toast(f.after, '氷');
+      if (f !== ISAMU && this.stand.flavours.includes(ISAMU) && !this.state.s.shaved!.tried.includes('isamu')) this.hud.toast('That is all four. Natsue is holding up a bigger bowl, and pointing at it');
+      this.save();
+    };
+    this.ice.onDone = (title, pay, left, thanks, to) => { if (to === 'icehut') this.stand.thank(); this.hud.toast(`${title}: ${Math.round(left * 100)}% of it got here. ${yen(pay)}`, '済'); this.hud.toast(thanks); this.sound.done(); if (this.state.s.following === title) this.follow(''); this.save(); };
     this.ice.onLost = (title) => { this.hud.toast(`${title}: nothing left but a wet truck`); if (this.state.s.following === title) this.follow(''); };
     this.ice.onDrip = (at) => this.dust.emit(at.clone().add(new Vector3((Math.random() - 0.5) * 0.5, -0.1, (Math.random() - 0.5) * 0.4)), new Vector3(0, -0.6, 0), '#cfe6ee', 0.07, 0.55, 0.5);
     this.potato = new SweetPotato(this.state, t, this.truck, this.cargo, this.life.walkers, this.scene, this.spots, floor);
@@ -458,6 +476,8 @@ export class Game {
     this.lastHour = this.weather.hour;
     this.calendar(); this.weather.settle();
     this.island.mist.settle(...this.air);
+    if (this.stand.eating) this.player.setActive(true);
+    this.stand.forget(this.player.model);
     if (this.driving) { this.driving = this.truck.occupied = false; this.player.setActive(true); }
     this.truck.model.group.updateMatrixWorld();
     // The ground has been reshaped here and there, so nothing is left buried in it
@@ -693,6 +713,14 @@ export class Game {
     if (slept) setTimeout(() => this.card.show({ jp: '台風一過', title: 'After the typhoon', over: 'The morning after', lines, button: 'Fetch the rope' }, () => this.input.lockPointer()), 900); else this.hud.toast(text, '台');
   }
   private ice!: IceRun;
+  stand!: IceStand;
+  private upSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => 'Get up', use: () => this.stand.rise(this.player.model) };
+  haveIce(f: Flavour) {
+    this.panel.close();
+    if (this.fading || this.cargo.held || (!this.stand.treat && !this.state.pay(PRICE))) return;
+    this.sound.coin();
+    this.transition(() => this.stand.have(f, this.player.model));
+  }
   private potato!: SweetPotato;
   /** What there is to see through the ice house door. */
   private iceHouse() {
@@ -821,6 +849,9 @@ export class Game {
     document.body.classList.toggle('sailing', !!this.boat.voyage);
 
     this.player.update(dt, this.physics.alpha);
+    if (this.stand.natsue.talking && !this.panel.open) this.stand.natsue.talking = false;
+    if (this.stand.eating && !busy && !this.fading && Math.hypot(this.input.moveX, this.input.moveY) > 0.5) this.stand.rise(this.player.model);
+    this.stand.update(dt, this.rig.camera.position, this.weather.now.rain, this.player.model);
     this.truck.update(dt);
     this.poseDriver(dt);
 
@@ -1100,6 +1131,7 @@ export class Game {
     this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : findAction(this.player, this.truck, this.cargo, this.villagers.values(), this.spots, this.fishing, this.driving, eye, look);
     const { boat } = this;
     if (boat.voyage) this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : { type: 'use', spot: this.skipSpot, prompt: 'Skip ahead' };
+    else if (this.stand.eating) this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : { type: 'use', spot: this.upSpot, prompt: 'Get up' };
     else if (this.action?.type === 'exit' && Math.abs(this.truck.speed) < 0.6 && boat.loaded) this.action = { type: 'use', spot: this.boatSpot, prompt: this.boatSpot.prompt()! };
     document.body.classList.toggle('alt', this.action?.type === 'use' && this.action.prompt.startsWith('Plant') && this.garden.canSwitch());
     this.cargo.highlight(this.action?.type === 'pickUp' ? this.action.item : null);
@@ -1187,6 +1219,7 @@ export class Game {
       around.others = this.villagers.values();
       v.update(dt, around);
       // There's only one truck, and everyone can hear it coming
+      if (!this.driving && !v.indoors && !this.stand.eating && v.position.distanceTo(at) < 4.5) { const seen = this.stand.remark(id); if (seen) this.bubbles.say(v, seen); }
       if (this.driving && !v.indoors && !this.called.has(id) && this.wants(id) && v.position.distanceTo(at) < 17) {
         this.called.add(id);
         this.bubbles.say(v, CALLS[(this.state.s.day + this.called.size) % CALLS.length]);

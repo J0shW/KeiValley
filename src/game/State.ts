@@ -68,7 +68,9 @@ export interface GameState {
   /** Roads cleared of snow today. */
   ploughed?: { day: number; done: string[] };
   /** Today's ice: which orders are done, and which one is out. */
-  ice?: { day: number; done: number[]; on: number | null };
+  ice?: { day: number; done: number[]; on: number | null; /** The stand at Hino Beach was open when the slate was written. */ stand?: boolean };
+  /** Shaved ice: flavours finished, the colour of your tongue and the day it was, and the last day you brought the ice. */
+  shaved?: { tried: string[]; day: number; tongue: string; treat: number };
   /** Today's sweet potatoes: how many are left, what they've made, and who has had one. `off` when the oven is at home. */
   oven?: { day: number; left: number; took: number; served: string[]; off?: boolean };
   /** Today's passengers: which parties have been, who is on the benches, and how they're finding it. */

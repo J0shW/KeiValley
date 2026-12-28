@@ -15,6 +15,7 @@ export class CornerMap {
   private wide = 0; private scale = 1;
   private wait = 0;
   private shown = false;
+  private sure = false;
 
   constructor(private map: IslandMap, onTap: () => void) {
     this.root.id = 'corner'; this.root.append(this.canvas);
@@ -34,7 +35,9 @@ export class CornerMap {
       this.scale = Math.min(devicePixelRatio, 2.5); this.canvas.width = this.canvas.height = Math.round(this.wide * this.scale); this.land = null;
     }
     const w = this.wide, s = w / SPAN, half = w / 2, size = KEPT * s;
-    if (!this.land || Math.max(Math.abs(at.x - this.mid.x), Math.abs(at.z - this.mid.z)) > SLACK) { this.mid = { x: at.x, z: at.z }; this.land = this.map.patch(at.x, at.z, KEPT, Math.round(size * this.scale)); }
+    // Drawn before the far country was known, so it may be nothing but sea
+    if (!this.sure && this.map.sure) this.land = null;
+    if (!this.land || Math.max(Math.abs(at.x - this.mid.x), Math.abs(at.z - this.mid.z)) > SLACK) { this.sure = this.map.sure; this.mid = { x: at.x, z: at.z }; this.land = this.map.patch(at.x, at.z, KEPT, Math.round(size * this.scale)); }
     const g = this.canvas.getContext('2d')!, turn = ahead - Math.PI;
     g.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     g.clearRect(0, 0, w, w);

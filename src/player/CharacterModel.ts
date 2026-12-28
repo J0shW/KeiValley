@@ -19,6 +19,8 @@ export interface Pose {
   umbrella?: boolean;
   /** Something their hands are busy with. */
   doing?: Doing;
+  /** On a bench, whatever the hands are up to. */
+  perched?: boolean;
   /** Things in hand, right then left, in world space, and how firmly (0..1). */
   hold?: { at: Vector3[]; sure: number };
 }
@@ -227,7 +229,7 @@ export class CharacterModel {
     this.run = lerp(this.run, p.speed, k(10));
     this.air = lerp(this.air, p.grounded || p.seated ? 0 : 1, k(p.grounded ? 16 : 10));
     this.carry = lerp(this.carry, p.carrying ? 1 : 0, k(9));
-    this.sit = lerp(this.sit, p.seated || (doing === 'sit' && p.speed < 0.1) ? 1 : 0, k(p.seated ? 9 : 4));
+    this.sit = lerp(this.sit, p.seated || p.perched || (doing === 'sit' && p.speed < 0.1) ? 1 : 0, k(p.seated ? 9 : 4));
     this.talk = lerp(this.talk, p.talking ?? 0, k(5));
     this.gaze = lerp(this.gaze, clamp(p.gaze ?? 0, -1.1, 1.1), k(4));
     // One thing at a time: let go of the last before starting the next
@@ -333,7 +335,7 @@ export class CharacterModel {
       arm.lay(this.air * 0.85, 0.35, 0, 0.4 + (p.rising > 0 ? 0.08 : 0.25), 0.8, 0.5);
       arm.lay(carry, 0.6 - Math.abs(c) * 0.03 * walk, 0, 0.12, 0.95, -0.25);
       if (this.brolly && right && this.shelter > 0.01) to(0.155, 0.075, 0.3, this.shelter, { elbow: [0.35, -1, -0.2] });
-      const down = this.sit * (1 - say) * (1 - busy * (act === 'sit' ? 0 : 1));
+      const down = this.sit * (1 - say) * (1 - busy * (act === 'sit' || (p.perched && !right) ? 0 : 1));
       if (down > 0.01) { if (hands === 'lap' || !p.seated) this.feel(arm, this.legs[i].upper, side * 0.018, -0.27, 0.098 * girth, down, { elbow: [0.8, -0.6, -0.5], turn: 0.95, wrist: 0.1, palm: 0.055 }); else arm.lay(down, 0.9 + p.steer * side * 0.35, 0, -0.05, 0.62 - p.steer * side * 0.25, 0.8); }
       if (p.hold) this.touch(arm, p.hold.at[side < 0 ? 0 : 1], p.hold.sure * this.sit, { elbow: [0.55, -1, -0.15], turn: 0.55 });
       // Left standing for a moment, they find their way in
@@ -344,7 +346,7 @@ export class CharacterModel {
       else this.work(this.prop.userData.long, 0.02, 0.035 + chop * 0.6, 0.86 - pull * 0.2 + chop * 0.1, busy);
     }
     for (const arm of this.arms) arm.settle(dt, p.hold || this.prop?.userData.long ? Infinity : 11);
-    if (this.prop?.userData.level) this.level(act === 'drink' ? -this.sip(t) * 0.95 * busy : 0.62);
+    if (this.prop?.userData.level) this.level(act === 'drink' ? -this.sip(t) * ((this.prop.userData.tip as number | undefined) ?? 0.95) * busy : 0.62);
   }
   /** Raising a cup now and then: 0 at rest, 1 at the lips. */
   private sip(t: number) { const q = clamp((Math.sin(t * 0.9) - 0.5) * 3.2, 0, 1); return q * q * (3 - 2 * q); }
