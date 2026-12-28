@@ -14,6 +14,7 @@ export class Dust {
   private span = new Float32Array(MAX).fill(1);
   private size = new Float32Array(MAX);
   private strength = new Float32Array(MAX);
+  private fall = new Float32Array(MAX);
   private next = 0;
   private c = new Color();
 
@@ -37,12 +38,14 @@ export class Dust {
     this.points.renderOrder = 20;
   }
 
-  emit(at: Vector3, v: Vector3, color: string, size: number, alpha: number, life: number) {
+  /** `fall` pulls it down again, for things that are heavier than smoke. */
+  emit(at: Vector3, v: Vector3, color: string, size: number, alpha: number, life: number, fall = 0) {
     const i = this.next = (this.next + 1) % MAX;
     const j = () => Math.random() - 0.5;
     this.pos.set([at.x + j() * 0.15, at.y + 0.05, at.z + j() * 0.15], i * 3);
     this.vel.set([v.x + j() * 0.7, v.y + Math.random() * 0.4, v.z + j() * 0.7], i * 3);
     this.c.set(color).toArray(this.col, i * 3);
+    this.fall[i] = fall;
     this.size[i] = size * (0.7 + Math.random() * 0.6);
     this.strength[i] = alpha; this.life[i] = this.span[i] = life * (0.7 + Math.random() * 0.6);
   }
@@ -52,8 +55,9 @@ export class Dust {
     for (let i = 0; i < MAX; i++) {
       this.life[i] = Math.max(0, this.life[i] - dt);
       const k = this.life[i] / this.span[i];
+      this.vel[i * 3 + 1] -= this.fall[i] * dt;
       for (let a = 0; a < 3; a++) { this.pos[i * 3 + a] += this.vel[i * 3 + a] * dt; this.vel[i * 3 + a] *= 1 - 1.6 * dt; }
-      this.data[i * 2] = this.size[i] * (0.5 + (1 - k) * 1.5);
+      this.data[i * 2] = this.size[i] * (this.fall[i] ? 1 : 0.5 + (1 - k) * 1.5);
       this.data[i * 2 + 1] = this.strength[i] * k * Math.min(1, (1 - k) * 6);
     }
     for (const n of ['position', 'tint', 'data']) this.points.geometry.attributes[n].needsUpdate = true;

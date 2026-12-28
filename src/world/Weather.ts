@@ -48,6 +48,8 @@ export class Weather {
   readonly now = { sun: 0, sky: 0, light: 0, cover: 0, mist: 0, fog: 0, wind: 0, rain: 0 };
   /** Ground wetness: soaks in minutes, dries slowly. */
   wet = 0;
+  /** How soft the unmade roads have got. It takes a while to come, and a good deal longer to go. */
+  mud = 0;
   /** 0 in full daylight, 1 on a dark night. Lamps go by this. */
   dark = 0;
   night = 0;
@@ -82,6 +84,18 @@ export class Weather {
   snow = 0;
   /** Start as the season would have left things. */
   settle() { this.snow = season.cold * 0.8; this.thaw(0); }
+  /** The rains, in early summer, when nothing ever quite dries. */
+  private get rains() { return smoothstep(0.92, 1.04, season.t) * (1 - smoothstep(1.4, 1.52, season.t)); }
+  /** Hours for a sodden road to dry out: quick in high summer, slow the rest of the year. */
+  private get drying() { return season.is('summer') ? 7 : 12; }
+  /** Hours going by while nobody is looking. */
+  dry(hours: number) { if (this.raining < 0.08) this.mud = Math.max(0, this.mud - (hours * 0.45) / this.drying); }
+  private soften(dt: number) {
+    const rain = this.raining;
+    this.mud = clamp(this.mud + (rain > 0.08 ? rain / 110 : -(0.6 + this.now.sun * 0.1) / (this.drying * HOUR)) * dt, this.rains * 0.5, 1);
+    // Frozen hard, or under snow
+    year.uMud.value = this.mud * (1 - smoothstep(0.1, 0.45, Math.max(this.frozen, this.snow)));
+  }
   private thaw(dt: number) {
     const least = season.cold * 0.5;
     if (this.snowing > 0.05) this.snow = Math.min(1, this.snow + (this.snowing * dt) / 70);
@@ -107,7 +121,7 @@ export class Weather {
     this.kind = kind;
     this.left = hold || 240 + Math.random() * 270;
     this.rate = 0.11;
-    if (instantly) { this.blend(1); this.wet = this.raining > 0 ? 1 : 0; }
+    if (instantly) { this.blend(1); this.wet = this.raining > 0 ? 1 : 0; if (this.raining > 0) this.mud = Math.max(this.mud, 0.8); }
   }
   /** Move on to the next kind, a little faster than nature would. */
   cycle() {
@@ -138,6 +152,7 @@ export class Weather {
     const pale = Math.max(n.light, Math.min(0.66, n.light + flakes * 0.5));
     const rain = this.raining;
     this.thaw(dt);
+    this.soften(dt * this.pace);
     this.wet = clamp(this.wet + (rain > 0.08 ? rain / 22 : -(n.sun * 0.35 + 0.35) / 75) * dt, 0, 1);
 
     // Sun and moon on opposite sides of the same tilted arc: up in the east, highest in the south

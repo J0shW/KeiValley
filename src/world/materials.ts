@@ -5,6 +5,7 @@ import {
 import { aged, noiseTexture, windowGlass, type Surface } from './ageing';
 import { pooled } from './pools';
 import { SNOW_GLSL, withYear } from './Season';
+import { MUD_GLSL, mudUniforms } from './mud';
 import { TRACKS_GLSL, tracks } from './Tracks';
 import * as tex from './textures';
 
@@ -81,7 +82,7 @@ export const terrainMaterial = () => once('terrain', () => {
       .replace('#include <common>', '#include <common>\nvarying vec3 vGround; varying vec3 vUpish;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position; vUpish = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vGround; varying vec3 vUpish; uniform sampler2D uRock, uNoise; uniform float uWet, uFresh, uStraw, uTurn; float gLift = 0.0;\n${NOISE}\n${SNOW_GLSL}\n${TRACKS_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vGround; varying vec3 vUpish; uniform sampler2D uRock, uNoise; uniform float uWet, uFresh, uStraw, uTurn, uMud; float gLift = 0.0;\n${NOISE}\n${SNOW_GLSL}\n${TRACKS_GLSL}`)
       .replace('#include <map_fragment>', `
         // Turf at two rotated scales hides the tiling; a third, broad one breaks up large areas.
         float near = exp(-length(vViewPosition) * 0.022);
@@ -113,6 +114,10 @@ export const terrainMaterial = () => once('terrain', () => {
         float grey = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
         diffuseColor.rgb = mix(diffuseColor.rgb, grey * vec3(1.62, 1.18, 0.58), clamp(uStraw * (0.62 + broad * 0.55), 0.0, 0.95) * grassy);
         float deep = snowAt(vGround.y);
+        if (uMud > 0.03 && deep < 0.1) { // wheels go through wet turf to what's underneath
+          float torn = pressed(vGround.xz) * smoothstep(0.05, 0.6, uMud);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.068, 0.04) * (0.7 + clod * 0.6), torn * 0.85); gLift -= torn * 0.05 * near;
+        }
         if (deep > 0.005) {
           float trod = pressed(vGround.xz), hold = smoothstep(0.50, 0.78, normalize(vUpish).y + (crag - 0.5) * 0.25);
           float lies = smoothstep(0.0, 0.42, deep * 1.25 - (1.0 - turf) * 0.42 - broad * 0.3 + 0.06) * hold * smoothstep(0.25, 0.75, vGround.y);
@@ -183,17 +188,34 @@ const MEETING = (paved: boolean) => paved ? `
 export function roadMaterial(m: MeshStandardMaterial, paved: boolean, meeting = false) {
   return patch(m, `road${paved}${meeting}`, (s) => {
     pooled(s, 'both');
-    s.uniforms.uWet = shared.uWet; s.uniforms.uMid = shared.uMid; s.uniforms.uHorizon = shared.uHorizon; s.uniforms.uLamps = shared.uLamps; withYear(s.uniforms); Object.assign(s.uniforms, tracks.uniforms);
+    s.uniforms.uWet = shared.uWet; s.uniforms.uMid = shared.uMid; s.uniforms.uHorizon = shared.uHorizon; s.uniforms.uLamps = shared.uLamps; withYear(s.uniforms); Object.assign(s.uniforms, tracks.uniforms, paved ? {} : mudUniforms);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; varying float vAcross;${meeting ? ' attribute vec2 aEdge; varying vec2 vEdge;' : ''}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position; ' + (meeting ? 'vAcross = 0.365; vEdge = aEdge;' : 'vAcross = uv.x;'));
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; varying float vAcross; ${meeting ? 'varying vec2 vEdge;' : ''} uniform float uWet; ${SNOW_GLSL}\n${TRACKS_GLSL}\nuniform vec3 uMid; uniform vec3 uHorizon;\n${NOISE}\n${LAMPLIGHT}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; varying float vAcross; ${meeting ? 'varying vec2 vEdge;' : ''} uniform float uWet; ${SNOW_GLSL}\n${TRACKS_GLSL}\n${paved ? '' : MUD_GLSL}\nuniform vec3 uMid; uniform vec3 uHorizon;\n${NOISE}\n${LAMPLIGHT}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${meeting ? MEETING(paved) : ''}
         float hollow = gNoise(vPlace.xz * 0.55) * 0.6 + gNoise(vPlace.xz * 2.1 + 5.0) * 0.4;
         float puddle = smoothstep(${paved ? '0.58, 0.74' : '0.54, 0.7'}, hollow + (uWet - 1.0) * 0.4) * step(0.01, uWet);
         diffuseColor.rgb *= mix(1.0 - uWet * 0.42, 0.42, puddle);
+        float muck = 0.0, mire = 0.0;
+        ${paved ? '' : `if (uMud > 0.02) {
+          vec2 soft = mudIn(vPlace.xz);
+          float near = exp(-length(vViewPosition) * 0.03), trod = pressed(vPlace.xz), clod = gNoise(vPlace.xz * 3.3) * 0.6 + gNoise(vPlace.xz * 11.0) * 0.4;
+          // Two lines everybody has used already, down the length of it
+          float worn = (1.0 - smoothstep(0.04, 0.13, abs(abs(vAcross - 0.5) - 0.23))) * (0.55 + 0.45 * gNoise(vPlace.xz * 0.8));
+          float cut = max(trod, worn * 0.7);
+          muck = clamp(smoothstep(0.04, 0.5, uMud) * (0.74 + 0.3 * cut + 0.4 * soft.y) + (clod - 0.5) * 0.3 * (1.0 - trod), 0.0, 1.0);
+          vec3 earth = mix(vec3(0.150, 0.088, 0.043), vec3(0.068, 0.038, 0.019), max(max(soft.y, trod), worn * 0.55)) * (0.68 + clod * 0.62);
+          diffuseColor.rgb = mix(diffuseColor.rgb, earth, muck * 0.96);
+          // Water lies in the holes, and in the ruts across them
+          float full = smoothstep(0.3, 0.75, uMud);
+          puddle = max(puddle * (1.0 - smoothstep(0.1, 0.6, muck)), full * smoothstep(0.75, 1.0, soft.y) * smoothstep(0.46, 0.6, hollow * 0.6 + trod * 0.24 + (1.0 - clod) * 0.32) * 0.92);
+          // and a shine along the ruts themselves
+          puddle = max(puddle, full * smoothstep(0.55, 0.95, trod) * smoothstep(0.42, 0.6, hollow) * 0.55);
+          mire = (clod * 0.06 - cut * 0.11 - soft.y * 0.03) * muck * near * (1.0 - puddle);
+        }`}
         float deep = snowAt(vPlace.y), white = 0.0;
         if (deep > 0.005) {
           // Everybody else has been along here too: two worn lines each way, more of them where there's traffic
@@ -202,14 +224,19 @@ export function roadMaterial(m: MeshStandardMaterial, paved: boolean, meeting = 
           white = smoothstep(0.05, 0.6, deep * 1.15 - gNoise(vPlace.xz * 0.9) * 0.3 - gNoise(vPlace.xz * 5.0) * 0.14 + 0.12) * (1.0 - trod * 0.88);
           diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - deep * 0.35), mix(vec3(0.60, 0.64, 0.71), vec3(0.84, 0.87, 0.92), hollow * 0.7 + 0.2) * (1.0 - trod * 0.3), white);
         }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor * (1.0 - uWet * 0.5), 0.07, puddle), 0.85, white);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(mix(roughnessFactor * (1.0 - uWet * 0.5), 0.46, muck), 0.07, puddle), 0.85, white);')
       .replace('#include <normal_fragment_maps>', `vec3 flatNormal = normal;
         #include <normal_fragment_maps>
-        normal = normalize(mix(normal, flatNormal, max(max(puddle, uWet * 0.4), white * 0.75)));`)
+        normal = normalize(mix(normal, flatNormal, max(max(puddle, uWet * 0.4), white * 0.75)));
+        ${paved ? '' : `if (muck > 0.0) {
+          vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
+          float det = dot(dx, r1);
+          normal = normalize(abs(det) * normal - sign(det) * (dFdx(mire) * r1 + dFdy(mire) * r2));
+        }`}`)
       .replace('#include <opaque_fragment>', `
         { // Sky in the puddles, and a sheen on the rest at a glancing angle
           float graze = pow(1.0 - clamp(dot(normalize(vViewPosition), flatNormal), 0.0, 1.0), 4.0);
-          outgoingLight = mix(outgoingLight, mix(uMid, uHorizon, 0.35 + graze * 0.65), clamp(graze * uWet * 0.45 + puddle * (0.12 + graze * 0.65), 0.0, 0.85));
+          outgoingLight = mix(outgoingLight, mix(uMid, uHorizon, 0.35 + graze * 0.65), clamp(graze * uWet * (1.0 - muck * 0.8) * 0.45 + puddle * (0.12 + graze * 0.65), 0.0, 0.85) * (1.0 - muck * 0.42));
           if (uWet > 0.03) {
             vec3 view = normalize(vViewPosition) * mat3(viewMatrix), at = cameraPosition - vViewPosition * mat3(viewMatrix);
             float broken = 0.55 + hollow * 0.9;

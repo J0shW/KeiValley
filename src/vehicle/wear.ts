@@ -1,6 +1,9 @@
 import type { Material } from 'three';
 import { patch, shared } from '../world/materials';
 
+/** How much mud is on the truck, 0 to 1. */
+export const muck = { value: 0 };
+
 /**
  * Thirty years of sea air. Rust creeping from edges and seams, scratches down to primer, tired
  * paint and road dust, all worked out per pixel from where a point sits on the truck. The mesh
@@ -10,13 +13,13 @@ export function wear<T extends Material>(m: T, o: { rust: number; scratches: num
   const f = (n: number) => n.toFixed(3);
   const care = (m.userData.care = { value: 0 }); // 1 once somebody has cut the rust out
   return patch(m, `wear${o.rust}-${o.scratches}-${o.dust}-${!!o.bodywork}`, (s) => {
-    s.uniforms.uWet = shared.uWet; s.uniforms.uCare = care;
+    s.uniforms.uWet = shared.uWet; s.uniforms.uCare = care; s.uniforms.uMuck = muck;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vOn;')
       .replace('#include <color_vertex>', 'vOn = color;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vOn; uniform float uWet, uCare;
+        varying vec3 vOn; uniform float uWet, uCare, uMuck;
         float wHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
         float wNoise(vec3 p) {
           vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -74,6 +77,16 @@ export function wear<T extends Material>(m: T, o: { rust: number; scratches: num
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.86, 0.58, 0.36), max(stain * 0.62, run * 0.55));
         vec3 rusty = mix(vec3(0.10, 0.035, 0.018), vec3(0.32, 0.115, 0.035), n3 * 0.6 + n2 * 0.5);
         diffuseColor.rgb = mix(diffuseColor.rgb, rusty, wRust);
+        if (uMuck > 0.01) { // thrown up from the wheels: caked along the bottom, spattered higher up
+          float much = pow(uMuck, 0.65);
+          float arch = 1.0 - smoothstep(0.3, 1.05, min(length(at.zy - vec2(0.8, 0.3)), length(at.zy - vec2(-1.1, 0.3))));
+          float tail = 1.0 - smoothstep(0.0, 0.5, at.z + 1.65), nose = smoothstep(1.35, 1.6, at.z) * 0.6;
+          float line = 0.24 + much * (0.34 + arch * 0.34 + tail * 0.3 + nose * 0.14) + (n1 - 0.5) * 0.4;
+          float cake = 1.0 - smoothstep(line, line + 0.06, at.y);
+          float spat = smoothstep(0.0, 0.035, wNoise(at * 33.0 + 3.0) * 0.62 + wNoise(at * 71.0) * 0.38 + arch * 0.12 + tail * 0.1 - 0.96 + much * 0.33 - smoothstep(0.5, 1.7, at.y) * 0.3);
+          float mud = max(cake * smoothstep(0.02, 0.3, much), spat * smoothstep(0.05, 0.35, much)) * (0.86 + n3 * 0.14);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.185, 0.112, 0.058), vec3(0.105, 0.062, 0.031), n2), mud); dirt = max(dirt, mud); wRust *= 1.0 - mud;
+        }
         diffuseColor.rgb *= 1.0 - uWet * 0.12 - wRust * uWet * 0.25;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + dirt * 0.4 + broad * 0.12, 0.95, wRust) * (1.0 - uWet * 0.55);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

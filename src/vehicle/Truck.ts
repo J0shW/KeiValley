@@ -3,6 +3,8 @@ import { clamp, damp, lerp } from '../core/math';
 import { ALL, groups, Layer, Physics, RAPIER, SOLID } from '../core/Physics';
 import type { Surface, Terrain } from '../world/Terrain';
 import { Engine } from './Engine';
+import { mudAt } from '../world/mud';
+import { year } from '../world/Season';
 import { tracks } from '../world/Tracks';
 import { OVEN } from './oven';
 import { HINGE, TRUCK, TruckModel } from './TruckModel';
@@ -52,6 +54,8 @@ interface Wheel {
   grounded: boolean; surface: Surface; contact: Vector3; slip: number;
 }
 
+/** Metres a wheel goes down into the deepest mud. */
+const SINKS = 0.05;
 /** Metres the truck may sink into the ground. The springs feel from 0.55 up, so from here they still find it. */
 const DEEPEST = 0.3;
 
@@ -77,6 +81,10 @@ export class Truck {
   conditions = { wet: 0, rain: 0, dark: 0, snow: 0 };
   /** Winter tyres are on. */
   studded = false;
+  /** Mud tyres, with tread enough to clear themselves. */
+  lugged = false;
+  /** How deep in mud the wheels are, 0 to 1. */
+  mire = 0;
   /** How hard a plough blade is pushing into fresh snow, 0 to 1. */
   pushing = 0;
   /** Vertical jolt from landing or hitting something, for audio and camera. */
@@ -339,7 +347,9 @@ export class Truck {
     const pedal = brake ? 0 : input.throttle, all = H.mass + H.driver + this.payload;
     // Deep snow holds a truck back, more the faster it goes; a cleared road doesn't
     const deep = (this.freshSnow(0) + this.freshSnow(1)) / 2, wade = (deep * (this.studded ? 0.42 : 1) * (0.5 + 0.085 * abs) + this.pushing * 0.55) * Math.min(1, abs / 3);
-    const under = H.surfaces[this.wheels[2].surface].drag * Math.min(1, abs / 6) + H.coast * 0.2 + wade;
+    // Mud drags as well, but it always lets go of you in the end: the slower you go, the less it holds
+    const bog = this.wheels.map((w) => this.mudUnder(w)), sunk = (this.mire = (bog[0] + bog[1] + bog[2] + bog[3]) / 4), suck = sunk * (this.lugged ? 0.75 : 3.3) * Math.min(1, abs / 5);
+    const under = suck + H.surfaces[this.wheels[2].surface].drag * Math.min(1, abs / 6) + H.coast * 0.2 + wade;
     accel = this.engine.step(dt, this.speed, pedal, all, fwd.y * 9.81 + under) / all;
     accel *= pedal < 0 ? 0.75 * clamp((H.reverseSpeed - abs) / 2, 0, 1) : clamp((H.maxSpeed - this.speed) / 1.5, 0, 1);
     this.braking = brake > 0 || (this.occupied && input.handbrake);
@@ -351,7 +361,7 @@ export class Truck {
     const loads: number[] = [];
 
     // Pass 1: springs
-    for (const w of this.wheels) {
+    for (const [i, w] of this.wheels.entries()) {
       const top = w.hard.clone().applyQuaternion(q).add(pos);
       ray.origin = top;
       const hit = this.physics.world.castRayAndGetNormal(ray, reach, true, undefined, groups(0xffff, SOLID), undefined, b);
@@ -364,7 +374,7 @@ export class Truck {
       w.surface = this.terrain.surfaceAt(w.contact.x, w.contact.z, w.contact.y);
       if (w.contact.y > this.terrain.heightAt(w.contact.x, w.contact.z) + 0.3) w.surface = 'paved'; // piers and decks
       const rough = H.surfaces[w.surface].rough * Math.min(1, abs / 5);
-      const bump = rough * (Math.sin(w.contact.x * 5.1 + w.hard.x * 3) + Math.sin(w.contact.z * 6.3)) * 0.5;
+      const bump = rough * (Math.sin(w.contact.x * 5.1 + w.hard.x * 3) + Math.sin(w.contact.z * 6.3)) * 0.5 - bog[i] * SINKS;
       const length = hit.timeOfImpact - TRUCK.wheelRadius - bump;
       const compression = clamp(S.rest - length, -0.05, S.travel + 0.12);
       w.length = clamp(length, S.rest - S.travel - 0.04, S.rest + S.travel * 0.4);
@@ -396,10 +406,10 @@ export class Truck {
       const locked = !this.occupied || (input.handbrake && !w.front);
       let sideJ = -lateral * share * (w.front ? 0.82 : 0.9) * (locked && this.occupied ? 0.45 : 1);
       let driveJ = accel * share * dt;
-      const drag = (H.coast * (pedal ? 0.2 : 1) + surf.drag * Math.min(1, abs / 6) + wade) + (brake || (locked ? H.braking * (this.occupied ? 0.75 : 1) : 0));
+      const drag = (H.coast * (pedal ? 0.2 : 1) + surf.drag * Math.min(1, abs / 6) + wade + suck) + (brake || (locked ? H.braking * (this.occupied ? 0.75 : 1) : 0));
       driveJ -= clamp(along, -drag * dt, drag * dt) * share;
       // Friction circle, with a floor on load so light rear wheels don't let go on bumps
-      const limit = surf.grip * (1 - this.conditions.wet * (w.surface === 'paved' ? 0.17 : 0.1)) * (1 - (snow ? snow * (this.studded ? 0.07 : w.surface === 'paved' ? 0.5 : 0.3) : 0)) * Math.max(loads[i], share * 5) * dt;
+      const limit = surf.grip * (1 - bog[i] * (this.lugged ? 0.1 : 0.46)) * (1 - this.conditions.wet * (w.surface === 'paved' ? 0.17 : 0.1)) * (1 - (snow ? snow * (this.studded ? 0.07 : w.surface === 'paved' ? 0.5 : 0.3) : 0)) * Math.max(loads[i], share * 5) * dt;
       const total = Math.hypot(sideJ, driveJ);
       w.slip = total > limit ? Math.min(1, (total - limit) / limit) * Math.min(1, Math.abs(lateral) / 2) : 0;
       if (total > limit) { sideJ *= limit / total; driveJ *= limit / total; }
@@ -413,6 +423,12 @@ export class Truck {
     }
     this.holdWhenParked(input, grounded, dt, up);
     this.rememberSafeSpot(grounded, dt);
+  }
+
+  private mudUnder(w: Wheel) {
+    if (!w.grounded || (w.surface !== 'gravel' && w.surface !== 'grass')) return 0;
+    // Turf goes soft too, but there are roots in it
+    return w.surface === 'grass' ? year.uMud.value * 0.3 : this.terrain.unmade(w.contact.x, w.contact.z) ? mudAt(w.contact.x, w.contact.z) : 0;
   }
 
   /** Snow in the way of a wheel, 0 to 1. Looks just ahead, or it would only ever see the track it's making. */

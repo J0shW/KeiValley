@@ -22,6 +22,8 @@ export const year = {
   uSnow: { value: 0 },
   /** Rice: how tall, how golden. And how dry the paddies are. */
   uRice: { value: new Vector2(1, 0) }, uDrained: { value: 0 },
+  /** How soft the unmade roads are. */
+  uMud: { value: 0 },
   /** Grass gone to straw. */
   uStraw: { value: 0 },
   /** How far each kind of flower is out. */

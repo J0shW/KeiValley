@@ -4,7 +4,7 @@ import { HANDLING } from '../vehicle/Truck';
 export interface Upgrade { id: string; name: string; note: string; cost: number }
 /** Things that change how the truck works. */
 export const UPGRADES: Upgrade[] = [
-  { id: 'tyres', name: 'Mud and gravel tyres', note: 'Far more grip off the tarmac, and in the wet', cost: 2400 },
+  { id: 'tyres', name: 'Mud tyres', note: 'Deep, chunky tread. Dirt roads after rain hardly slow you down, and you go where you point', cost: 2400 },
   { id: 'winter', name: 'Winter tyres', note: 'Snow and ice hardly matter. Stays on all year', cost: 2400 },
   { id: 'plough', name: 'Snow plough', note: 'Goes on by itself when it snows. The hall pays for every road you clear', cost: 4800 },
   { id: 'icebed', name: 'Ice tray and straw quilts', note: 'On all summer. Haul ice from the old ice house in the north, and get it there before the sun does', cost: 3800 },

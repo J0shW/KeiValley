@@ -29,6 +29,7 @@ import { COSMETICS, tune } from './game/garage';
 import { Garden } from './game/Garden';
 import { Gates } from './game/Gates';
 import { EarthRun } from './game/EarthRun';
+import { Wash } from './game/Wash';
 import { IceRun } from './game/IceRun';
 import { ISAMU, IceStand, PRICE, type Flavour } from './game/IceStand';
 import { Boar } from './game/Boar';
@@ -115,6 +116,7 @@ const QUALITY = [
   { pixelRatio: 0.75, grass: 0.25, shadow: 512, every: 3, light: true },
 ];
 
+const WASHED = ['Good as old', 'It was white all along', 'You found the number plate', 'Some of that was rust. It is still there'];
 /** What Iwata says over the engine. */
 const IWATA = [
   ['Thirty years I have been moving this hill. Do not tell the hill.', 'Pull up alongside and stop. I will do the rest.'],
@@ -391,6 +393,8 @@ export class Game {
     this.earth.onDust = (at, v) => this.dust.emit(at, v, '#8a6d50', 0.55, 0.3, 1.1);
     this.earth.onDone = (title, pay, much, thanks) => { this.hud.toast(`${title}: ${much > 0.93 ? 'a full bed, tipped out' : `${Math.round(much * 100)}% of a bed got here`}. ${yen(pay)}`, '済'); this.hud.toast(thanks); this.sound.done(); if (this.state.s.following === title) this.follow(''); this.save(); };
     this.earth.onTalk = (r) => { r.talking = true; const lines = this.earth.fitted ? IWATA[this.state.s.day % IWATA.length] : ['Earth! Best there is. Black all the way down. And you have come for it in THAT.', 'Get Daigo to put a ram under the bed. Then you only have to stop, and pull a lever, and look pleased with yourself.']; this.dialogue.start('Iwata', lines, () => { r.talking = false; }, [{ label: 'Who wants earth?', act: () => this.panel.show(this.menus.earth) }, { label: 'Goodbye' }]); };
+    this.wash = new Wash(this.state, this.truck, this.dust, this.scene, this.spots, floor);
+    this.wash.onStart = () => this.sound.hose(3); this.wash.onDone = () => { this.hud.toast(WASHED[this.state.s.day % WASHED.length]); this.sound.done(); this.save(); };
     this.stand = new IceStand(this.state, this.physics, this.scene, this.spots, floor, () => this.weather.hour, () => this.works.isDone('beachhut'), () => this.typhoon.raging);
     this.stand.onTalk = this.town.onTalk;
     this.counters = new Counters(this.physics, this.scene, this.spots, floor, () => this.weather.hour, () => this.state.s.day, (shop) => shop !== 'grocer' || this.market.open('grocer'), (who) => { const v = this.villagers.get(who)!; return !v.indoors && (v.atWork || v.position.distanceTo(this.player.position) < 3); });
@@ -634,7 +638,7 @@ export class Game {
   private applyState() {
     const s = this.state.s, t = this.island.terrain;
     this.boat.launch(this.works.isDone('coastboat'), s.boat);
-    if (!this.debug || s.day > 1) { this.weather.hour = s.hour; this.weather.set(s.weather, true); }
+    if (!this.debug || s.day > 1) { this.weather.hour = s.hour; this.weather.set(s.weather, true); this.weather.mud = s.mud ?? this.weather.mud; }
     this.lastHour = this.weather.hour;
     this.calendar(); this.weather.settle();
     this.island.mist.settle(...this.air);
@@ -673,7 +677,7 @@ export class Game {
     this.deliveries.restore();
     this.works.restore();
     this.ice.restore();
-    this.earth.restore();
+    this.earth.restore(); this.wash.restore();
     this.typhoon.restore();
     this.ride.settle();
     this.benches.restore();
@@ -699,7 +703,7 @@ export class Game {
     const s = this.state.s;
     tune(s.upgrades);
     this.cargo.netted = s.upgrades.includes('net');
-    this.truck.studded = s.upgrades.includes('winter');
+    this.truck.studded = s.upgrades.includes('winter'); this.truck.lugged = s.upgrades.includes('tyres');
     const winter = season.is('winter'), on: Record<string, boolean> = { tipper: (this.earth.fitted = s.upgrades.includes('tipper')), plough: (this.plough.fitted = s.upgrades.includes('plough') && winter), oven: this.potato.fit(winter), icebed: (this.ice.fitted = s.upgrades.includes('icebed') && season.is('summer')), benches: (this.benches.fitted = s.upgrades.includes('benches') && season.is('spring')) || !this.benches.clear, removal: this.moves.fitted };
     this.truck.fit([...s.upgrades.filter((u) => on[u] ?? true), ...(this.benches.aboard || !this.benches.clear ? ['riders'] : [])], s.worn, COSMETICS.find((c) => c.slot === 'paint' && s.worn.includes(c.id))?.color ?? '#eceae2');
   }
@@ -737,7 +741,7 @@ export class Game {
     if (!this.playing) return false;
     if (this.boat.voyage) return true; // there's nowhere to come back to until she ties up
     const s = this.state.s, p = this.truck.body.translation(), q = this.truck.body.rotation();
-    s.hour = this.weather.hour; s.weather = this.weather.kind;
+    s.hour = this.weather.hour; s.weather = this.weather.kind; s.mud = +this.weather.mud.toFixed(3);
     s.truck = [p.x, p.y, p.z, q.x, q.y, q.z, q.w];
     this.skiff.note();
     const f = this.player.footing;
@@ -804,7 +808,7 @@ export class Game {
     const from = this.weather.hour;
     let hours = (until - from + 24) % 24 || 24;
     if (overnight && intoDay(from) + hours < 24) hours += 24;
-    this.market.pass(hours); this.market.tend(hours); this.ice.wait(hours);
+    this.market.pass(hours); this.market.tend(hours); this.ice.wait(hours); this.weather.dry(hours);
     const ready = this.garden.grow(hours), dawn = intoDay(from) + hours >= 24;
     if (!dawn && intoDay(from) < EVENING && intoDay(from) + hours >= EVENING) this.evening();
     this.weather.hour = this.lastHour = until;
@@ -1027,6 +1031,7 @@ export class Game {
   returnIce() { this.ice.putBack(); this.sound.thud(1.2); }
   get iceRun() { return this.ice; }
   private earth!: EarthRun;
+  private wash!: Wash;
   get earthRun() { return this.earth; }
   takeEarth(i: number) { this.panel.close(); this.earth.take(i); const w = this.earth.current; if (w) { this.follow(w.title); this.hud.toast(w.title, '受'); } this.sound.paper(); this.save(); }
   dropEarth() { this.earth.drop(); this.sound.paper(); }
@@ -1702,7 +1707,7 @@ export class Game {
   private spunAt = new Vector3();
   /** Pushing and going nowhere, or going round and round in the mud. */
   private bogged(dt: number) {
-    const p = this.truck.model.group.position, mud = this.truck.wheels[2].surface === 'mud';
+    const p = this.truck.model.group.position, mud = this.truck.wheels[2].surface === 'mud' || this.truck.mire > 0.5;
     if (!this.driving || (!mud && p.distanceTo(this.spunAt) > 2.5)) { this.spinning = 0; this.spunAt.copy(p); }
     else if (Math.abs(this.input.moveY) > 0.3) this.spinning += p.distanceTo(this.spunAt) > 2.5 ? dt * 0.35 : dt;
     return this.spinning > 4.5;
@@ -1726,13 +1731,13 @@ export class Game {
   }
 
   private sinceJoint = 0;
-  /** Marks in the snow: wheels, everybody else's wheels, and feet. */
+  /** Marks in the snow, or the mud: wheels, everybody else's wheels, and feet. */
   private rolled = new Map<object, Vector3>();
   private stride = 0.1;
   private mark(dt: number) {
     const eye = this.driving ? this.truck.model.group.position : this.player.position;
     if (!tracks.live) { this.rolled.clear(); return; }
-    tracks.update(dt, eye, this.weather.snowing);
+    tracks.update(dt, eye, this.weather.snowing + this.weather.raining * 0.12);
     const roll = (key: object, x: number, z: number, deep: number) => {
       const was = this.rolled.get(key);
       if (!was) { this.rolled.set(key, new Vector3(x, 0, z)); return; }
@@ -1754,12 +1759,28 @@ export class Game {
       tracks.press(v.position.x - (dz / l) * this.stride, v.position.z + (dx / l) * this.stride, 0.12, 0.75); was.copy(v.position);
     }
   }
+  private inHole = 0;
+  /** Driving through the soft stuff: what it throws, what it sounds like, and what it does to the paint. */
+  private squelch(dt: number) {
+    const t = this.truck, v = Math.abs(t.speed), s = this.state.s;
+    this.wash.update(dt, this.driving ? this.weather.raining : 0);
+    if (!this.driving || t.mire < 0.05) { this.inHole = 0; return; }
+    if (t.mire > 0.45 && this.inHole < 0.3) { if (v > 1.5) this.sound.squelch(clamp(v / 9, 0.3, 1)); if (!s.learned.includes('mud')) { s.learned.push('mud'); this.hud.toast(t.lugged ? 'Deep mud. The new tyres just walk through it' : 'Deep mud. Keep her straight and ease through, or steer for the firm side'); if (!t.lugged) this.hud.toast('Daigo has tyres for this, at the garage'); } }
+    this.inHole = t.mire;
+    if (v < 1.8) return;
+    const back = new Vector3(0, 0, -Math.sign(t.speed)).applyQuaternion(t.model.group.quaternion), out = new Vector3(1, 0, 0).applyQuaternion(t.model.group.quaternion);
+    for (const w of t.wheels) {
+      if (!w.grounded || Math.random() > dt * t.mire * (12 + v * 4)) continue;
+      const k = Math.sign(w.hard.x);
+      this.dust.emit(w.contact, back.clone().multiplyScalar(v * (w.front ? 0.12 : 0.3)).addScaledVector(out, k * (0.4 + Math.random() * v * 0.14)).setY(0.7 + Math.random() * v * 0.2), Math.random() < 0.5 ? '#4a3524' : '#5d452f', 0.035 + Math.random() * 0.06, 0.95, 0.8, 9.8);
+    }
+  }
   private effects(dt: number) {
-    this.mark(dt);
+    this.mark(dt); this.squelch(dt);
     const t = this.truck, speed = Math.abs(t.speed), wheel = t.wheels[2];
     if (this.driving) {
       this.puff -= dt;
-      const snowy = this.weather.snow > 0.3, loose = (wheel.surface !== 'paved' && this.weather.wet < 0.35) || snowy;
+      const snowy = this.weather.snow > 0.3, loose = (wheel.surface !== 'paved' && this.weather.wet < 0.35 && this.weather.mud < 0.3) || snowy;
       if (this.puff <= 0) {
         this.puff = loose && speed > 2 ? 0.045 : 0.13;
         const back = new Vector3(0, 0, -1).applyQuaternion(t.model.group.quaternion);

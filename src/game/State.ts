@@ -77,6 +77,8 @@ export interface GameState {
   earth?: { day: number; done: number[]; on: number | null; heaps: [number, number, number, number][] };
   /** How much earth is in the back of the truck, 0 to 1. */
   soil?: number;
+  /** How soft the dirt roads are, and how much of them is on the truck, 0 to 1. */
+  mud?: number; muck?: number;
   /** Shaved ice: flavours finished, the colour of your tongue and the day it was, and the last day you brought the ice. */
   shaved?: { tried: string[]; day: number; tongue: string; treat: number };
   /** Places to sit: what's been said about them today, and whether Sachiko has stood you that coffee. */

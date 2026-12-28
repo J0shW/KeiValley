@@ -183,6 +183,8 @@ export class Terrain {
   }
   coastAt(x: number, z: number) { return this.sample('coast', x, z); }
   roadClearance(x: number, z: number) { return Math.min(this.sample('paved', x, z), this.sample('gravel', x, z)); }
+  /** On a road nobody has ever surfaced? */
+  unmade(x: number, z: number) { return this.sample('gravel', x, z) < 0.1 && this.sample('paved', x, z) >= 0; }
   /** Free space around a point: distance to the nearest road, plot or paddy. */
   clearance(x: number, z: number) { return Math.min(this.roadClearance(x, z), this.sample('plot', x, z), this.sample('paddy', x, z)); }
   slopeAt(x: number, z: number) {

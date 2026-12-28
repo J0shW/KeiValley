@@ -5,7 +5,7 @@ import { year } from './Season';
 const N = 512, TEXEL = 0.2, SPAN = N * TEXEL;
 
 /**
- * Where the snow has been driven over, walked on or ploughed. A square of it goes round with you, wrapped, so
+ * Where the snow or the mud has been driven over, walked on or ploughed. A square of it goes round with you, wrapped, so
  * nothing is ever copied: what falls off one edge is wiped and used again on the other.
  */
 class Tracks {
@@ -22,8 +22,8 @@ class Tracks {
     this.map.unpackAlignment = 1; this.map.needsUpdate = true;
   }
 
-  /** Is there any snow to mark? */
-  get live() { return year.uSnow.value > 0.02 || year.uCold.value > 0.3; }
+  /** Is there any snow or mud to mark? */
+  get live() { return year.uSnow.value > 0.02 || year.uCold.value > 0.3 || year.uMud.value > 0.04; }
 
   /** Press a round mark, `deep` of 1 going right through to the ground. */
   press(x: number, z: number, r: number, deep: number) {

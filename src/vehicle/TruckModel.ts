@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh,
   MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, Path, Quaternion, Shape, SphereGeometry, SpotLight, TorusGeometry, Vector2, Vector3, type Material, type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -35,6 +35,7 @@ export const BENCH = { x: 0.47, up: 0.42, deep: 0.32 };
 export const HINGE = { y: TRUCK.bed.floor - 0.06, z: TRUCK.bed.rear + 0.04 };
 /** Pins at either end of the ram, as [height, along the truck]. */
 const RAM = { foot: [0.4, -0.95], head: [0.52, -0.42] };
+const CAKED = new Color('#4d3826');
 const EARTH = { nx: 12, nz: 18 };
 /** Length of the tailgate chains, pulled tight. */
 const CHAIN = 0.37;
@@ -98,6 +99,9 @@ export class TruckModel {
   private trayExtras = new Group();
   private ram: { barrel: Group; rod: Group } | null = null;
   private lift = 0;
+  private lugs: Group[] = [];
+  /** Mud on the tyres. The bodywork looks after itself. */
+  setMuck(k: number) { this.rubber.color.set('#242425').lerp(CAKED, Math.min(1, k * 2.4) * 0.8); }
   private boarded = false;
   private earth = new Mesh(new PlaneGeometry(1, 1, EARTH.nx, EARTH.nz), earthMaterial());
   /** Chains from the backs of the side gates that hold the tailgate level. */
@@ -251,6 +255,7 @@ export class TruckModel {
     this.dressed = key;
     for (const part of [this.extras, this.trayExtras, ...Object.values(this.gates).flatMap((g) => [g.up, g.on])]) { part.traverse((o) => (o as Mesh).geometry?.dispose()); part.clear(); }
     this.cat = null; this.ram = null; this.boarded = fitted.includes('boards');
+    for (const l of this.lugs) l.visible = fitted.includes('tyres');
     this.paint.color.set(paint);
     this.paint.userData.care.value = worn.includes('bodywork') ? 1 : 0;
     this.seat.color.set(worn.includes('covers') ? '#8a4b3a' : '#4c4e52');
@@ -753,6 +758,13 @@ export class TruckModel {
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       this.add(new CylinderGeometry(0.017, 0.017, 0.01, 10).rotateZ(Math.PI / 2), this.black, k * 0.026, Math.cos(a) * 0.092, Math.sin(a) * 0.092, 0, 0, 0, spin);
+    }
+    // Mud tyres: big staggered blocks, standing out past the sides
+    const lugs = new Group(); lugs.visible = false; spin.add(lugs); this.lugs.push(lugs);
+    this.add(new CylinderGeometry(R - 0.004, R - 0.004, 0.142, 30).rotateZ(Math.PI / 2), this.rubber, 0, 0, 0, 0, 0, 0, lugs);
+    for (let i = 0; i < 44; i++) {
+      const a = (i / 44) * Math.PI * 2, s = i % 2 ? 1 : -1;
+      this.add(new BoxGeometry(0.08, 0.024, 0.026), this.rubber, s * 0.045, Math.cos(a) * (R - 0.003), Math.sin(a) * (R - 0.003), a, s * 0.22, 0, lugs);
     }
     this.wheels.push({ steer, spin, y: R });
   }

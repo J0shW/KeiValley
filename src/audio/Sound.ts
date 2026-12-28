@@ -275,6 +275,10 @@ export class Sound {
     return t;
   }
 
+  /** A wheel going into something soft. */
+  squelch(hard: number) { this.burst(420, 0.28, 0.2 * hard, 'bandpass'); this.burst(150, 0.34, 0.26 * hard); setTimeout(() => this.burst(560, 0.16, 0.1 * hard, 'bandpass'), 130); }
+  /** Water on tin. */
+  hose(seconds: number) { this.burst(2600, seconds, 0.1, 'bandpass'); this.burst(900, seconds, 0.07); }
   /** A piece of the load letting go and sliding down the steel. */
   slump(near: number) { if (near <= 0) return; this.burst(900, 0.75, 0.2 * near, 'bandpass'); this.burst(300, 0.95, 0.26 * near); }
 
