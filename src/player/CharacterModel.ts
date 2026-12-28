@@ -25,7 +25,7 @@ export interface Pose {
   /** Swinging a foot at a ball: -1 is drawn back, 1 is followed through. */
   kick?: number;
   /** Things in hand, right then left, in world space, and how firmly (0..1). */
-  hold?: { at: Vector3[]; sure: number; /** On your feet, rather than in a seat. */ standing?: boolean };
+  hold?: { at: Vector3[]; sure: number; /** On your feet, rather than in a seat. */ standing?: boolean; /** Roll of the forearms: 0 for palms in, below 0 for palms up. */ turn?: number };
 }
 /** Little bits of business people do on their own. */
 export type Doing = 'idle' | 'wave' | 'sweep' | 'dig' | 'lookOut' | 'stretch' | 'write' | 'drink' | 'sit' | 'cheer' | 'lean';
@@ -41,6 +41,8 @@ const TOP = new Vector3(), TIP = new Vector3(), ALONG = new Vector3(), DOWN = ne
 /** How far away the finer mesh is worth drawing. */
 const CLOSE = 9;
 
+/** Between the lips, from the bone that moves them. */
+const LIPS = new Vector3(0, 0, 0.012);
 const AT = new Vector3(), TURN = new Quaternion(), LEVEL = new Quaternion(), NONE = new Quaternion(), RIGHT = new Vector3(1, 0, 0);
 
 /**
@@ -345,8 +347,7 @@ export class CharacterModel {
         if (act === 'stretch') { const sway = Math.sin(t * 0.9) * 0.06; arm.reach(AT.set(side * 0.03 + sway, 0.745, 0.01), a, { elbow: [1, 0, 0.35], turn: 1.2, wrist: 0.15 }); }
         if (act === 'lean') to(0.1, -0.04, 0.3, a, { elbow: [1, -0.5, -0.1], turn: -0.2, wrist: 0 });
         if (act === 'write') { if (right) to(0.015 + Math.sin(t * 5) * 0.014, 0.0 + Math.sin(t * 7.3) * 0.006, 0.245, a, { elbow: [0.9, -1, -0.3], turn: 0.75, wrist: 0.1 }); else to(0.055, -0.035, 0.235, a, { elbow: [0.6, -1, -0.3], turn: -1.05, wrist: 0 }); }
-        if (act === 'drink' && right && this.prop?.userData.lick) { const up = this.sip(t); to(lerp(0.11, 0.035, up), lerp(0.02, 0.055, up), lerp(0.25, 0.215, up), a, { elbow: [0.4, -1, 0], turn: 0, wrist: 0 }); } // a cone is held upright, and met half way
-        else if (act === 'drink' && right) { const up = this.sip(t); to(lerp(0.11, 0.05, up), lerp(0.02, 0.262, up), lerp(0.25, 0.185, up), a, { elbow: [lerp(0.4, 0.9, up), -1, 0], turn: 0, wrist: up * 0.2 }); }
+        if (act === 'drink' && right) { this.offer(dt, this.sip(t)); arm.reach(this.aim, a, { elbow: [0.55, -1, 0.05], turn: 0, wrist: 0 }); }
       }
       // Small, unhurried gestures while speaking: a hand opens, turns over, comes back
       const say = this.talk * (right ? 0.95 : 0.85) * (1 - this.shelter * (right ? 1 : 0)) * (1 - this.carry), slow = Math.sin(t * 1.25 + i * 2.6), quick = Math.sin(t * 2.9 + i * 1.7) * Math.max(0, slow), open = Math.max(0, slow);
@@ -357,7 +358,7 @@ export class CharacterModel {
       if (this.brolly && right && this.shelter > 0.01) to(0.155, 0.075, 0.3, this.shelter, { elbow: [0.35, -1, -0.2] });
       const down = this.sit * (1 - say) * (1 - busy * (act === 'sit' || (p.perched && !right) ? 0 : 1));
       if (down > 0.01) { if (hands === 'lap' || !p.seated) this.feel(arm, this.legs[i].upper, side * 0.018, -0.27, 0.098 * girth, down, { elbow: [0.8, -0.6, -0.5], turn: 0.95, wrist: 0.1, palm: 0.055 }); else arm.lay(down, 0.9 + p.steer * side * 0.35, 0, -0.05, 0.62 - p.steer * side * 0.25, 0.8); }
-      if (p.hold) this.touch(arm, p.hold.at[side < 0 ? 0 : 1], p.hold.sure * (p.hold.standing ? 1 : this.sit), { elbow: [0.55, -1, -0.15], turn: 0.55 });
+      if (p.hold) this.touch(arm, p.hold.at[side < 0 ? 0 : 1], p.hold.sure * (p.hold.standing ? 1 : this.sit), { elbow: [0.55, -1, -0.15], turn: p.hold.turn ?? 0.55 });
       // Left standing for a moment, they find their way in
       if (hands === 'pockets' && this.ease > 0.01) this.feel(arm, B.hips, side * 0.128, -0.052, 0.062, this.ease, { elbow: [0.6, -0.4, -0.8], turn: 0.25 });
     });
@@ -368,6 +369,20 @@ export class CharacterModel {
     for (const arm of this.arms) arm.settle(dt, p.hold || this.prop?.userData.long ? Infinity : 11);
     if (this.prop?.userData.level) this.level(act === 'drink' ? -this.sip(t) * ((this.prop.userData.tip as number | undefined) ?? 0.95) * busy : 0.62);
   }
+  /** Where the hand has to be for the rim of what's in it to be on its way to the lips, `up` of the way there. */
+  private offer(dt: number, up: number) {
+    const { chest, mouth } = this.bones, lip = this.prop?.userData.lip as Vector3 | undefined, goal = SPOT.set(-0.1, 0.015 + (lip?.y ?? 0), 0.25);
+    if (!lip) { this.aim.copy(goal); return; }
+    chest.updateWorldMatrix(true, false); mouth.updateWorldMatrix(true, false);
+    goal.lerp(chest.worldToLocal(mouth.localToWorld(AT.copy(LIPS))), up);
+    // However the wrist lies, go by where the rim got to last time and make up the difference
+    this.prop!.updateWorldMatrix(true, false);
+    const off = chest.worldToLocal(this.prop!.localToWorld(AT.copy(lip))).sub(goal);
+    if (off.length() > 0.4) off.setLength(0.4);
+    this.aim.addScaledVector(off, -damp(16, dt));
+    this.aim.sub(goal).clampLength(0, 0.2).add(goal);
+  }
+  private aim = new Vector3(-0.12, 0, 0.27);
   /** Raising a cup now and then: 0 at rest, 1 at the lips. */
   private sip(t: number) { const q = clamp((Math.sin(t * 0.9) - 0.5) * 3.2, 0, 1); return q * q * (3 - 2 * q); }
   /** Keep what's in the hand upright, whatever the wrist is doing, but for a tilt. */

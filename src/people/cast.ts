@@ -68,7 +68,7 @@ export const CAST: VillagerDef[] = [
     ],
   },
   {
-    id: 'tomoe', name: 'Tomoe', ...by('farm', 5.5, 11, 0.35), festival: [83, 137.4, -0.7], doing: ['dig', 'stretch', 'lookOut'],
+    id: 'tomoe', name: 'Tomoe', ...by('farm', 5.5, 11, 0.35), festival: [83, 137.4, -0.7], doing: ['write', 'stretch', 'lookOut'],
     look: { umbrella: '#8a9a52', height: 0.99, girth: 1.04, hair: '#3a2b24', hairStyle: 'tail', hat: 'straw', accent: '#6a8f5c', skin: '#cf9b72', top: '#86a0b4', pattern: 'check', sleeves: 'long', bottoms: '#665d48', outfit: 'trousers', towel: '#e0b7a6', shoes: '#5b5842', hands: 'hips', age: 0.5, cheeks: 1.1, bust: true, broad: 1, smile: 0.7, freckles: 0.5 },
     rain: 'The paddies are happy. I am standing here being happy for them.',
     night: 'Hear that? Told you it was frogs.',

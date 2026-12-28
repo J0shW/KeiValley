@@ -8,7 +8,7 @@ import { VIEWS, type DrivingView } from '../camera/CameraRig';
 import { STATIONS } from '../audio/Music';
 import { PRICE } from './IceStand';
 import { KINDS, OWN, type Reception, type Station } from '../audio/Radio';
-import type { Row, View } from '../ui/Panel';
+import type { Row, View, Page } from '../ui/Panel';
 import { POSTCARDS } from '../story/postcards';
 import { CHAPTERS, ENDING, QUESTS } from '../story/quests';
 import type { Task } from '../story/Story';
@@ -17,7 +17,7 @@ import { COSMETICS, HOME, UPGRADES, type Cosmetic, type Upgrade } from './garage
 import type { Choices } from './Settings';
 import { FIXES } from './fixes';
 import { FINDS } from './finds';
-import { BUYERS, buyerIds, lineOf, LINES, SELLERS, worth, yours, type BuyerId, type Line, type Ware, STALLS, type StallId } from './market';
+import { BUYERS, buyerIds, lineOf, LINES, SELLERS, yours, type BuyerId, type Line, type Ware, STALLS, type StallId } from './market';
 import { LANDINGS, landingIds } from './CoastBoat';
 import { count, cropIds, CROPS, GOODS, goodIds, isGood, yen, type CropId, type GoodId } from './goods';
 import { PLACE, type PlaceId } from './places';
@@ -104,16 +104,16 @@ export class Menus {
       const n = this.g.state.has(id), price = n ? market.loose(b, id, n) : 0;
       if (price) rows.push({ title: cap(count(n, id)), detail: `Loose, from your bag. About ${yen(price / n)} each`, color: GOODS[id].color, buttons: [{ label: `Sell ${yen(price)}`, act: () => { if (this.g.state.take(id, n)) sold(GOODS[id].group, n / (GOODS[id].box ?? 6), price); } }] });
     }
-    const wants = market.lines(b).map((l) => { const due = market.order(b, l); return { title: cap(LINES[l]), quiet: market.level(b, l) > 0.75, detail: `${cap(market.mood(b, l))}. A box fetches about ${Math.round(market.box(b, SAMPLE[l]) / worth(SAMPLE[l]) * 100)}% of the usual.${due ? ` Your regular order: ${due.left} ${due.left > 1 ? 'boxes' : 'box'}, a little extra for each.` : ''}` }; });
-    return [...(rows.length ? [{ title: 'Sell', head: true }, ...rows] : []), { title: 'On the shelves', head: true }, ...wants];
+    const wants = market.lines(b).map((l) => { const due = market.order(b, l); return { title: cap(LINES[l]), quiet: market.level(b, l) > 0.75, right: `about ${yen(market.box(b, SAMPLE[l]))} a box`, detail: `On their shelves: ${market.mood(b, l)}.${due ? ` Your regular order: ${due.left} ${due.left > 1 ? 'boxes' : 'box'}, a little extra for each.` : ''}` }; });
+    return [{ title: 'Yours to sell', head: true }, ...(rows.length ? rows : [{ title: 'Nothing with you that they would take', quiet: true, detail: 'Bring boxes on the truck, or carry it loose in your bag.' }]), { title: 'What they buy', head: true }, ...wants];
   }
   /** Boxes to buy, for building with or selling on. */
   private buying(place: PlaceId): Row[] {
     const list = SELLERS.filter((s) => s.place === place);
     if (!list.length) return [];
-    return [{ title: 'Buy', head: true }, ...list.map((s) => {
+    return [{ title: 'By the box, set down outside for you', head: true }, ...list.map((s) => {
       const price = s.who ? this.off(s.who, s.price) : s.price, needed = this.g.works.agreed.filter((f) => s.ware in this.g.works.stage(f).need).map((f) => f.title);
-      return { title: cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed.length ? ` Wanted for: ${needed.join(', ')}.` : ''}`, buttons: [{ label: yen(price), off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
+      return { title: cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed.length ? ` Wanted for: ${needed.join(', ')}.` : ''}`, buttons: [{ label: `Buy ${yen(price)}`, off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
     })];
   }
   /** The bell on the coast boat. */
@@ -127,10 +127,15 @@ export class Menus {
       ],
     };
   };
+  /** Buying on one page and selling on another, so that neither can be mistaken for the other. */
+  private counter(buy: Row[], sell: Row[]): Page[] {
+    const mine = sell.filter((r) => r.buttons).length;
+    return [...(buy.length ? [{ label: 'Buy', tone: 'buy' as const, rows: buy }] : []), ...(sell.length ? [{ label: 'Sell', count: mine, tone: 'sell' as const, rows: sell }] : [])];
+  }
   /** Any counter where things change hands. */
   trade = (place: PlaceId) => (): View => {
     const b = buyerIds.find((k) => BUYERS[k].place === place && this.g.market.open(k));
-    return { title: b ? BUYERS[b].title : cap(PLACE[place].name), aside: this.purse, rows: [...(b ? this.selling(b) : []), ...this.buying(place)], empty: 'Closed.' };
+    return { title: b ? BUYERS[b].title : cap(PLACE[place].name), aside: this.purse, pages: this.counter(this.buying(place), b ? this.selling(b) : []), empty: 'Closed.' };
   };
   /** Your own table at the roadside station, or your shelf in Okuyama. */
   stall = (at: StallId = 'station') => (): View => {
@@ -169,7 +174,7 @@ export class Menus {
       const cost = this.off(from, CROPS[c].seed), have = this.s.seeds[c] ?? 0;
       return {
         title: cap(GOODS[c].name) + ' seeds', color: GOODS[c].color, detail: `${CROPS[c].days} days, ${CROPS[c].yield} to a bed.${thrives(c, season.id) ? ' In season: one more.' : sulks(c, season.id) ? ' Slow in the cold, but scarce.' : ''}${have ? ` You have ${have}.` : ''}`,
-        buttons: [1, 5].map((n) => ({ label: `${n > 1 ? `${n} for ` : ''}${yen(cost * n)}`, off: this.s.money < cost * n, act: () => this.buy(cost * n, () => { this.s.seeds[c] = (this.s.seeds[c] ?? 0) + n; }) })),
+        buttons: [1, 5].map((n) => ({ label: `${n} for ${yen(cost * n)}`, off: this.s.money < cost * n, act: () => this.buy(cost * n, () => { this.s.seeds[c] = (this.s.seeds[c] ?? 0) + n; }) })),
       };
     });
   }
@@ -178,20 +183,19 @@ export class Menus {
     const rods = [{ name: 'A better rod', note: 'More time to pull, and bigger fish', cost: 1300 }, { name: 'A very good rod', note: 'Genzo looked at it for a while and said nothing', cost: 3400 }][this.s.rod];
     return {
       title: 'Minato Shop', aside: this.purse,
-      rows: [
-        ...this.selling('shop'),
+      pages: this.counter([
         { title: 'Seeds', head: true }, ...this.seedRows('hayashi'),
-        ...(rods ? [{ title: 'Fishing', head: true }, { title: rods.name, detail: rods.note, buttons: [{ label: yen(this.off('hayashi', rods.cost)), off: this.s.money < this.off('hayashi', rods.cost), act: () => this.buy(this.off('hayashi', rods.cost), () => { this.s.rod++; }) }] }] : []),
+        ...(rods ? [{ title: 'Fishing', head: true }, { title: rods.name, detail: rods.note, buttons: [{ label: `Buy ${yen(this.off('hayashi', rods.cost))}`, off: this.s.money < this.off('hayashi', rods.cost), act: () => this.buy(this.off('hayashi', rods.cost), () => { this.s.rod++; }) }] }] : []),
         { title: 'For the house', head: true }, ...this.fittings(HOME, this.s.home, 'hayashi', () => this.g.applyHome()),
-      ],
+      ], this.selling('shop')),
     };
   };
-  seeds = (): View => ({ title: "Tomoe's seeds", aside: this.purse, rows: [{ title: 'Seeds', head: true }, ...this.seedRows('tomoe'), ...this.buying('farm')] });
+  seeds = (): View => ({ title: "Tomoe's seeds", aside: this.purse, pages: this.counter([{ title: 'Seeds', head: true }, ...this.seedRows('tomoe'), ...this.buying('farm')], []) });
 
   private fittings(list: Upgrade[], owned: string[], from: VillagerId, apply: () => void): Row[] {
     return list.map((u) => {
       const cost = this.off(from, u.cost), have = owned.includes(u.id);
-      return { title: u.name, detail: u.note, buttons: [{ label: have ? 'Fitted' : yen(cost), off: have || this.s.money < cost, act: () => this.buy(cost, () => { owned.push(u.id); apply(); }) }] };
+      return { title: u.name, detail: u.note, buttons: [{ label: have ? 'Fitted' : `Buy ${yen(cost)}`, off: have || this.s.money < cost, act: () => this.buy(cost, () => { owned.push(u.id); apply(); }) }] };
     });
   }
 
@@ -234,12 +238,16 @@ export class Menus {
       return {
         title: c.name, color: c.color, detail: owned || !c.from ? c.note : `${c.from} might know something about this one`,
         buttons: owned ? [{ label: on ? (c.slot === 'paint' ? 'On' : 'Take off') : 'Put on', off: on && c.slot === 'paint', act: wear }]
-          : c.from ? [] : [{ label: yen(cost), off: this.s.money < cost, act: () => this.buy(cost, () => { this.s.owned.push(c.id); wear(); }) }],
+          : c.from ? [] : [{ label: `Buy ${yen(cost)}`, off: this.s.money < cost, act: () => this.buy(cost, () => { this.s.owned.push(c.id); wear(); }) }],
       };
     };
     return {
       title: 'Daigo Motors', aside: this.purse,
-      rows: [{ title: 'Under the bonnet', head: true }, ...this.fittings(UPGRADES, this.s.upgrades, 'daigo', () => this.g.applyTruck()), { title: 'Paint', head: true }, ...COSMETICS.filter((c) => c.slot === 'paint').map(part), { title: 'Dressing up', head: true }, ...COSMETICS.filter((c) => c.slot !== 'paint').map(part)],
+      pages: [
+        { label: 'Parts', tone: 'buy', rows: this.fittings(UPGRADES, this.s.upgrades, 'daigo', () => this.g.applyTruck()) },
+        { label: 'Paint', tone: 'buy', rows: COSMETICS.filter((c) => c.slot === 'paint').map(part) },
+        { label: 'Extras', tone: 'buy', rows: COSMETICS.filter((c) => c.slot !== 'paint').map(part) },
+      ],
     };
   };
 

@@ -3,7 +3,7 @@ import { angleDelta, damp, lerp } from '../core/math';
 import { ALL, groups, Layer, Physics, RAPIER } from '../core/Physics';
 import type { Terrain } from '../world/Terrain';
 import { YOU } from '../people/cast';
-import { CharacterModel } from './CharacterModel';
+import { CharacterModel, type Pose } from './CharacterModel';
 
 const RADIUS = 0.26, HALF_HEIGHT = 0.52, FOOT = RADIUS + HALF_HEIGHT;
 const WALK = 3.1, SPRINT = 5.9, GRAVITY = 15, JUMP = 5.4;
@@ -22,6 +22,8 @@ export class Player {
   carrying = false;
   /** What's being carried is too big for the arms, and goes over the head. */
   aloft = false;
+  /** Where the hands go on whatever is being carried. */
+  grip: Pose['hold'];
   grounded = true;
   landed = 0;
   private active = true;
@@ -169,6 +171,6 @@ export class Player {
     this.model.group.position.copy(this.position);
     if (this.grounded) this.model.group.position.y += this.raise(this.position.x, this.position.z);
     this.model.group.rotation.set(0, this.yaw, 0);
-    this.model.update(dt, { speed: this.going, grounded: this.grounded, rising: this.fall, carrying: this.carrying, aloft: this.aloft, seated: false, steer: 0 });
+    this.model.update(dt, { speed: this.going, grounded: this.grounded, rising: this.fall, carrying: this.carrying, aloft: this.aloft, seated: false, steer: 0, hold: this.carrying && !this.aloft ? this.grip : undefined });
   }
 }

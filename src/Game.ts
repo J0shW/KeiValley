@@ -12,7 +12,8 @@ import { Fares } from './game/fares';
 import { FINDS } from './game/finds';
 import { PACE, Settings, type Choices } from './game/Settings';
 import { PLACE, type PlaceId } from './game/places';
-import { BUYERS, buyerIds, EVERY, lineOf, LINES, Market, nearestSeller, type BuyerId } from './game/market';
+import { Counters } from './game/Counters';
+import { BUYERS, buyerIds, EVERY, lineOf, LINES, Market, nearestSeller, SELLERS, type BuyerId } from './game/market';
 import { SHELF, Shelves } from './game/Shelves';
 import { Gulls } from './game/Gulls';
 import { Islets } from './game/Islets';
@@ -87,7 +88,7 @@ import { Island } from './world/Island';
 import { quayAt } from './world/Land';
 import { openness } from './world/mainland';
 import { pullIn } from './world/Verge';
-import { by, onIsland, PADDIES, PLACES, SITES, type SiteId } from './world/layout';
+import { by, onIsland, PADDIES, PLACES, SITES } from './world/layout';
 import { BOARD_AT } from './world/VillageBuildings';
 import { shared } from './world/materials';
 import { season, year, SEASON_NAMES, type SeasonId } from './world/Season';
@@ -374,6 +375,9 @@ export class Game {
     this.ice = new IceRun(this.state, this.physics, t, this.truck, this.cargo, this.weather, this.scene, this.island.lamps, this.spots, floor, fares, () => this.iceHouse(), () => this.stand.trading);
     this.stand = new IceStand(this.state, this.physics, this.scene, this.spots, floor, () => this.weather.hour, () => this.works.isDone('beachhut'), () => this.typhoon.raging);
     this.stand.onTalk = this.town.onTalk;
+    this.counters = new Counters(this.physics, this.scene, this.spots, floor, () => this.weather.hour, () => this.state.s.day, (shop) => shop !== 'grocer' || this.market.open('grocer'), (who) => { const v = this.villagers.get(who)!; return !v.indoors && (v.atWork || v.position.distanceTo(this.player.position) < 3); });
+    this.counters.onTalk = (r, lines, shop) => { r.talking = true; this.dialogue.start(r.who.name, lines, () => { r.talking = false; }, [{ label: SELLERS.some((s) => s.place === shop) ? 'Buy and sell' : 'Sell something', act: () => this.serve(shop) }, { label: 'Goodbye' }]); };
+    this.counters.onBell = (shop) => { this.sound.bell(); this.serve(shop); };
     this.stand.onLook = () => { this.stand.natsue.talking = true; this.panel.show(this.menus.shavedIce); };
     this.stand.onSign = () => this.dialogue.start('The ice stand', season.is('summer') ? ['"Half past nine until half past five. If it is raining sideways, I have gone home."'] : ['"Closed until the summer. The bottles are wrapped in newspaper, and so am I. Natsue."']);
     this.stand.onSit = (at) => this.stay(at, 0.3, 0.16);
@@ -538,6 +542,8 @@ export class Game {
 
   // ---- days, saves and starting over -------------------------------------------------
 
+  /** What a shop has to show you. */
+  private serve(shop: PlaceId) { this.panel.show(shop === 'shop' ? this.menus.shop : shop === 'farm' ? this.menus.seeds : this.menus.trade(shop)); }
   /** Doors, boards and shelves around the village. */
   private placeSpots() {
     const T = this.island.terrain, home = SITES.find((s) => s.kind === 'home')!, hall = SITES.find((s) => s.kind === 'hall')!, y = T.siteHeight(home);
@@ -545,7 +551,6 @@ export class Game {
     this.spots.add({ ...by('home', LETTERS.x, LETTERS.z), y, r: 1.7, prompt: () => (this.post > 0 ? 'Read the postcard' : this.mail.waiting ? 'Read the letter' : null), use: () => (this.post > 0 ? this.readPost() : this.readLetter()) });
     this.spots.add({ ...by('home', 3.4, -2), y, r: 1.7, prompt: () => 'Open the storage', use: () => this.panel.show(this.menus.store) });
     const c = Math.cos(hall.rot), s = Math.sin(hall.rot);
-    const counter = (place: PlaceId, x: number, z: number, prompt: string) => this.spots.add({ ...by(place as SiteId, x, z), r: 2.6, prompt: () => (place !== 'grocer' || this.market.open('grocer') ? prompt : null), use: () => this.panel.show(this.menus.trade(place)) });
     for (const f of FINDS) {
       const { p } = pullIn(T, f);
       this.spots.add({ x: p.x, z: p.z, r: 2.9, prompt: () => f.prompt, use: () => {
@@ -556,7 +561,6 @@ export class Game {
         this.hud.toast(n === FINDS.length ? 'That is all of them. You have stopped everywhere worth stopping' : `Found along the way: ${n} of ${FINDS.length}`);
       } });
     }
-    counter('station', -2, -0.6, 'Go up to the counter'); counter('fishhall', -4, 5, 'Talk to the market'); counter('depot', 2, 1.6, 'Go up to the counter'); counter('upstore', -2.2, 1.6, 'Go up to the counter'); counter('grocer', 0, 2.2, 'Talk to the greengrocer');
     this.spots.add({ ...by('station', 11.6, -1.8), r: 2.2, prompt: () => (this.state.s.stall.cash ? 'See how your stall has done' : 'Set up your stall'), use: () => this.panel.show(this.menus.stall()) });
     this.spots.add({ ...by('upstore', SHELF.x, SHELF.z + 1.05), r: 1.9, prompt: () => (!this.works.isDone('upstoreroof') || this.cargo.held ? null : this.state.s.shelf?.cash ? 'See what has sold' : 'Fill your shelf'), use: () => this.panel.show(this.menus.stall('upstore')) });
     this.spots.add({ x: hall.x + BOARD_AT.x * c + BOARD_AT.z * s, z: hall.z - BOARD_AT.x * s + BOARD_AT.z * c, y: T.siteHeight(hall), r: 2.2, prompt: () => 'Read the delivery board', use: () => this.panel.show(this.menus.board) });
@@ -845,6 +849,7 @@ export class Game {
   }
   private ice!: IceRun;
   stand!: IceStand;
+  counters!: Counters;
   private rests!: Rests;
   private fortunes!: Fortunes;
   private squid!: Squid;
@@ -1189,6 +1194,7 @@ export class Game {
     this.plough.update(this.driving, this.weather.snow > 0.2);
     this.ice.update(dt, this.rig.camera.position);
     this.benches.update(dt, { driving: this.driving, hour: this.weather.hour, eye: this.rig.camera.position, away: !!this.boat.voyage || this.typhoon.raging });
+    this.counters.update(dt, this.rig.camera.position);
     this.moves.update(dt, this.rig.camera.position, this.clock, this.weather.raining);
     this.typhoon.update(dt, this.rig.camera.position, this.driving ? null : this.player.position);
     { const at = this.truck.model.group.position, far = at.distanceTo(this.rig.camera.position), p = this.potato;

@@ -213,10 +213,25 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #panel nav svg { display: block; width: 25px; height: 25px; }
 #panel nav button.on { color: var(--red); background: var(--paper); }
 #panel .rows { overflow-y: auto; overscroll-behavior: contain; padding: 14px 26px 22px; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
-#panel h3 { margin: 22px 0 3px; font-size: 16px; font-weight: 900; color: var(--red); }
+#panel h3 { margin: 20px 2px 8px; font-size: 16px; font-weight: 900; color: var(--red); }
 #panel h3:first-child { margin-top: 2px; }
+#panel section { padding: 0 16px; border-radius: 10px; background: #fffaf0a8; box-shadow: inset 0 0 0 1.5px #cbb98d80; }
+#panel section + section { margin-top: 12px; }
+#panel .aside.new { animation: spent 0.5s ease-out; }
+@keyframes spent { 0% { color: var(--gold); transform: scale(1.18); } }
+/* Buying and selling never share a page, a colour or a word */
+#panel .pages { display: flex; gap: 6px; margin-top: -1px; padding: 0 26px; background: var(--indigo); }
+#panel .pages button { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 10px 10px 0 0; font-size: 16.5px; font-weight: 700; color: #dfe6ea; background: #ffffff1a; box-shadow: none; }
+#panel .pages button.on { color: var(--indigo); background: var(--paper); }
+#panel .pages button.sell.on { color: #2f6a45; }
+#panel .pages i { min-width: 21px; padding: 0 6px 1px; border-radius: 11px; font-style: normal; font-size: 13px; line-height: 20px; text-align: center; color: #fdf6e6; background: #2f6a45; }
+#panel .do { flex: none; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+#panel .right { flex: none; font-size: 14.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#panel[data-tone='buy'] .do button:not(:disabled) { color: #fdf6e6; background: var(--indigo); box-shadow: 0 2px 0 #16273a; }
+#panel[data-tone='sell'] .do button:not(:disabled) { color: #fdf6e6; background: #2f6a45; box-shadow: 0 2px 0 #1c462c; }
+:not(.touch) > #panel[data-tone='buy'] .do button.focus, :not(.touch) > #panel[data-tone='sell'] .do button.focus { outline: 3px solid var(--gold); outline-offset: 2px; }
 #panel .row { display: flex; align-items: center; gap: 12px; padding: 11px 0 12px; border-bottom: 1.5px dashed #cbb98d; }
-#panel .row:last-child, #panel .row:has(+ h3) { border-bottom: 0; }
+#panel .row:last-child { border-bottom: 0; }
 #panel .row.quiet { opacity: 0.68; }
 #panel .row > i { flex: none; width: 17px; height: 17px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #2b3a4a40; }
 #panel .portrait { flex: none; width: 66px; height: 66px; border-radius: 8px; border: 3px solid #fffaf0; box-shadow: 0 2px 6px #14222c40; }
@@ -224,7 +239,7 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #panel .text b { display: flex; align-items: center; gap: 10px; font-size: 16.5px; font-weight: 700; line-height: 1.35; }
 #panel .text > span { display: block; font-size: 14.5px; line-height: 1.5; white-space: pre-line; color: var(--soft); }
 #panel .row.go { cursor: pointer; }
-#panel .row.on { margin: 0 -14px; padding-left: 14px; padding-right: 14px; border: 2px solid var(--red); border-radius: 9px; background: #fffaf0b0; }
+#panel .row.on { margin: 6px -9px; padding-left: 9px; padding-right: 9px; border: 2px solid var(--red); border-radius: 9px; background: #fffaf0b0; }
 #panel .row.on b::before { content: ''; flex: none; width: 11px; height: 11px; border-radius: 50% 50% 50% 0; background: var(--red); transform: rotate(-45deg); }
 #panel .row.on button:disabled { opacity: 1; color: var(--red); background: none; }
 #panel .row.choice { flex-wrap: wrap; }
@@ -429,9 +444,12 @@ body:not(.touch).quiet #tasks > p { opacity: 0; }
   #panel.book .rows { grid-area: 2 / 1; }
   #panel nav { grid-area: 3 / 1; flex-direction: row; gap: 3px; padding: 0 7px 8px; }
   #panel nav button { height: 56px; border-radius: 0 0 10px 10px; font-size: 12px; }
-  #panel .row { flex-wrap: wrap; }
-  #panel .text { flex-basis: calc(100% - 92px); }
-  #panel .row.go .text { flex-basis: 100%; }
+  #panel section { padding: 0 12px; }
+  #panel .pages { padding: 0 17px; }
+  #panel .row:has(.many) { flex-wrap: wrap; }
+  #panel .row:has(.many) .text { flex-basis: calc(100% - 60px); }
+  #panel .do { flex-direction: column; align-items: stretch; }
+  #panel .do.many { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; }
   #dialogue { min-height: 120px; padding: 22px 18px 40px 20px; }
   #dialogue p { font-size: 17px; }
   #dialogue.faced { padding-left: 112px; }

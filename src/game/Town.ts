@@ -12,6 +12,7 @@ import { FIXES } from './fixes';
 import { BEFORE, GROWTH, WORTH, type Change, type ChangeId, type Neighbour } from './growth';
 import type { State } from './State';
 import { TOWN_MODELS, welcome } from './townModels';
+import { KEEPERS } from '../people/keepers';
 import { seating } from '../world/seats';
 
 /** Beyond this none of it can be made out. */
@@ -31,7 +32,7 @@ export class Resident {
   private next = 0; private n = 0;
   private held: Doing | null = null;
   constructor(readonly who: Neighbour, private physics: Physics, private parent: Group) {
-    const look = CROWD[who.body].look;
+    const { look } = CROWD[who.body] ?? KEEPERS[who.body];
     this.model = new CharacterModel(who.body, look); this.model.lead = true; this.tall = 1.72 * (look.height ?? 1) * (look.child ? 0.72 : 1);
     this.body = physics.world.createCollider(yielding(RAPIER.ColliderDesc.capsule(0.5, 0.24))); this.body.setEnabled(false);
   }

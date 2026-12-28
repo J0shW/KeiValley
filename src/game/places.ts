@@ -37,7 +37,7 @@ export const PLACE: Record<PlaceId, Destination> = {
   whale: { name: 'Whale Point', drop: { ...by('whale', 2.121, 5.515), r: 3 } },
   station: { name: 'Nogawa roadside station', drop: { ...by('station', 11.6, 1.6), r: 2.8 }, pickup: near('station', 8, 1.4) },
   fishhall: { name: 'Hamasaki fish market', drop: { ...by('fishhall', -6, 7.4), r: 2.8 }, pickup: near('fishhall', 3, 6.6) },
-  depot: { name: 'the building yard in Hamasaki', drop: { ...by('depot', 2, 3.6), r: 2.8 }, pickup: near('depot', -4, 3) },
+  depot: { name: 'the building yard in Hamasaki', drop: { ...by('depot', 2, 3.6), r: 2.8 }, pickup: near('depot', -5.6, 3.6) },
   upstore: { name: 'the Okuyama store', drop: { ...by('upstore', -2.4, 5), r: 2.8 }, pickup: near('upstore', 2.6, 4.4) },
   icehut: { name: 'the ice stand at Hino Beach', drop: { ...by('beachstop', -2.6, 4.2), r: 3 } },
   grocer: { name: 'the greengrocer in Hamasaki', drop: { ...by('grocer', -2, 4.6), r: 2.6 } },

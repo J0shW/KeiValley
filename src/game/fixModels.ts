@@ -1,3 +1,4 @@
+import { COUNTERS, counter } from '../world/counters';
 import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { STONE } from './Fox';
 import { bench, signFace, torii, WOOD } from '../world/Buildings';
@@ -246,7 +247,7 @@ kit.at(u, 0.34, v, k, () => plant(kit, k + i * 11, full, built > 2 ? 1.25 : 1));
     for (let i = 0; i < 9; i++) kit.box('plain', i % 2 ? '#f3ede0' : '#4d8a55', 0.88, 0.05, 1.9, -3.52 + i * 0.88, 2.76, f + 0.9, { rx: 0.22 });
     crates(kit, -2.3, f + 0.9, 4); crates(kit, 2.1, f + 0.9, 4); crates(kit, 0, f - 1.2, 5);
     for (const x of [-2.4, 0, 2.4]) { kit.geo('glow', '#ffe6b8', new SphereGeometry(0.12, 12, 8), x, 2.3, f + 0.5); kit.geo('metal', '#3f4a4a', new CylinderGeometry(0.05, 0.22, 0.12, 14), x, 2.43, f + 0.5); kit.lamp(x, 2.2, f + 0.6, 0.8); }
-    planter(kit, 3.6, f + 2, 1.3, true, 2);
+    planter(kit, 3.6, f + 2, 1.3, true, 2); counter(kit, COUNTERS.grocer!);
     kit.geo('plain', '#c8412e', new TorusGeometry(0.12, 0.03, 6, 14), -3.7, 2.1, f + 0.12);
   }),
 };

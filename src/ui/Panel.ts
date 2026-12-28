@@ -2,13 +2,17 @@ import type { Input } from '../core/Input';
 import { ICONS, type Icon } from './icons';
 
 export interface Button { label: string; act: () => void; off?: boolean; /** The one in force, out of a set. */ on?: boolean }
-export interface Row { title: string; detail?: string; /** A swatch beside the title. */ color?: string; /** A likeness beside the title. */ face?: HTMLElement; /** Something to type into. */ field?: { value: string; hint: string; go: string; input: (v: string) => void; submit: () => void }; /** Stamped on the right. */ stamp?: string; /** Out of five. */ hearts?: number; quiet?: boolean; buttons?: Button[]; /** A set of buttons to choose one from. */ pick?: Button[]; /** Touching anywhere on the row does this. */ go?: () => void; /** Marked out from the rest. */ on?: boolean; /** Section heading. */ head?: boolean }
+export interface Row { title: string; detail?: string; /** A swatch beside the title. */ color?: string; /** A likeness beside the title. */ face?: HTMLElement; /** Something to type into. */ field?: { value: string; hint: string; go: string; input: (v: string) => void; submit: () => void }; /** Stamped on the right. */ stamp?: string; /** Written on the right: what it fetches. */ right?: string; /** Out of five. */ hearts?: number; quiet?: boolean; buttons?: Button[]; /** A set of buttons to choose one from. */ pick?: Button[]; /** Touching anywhere on the row does this. */ go?: () => void; /** Marked out from the rest. */ on?: boolean; /** Section heading. */ head?: boolean }
+/** One side of a card that has several, picked along the top. */
+export interface Page { label: string; /** How many things there are to do on it. */ count?: number; tone?: 'buy' | 'sell'; rows: Row[] }
 export interface View {
   title: string;
   /** Right of the title: money, room left. */
   aside?: string;
   tabs?: { label: string; icon: Icon; on: boolean; go: () => void }[];
   rows?: Row[];
+  /** In place of `rows`. */
+  pages?: Page[];
   picture?: HTMLElement;
   /** Shown when there are no rows. */
   empty?: string;
@@ -26,6 +30,9 @@ export class Panel {
   private root = make('div');
   private view: (() => View) | null = null;
   private focus = 0;
+  private page = 0;
+  private purse = '';
+  private tall = 0;
   private opened = 0;
   /** The game waits while this is up. */
   pausing = false;
@@ -43,7 +50,8 @@ export class Panel {
   show(view: () => View, pausing = false) {
     this.view = view;
     this.pausing = pausing;
-    this.focus = 0;
+    this.focus = this.page = this.tall = 0;
+    this.purse = '';
     this.opened = performance.now();
     document.exitPointerLock?.();
     document.body.classList.add('paneled');
@@ -68,7 +76,7 @@ export class Panel {
     this.root.setAttribute('aria-label', v.title);
     shut.onclick = () => this.close();
     head.append(title);
-    if (v.aside) head.append(make('span', 'aside', v.aside));
+    if (v.aside) { const a = make('span', 'aside', v.aside); if (this.purse && this.purse !== v.aside) a.classList.add('new'); this.purse = v.aside; head.append(a); }
     head.append(shut);
     const parts: HTMLElement[] = [head];
     if (v.tabs) {
@@ -82,10 +90,26 @@ export class Panel {
       }
       parts.push(nav);
     }
+    const pages = v.pages ?? [], page = pages[this.page = Math.min(this.page, Math.max(0, pages.length - 1))], list = page?.rows ?? v.rows ?? [];
+    if (pages.length > 1) {
+      const nav = make('div', 'pages');
+      nav.setAttribute('role', 'tablist');
+      pages.forEach((p, i) => {
+        const b = make('button', `${p.tone ?? ''}${i === this.page ? ' on' : ''}`, p.label);
+        b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === this.page));
+        if (p.count) b.append(make('i', '', String(p.count)));
+        b.onclick = () => { this.page = i; this.focus = 0; this.draw(); this.root.querySelector('.rows')?.scrollTo(0, 0); };
+        nav.append(b);
+      });
+      parts.push(nav);
+    }
+    this.root.dataset.tone = page?.tone ?? '';
     this.root.classList.toggle('book', !!v.tabs);
     const rows = make('div', 'rows');
-    for (const r of v.rows ?? []) {
-      if (r.head) { rows.append(make('h3', '', r.title)); continue; }
+    let card: HTMLElement | null = null;
+    for (const r of list) {
+      if (r.head) { rows.append(make('h3', '', r.title)); card = null; continue; }
+      if (!card) rows.append(card = make('section'));
       const row = make('div', 'row'), text = make('div', 'text'), name = make('b', '', r.title);
       row.classList.toggle('quiet', !!r.quiet);
       row.classList.toggle('on', !!r.on);
@@ -97,9 +121,10 @@ export class Panel {
       if (r.detail) text.append(make('span', '', r.detail));
       row.append(text);
       if (r.field) row.append(this.field(r.field));
+      if (r.right) row.append(make('span', 'right', r.right));
       if (r.stamp) row.append(make('em', 'stamp', r.stamp));
-      const set = r.pick ? make('div', 'pick') : row;
-      if (r.pick) { set.setAttribute('role', 'group'); set.setAttribute('aria-label', r.title); row.classList.add('choice'); row.append(set); }
+      const labels = (r.buttons ?? []).map((b) => b.label), set = make('div', r.pick ? 'pick' : labels.length > 2 || labels.join('').length > 21 ? 'do many' : 'do');
+      if (r.pick) { set.setAttribute('role', 'group'); set.setAttribute('aria-label', r.title); row.classList.add('choice'); }
       for (const b of r.pick ?? r.buttons ?? []) {
         const e = make('button', b.on ? 'on' : '', b.label);
         if (r.pick) e.setAttribute('aria-pressed', String(!!b.on));
@@ -107,12 +132,16 @@ export class Panel {
         e.onclick = () => { b.act(); this.draw(); };
         set.append(e);
       }
-      rows.append(row);
+      if (set.childElementCount) row.append(set);
+      card.append(row);
     }
     if (v.picture) rows.append(v.picture);
-    if (!v.rows?.length && v.empty) rows.append(make('p', 'empty', v.empty));
+    if (!list.length && v.empty) rows.append(make('p', 'empty', v.empty));
     parts.push(rows);
     this.root.replaceChildren(...parts);
+    // Turning over to a shorter page doesn't move the tabs out from under your finger
+    this.root.style.minHeight = '';
+    if (pages.length > 1) this.root.style.minHeight = `${(this.tall = Math.max(this.tall, this.root.offsetHeight))}px`;
     rows.scrollTop = scroll;
     this.mark();
     if (typing) { const box = rows.querySelector('input'); box?.focus({ preventScroll: true }); box?.setSelectionRange(box.value.length, box.value.length); }
@@ -144,7 +173,7 @@ export class Panel {
     if (down || up) { this.focus += down ? 1 : -1; this.mark(true); if (!this.buttons().length) this.root.querySelector('.rows')?.scrollBy(0, down ? 70 : -70); }
     const step = (i.hit('KeyD') || i.hit('ArrowRight') || i.hit('Tab') ? 1 : 0) - (i.hit('KeyA') || i.hit('ArrowLeft') ? 1 : 0);
     if (step) {
-      const tabs = [...this.root.querySelectorAll<HTMLButtonElement>('nav button')], at = tabs.findIndex((t) => t.classList.contains('on'));
+      const tabs = [...this.root.querySelectorAll<HTMLButtonElement>('nav button, .pages button')], at = tabs.findIndex((t) => t.classList.contains('on'));
       if (tabs.length) tabs[(at + step + tabs.length) % tabs.length].click();
     }
     if (i.hit('KeyE') || i.hit('Enter') || i.hit('Space')) this.buttons()[this.focus]?.click();

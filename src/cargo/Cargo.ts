@@ -610,12 +610,18 @@ export class Cargo {
       const p = this.player.position, f = this.player.forward();
       const sway = Math.sin(performance.now() * 0.009) * 0.008 * Math.min(1, this.player.speed);
       // Long items are carried crosswise against the chest.
-      const goal = new Vector3(p.x, p.y + 0.86 + item.half.y * 0.75 + sway, p.z).addScaledVector(f, 0.27 + Math.min(item.half.x, item.half.z));
+      const deep = Math.min(item.half.x, item.half.z), wide = Math.max(item.half.x, item.half.z), under = 0.98 - Math.min(0.2, item.half.y * 0.4);
+      const goal = new Vector3(p.x, p.y + under + item.half.y + sway, p.z).addScaledVector(f, 0.21 + deep);
       if (this.player.aloft) goal.set(p.x, p.y + 1.88 + item.half.y + sway, p.z).addScaledVector(f, 0.1);
       const gq = new Quaternion().setFromAxisAngle(UP, this.player.yaw + (item.half.z > item.half.x && !this.player.aloft ? Math.PI / 2 : 0));
       item.model.position.lerpVectors(this.pickFrom.p, goal, k);
       item.model.position.y += Math.sin(k * Math.PI) * 0.15;
       item.model.quaternion.slerpQuaternions(this.pickFrom.q, gq, k);
+      // A hand on each side of it, or underneath if it's too wide for that
+      const sides = wide < 0.35, across = sides ? wide + 0.012 : 0.23, up = sides ? Math.min(0.08, item.half.y * 0.6) : -0.012;
+      const grip = (this.player.grip ??= { at: [new Vector3(), new Vector3()], sure: 0, standing: true });
+      grip.turn = sides ? 0 : -1.25; grip.sure = k * k;
+      grip.at.forEach((at, i) => at.set(p.x + (i ? 1 : -1) * across * f.z, item.model.position.y - item.half.y + up, p.z - (i ? 1 : -1) * across * f.x).addScaledVector(f, 0.21 + Math.min(deep, 0.17)));
     }
     const show = !!item && !!this.placement && this.pickT > 0.5;
     this.ghost.visible = this.ghostFill.visible = show;

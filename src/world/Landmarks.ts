@@ -1,3 +1,4 @@
+import { COUNTERS, counter } from './counters';
 import * as build from './Buildings';
 import type { Kit } from './Kit';
 import type { Site, SiteKind } from './layout';
@@ -16,4 +17,4 @@ const BUILDERS: Partial<Record<SiteKind, (kit: Kit, site: Site) => void>> = {
   station: main.station, fishhall: main.fishHall, depot: main.depot, petrol: main.petrol, konbini: main.konbini, upstore: main.upStore, grocer: main.grocer, startop: outer.starTop, foxshrine: main.foxShrine, passview: main.passView, beachstop: main.beachStop, cape: main.stoneLight,
 };
 export const isLandmark = (kind: SiteKind) => kind in BUILDERS;
-export function raise(kit: Kit, s: Site, y: number) { kit.at(s.x, y, s.z, s.rot, () => BUILDERS[s.kind]?.(kit, s)); }
+export function raise(kit: Kit, s: Site, y: number) { kit.at(s.x, y, s.z, s.rot, () => { BUILDERS[s.kind]?.(kit, s); const c = s.id && COUNTERS[s.id]; if (c && s.id !== 'grocer') counter(kit, c); }); }

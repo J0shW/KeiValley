@@ -120,6 +120,6 @@ function bowl(f: Flavour) {
   else add(ice, hill(0.046, 0.062, 0.02, f.color));
   add(group, new Mesh(new CylinderGeometry(0.0035, 0.0035, 0.12, 6).rotateZ(-0.6).translate(0.045, 0.06, 0.01), new MeshStandardMaterial({ color: '#e8654f', roughness: 0.6 })));
   // Held level, and only tipped a little: it's eaten, not drunk
-  group.position.set(0, -0.06, 0.045); group.userData.level = true; group.userData.tip = 0.14;
+  group.position.set(0.034, -0.1, 0.04); group.userData.level = true; group.userData.tip = 0.3; group.userData.lip = new Vector3(0, 0.035, -0.052);
   return { group, ice };
 }
