@@ -241,6 +241,8 @@ export class Island {
   }
 
   /** Everything within sight of a spot, straight away. */
+  /** Weeds, flowers and the like: tiny, and very many. */
+  get small() { return this.parts.filter((o) => o instanceof InstancedMesh && o.count > 1000 && (o.geometry.boundingSphere ?? (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere!)).radius < 0.5); }
   prepare(at: Vector3) { this.terrain.prepare(at); this.country.prepare(at); }
   /** Keep the world solid under whatever moves. */
   support(bodies: { x: number; z: number }[]) { this.terrain.support(bodies); this.country.support(bodies); }

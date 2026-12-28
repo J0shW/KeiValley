@@ -394,6 +394,7 @@ export class Menus {
         { title: 'Screen and sound', head: true },
         this.choose('notes', 'Notes on screen', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]),
         this.choose('corner', 'Small map', [[true, 'Show'], [false, 'Hide']], touch ? 'Tap it to open the big one.' : 'G shows and hides it.'),
+        this.choose('rear', 'Reversing camera', [[true, 'Show'], [false, 'Hide']]),
         this.choose('songs', 'Song titles', [[true, 'Show'], [false, 'Hide']]),
         ...(touch ? [] : [this.choose('guide', 'Keys in the corner', [[true, 'Show'], [false, 'Hide']])]),
         this.choose('look', 'Looking around', [[0.6, 'Slow'], [1, 'Normal'], [1.6, 'Fast']]),

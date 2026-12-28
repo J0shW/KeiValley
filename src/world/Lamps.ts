@@ -83,6 +83,7 @@ export class Lamps {
   /** Lamps that are going somewhere. */
   moving: Lamp[] = [];
 
+  get scale() { return this.halos.uniforms.uScale; }
   update(time: number, dark: number, focus: Vector3, viewportHeight: number) {
     if (this.stale) this.gather();
     const on = smoothstep(0.36, 0.64, dark);

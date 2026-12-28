@@ -47,6 +47,7 @@ export class Dust {
     this.strength[i] = alpha; this.life[i] = this.span[i] = life * (0.7 + Math.random() * 0.6);
   }
 
+  get scale() { return (this.points.material as ShaderMaterial).uniforms.uScale; }
   update(dt: number, viewportHeight: number) {
     for (let i = 0; i < MAX; i++) {
       this.life[i] = Math.max(0, this.life[i] - dt);

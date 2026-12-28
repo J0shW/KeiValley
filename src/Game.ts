@@ -1,5 +1,6 @@
 import { ACESFilmicToneMapping, PCFShadowMap, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import { Sound } from './audio/Sound';
+import { RearView } from './camera/RearView';
 import { CameraRig, VIEWS, type DrivingView } from './camera/CameraRig';
 import { Cargo, type CargoItem } from './cargo/Cargo';
 import type { CargoKind } from './cargo/CrateModels';
@@ -176,6 +177,7 @@ export class Game {
   private gates!: Gates;
   readonly gathering: Gathering;
   readonly fishing: Fishing;
+  private rear!: RearView;
   readonly panel = new Panel();
   readonly menus: Menus;
   private yard: HomeYard;
@@ -349,6 +351,7 @@ export class Game {
       this.applyWorks();
       this.save();
     };
+    this.rear = new RearView(this.truck, [this.island.lamps.scale, this.dust.scale], () => [...this.island.small, this.player.model.group]);
     this.gates = new Gates(this.state, this.truck, this.cargo);
     this.gates.onMove = (open) => { this.sound.gate(open); };
     this.gates.onRefuse = (why) => { this.sound.knock(); this.hud.toast(why); };
@@ -985,16 +988,23 @@ export class Game {
       const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
       this.last = now;
       this.update(dt);
-      this.renderer.render(this.scene, this.rig.camera);
+      this.draw();
       this.adaptQuality(dt);
     });
+  }
+
+  draw() {
+    if (this.panel.open) this.rear.hide();
+    this.rear.before(this.renderer, this.scene);
+    this.renderer.render(this.scene, this.rig.camera);
+    this.rear.after(this.renderer);
   }
 
   /** Step resolution and grass down if the machine can't hold a smooth frame rate. */
   private adaptQuality(dt: number) {
     // One long frame is a tab switch or a loading hitch; several in a row is a slow machine.
     this.slowRun = dt >= 0.1 ? this.slowRun + 1 : 0;
-    if (document.hidden || this.settled || (dt >= 0.1 && this.slowRun < 4)) return;
+    if (document.hidden || this.settled || this.rear.on || (dt >= 0.1 && this.slowRun < 4)) return;
     this.frames++;
     this.frameTime += dt;
     if (this.frameTime < 2.5) return;
@@ -1086,6 +1096,7 @@ export class Game {
     this.watchGrandpa(dt);
     this.island.moor(this.town.has('boats')); this.life.walkers.town = this.town.count; this.town.hush = this.festival.visible;
     this.town.update(dt, this.rig.camera.position, this.driving ? truckAt : this.player.position, this.weather.hour, this.weather.raining);
+    this.rear.update(dt, this.reversing && !voyage, this.weather.dark);
     this.findInteraction(dt);
     this.cargo.update(dt);
     this.rescue();
@@ -1342,6 +1353,8 @@ export class Game {
 
   private castLine() { this.fishing.use(this.weather.hour, this.weather.now.rain > 0.2); }
 
+  /** In reverse, or about to be. */
+  private get reversing() { const v = this.truck.speed; return this.driving && this.free && this.settings.now.rear && (v < -0.25 || (v < 0.3 && this.input.moveY < -0.2)); }
   private waiting = false;
   private findInteraction(dt: number) {
     const eye = this.rig.camera.position, look = this.rig.look;

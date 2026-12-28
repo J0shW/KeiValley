@@ -408,3 +408,16 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
 .touch #caption { bottom: auto; top: 58%; font-size: 15px; }
 .film #corner, .film #tasks, .film #pin, .film #guide, .film #coach, .film #speed { opacity: 0 !important; visibility: hidden !important; pointer-events: none; }
 .film #touch .stick, .film #touch .b, .film #touch .top2 { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* The reversing camera: the picture is drawn on the canvas behind, and this is only the frame round it */
+#rear { position: fixed; left: 50%; top: var(--t); width: clamp(230px, calc(100vw - 720px), 420px); height: 124px; transform: translateX(-50%); box-sizing: border-box; border: 4px solid #22364b; border-radius: 99px; box-shadow: 0 0 0 2px #d9d3c2, 0 5px 14px #14222c66; opacity: 0; pointer-events: none; }
+.rearing #coach, .rearing #place { opacity: 0 !important; }
+.rearing #toast { top: calc(var(--rear-end, 140px) + 12px); }
+.reading #rear, .film #rear { visibility: hidden; }
+.touch #rear { width: clamp(240px, calc(100vw - 580px), 340px); height: 92px; border-width: 3px; }
+@media (max-width: 960px) { body:not(.touch) #rear { top: calc(var(--t) + 62px); width: 300px; height: 92px; } }
+@media (max-width: 800px) { .touch #rear { top: calc(var(--t) + 56px); } }
+@media (max-width: 560px) {
+  .touch #rear { top: calc(var(--t) + 112px); width: min(330px, calc(100vw - 48px)); height: 98px; }
+  .rearing #purse, .rearing #tasks > :nth-child(n + 2) { opacity: 0; }
+}
