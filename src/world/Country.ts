@@ -12,7 +12,7 @@ import { isLandmark, raise } from './Landmarks';
 import { HARBOURS, PLOT, STANDS } from './mainland';
 import { foliageMaterial, type Habit } from './materials';
 import { markings, paintMesh, type Marking } from './RoadPaint';
-import { roadRibbon } from './Roadside';
+import { junctionMesh, roadRibbon } from './Roadside';
 import { spanFeatures, type Feature } from './Spans';
 import type { Terrain } from './Terrain';
 import { townBuilding } from './TownBuildings';
@@ -201,6 +201,7 @@ export class Country {
     const { terrain } = this, kit = new Kit(this.physics, Infinity), first = terrain.roads.findIndex((r) => r.def.mainland);
     l.lamps = kit.lamps; l.colliders = kit.colliders;
     for (const run of c.runs) for (let i = run.from; i < run.to; i += 40) { l.group.add(roadRibbon(terrain, run.road, terrain.roads.indexOf(run.road) - first, i, Math.min(run.to, i + 40))); yield; }
+    for (const j of terrain.land.junctions) if (Math.floor(j.x / TILE) === c.ix && Math.floor(j.z / TILE) === c.iz && j.arms.some((m) => m.road.def.mainland)) { l.group.add(junctionMesh(terrain, j)); yield; }
     for (const f of c.features) { f.build(kit); yield; }
     const x0 = c.ix * TILE, z0 = c.iz * TILE, wet: BufferGeometry[] = [], field: BufferGeometry[] = [];
     for (const p of terrain.land.paddies) {

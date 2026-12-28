@@ -1,4 +1,4 @@
-import { SphereGeometry } from 'three';
+import { SphereGeometry, type Vector3 } from 'three';
 import { seeded } from '../core/math';
 import { Kit, type Mould } from './Kit';
 import { rectDistance } from './Land';
@@ -51,8 +51,11 @@ export function edgeLanes(kit: Kit, terrain: Terrain, clear: { x: number; z: num
         const i = Math.round(a + way * (k + LONG / 2)), d = road.dir(i), ry = Math.atan2(d.z * side, -d.x * side), lay = (off: number) => { const p = road.side(i, side * (road.half + off)); p.y = terrain.heightAt(p.x, p.z); return p; };
         if (left-- <= 0) { word = (word + 1) % words.length; left = (LENGTH[words[word]] ?? 1) - 1; }
         const g = lay(0.36), p = lay(1.25); if (terrain.roadClearance(g.x, g.z) < 0.2 || terrain.deckAt(p.x, p.z)) continue;
+        // The corners of a junction are rounded off: does either end of a piece stick out into one?
+        const meets = terrain.land.junctions.filter((j) => Math.hypot(j.x - g.x, j.z - g.z) < j.reach + 2), room = (q: Vector3) => Math.min(9, ...meets.flatMap((j) => [-1, 1].map((e) => j.edge(q.x + d.x * e * LONG / 2, q.z + d.z * e * LONG / 2))));
+        if (room(g) < 0.18) continue;
         if (road.paved(i) && Math.abs(g.y - road.at(i).y) < 0.3) kit.stamp(channel, g.x, g.y, g.z, ry);
-        if (terrain.roadClearance(p.x, p.z) < 1.0 || Math.abs(p.y - road.at(i).y) > 0.9 || terrain.coastAt(p.x, p.z) < 7) continue;
+        if (room(p) < 0.85 || terrain.roadClearance(p.x, p.z) < 1.0 || Math.abs(p.y - road.at(i).y) > 0.9 || terrain.coastAt(p.x, p.z) < 7) continue;
         // Doors, drives and anywhere people stop
         if (clear.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.r)) continue;
         if (homes.some((s) => { const dx = p.x - s.x, dz = p.z - s.z; if (Math.hypot(dx, dz) > 24) return false; const c = Math.cos(s.rot), m = Math.sin(s.rot), u = dx * c - dz * m, v = dx * m + dz * c; return rectDistance(p.x, p.z, s) < 0.9 || (v > 0 && v < 20 && Math.abs(u) < (s.kind === 'home' || s.kind === 'garage' ? 7 : s.id ? 3.4 : 2.2)); })) continue;

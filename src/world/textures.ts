@@ -207,7 +207,7 @@ export const crateWood = () => canvasTexture(256, 256, (g, w, h) => {
 });
 
 /** Road surface, one texture repeat = 6 m along (v). Alpha frays the edges into the verge. */
-export function roadSurface(kind: 'paved' | 'gravel', width: number, centre = false) {
+export function roadSurface(kind: 'paved' | 'gravel', width: number, centre = false, plain = false) {
   const W = 512, H = 1024;
   return canvasTexture(W, H, (g) => {
     const r = seeded(kind === 'paved' ? 41 : 43);
@@ -218,7 +218,7 @@ export function roadSurface(kind: 'paved' | 'gravel', width: number, centre = fa
       for (let i = 0; i < 5; i++) { // patched repairs
         g.fillStyle = `rgba(52,52,54,${0.12 + r() * 0.14})`; g.fillRect(r() * W * 0.8, r() * H * 0.85, 26 + r() * 60, 26 + r() * 80);
       }
-      for (const x of [0.29, 0.71]) { // tyre-polished tracks
+      if (!plain) for (const x of [0.29, 0.71]) { // tyre-polished tracks
         const grd = g.createLinearGradient((x - 0.12) * W, 0, (x + 0.12) * W, 0);
         grd.addColorStop(0, 'rgba(60,60,64,0)'); grd.addColorStop(0.5, 'rgba(60,60,64,0.16)'); grd.addColorStop(1, 'rgba(60,60,64,0)');
         g.fillStyle = grd; g.fillRect(0, 0, W, H);
@@ -235,7 +235,7 @@ export function roadSurface(kind: 'paved' | 'gravel', width: number, centre = fa
           g.fillStyle = 'rgba(118,117,115,0.75)'; g.fillRect(x - pxm * 0.06 + r() * pxm * 0.12, y0 + r() * (y1 - y0), 2, 1 + r() * 4);
         }
       };
-      line(pxm * 0.34, 0, H); line(W - pxm * 0.34, 0, H);
+      if (!plain) { line(pxm * 0.34, 0, H); line(W - pxm * 0.34, 0, H); }
       if (centre) line(W / 2, H * 0.1, H * 0.6);
     } else {
       g.fillStyle = 'rgb(196,178,142)'; g.fillRect(0, 0, W, H);
@@ -243,16 +243,17 @@ export function roadSurface(kind: 'paved' | 'gravel', width: number, centre = fa
         const t = r(); g.fillStyle = `rgba(${150 + t * 90},${136 + t * 88},${108 + t * 86},0.55)`;
         g.beginPath(); g.ellipse(r() * W, r() * H, 1 + r() * 2.6, 0.8 + r() * 1.8, r() * 3, 0, 7); g.fill();
       }
-      for (const x of [0.27, 0.73]) {
+      if (!plain) for (const x of [0.27, 0.73]) {
         const grd = g.createLinearGradient((x - 0.14) * W, 0, (x + 0.14) * W, 0);
         grd.addColorStop(0, 'rgba(120,98,66,0)'); grd.addColorStop(0.5, 'rgba(120,98,66,0.35)'); grd.addColorStop(1, 'rgba(120,98,66,0)');
         g.fillStyle = grd; g.fillRect(0, 0, W, H);
       }
-      for (let i = 0; i < 900; i++) { // grass strip between the ruts
+      if (!plain) for (let i = 0; i < 900; i++) { // grass strip between the ruts
         const x = W / 2 + (r() + r() - 1) * W * 0.13;
         g.fillStyle = `rgba(${96 + r() * 45},${128 + r() * 40},${58 + r() * 20},0.6)`; g.fillRect(x, r() * H, 2, 5 + r() * 8);
       }
     }
+    if (plain) return;
     const img = g.getImageData(0, 0, W, H), d = img.data;
     const fray = kind === 'paved' ? 0.03 : 0.1;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {

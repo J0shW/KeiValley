@@ -1,5 +1,6 @@
 import { CatmullRomCurve3, Color, Vector3 } from 'three';
 import { fbm, lerp, noise, smoothstep } from '../core/math';
+import { findJunctions, type Junction } from './Junctions';
 import { onIslet } from './islets';
 import { HILLS, ISLAND, LANDS, onIsland, PADDIES, QUAY, ROADS, SITES, TUNNEL_HEIGHT, type Box, type Landmass, type Paddy, type Quay, type Site, type SiteKind } from './layout';
 import { built, FRONTAGES, HARBOURS, openness, PADDY_FIELDS, PLOT, RIVERS } from './mainland';
@@ -84,6 +85,8 @@ export class Land {
   readonly sites: Site[] = [...SITES];
   readonly paddies: Paddy[] = [...PADDIES];
   readonly rivers: Road[] = [];
+  /** Where roads meet, each a shape of its own. */
+  junctions: Junction[] = [];
   private relief: Relief | null = null;
   private shores: Shore[] = [];
   /** The shore in lengths, with a circle round each. */
@@ -110,6 +113,7 @@ export class Land {
     this.settle();
     this.terrace();
     for (const site of this.sites) this.siteHeights.set(site, this.plotHeight(site));
+    this.junctions = findJunctions(this.roads, (r, i) => !!spanOf(this.spans, r, i), (jx, jz) => { const by = this.sites.filter((s) => Math.hypot(s.x - jx, s.z - jz) < 44); return (x, z) => by.some((s) => rectDistance(x, z, s) < 0.2); });
     this.known.clear();
   }
 
@@ -401,6 +405,12 @@ export class Land {
         dist[i] = Math.min(dist[i], d - road.half);
         mark(i, p.y + slope * Math.max(-1, Math.min(1, along)), 1 - smoothstep(0, falloff, d - flat), 6);
       }
+    }
+    for (const j of this.junctions) {
+      const b = box(j, j.reach);
+      if (apart(b)) continue;
+      const dist = j.paved ? paved : gravel;
+      each(b, (i, x, z) => { const near = Math.min(paved[i], gravel[i]); if (near > 0 && near < 5) dist[i] = Math.min(dist[i], j.edge(x, z)); });
     }
     for (const site of this.sites) {
       const b = box(site, Math.hypot(site.w, site.d) / 2 + 9);

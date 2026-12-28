@@ -166,16 +166,26 @@ export const buildMaterial = (name: BuildMaterial): Material => once(`build:${na
   }
 });
 
+/** Where roads meet there are no sides to run along, only an edge to follow: it frays, and on tarmac there's a line inside it. */
+const MEETING = (paved: boolean) => paved ? `
+        float ragged = gNoise(vPlace.xz * 2.3) * 0.5 + gNoise(vPlace.xz * 9.0) * 0.5;
+        diffuseColor.a *= clamp((vEdge.x - 0.07 - ragged * 0.07) * 11.0, 0.0, 1.0);
+        float soft = max(fwidth(vEdge.x), 0.006), painted = 1.0 - smoothstep(0.06 - soft * 0.5, 0.06 + soft, abs(vEdge.x - 0.34));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.74, 0.66), painted * smoothstep(0.35, 0.75, vEdge.y) * (0.62 + 0.28 * step(0.3, gNoise(vPlace.xz * 14.0))));` : `
+        float ragged = gNoise(vPlace.xz * 1.9) * 0.6 + gNoise(vPlace.xz * 6.0) * 0.4;
+        diffuseColor.a *= clamp((vEdge.x - 0.2 - ragged * 0.35) * 3.4, 0.0, 1.0);`;
+
 /** Tarmac and gravel: dark when wet, with standing water in the hollows. */
-export function roadMaterial(m: MeshStandardMaterial, paved: boolean) {
-  return patch(m, `road${paved}`, (s) => {
+export function roadMaterial(m: MeshStandardMaterial, paved: boolean, meeting = false) {
+  return patch(m, `road${paved}${meeting}`, (s) => {
     s.uniforms.uWet = shared.uWet; s.uniforms.uMid = shared.uMid; s.uniforms.uHorizon = shared.uHorizon; s.uniforms.uLamps = shared.uLamps; withYear(s.uniforms); Object.assign(s.uniforms, tracks.uniforms);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPlace; varying float vAcross;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position; vAcross = uv.x;');
+      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; varying float vAcross;${meeting ? ' attribute vec2 aEdge; varying vec2 vEdge;' : ''}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position; ' + (meeting ? 'vAcross = 0.365; vEdge = aEdge;' : 'vAcross = uv.x;'));
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; varying float vAcross; uniform float uWet; ${SNOW_GLSL}\n${TRACKS_GLSL}\nuniform vec3 uMid; uniform vec3 uHorizon;\n${NOISE}\n${LAMPLIGHT}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; varying float vAcross; ${meeting ? 'varying vec2 vEdge;' : ''} uniform float uWet; ${SNOW_GLSL}\n${TRACKS_GLSL}\nuniform vec3 uMid; uniform vec3 uHorizon;\n${NOISE}\n${LAMPLIGHT}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        ${meeting ? MEETING(paved) : ''}
         float hollow = gNoise(vPlace.xz * 0.55) * 0.6 + gNoise(vPlace.xz * 2.1 + 5.0) * 0.4;
         float puddle = smoothstep(${paved ? '0.58, 0.74' : '0.54, 0.7'}, hollow + (uWet - 1.0) * 0.4) * step(0.01, uWet);
         diffuseColor.rgb *= mix(1.0 - uWet * 0.42, 0.42, puddle);

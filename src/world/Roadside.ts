@@ -7,6 +7,7 @@ import { QUAY, SITES, type RoadDef } from './layout';
 import { registerSign, roadMaterial } from './materials';
 import type { Road } from './Road';
 import type { Terrain } from './Terrain';
+import { showing, type Junction } from './Junctions';
 import { heightOf, roadSurface, signTexture } from './textures';
 
 const heading = (d: Vector3) => Math.atan2(d.x, d.z);
@@ -21,7 +22,7 @@ function surfaceOf({ kind, width, look = width, centre }: RoadDef, rank: number)
   let surface = surfaces.get(key);
   if (!surface) { const map = roadSurface(kind as 'paved' | 'gravel', look, centre); surfaces.set(key, (surface = { map, bumpMap: heightOf(map) })); }
   coat = roadMaterial(new MeshStandardMaterial({
-    ...surface, bumpScale: kind === 'paved' ? 1.2 : 4, roughness: 0.95, envMapIntensity: 0.35, transparent: true, depthWrite: false,
+    ...surface, bumpScale: kind === 'paved' ? 1.2 : 4, roughness: 0.95, envMapIntensity: 0.35, transparent: true, depthWrite: false, vertexColors: true,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 - Math.max(0, 8 - rank),
   }), kind === 'paved');
   coats.set(whole, coat);
@@ -33,7 +34,8 @@ export const ROAD_LIFT = 0.07;
 /** A length of road draped over the terrain. */
 export function roadRibbon(terrain: Terrain, road: Road, rank: number, from: number, to: number) {
   const { width } = road.def, kind = road.paved(from) ? 'paved' : 'gravel', across = 6, n = road.count;
-  const pos: number[] = [], uv: number[] = [], idx: number[] = [], v = new Vector3();
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [], tint: number[] = [], shows: number[] = [], v = new Vector3(), near = terrain.land.junctions.filter((j) => j.arms.some((m) => m.road === road));
+  for (let i = from; i <= to; i++) shows.push(near.length ? showing(near, road, i) : 1);
   // Earlier (more important) roads sit a hair higher so they cover the ends of side roads.
   const lift = 0.06 - Math.min(rank, 11) * 0.005 + (kind === 'paved' ? 0.012 : 0), vScale = Math.round(road.length / 6) / (road.def.closed ? n + 1 : n);
   const spans = terrain.land.spans.filter((s) => s.road === road && s.to + s.out >= from && s.from - s.out <= to);
@@ -43,8 +45,8 @@ export function roadRibbon(terrain: Terrain, road: Road, rank: number, from: num
     // Slight camber sheds rain and catches the light.
     const camber = kind === 'paved' ? 0.03 * (1 - Math.abs(k / across - 0.5) * 2) : 0;
     pos.push(v.x, (level ?? terrain.heightAt(v.x, v.z)) + lift + camber, v.z);
-    uv.push(k / across, i * vScale);
-    if (i < to && k < across) {
+    uv.push(k / across, i * vScale); tint.push(1, 1, 1, shows[i - from]);
+    if (i < to && k < across && shows[i - from] + shows[i - from + 1] > 0) {
       const a = (i - from) * (across + 1) + k, b = a + across + 1;
       idx.push(a, a + 1, b, a + 1, b + 1, b);
     }
@@ -52,11 +54,52 @@ export function roadRibbon(terrain: Terrain, road: Road, rank: number, from: num
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  g.setAttribute('color', new BufferAttribute(new Float32Array(tint), 4));
   g.setIndex(idx);
   g.computeVertexNormals();
   const mesh = new Mesh(g, surfaceOf(kind === road.def.kind ? road.def : { ...road.def, kind, centre: false }, rank));
   mesh.receiveShadow = true;
   mesh.renderOrder = -10 - rank; // side roads first
+  return mesh;
+}
+
+const pads = new Map<boolean, MeshStandardMaterial>();
+/** Tarmac or gravel for where roads meet: the same stuff, without lanes. */
+function padOf(paved: boolean) {
+  let m = pads.get(paved);
+  if (!m) {
+    const map = roadSurface(paved ? 'paved' : 'gravel', 5.4, false, true);
+    pads.set(paved, (m = roadMaterial(new MeshStandardMaterial({ map, bumpMap: heightOf(map), bumpScale: paved ? 1.2 : 4, roughness: 0.95, envMapIntensity: 0.35, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), paved, true)));
+  }
+  return m;
+}
+/** The surface where roads meet, cut to fit those roads and no others. */
+export function junctionMesh(terrain: Terrain, j: Junction) {
+  const STEP = 0.5, n = Math.ceil(j.reach / STEP) * 2 + 1, pos: number[] = [], uv: number[] = [], edge: number[] = [], idx: number[] = [], id = new Int32Array(n * n).fill(-1), wide = 5.4;
+  for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
+    const x = j.x + (a - (n - 1) / 2) * STEP, z = j.z + (b - (n - 1) / 2) * STEP, d = j.edge(x, z);
+    if (d > 0.8) continue;
+    const { arm, past } = j.owner(x, z), bare = !arm.road.paved(arm.at + arm.way * arm.cut);
+    if (past > (j.paved && bare ? 1.5 : 3)) continue;
+    id[b * n + a] = pos.length / 3;
+    const camber = j.paved ? 0.03 * Math.min(1, Math.max(0, -d / arm.road.half)) : 0;
+    pos.push(x, terrain.heightAt(x, z) + (j.paved ? 0.06 : 0.05) + camber, z);
+    // No white line leads off on to gravel
+    uv.push(x / wide, z / wide / 2); edge.push(-d, bare ? 0 : 1);
+  }
+  for (let b = 0; b < n - 1; b++) for (let a = 0; a < n - 1; a++) {
+    const p = id[b * n + a], q = id[b * n + a + 1], r = id[(b + 1) * n + a], s = id[(b + 1) * n + a + 1];
+    if (p >= 0 && q >= 0 && r >= 0) idx.push(p, r, q);
+    if (q >= 0 && r >= 0 && s >= 0) idx.push(q, r, s);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  g.setAttribute('aEdge', new BufferAttribute(new Float32Array(edge), 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const mesh = new Mesh(g, padOf(j.paved));
+  mesh.receiveShadow = true;
+  mesh.renderOrder = -60; // under every road that runs into it
   return mesh;
 }
 
@@ -67,6 +110,7 @@ export function buildRoadMeshes(terrain: Terrain, parent: Group) {
     const end = road.def.closed ? road.count : road.count - 1;
     for (let from = 0, i = 1; i <= end; i++) if (i === end || road.paved(i) !== road.paved(from)) { parent.add(roadRibbon(terrain, road, rank, from, i)); from = i; }
   });
+  for (const j of terrain.land.junctions) if (!j.arms.some((m) => m.road.def.mainland)) parent.add(junctionMesh(terrain, j));
 }
 
 export interface Wire { a: Vector3; b: Vector3; sag: number }
