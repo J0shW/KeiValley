@@ -133,7 +133,16 @@ function hair(L: Look): { form: Form; tall: number; low: number } | null {
     const fine = (f: Form): Form => (x, y, z) => { const d = f(x, y, z); return Math.abs(d) > 0.01 ? d : d + noise(Math.atan2(x, z + 0.015) * 26, y * 34, 3) * 0.0011; };
     const upper = hatted ? [] : [mane(fringe(0.056, 0.012), [0.008, 0.0112, 0.0102, 0.003], 0.006), mane(Array.from({ length: 34 }, (_, i) => fall(0.95 + (i / 33) * 4.38, 0.05)), [0.009, 0.0115, 0.0105, 0.007, 0.002], 0.006)];
     const close = under(blend(0.005, fine(scalp(0.0022, 0.03, -0.043)), ...upper));
-    if (!hatted || !L.young) return { form: close, tall: 16, low: -0.075 };
+    if (!hatted && L.young) {
+      // With no hat to hide under: overlapping locks turning out from the crown, pushed over to one side at the front
+      const on = (a: number, p: number, h: number): V3 => [Math.sin(a) * Math.sin(p) * (0.0785 + h), 0.036 + Math.cos(p) * (0.085 + h * 1.15), -0.017 + Math.cos(a) * Math.sin(p) * (0.0955 + h)], top: V3[][] = [];
+      for (const [from, len, n, lift] of [[0.1, 0.62, 9, 0.0165], [0.38, 0.68, 15, 0.0155], [0.7, 0.62, 21, 0.0125], [0.98, 0.5, 25, 0.0085]]) for (let i = 0; i < n; i++) {
+        const a = ((i + R() * 0.5) / n) * 6.283 - 3.1416, f = Math.max(0, Math.cos(a)), end = from + len * (0.88 + R() * 0.24) + (from > 0.6 ? f * f * 0.1 : 0) - (from > 0.9 && f > 0.3 ? 0.06 : 0), sweep = 0.16 + f * 0.24 + R() * 0.12, up = lift + f * 0.004 + R() * 0.0035;
+        top.push([on(a, from, 0.002), on(a + sweep * 0.35, lerp(from, end, 0.35), up * 0.85), on(a + sweep * 0.72, lerp(from, end, 0.72), up), on(a + sweep, end, up * 0.62 + R() * 0.003)]);
+      }
+      return { form: blend(0.004, fine(scalp(0.0022, 0.024, -0.043)), mane(top, [0.0062, 0.0088, 0.0082, 0.0054, 0.0012], 0.0032)), tall: 16, low: -0.075 };
+    }
+    if (!L.young) return { form: close, tall: 16, low: -0.075 };
     // Longer on top, so a fringe gets out from under the cap, and some over the temples
     const n = 11, locks: V3[][] = Array.from({ length: n }, (_, i) => {
       const x = -0.054 + (i / (n - 1)) * 0.088, lean = 0.017 - (i / n) * 0.009 + ((i * 7) % 3) * 0.0022, low = 0.0245 + ((i * 5) % 4) * 0.0022 + Math.max(0, x) * 0.2, on = (u: number, y: number, out = 0): V3 => [u, y, 0.0875 + out - u * u * 8.6 - Math.max(0, y - 0.04) * 0.25];
@@ -229,7 +238,7 @@ export function head(L: Look): Pieces {
   const covered: Form = L.hairStyle === 'none' ? () => -1 : (_x, y, z) => Math.min(-0.012 - z, y - 0.0) - Math.max(0, 0.01 - y);
   const under = lips(f), face: Form = L.young ? (x, y, z) => { const d = F(x, y, z); return Math.abs(d) > 0.01 || z < 0.03 ? d : d + 0.0014 * smoothstep(-0.0002, -0.0012, under(x, y, z)); } : F;
   add(both(0.002, blend(0.02, face, neck), covered), [-0.115, -0.185, -0.13], [0.115, 0.135, 0.125], L.young && L.hairStyle === 'crop' ? 0.0022 : 0.0031, 'skin', complexion(L, f.smile), visage(L));
-  const h = hair(L); if (h) add(h.form, [-0.15, h.low, -0.21], [0.15, 0.185, 0.14], L.young && L.hairStyle === 'crop' && L.hat === 'ballcap' ? 0.0029 : 0.0045, 'hair', L.hairStyle === 'crop' ? layers(locks, [tone(locks, 0.16), (x, y, z) => smoothstep(0.1, 0.7, noise(x * 60, y * 22, z * 60)) * 0.5], [mixHex(locks, skin, 0.62), (_x, y, z) => smoothstep(0.012, -0.044, y - Math.max(0, z + 0.02) * 0.9) * (L.young && z > -0.002 ? 0 : 1)]) : strands(locks, h.tall));
+  const h = hair(L); if (h) add(h.form, [-0.15, h.low, -0.21], [0.15, 0.185, 0.14], L.young && L.hairStyle === 'crop' ? 0.0029 : 0.0045, 'hair', L.hairStyle === 'crop' ? layers(locks, [tone(locks, 0.16), (x, y, z) => smoothstep(0.1, 0.7, noise(x * 60, y * 22, z * 60)) * 0.5], [mixHex(locks, skin, 0.62), (_x, y, z) => smoothstep(0.012, -0.044, y - Math.max(0, z + 0.02) * 0.9) * (L.young && z > -0.002 ? 0 : 1)]) : strands(locks, h.tall));
   for (const q of hats(L)) add(q.form, q.min, q.max, q.cell, q.stuff, q.paint);
 
   // Eyes, lids and lashes

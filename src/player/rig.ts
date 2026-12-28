@@ -11,8 +11,8 @@ export interface Look {
   height?: number; girth?: number;
   /** How trousers are cut. Shorts and skirts show the legs. */
   cut?: 'straight' | 'wide' | 'gathered' | 'shorts'; longSkirt?: boolean;
-  /** Something open over the top: a loose wide-sleeved hanten, a jacket, a waistcoat, a cardigan; or a boiler suit's top half tied round the waist; or a cook's double-breasted front. */
-  layer?: 'hanten' | 'jacket' | 'vest' | 'cardigan' | 'tied' | 'cook'; layerColor?: string; layerTrim?: string;
+  /** Something open over the top: a loose wide-sleeved hanten, a jacket, a waistcoat, a cardigan; or a boiler suit's top half tied round the waist; or a cook's double-breasted front; or done up to the chin, a quilted winter jacket or a hooded raincoat. */
+  layer?: 'hanten' | 'jacket' | 'vest' | 'cardigan' | 'tied' | 'cook' | 'puffer' | 'raincoat'; layerColor?: string; layerTrim?: string;
   /** Left and right, since not everyone matches. */
   socks?: [string, string];
   /** How thick the neck is, 1 being average. */

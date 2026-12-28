@@ -39,14 +39,14 @@ export function clothes(L: Look): Pieces {
   if (long) shirt = folds(folds(shirt, reach, UPPER, 0.055, 0.0034, 3), reach, end - 0.03, 0.035, 0.0022, 8, 150);
   shirt = rumple(folds(shirt, (_x, y) => y, 1.0, 0.05, 0.0024, 5, 70), 0.0042, 5, 7, 5, Math.round(g * 40));
   const neckHole = both(0.01, elbow ? limb([0, 1.376, 0.008], [0, 1.5, 0.02], 0.047, 0.07) : limb([0, 1.35, 0.022], [0, 1.5, 0.026], 0.045, 0.07), (_x, y, z) => Math.min(-0.03 - z, 1.372 - y)), cloth = shaded(top), X1 = armAt(L, end)[0] + 0.09, Y1 = armAt(L, end)[1] - 0.09;
-  const hid = !!layer?.match(/hanten|jacket|cardigan/); // a shirt under something moves just as it does, so as not to poke through
+  const hid = !!layer?.match(/hanten|jacket|cardigan|puffer|raincoat/); // a shirt under something moves just as it does, so as not to poke through
   // Sleeves are cut separately from the body, so a stripe can follow the arm; they lap over it at the armhole
   const pipe = grow(sleeve, 0.008), lap = (f: Form): Form => (x, y, z) => { const d = Math.max(f(x, y, z), pipe(x, y, z)), e = Math.max(-0.014 - (Math.abs(x) - w), (robe ? -0.12 : -0.063) * T - across(x, y, z)); return d > -0.004 && e > -0.004 ? Math.hypot(d + 0.004, e + 0.004) - 0.004 : Math.max(d, e); };
   add(cut(0.006, both(0.006, robe ? both(0.006, grow(bodice, -0.0026), grow(torso, 0.012)) : grow(bodice, -0.0026), (x, y, z) => Math.max(0.93 - y, hid ? Math.abs(x) - w + 0.028 : -1, Math.min(reach(x, y, z) - 0.055, across(x, y, z) + 0.05 * T))), neckHole), [-w - 0.1, 0.9, -0.21], [w + 0.1, 1.4, 0.27], 0.0092, 'cloth', cloth, flank(L, hid ? 'jacket' : layer === 'vest' ? 'vest' : 'shirt'), { print, uv: flat });
   // A wide sleeve hangs well clear of the arm, and still goes where the arm goes
   const hung: Bind = robe ? (x, y, z) => { const d = Math.max(0, -0.06 - across(x, y, z)) * smoothstep(0.12, 0.24, reach(x, y, z)); return A(x + Math.sign(x) * d * cos, y + d * sin, z); } : A;
   if (!hid) add(lap(shirt), [-X1, Y1, -0.11], [X1, SHOULDER + 0.075, 0.11], 0.0085, 'cloth', cloth, hung, { print, uv: round(0.055) });
-  const collared: boolean = !robe && !kid && !layer?.match(/hanten|tied|cook/) && L.pattern !== 'stripe' && (outfit === 'trousers' || outfit === 'coat' || outfit === 'skirt' || print === 'check');
+  const collared: boolean = !robe && !kid && !layer?.match(/hanten|tied|cook|puffer|raincoat/) && L.pattern !== 'stripe' && (outfit === 'trousers' || outfit === 'coat' || outfit === 'skirt' || print === 'check');
   if (!robe) {
     const cuffAt = (d: number, r: number, t: number) => pair(aim(ring([0, 0, 0], r, r, t), arm(d), down, [0, 0, 1]));
     if (hid) { /* up someone else's sleeve */ } else if (long) add(cuffAt(end - 0.004, 0.0372 * T + 0.001, 0.0078), [-X1, Y1 - 0.02, -0.07], [X1, Y1 + 0.19, 0.07], 0.0052, 'cloth', tone(top, -0.07), A);
@@ -196,8 +196,9 @@ export function clothes(L: Look): Pieces {
       add(rumple(blend(0.012, ball([0, 0.982, zf], [0.034, 0.028, 0.024]), limb([-0.012, 0.97, zf + 0.004], [-0.062, 0.76, zf + 0.012], 0.019, 0.031), limb([0.012, 0.97, zf + 0.006], [0.044, 0.72, zf + 0.018], 0.019, 0.031), limb([0.03, 0.985, zf - 0.006], [0.12, 0.992, zf - 0.045], 0.02, 0.024), limb([-0.03, 0.985, zf - 0.006], [-0.12, 0.992, zf - 0.045], 0.02, 0.024)), 0.004, 11, 11, 11, 3), [-0.16, 0.66, zf - 0.09], [0.16, 1.04, zf + 0.07], 0.0072, 'cloth', tone(bottoms, 0.06), hem);
       return;
     }
+    if (layer === 'puffer' || layer === 'raincoat') return doneUp(c, trim, layer === 'puffer');
     const loose2 = layer === 'hanten', sleeved = layer !== 'vest', low = loose2 ? 0.79 : layer === 'jacket' ? 0.86 : knit ? (skirted ? 0.915 : 0.8) : 0.9, stop = loose2 ? 0.375 : UPPER + FORE - 0.03, r0 = loose2 ? 0.053 : 0.05, rE = loose2 ? 0.07 : 0.0445, gap = loose2 ? 0.013 : 0.01, thick = 0.026;
-    const drape: Form = (x, y, z) => { const t = clamp((1.2 - y) / 0.42, 0, 1), a = Math.atan2(x, z), rx = (loose2 ? 0.17 : 0.15) * (0.4 + g * 0.6) + t * (loose2 ? 0.024 : 0.012), rz = (loose2 ? 0.128 : 0.115) + fat * 0.33 + t * 0.018; return Math.max((Math.hypot(x / rx, (z - Z * 0.5) / rz) - 1) * Math.min(rx, rz) * 0.92 + Math.sin(a * 7 + noise(x * 5, y * 3, z * 5) * 2.6) * 0.0055 * t, y - 1.22); };
+    const drape: Form = (x, y, z) => { const t = smoothstep(1.24, 0.86, y), a = Math.atan2(x, z), rx = (loose2 ? 0.17 : 0.15) * (0.4 + g * 0.6) + t * (loose2 ? 0.024 : 0.012), rz = (loose2 ? 0.128 : 0.115) + fat * 0.33 + t * 0.018; return Math.max((Math.hypot(x / rx, (z - Z * 0.5) / rz) - 1) * Math.min(rx, rz) * 0.92 + Math.sin(a * 7 + noise(x * 5, y * 3, z * 5) * 2.6) * 0.0055 * t, (y - 1.3) * 0.35); };
     const base = blend(0.05, grow(blend(0.05, torso, both(0.03, waist, (_x, y) => low - 0.05 - y)), gap), drape);
     const arms = pair(both(0.005, blend(0.02, ball(arm(0.028), [0.058 * T, 0.064 * T, 0.058 * T]), limb(arm(0.008), arm(UPPER), r0 * T, (loose2 ? 0.061 : 0.0505) * T), limb(arm(UPPER), arm(UPPER + FORE), (loose2 ? 0.061 : 0.0505) * T, rE * T)), (x, y, z) => reach(x, y, z) - stop));
     let solid = sleeved ? blend(0.032, base, arms) : base;
@@ -220,6 +221,44 @@ export function clothes(L: Look): Pieces {
       add(both(0.004, (x, y, z) => Math.abs(solid(x, y, z) + 0.004) - 0.0135, (x, y, z) => Math.max(box([cx, cy, 0.2], [0.034, 0.036, 0.22], 0.01)(x, y, z), -z)), [cx - 0.05, cy - 0.05, 0.02], [cx + 0.05, cy + 0.05, 0.36], 0.0058, 'cloth', tone(c, 0.09), flank(L));
     }
     if (knit || layer === 'jacket') for (let i = 0; i < 4; i++) { const y = 1.2 - i * 0.082, p = onto(solid, [[w0 + Math.max(0, 1.22 - y) * 0.05 + 0.008, y, 0.3]], 0.0095)[0]; add(ball(p, [0.0078, 0.0078, 0.0055]), [p[0] - 0.012, p[1] - 0.012, p[2] - 0.012], [p[0] + 0.012, p[1] + 0.012, p[2] + 0.012], 0.0036, knit ? 'hide' : 'metal', knit ? '#6b4a34' : '#c9a052', flank(L)); }
+  }
+  /** Zipped or buttoned to the chin: a quilted jacket to the hip, or a raincoat to the thigh with its hood down. */
+  function doneUp(c: string, trim: string, quilted: boolean) {
+    const low = quilted ? 0.845 : 0.7, gap = quilted ? 0.021 : 0.0165, stop = UPPER + FORE - 0.02, r0 = quilted ? 0.061 : 0.0535, rE = quilted ? 0.05 : 0.0495, stuff: Stuff = quilted ? 'cloth' : 'hide';
+    /** Down bunches between rows of stitching: sharp at the seam, round between. */
+    const quilt = (f: Form, along: Form, gapped: number, deep: number): Form => (x, y, z) => { const d = f(x, y, z); return Math.abs(d) > 0.03 ? d : d - deep * (Math.sqrt(Math.abs(Math.sin((along(x, y, z) / gapped) * Math.PI))) - 0.6); };
+    const bulk = grow(blend(0.05, torso, both(0.03, waist, (_x, y) => low - 0.16 - y)), gap);
+    let trunkForm: Form = quilted ? blend(0.04, bulk, limb([0, 0.93, Z * 0.8], [0, 1.15, Z * 0.4], 0.135 * (0.5 + g * 0.5), 0.12)) : blend(0.05, both(0.03, bulk, (_x, y) => 0.95 - y), both(0.03, blend(0.03, flare(low, 0.196 * (0.4 + g * 0.6), 0.172 + fat * 0.2, 5, 0.005), under), (_x, y) => y - 1.0));
+    let arms = pair(blend(0.02, ball(arm(0.024), [0.064 * T, 0.068 * T, 0.063 * T]), limb(arm(0.008), arm(UPPER), r0 * T, (r0 - 0.002) * T), limb(arm(UPPER), arm(UPPER + FORE), (r0 - 0.002) * T, rE * T)));
+    if (quilted) { trunkForm = quilt(trunkForm, (_x, y) => y - low - 0.03, 0.066, 0.0085); arms = quilt(arms, reach, 0.064, 0.0075); } else arms = folds(folds(arms, reach, UPPER, 0.055, 0.0034, 4), reach, stop - 0.05, 0.04, 0.0026, 9, 110);
+    arms = both(0.006, arms, (x, y, z) => reach(x, y, z) - stop);
+    const all = rumple(blend(0.024, trunkForm, arms), quilted ? 0.003 : 0.0045, 8, 8, 8, 8), front = rumple(blend(0.024, trunkForm, both(0.006, arms, (x, y, z) => reach(x, y, z) - 0.065)), quilted ? 0.003 : 0.0045, 8, 8, 8, 8), paint = quilted ? shaded(c) : layers(c, [tone(c, -0.12), (x, y, z) => smoothstep(0.1, 0.8, noise(x * 6, y * 5, z * 6)) * 0.4]), coat = flank(L, 'jacket');
+    const throat = limb([0, 1.335, 0.014], [0, 1.52, 0.03], 0.057, 0.07);
+    add(cut(0.006, both(0.008, grow(front, -0.0026), (x, y, z) => Math.max(low - y, y - 1.372, Math.min(reach(x, y, z) - 0.055, across(x, y, z) + 0.05 * T))), throat), [-w - 0.11, low - 0.03, -0.26], [w + 0.11, 1.4, 0.34], 0.0072, stuff, paint, coat);
+    const X = armAt(L, stop)[0] + 0.12, Y = armAt(L, stop)[1] - 0.12, wide = grow(arms, 0.009);
+    add((x, y, z) => { const d = Math.max(all(x, y, z), wide(x, y, z)), e = Math.max(-0.014 - (Math.abs(x) - w), -0.074 * T - across(x, y, z), -0.07 - reach(x, y, z)); return d > -0.004 && e > -0.004 ? Math.hypot(d + 0.004, e + 0.004) - 0.004 : Math.max(d, e); }, [-X, Y, -0.13], [X, SHOULDER + 0.1, 0.13], 0.0074, stuff, paint, A);
+    // Cuffs: a knitted one to keep the wind out, or a strap
+    add(pair(blend(0.004, aim(ring([0, 0, 0], quilted ? 0.037 : rE * T - 0.001, quilted ? 0.037 : rE * T - 0.001, quilted ? 0.0085 : 0.0062), arm(stop + (quilted ? 0.005 : -0.006)), down, [0, 0, 1]), ...(quilted ? [aim(ring([0, 0, 0], 0.034, 0.034, 0.008), arm(stop + 0.016), down, [0, 0, 1])] : []))), [-X, Y - 0.02, -0.12], [X, Y + 0.26, 0.12], 0.0052, quilted ? 'knit' : stuff, trim, A);
+    // A collar that stands up round the neck, open a little under the chin
+    const stand = (r: number, thick: number, tall: number): Form => (x, y, z) => { const q = Math.hypot(x, (z - 0.012) * 0.96) - r - (y - 1.35) * 0.12; return Math.max(Math.hypot(q, Math.max(0, Math.abs(y - 1.36 + z * 0.24) - tall)) - thick, z > 0.03 ? 0.004 + Math.max(0, y - 1.345) * 0.42 - Math.abs(x) : -1); };
+    add(quilted ? blend(0.004, stand(0.075, 0.0145, 0.012), (x, y, z) => stand(0.0775, 0.0125, 0.004)(x, y - 0.026, z)) : stand(0.071, 0.0078, 0.024), [-0.12, 1.29, -0.12], [0.12, 1.44, 0.13], 0.0056, stuff, paint, B);
+    add(stand(quilted ? 0.0605 : 0.0625, 0.0045, 0.024), [-0.1, 1.3, -0.1], [0.1, 1.42, 0.11], 0.005, 'cloth', trim, B);
+    const top2 = 1.318, line = (x: number, lift: number, n = 26) => onto(front, Array.from({ length: n }, (_, i) => [x, lerp(top2, low + 0.012, i / (n - 1)), lerp(0.1, 0.17, Math.min(1, (i / (n - 1)) * 2)) + fat * 0.3] as V3), lift);
+    if (quilted) {
+      // The zip, its pull, and slanted pockets with a zip each
+      strokes.push({ pts: line(0, 0.0012), r: [0.0052], stuff: 'cloth', paint: trim, bind: coat }, { pts: line(0, 0.0052), r: [0.0021], stuff: 'metal', paint: '#cfc8b8', bind: coat });
+      const p = onto(front, [[0, 1.3, 0.3]], 0.0085)[0]; add(limb(p, [p[0], p[1] - 0.022, p[2] + 0.005], 0.0036, 0.0046), [-0.012, p[1] - 0.035, p[2] - 0.012], [0.012, p[1] + 0.01, p[2] + 0.018], 0.003, 'metal', '#d8d0bd', B);
+      for (const s of [-1, 1]) strokes.push({ pts: onto(front, Array.from({ length: 8 }, (_, i) => [s * lerp(0.082, 0.112, i / 7), lerp(1.02, 0.92, i / 7), 0.3] as V3), 0.0012), r: [0.0042], stuff: 'cloth', paint: trim, bind: coat });
+      // A small stitched badge on the chest
+      add(both(0.0015, shell(front, -0.004, 0.0042), box([0.082, 1.178, 0.2], [0.017, 0.0115, 0.2], 0.003)), [0.055, 1.155, 0], [0.11, 1.2, 0.26], 0.0034, 'cloth', trim, B);
+    } else {
+      // A flap over the buttons, two big pockets with lids, and the hood lying down the back
+      add(both(0.003, shell(front, -0.006, 0.0068), (x, y, z) => Math.max(Math.abs(x - 0.008) - 0.0225, low + 0.008 - y, y - 1.325, -z)), [-0.03, low, 0], [0.045, 1.34, 0.34], 0.0052, stuff, tone(c, 0.05), coat);
+      for (let i = 0; i < 5; i++) { const p = onto(front, [[0.008, 1.27 - i * 0.105, 0.34]], 0.0085)[0]; add(ball(p, [0.0088, 0.0088, 0.0052]), p.map((v) => v - 0.013) as unknown as V3, p.map((v) => v + 0.013) as unknown as V3, 0.0034, 'hide', trim, coat); }
+      for (const s of [-1, 1]) { const cx = s * 0.108, slab = (cy: number, hy: number, lift: number, col: string) => add(both(0.004, shell(front, -0.006, lift), (x, y, z) => Math.max(Math.abs(x - cx) - 0.047, Math.abs(y - cy) - hy, -z)), [cx - 0.06, cy - hy - 0.012, 0], [cx + 0.06, cy + hy + 0.012, 0.36], 0.0055, stuff, col, coat); slab(0.845, 0.058, 0.0068, tone(c, 0.03)); slab(0.892, 0.019, 0.0112, tone(c, -0.05)); }
+      const pouch = ball([0, 1.29, -0.122], [0.098, 0.082, 0.042]), rim = tube(curve([[0.082, 1.372, 0.02], [0.1, 1.362, -0.055], [0.066, 1.366, -0.135], [0, 1.364, -0.158], [-0.066, 1.366, -0.135], [-0.1, 1.362, -0.055], [-0.082, 1.372, 0.02]], 28), 0.0155, 0.006).f;
+      add(rumple(cut(0.012, blend(0.03, pouch, rim), ball([0, 1.395, -0.096], [0.062, 0.042, 0.036])), 0.005, 12, 10, 12, 6), [-0.15, 1.18, -0.21], [0.15, 1.42, 0.07], 0.0068, stuff, paint, B);
+    }
   }
   const towel = L.towel === undefined ? '#9db7c0' : L.towel;
   if (towel) {
