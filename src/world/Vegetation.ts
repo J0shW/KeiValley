@@ -339,6 +339,7 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
       if (terrain.clearance(p.x, p.z) < 1.2 || terrain.coastAt(p.x, p.z) < 14) continue;
       const s = 0.8 + r() * 0.7, y = terrain.heightAt(p.x, p.z) - 0.05, ry = r() * 6.28;
       const tint = greens[Math.floor(r() * 3)];
+      if (terrain.inBore(p.x, y, p.z, s * 0.6)) continue;
       if (Math.abs(p.x - STOP.x) < 6 && Math.abs(p.z - STOP.z) < 5) continue;
       if (Math.hypot(p.x - ICE_YARD.x, p.z - ICE_YARD.z) < ICE_YARD.r) continue;
       bush.add(p.x, y, p.z, s, ry, tint);
@@ -349,7 +350,8 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
   for (const g of GROVES) if (g.gap > 3) for (let i = 0; i < g.r * 1.6; i++) {
     const a = r() * 6.28, q = Math.sqrt(r()) * g.r, x = g.x + Math.cos(a) * q, z = g.z + Math.sin(a) * q;
     if (terrain.clearance(x, z) < 1.6 || terrain.coastAt(x, z) < 12 || terrain.slopeAt(x, z) > 0.8) continue;
-    bush.add(x, terrain.heightAt(x, z) - 0.05, z, 0.7 + r() * 0.8, r() * 6.28, greens[Math.floor(r() * 3)]);
+    const y = terrain.heightAt(x, z) - 0.05, s = 0.7 + r() * 0.8, ry = r() * 6.28, tint = greens[Math.floor(r() * 3)];
+    if (!terrain.inBore(x, y, z, s)) bush.add(x, y, z, s, ry, tint);
   }
   bush.build(parent);
   bloom.build(parent);
@@ -363,7 +365,8 @@ function buildShrubs(terrain: Terrain, parent: Group, leaf: Material, r: Rng) {
     if (d < -9 || (d > 6 && cliffy < 0.75) || terrain.clearance(x, z) < 2.5 || Math.hypot(x - 70, z - 165) < 55) continue;
     if (d <= 6 && fbm(x * 0.03, z * 0.03, 2) < (cliffy > 0.35 ? -0.1 : 0.2)) continue;
     const s = 0.35 + r() * r() * 1.9;
-    rocks.add(x, terrain.heightAt(x, z) + s * 0.1, z, new Vector3(s, s * (0.7 + r() * 0.5), s), r() * 6.28, stone[Math.floor(r() * 3)]);
+    const y = terrain.heightAt(x, z) + s * 0.1, size = new Vector3(s, s * (0.7 + r() * 0.5), s), ry = r() * 6.28, tint = stone[Math.floor(r() * 3)];
+    if (!terrain.inBore(x, y, z, s)) rocks.add(x, y, z, size, ry, tint);
   }
   rocks.build(parent);
 }

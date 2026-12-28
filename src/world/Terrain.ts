@@ -163,6 +163,14 @@ export class Terrain {
     if (quay) return quay.y;
     return deck && !deck.on ? (deck.kind === 'bridge' ? this.heightAt(x, z) : -Infinity) : this.groundAt(x, z, y);
   }
+  /** Would something `r` across, set down here at height `y`, stick into a tunnel? The hillside at the mouth is cut away, so it would hang in the air. */
+  inBore(x: number, y: number, z: number, r: number) {
+    return this.land.spans.some((s) => {
+      if (s.kind !== 'tunnel') return false;
+      const at = locate(s, x, z, s.out + Math.ceil(r));
+      return !!at && at.across < s.road.half + 0.7 + r && y - r < at.y + TUNNEL_HEIGHT + 0.4 && y + r > at.y;
+    });
+  }
   /** Metres in from the nearer mouth of a tunnel, or 0 out in the open. */
   indoors(x: number, y: number, z: number) {
     const deck = this.deckAt(x, z);
@@ -362,7 +370,9 @@ function texels(t: Tile) {
   const p = t.patch, W = CELLS + 3, near = new Uint16Array(CELLS * CELLS * 4), tint = new Uint8Array(CELLS * CELLS * 4), c = new Color(), one = DataUtils.toHalfFloat(1);
   for (let j = 0, to = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++, to += 4) {
     const from = (j + 1) * W + i + 1;
-    near[to] = DataUtils.toHalfFloat(p.height[from]); near[to + 1] = DataUtils.toHalfFloat(p.grass[from]); near[to + 3] = one;
+    // Nothing grows where a tunnel mouth has taken the ground away
+    const cut = p.holes && (p.holes[from] || p.holes[from - 1] || p.holes[from - W] || p.holes[from - W - 1]);
+    near[to] = DataUtils.toHalfFloat(p.height[from]); near[to + 1] = DataUtils.toHalfFloat(cut ? 0 : p.grass[from]); near[to + 3] = one;
     c.setRGB(p.color[from * 3], p.color[from * 3 + 1], p.color[from * 3 + 2]).convertLinearToSRGB();
     tint[to] = c.r * 255; tint[to + 1] = c.g * 255; tint[to + 2] = c.b * 255; tint[to + 3] = 255;
   }

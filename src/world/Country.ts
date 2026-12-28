@@ -317,7 +317,9 @@ export class Country {
       road.side(i, side * (road.half + 1.8 + r() * 2.6), p);
       if (terrain.clearance(p.x, p.z) < 1.3 || terrain.deckAt(p.x, p.z) || terrain.coastAt(p.x, p.z) < 12) continue;
       const k = 0.8 + r() * 0.8;
-      bush.push(at.compose(p.setY(terrain.heightAt(p.x, p.z) - 0.05), q.setFromAxisAngle(up, r() * 6.28), s.setScalar(k)).clone()); leaf.push(greens[Math.floor(r() * 3)]);
+      at.compose(p.setY(terrain.heightAt(p.x, p.z) - 0.05), q.setFromAxisAngle(up, r() * 6.28), s.setScalar(k));
+      const tint = greens[Math.floor(r() * 3)];
+      if (!terrain.inBore(p.x, p.y, p.z, k * 0.6)) { bush.push(at.clone()); leaf.push(tint); }
     }
     for (let i = 0; i < 260; i++) {
       if (i % 40 === 0) yield;
@@ -326,7 +328,9 @@ export class Country {
       const river = terrain.land.rivers.some((v) => v.within(x, z, 11)), steep = terrain.slopeAt(x, z);
       if (!river && (coast > 6 ? steep < 0.8 : fbm(x * 0.03, z * 0.03, 2) < 0.1)) continue;
       if (river && r() > 0.8) continue;
-      rock.push(at.compose(p.set(x, terrain.heightAt(x, z) + k * 0.1, z), q.setFromAxisAngle(up, r() * 6.28), s.set(k, k * (0.7 + r() * 0.5), k)).clone()); stone.push(greys[Math.floor(r() * 3)]);
+      at.compose(p.set(x, terrain.heightAt(x, z) + k * 0.1, z), q.setFromAxisAngle(up, r() * 6.28), s.set(k, k * (0.7 + r() * 0.5), k));
+      const tint = greys[Math.floor(r() * 3)];
+      if (!terrain.inBore(x, p.y, z, k)) { rock.push(at.clone()); stone.push(tint); }
     }
     // Rapeseed along the verges, in drifts
     const rape: Matrix4[] = [], yellow: Color[] = [];
