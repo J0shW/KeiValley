@@ -6,7 +6,7 @@ import type { Terrain } from '../world/Terrain';
 import { greenhouseFrame } from './Garden';
 
 /** Where the post comes: by the road, out of the way of the truck. */
-export const LETTERS = { x: -4.4, z: 11 };
+export const LETTERS = { x: -2.6, z: 8.6 };
 
 /** Improvements to the house that appear once you've bought them. */
 export class HomeYard {
