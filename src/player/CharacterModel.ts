@@ -178,13 +178,22 @@ export class CharacterModel {
   get finished() { return !!this.asked[0] || this.simple; }
   /** Fetch the finer body. */
   refine() { return this.fetch(0); }
-  private fetch(level: 0 | 1) {
-    return (this.asked[level] ??= bodyOf(this.who, level).then((g) => {
-      const m = this.mesh(g);
-      if (level) this.plain = m; else this.fine = m;
+  private fetch(level: 0 | 1): Promise<void> {
+    const who = this.who, old = () => (level ? this.plain : this.fine);
+    return (this.asked[level] ??= bodyOf(who, level).then((g) => {
+      if (who !== this.who) return; // changed again since
+      const worn = old();
+      if (worn) { if (worn.geometry !== g) worn.geometry.dispose(); worn.geometry = g; worn.boundingSphere = g.boundingSphere; }
+      else if (level) this.plain = this.mesh(g); else this.fine = this.mesh(g);
       this.shadows = this.shaded;
       this.detail(this.distance);
-    }, (e) => { console.warn(e); setTimeout(() => (this.asked[level] = null), 5000); }));
+    }, (e) => { console.warn(e); setTimeout(() => { if (who !== this.who) return; this.asked[level] = null; if (this.lead) void this.fetch(level); }, 5000); }));
+  }
+  /** Into other clothes, built on the same bones. The old ones stay on until the new ones have arrived. */
+  dress(who: string, look: Look) {
+    if (who === this.who) return;
+    this.who = who; this.look = look; this.asked = [null, null];
+    void this.sketch(); void this.refine();
   }
   /** Bring a palm to a point in the world. */
   private touch(arm: Arm, world: Vector3, a: number, how?: Reach) { this.bones.chest.updateWorldMatrix(true, false); arm.reach(this.bones.chest.worldToLocal(AT.copy(world)), a, how); }

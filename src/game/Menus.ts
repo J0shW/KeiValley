@@ -7,6 +7,8 @@ import { CAST, type VillagerId } from '../people/cast';
 import { VIEWS, type DrivingView } from '../camera/CameraRig';
 import { STATIONS } from '../audio/Music';
 import { PRICE } from './IceStand';
+import { WARDROBE, YOURS, type Outfit, type Tailor } from '../people/wardrobe';
+import { pictureOf } from '../ui/outfitPictures';
 import { KINDS, OWN, type Reception, type Station } from '../audio/Radio';
 import type { Row, View, Page } from '../ui/Panel';
 import { POSTCARDS } from '../story/postcards';
@@ -135,7 +137,7 @@ export class Menus {
   /** Any counter where things change hands. */
   trade = (place: PlaceId) => (): View => {
     const b = buyerIds.find((k) => BUYERS[k].place === place && this.g.market.open(k));
-    return { title: b ? BUYERS[b].title : cap(PLACE[place].name), aside: this.purse, pages: this.counter(this.buying(place), b ? this.selling(b) : []), empty: 'Closed.' };
+    return { title: b ? BUYERS[b].title : cap(PLACE[place].name), aside: this.purse, pages: this.counter([...this.buying(place), ...this.clothing(place)], b ? this.selling(b) : []), empty: 'Closed.' };
   };
   /** Your own table at the roadside station, or your shelf in Okuyama. */
   stall = (at: StallId = 'station') => (): View => {
@@ -186,11 +188,11 @@ export class Menus {
       pages: this.counter([
         { title: 'Seeds', head: true }, ...this.seedRows('hayashi'),
         ...(rods ? [{ title: 'Fishing', head: true }, { title: rods.name, detail: rods.note, buttons: [{ label: `Buy ${yen(this.off('hayashi', rods.cost))}`, off: this.s.money < this.off('hayashi', rods.cost), act: () => this.buy(this.off('hayashi', rods.cost), () => { this.s.rod++; }) }] }] : []),
-        { title: 'For the house', head: true }, ...this.fittings(HOME, this.s.home, 'hayashi', () => this.g.applyHome()),
+        { title: 'For the house', head: true }, ...this.fittings(HOME, this.s.home, 'hayashi', () => this.g.applyHome()), ...this.clothing('shop', 'hayashi'),
       ], this.selling('shop')),
     };
   };
-  seeds = (): View => ({ title: "Tomoe's seeds", aside: this.purse, pages: this.counter([{ title: 'Seeds', head: true }, ...this.seedRows('tomoe'), ...this.buying('farm')], []) });
+  seeds = (): View => ({ title: "Tomoe's seeds", aside: this.purse, pages: this.counter([{ title: 'Seeds', head: true }, ...this.seedRows('tomoe'), ...this.clothing('farm', 'tomoe'), ...this.buying('farm')], []) });
 
   private fittings(list: Upgrade[], owned: string[], from: VillagerId, apply: () => void): Row[] {
     return list.map((u) => {
@@ -264,8 +266,30 @@ export class Menus {
         { label: 'Parts', tone: 'buy', rows: this.fittings(UPGRADES, this.s.upgrades, 'daigo', () => this.g.applyTruck()) },
         { label: 'Paint', tone: 'buy', rows: COSMETICS.filter((c) => c.slot === 'paint').map(part) },
         { label: 'Extras', tone: 'buy', rows: COSMETICS.filter((c) => c.slot !== 'paint').map(part) },
+        { label: 'To wear', tone: 'buy', rows: this.clothing('garage', 'daigo') },
       ],
     };
+  };
+
+  // ---- clothes ----
+
+  private get clothes() { return (this.s.clothes ??= { owned: [...YOURS], on: 'today' }); }
+  private has(o: Outfit) { return !o.at || this.clothes.owned.includes(o.id); }
+  private outfit(o: Outfit, from?: VillagerId): Row {
+    const { clothes } = this, put = (id: string) => this.g.dress(id), now = o.wears.find((w) => w.id === clothes.on), have = this.has(o), cost = from ? this.off(from, o.cost ?? 0) : o.cost ?? 0;
+    const row = { title: o.name, detail: o.note, face: pictureOf((now ?? o.wears[0]).id, o.name), on: !!now };
+    if (have && o.wears.length > 1) return { ...row, pick: o.wears.map((w) => ({ label: w.name, on: w === now, act: () => put(w.id) })) };
+    return { ...row, buttons: [have ? { label: now ? 'Wearing it' : 'Put it on', off: !!now, act: () => put(o.wears[0].id) }
+      : { label: `Buy ${yen(cost)}`, off: this.s.money < cost, act: () => this.buy(cost, () => { clothes.owned.push(o.id); put(o.wears[0].id); this.g.applyHome(); }) }] };
+  }
+  /** What a shop has on its rail. */
+  private clothing(at: PlaceId, from?: VillagerId): Row[] {
+    const list = WARDROBE.filter((o) => o.at === (at as Tailor));
+    return list.length ? [{ title: 'To wear', head: true }, ...list.map((o) => this.outfit(o, from))] : [];
+  }
+  wardrobe = (): View => {
+    const mine = WARDROBE.filter((o) => this.has(o)), rest = WARDROBE.filter((o) => !this.has(o));
+    return { title: 'Wardrobe', aside: `${mine.length} of ${WARDROBE.length}`, rows: [...mine.map((o) => this.outfit(o)), ...(rest.length ? [{ title: 'Room on the rail for', head: true }, ...rest.map((o) => ({ title: o.name, quiet: true, face: pictureOf(o.wears[0].id, o.name), detail: `Sold at ${o.where}` }))] : [])] };
   };
 
   // ---- home ----
@@ -449,6 +473,7 @@ export class Menus {
         { title: 'Fishing', detail: 'Face the sea, or the pool up on the mountain road, and cast. When the float goes under, pull.' },
         { title: 'Friends', detail: 'A chat a day, a present now and then. People remember.' },
         { title: 'Home', detail: 'Sleep at your front door to start the next day, or rest your eyes anywhere from the options page. The game saves as you go.' },
+        { title: 'Clothes', detail: 'Several shops sell something to wear. Change at the wardrobe on your veranda. In snow, a winter jacket keeps you walking at full pace.' },
         { title: 'The arrow', detail: `It leads to whatever you follow in the notebook, one thing at a time, or nothing at all. ${touch ? 'Tap the note' : 'Press F for the next one, or L'} to pick another.` },
         ...(touch ? [] : [{ title: 'Other keys', detail: 'Esc menu, L notebook, B bag, J map, G small map, F next thing to follow, V change view and Q next station (in the truck), M mute, Tab hide or show the keys, map and notes.' }]),
       ],

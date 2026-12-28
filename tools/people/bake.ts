@@ -15,7 +15,7 @@ import { BONES, hem, only, PRINT, rest as joints, STUFF, trunk, type Look, type 
 import { sculpt } from '../../src/player/sculpt';
 import { clothes } from './clothes';
 import { head } from './head';
-import { OUTFITS } from './outfits';
+import { bodyFor, WEARS } from '../../src/people/wardrobe';
 import type { Part } from './kinds';
 import { hue, type V3 } from './shapes';
 
@@ -99,7 +99,7 @@ function pack(m: Raw): Buffer {
   return gzipSync(Buffer.concat(out), { level: 9 });
 }
 
-const looks: Record<string, Look> = { ...OUTFITS, you: YOU, bather: BATHER, grandpa: GRANDPA, ...Object.fromEntries(CAST.map((c) => [c.id, c.look])), ...Object.fromEntries(Object.entries({ ...CROWD, ...KEEPERS }).map(([id, c]) => [id, c.look])) };
+const looks: Record<string, Look> = { ...Object.fromEntries(WEARS.map((w) => [bodyFor(w.id), w.look])), bather: BATHER, grandpa: GRANDPA, ...Object.fromEntries(CAST.map((c) => [c.id, c.look])), ...Object.fromEntries(Object.entries({ ...CROWD, ...KEEPERS }).map(([id, c]) => [id, c.look])) };
 const [flag, ...rest] = process.argv.slice(2);
 if (flag === '--one') {
   const t0 = Date.now(), id = rest[0], said: string[] = [];
@@ -107,7 +107,7 @@ if (flag === '--one') {
   LEVELS.forEach((c, i) => { const m = build(looks[id], id in CROWD ? PASSING[i] : c), z = pack(m); writeFileSync(`${OUT}/${id}-${i}.bin`, z); said.push(`${m.pos.length / 3} points ${(z.length / 1024).toFixed(0)} KB`); });
   console.log(id.padEnd(9), said.join(', '), `${((Date.now() - t0) / 1000).toFixed(0)} s`);
 } else {
-  const ids = [flag, ...rest].filter(Boolean), todo = ids.length ? ids : Object.keys(looks).filter((i) => !OUTFITS[i]);
+  const ids = [flag, ...rest].filter(Boolean), todo = ids.length ? ids : Object.keys(looks);
   for (const i of todo) if (!looks[i]) throw new Error(`Nobody called ${i}`);
   const next = () => { const id = todo.shift(); if (id) fork(process.argv[1], ['--one', id]).on('exit', (code) => { if (code) process.exitCode = 1; next(); }); };
   for (let i = 0; i < Math.max(1, cpus().length - 1); i++) next();

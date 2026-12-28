@@ -3,13 +3,18 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { by, SITES } from '../world/layout';
 import { canvasTexture } from '../world/textures';
 import type { Terrain } from '../world/Terrain';
+import { WARDROBE } from '../people/wardrobe';
 import { greenhouseFrame } from './Garden';
 
 /** Where the post comes: by the road, out of the way of the truck. */
 export const LETTERS = { x: -2.6, z: 8.6 };
 
+/** On the veranda, at the far end from the door. */
+export const WARDROBE_AT = { x: -6.55, z: 0.44 };
+
 /** Improvements to the house that appear once you've bought them. */
 export class HomeYard {
+  private hangers: Record<string, Group> = {};
   private pieces: Record<string, Group> = {};
 
   constructor(scene: Scene, terrain: Terrain) {
@@ -49,6 +54,23 @@ export class HomeYard {
       add(new RoundedBoxGeometry(0.4, 0.5, 0.13, 4, 0.06), dark, 0, 0.27, 0, 0.09); add(new RoundedBoxGeometry(0.3, 0.36, 0.12, 4, 0.06), dark, -0.045, 0.62, 0, 0.09); add(new RoundedBoxGeometry(0.13, 0.62, 0.09, 3, 0.03), dark, -0.09, 1.02, 0, 0.09);
       add(new CylinderGeometry(0.11, 0.085, 0.17, 14), cream, 0.62, 0.09, 0.2); for (let i = 0; i < 9; i++) { const a = i * 2.4, o = new SphereGeometry(0.075, 8, 5).scale(0.6, 0.12, 1.3); add(o, leaf, 0.62 + Math.cos(a) * 0.08, 0.27 + (i % 3) * 0.05, 0.2 + Math.sin(a) * 0.08, 0.5, -a); }
     });
+    // Grandpa's wardrobe, which only shuts if you lean on it, so it stays open. What hangs in it is what you own
+    const rail = at(WARDROBE_AT.x, WARDROBE_AT.z), old = new MeshStandardMaterial({ color: '#6f4c33', roughness: 0.72 }), brass = new MeshStandardMaterial({ color: '#c9a052', roughness: 0.35, metalness: 0.7 }), W = 1.36, TALL = 1.62, D = 0.46;
+    piece('wardrobe', rail.x, y + porch + 0.03, rail.z, (add) => {
+      for (const s of [-1, 1]) { add(new RoundedBoxGeometry(0.045, TALL, D, 1, 0.008), old, s * (W / 2 - 0.022), TALL / 2, 0); add(new RoundedBoxGeometry(W / 2 - 0.02, TALL - 0.44, 0.03, 1, 0.006), old, s * (W / 2 + 0.05), TALL / 2 + 0.2, D / 2 + W / 4 - 0.03, 0, s * (Math.PI / 2 - 0.22)); }
+      add(new RoundedBoxGeometry(W + 0.08, 0.05, D + 0.06, 1, 0.01), old, 0, TALL, 0); add(new RoundedBoxGeometry(W, 0.4, D - 0.02, 1, 0.008), old, 0, 0.2, 0); add(new RoundedBoxGeometry(W - 0.06, TALL, 0.02, 1, 0.004), dark, 0, TALL / 2, -D / 2 + 0.02);
+      for (const s of [-1, 1]) { add(new RoundedBoxGeometry(W / 2 - 0.05, 0.31, 0.02, 1, 0.006), wood, s * W / 4, 0.21, D / 2 - 0.005); add(new CylinderGeometry(0.02, 0.02, 0.03, 10).rotateX(Math.PI / 2), brass, s * W / 4, 0.23, D / 2 + 0.012); }
+      add(new CylinderGeometry(0.012, 0.012, W - 0.06, 8).rotateZ(Math.PI / 2), brass, 0, TALL - 0.13, 0);
+    });
+    this.pieces.wardrobe.rotation.y = rail.yaw;
+    WARDROBE.forEach((o, i) => {
+      const g = new Group(), [cloth, trim] = o.wears[0].hung.map((color) => new MeshStandardMaterial({ color, roughness: 0.92 })), put = (geo: Mesh['geometry'], m: Material, x: number, yy: number, z: number, rx = 0) => { const e = new Mesh(geo, m); e.position.set(x, yy, z); e.rotation.x = rx; e.castShadow = e.receiveShadow = true; g.add(e); };
+      // Edge on, as clothes hang: shoulders sloping either side of the hook
+      put(new CylinderGeometry(0.005, 0.005, 0.09, 6), steel, 0, -0.04, 0); put(new RoundedBoxGeometry(0.085, 0.66 + (i % 3) * 0.04, 0.33, 4, 0.04), cloth, 0, -0.44 - (i % 3) * 0.02, 0); put(new RoundedBoxGeometry(0.095, 0.05, 0.2, 3, 0.022), trim, 0, -0.105, 0);
+      for (const s of [-1, 1]) put(new RoundedBoxGeometry(0.075, 0.5, 0.1, 3, 0.035), cloth, 0.005, -0.38, s * 0.165, -s * 0.1);
+      g.position.set(-W / 2 + 0.15 + i * ((W - 0.3) / (WARDROBE.length - 1)), TALL - 0.13, 0); g.rotation.y = (i % 2 ? 1 : -1) * 0.12;
+      this.pieces.wardrobe.add((this.hangers[o.id] = g));
+    });
     const mail = at(LETTERS.x, LETTERS.z), red = new MeshStandardMaterial({ color: '#b83a2c', roughness: 0.5 });
     // As they are here: the slot is on the street side, for the postman, and you empty it from a door round the back
     piece('letterbox', mail.x, y, mail.z, (add) => {
@@ -63,10 +85,12 @@ export class HomeYard {
       add(new RoundedBoxGeometry(0.23, 0.15, 0.006, 1, 0.002), white, -0.015, 1.125, -0.128, 0.07); add(new RoundedBoxGeometry(0.2, 0.13, 0.006, 1, 0.002), cream, 0.035, 1.115, -0.121, -0.1); add(new RoundedBoxGeometry(0.03, 0.036, 0.003, 1, 0.001), cloth, 0.066, 1.17, -0.133, 0.07);
     });
     for (const id of ['letterbox', 'shut', 'post']) this.pieces[id].rotation.y = mail.yaw;
-    this.show([]); this.settle(0); this.post(false);
+    this.show([]); this.settle(0); this.post(false); this.hang([], 'today');
   }
 
   show(owned: string[]) { for (const id of ['furniture', 'sprinkler', 'greenhouse']) this.pieces[id].visible = owned.includes(id); }
+  /** What's on the rail: everything of yours that you haven't got on. */
+  hang(owned: string[], on: string) { for (const o of WARDROBE) this.hangers[o.id].visible = (!o.at || owned.includes(o.id)) && !o.wears.some((w) => w.id === on); }
   /** By the second chapter you've finally unpacked. */
   settle(chapter: number) { this.pieces.boxes.visible = this.pieces.case.visible = chapter < 1; }
   post(waiting: boolean) { this.pieces.post.visible = waiting; this.pieces.shut.visible = !waiting; }

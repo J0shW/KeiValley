@@ -45,7 +45,8 @@ import { ROUND, SweetPotato } from './game/SweetPotato';
 import { about, TURNS } from './game/seasonal';
 import { Gathering } from './game/Gathering';
 import { cropIds, goodIds, GOODS, yen, type CropId, type GoodId } from './game/goods';
-import { HomeYard, LETTERS } from './game/HomeYard';
+import { HomeYard, LETTERS, WARDROBE_AT } from './game/HomeYard';
+import { bodyFor, outfitOf, WEARS } from './people/wardrobe';
 import { Menus } from './game/Menus';
 import { State } from './game/State';
 import { Spots, type Spot } from './interaction/Spots';
@@ -572,6 +573,7 @@ export class Game {
     this.spots.add({ ...by('home', -0.5, 1.2), y, r: 1.9, prompt: () => 'Sleep until morning', use: () => this.sleep() });
     this.spots.add({ ...by('home', LETTERS.x, LETTERS.z), y, r: 1.7, prompt: () => (this.post > 0 ? 'Read the postcard' : this.mail.waiting ? 'Read the letter' : null), use: () => (this.post > 0 ? this.readPost() : this.readLetter()) });
     this.spots.add({ ...by('home', 3.4, -2), y, r: 1.7, prompt: () => 'Open the storage', use: () => this.panel.show(this.menus.store) });
+    this.spots.add({ ...by('home', WARDROBE_AT.x, WARDROBE_AT.z + 1.3), y, r: 1.7, prompt: () => (this.cargo.held ? null : 'Open the wardrobe'), use: () => this.panel.show(this.menus.wardrobe) });
     const c = Math.cos(hall.rot), s = Math.sin(hall.rot);
     for (const f of FINDS) {
       const { p } = pullIn(T, f);
@@ -690,7 +692,7 @@ export class Game {
     if (!s.met && !s.following) s.following = this.story.offers()[0]?.title ?? '';
     if (held && this.cargo.items.includes(held)) this.cargo.pickUp(held);
     this.applyTruck();
-    this.applyHome();
+    this.applyHome(); this.applyClothes();
     this.festival.visible = s.festival === s.day;
     if (this.festival.visible) for (const v of this.villagers.values()) v.gather(...v.def.festival);
     else for (const v of this.villagers.values()) v.follow(this.weather.hour, this.player.position, false, true);
@@ -735,7 +737,27 @@ export class Game {
   /** A regular order, filled in full. */
   orderFilled(b: BuyerId) { const { who, title } = BUYERS[b]; if (who) this.friends.add(who, 8); this.hud.toast(`${title}: order filled. Same again in ${EVERY} days`, '済'); }
   private floor: (x: number, z: number, near?: number) => number = () => 0;
-  applyHome() { this.yard.show(this.state.s.home); this.yard.settle(this.story.chapter); this.yard.post(this.mailbox); }
+  applyHome() { this.yard.show(this.state.s.home); this.yard.settle(this.story.chapter); this.yard.post(this.mailbox); this.yard.hang(this.state.s.clothes?.owned ?? [], this.wearing); }
+  private get wearing() { const on = this.state.s.clothes?.on ?? 'today'; return WEARS.some((w) => w.id === on) ? on : 'today'; }
+  /** Get changed, and turn round so you can see. */
+  dress(wear: string) {
+    (this.state.s.clothes ??= { owned: [], on: wear }).on = wear;
+    this.applyClothes(); this.sound.rustle();
+    if (!this.driving && !this.staying) this.player.yaw = this.rig.heading + Math.PI;
+  }
+  private applyClothes() { const w = WEARS.find((x) => x.id === this.wearing)!; this.player.model.dress(bodyFor(w.id), w.look); this.yard.hang(this.state.s.clothes?.owned ?? [], w.id); }
+  private chilled = 0;
+  /** Snow is hard going without the right coat: a little slower on foot, and nothing worse. */
+  private wrapUp(dt: number) {
+    const s = this.state.s, p = this.player.position, warm = outfitOf(this.wearing)?.id === 'winter';
+    const cold = this.weather.snow > 0.2 && !warm && !this.driving && !this.skiff.aboard && !this.island.terrain.indoors(p.x, p.y, p.z);
+    this.player.ease = cold ? 0.86 : 1;
+    this.chilled = cold && this.player.speed > 1 ? this.chilled + dt : 0;
+    const word = s.clothes?.owned.includes('winter') ? 'coat' : 'cold';
+    if (this.chilled < 3 || s.learned.includes(word)) return;
+    s.learned.push(word);
+    this.hud.toast(word === 'coat' ? 'Cold. Your winter jacket is in the wardrobe at home' : 'Cold feet make for slow walking. The Minato shop sells a proper winter jacket');
+  }
 
   private save() {
     if (!this.playing) return false;
@@ -1173,6 +1195,7 @@ export class Game {
     if (voyage) this.sail(dt);
     document.body.classList.toggle('sailing', !!this.boat.voyage);
 
+    this.wrapUp(dt);
     this.player.update(dt, this.physics.alpha);
     if (this.stand.natsue.talking && !this.panel.open) this.stand.natsue.talking = false;
     if (this.staying && !busy && !this.fading && Math.hypot(this.input.moveX, this.input.moveY) > 0.5) this.riseUp();

@@ -54,6 +54,8 @@ export interface GameState {
   /** Cosmetics owned, and the ones on the truck. */
   owned: string[];
   worn: string[];
+  /** Outfits of your own, and the one you have on. */
+  clothes?: { owned: string[]; on: string };
   home: string[];
   rod: number;
   /** Longest of each fish, in cm. */

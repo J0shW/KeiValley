@@ -227,7 +227,7 @@ export function clothes(L: Look): Pieces {
     const low = quilted ? 0.845 : 0.7, gap = quilted ? 0.021 : 0.0165, stop = UPPER + FORE - 0.02, r0 = quilted ? 0.061 : 0.0535, rE = quilted ? 0.05 : 0.0495, stuff: Stuff = quilted ? 'cloth' : 'hide';
     /** Down bunches between rows of stitching: sharp at the seam, round between. */
     const quilt = (f: Form, along: Form, gapped: number, deep: number): Form => (x, y, z) => { const d = f(x, y, z); return Math.abs(d) > 0.03 ? d : d - deep * (Math.sqrt(Math.abs(Math.sin((along(x, y, z) / gapped) * Math.PI))) - 0.6); };
-    const bulk = grow(blend(0.05, torso, both(0.03, waist, (_x, y) => low - 0.16 - y)), gap);
+    const bulk = grow(blend(0.05, torso, both(0.03, waist, (_x, y) => low - 0.16 - y), pair(limb([0.08, 0.92, -0.002], [0.083, 0.76, 0], 0.088 * K, 0.088 * K))), gap);
     let trunkForm: Form = quilted ? blend(0.04, bulk, limb([0, 0.93, Z * 0.8], [0, 1.15, Z * 0.4], 0.135 * (0.5 + g * 0.5), 0.12)) : blend(0.05, both(0.03, bulk, (_x, y) => 0.95 - y), both(0.03, blend(0.03, flare(low, 0.196 * (0.4 + g * 0.6), 0.172 + fat * 0.2, 5, 0.005), under), (_x, y) => y - 1.0));
     let arms = pair(blend(0.02, ball(arm(0.024), [0.064 * T, 0.068 * T, 0.063 * T]), limb(arm(0.008), arm(UPPER), r0 * T, (r0 - 0.002) * T), limb(arm(UPPER), arm(UPPER + FORE), (r0 - 0.002) * T, rE * T)));
     if (quilted) { trunkForm = quilt(trunkForm, (_x, y) => y - low - 0.03, 0.066, 0.0085); arms = quilt(arms, reach, 0.064, 0.0075); } else arms = folds(folds(arms, reach, UPPER, 0.055, 0.0034, 4), reach, stop - 0.05, 0.04, 0.0026, 9, 110);

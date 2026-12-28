@@ -20,6 +20,8 @@ export class Player {
   readonly position = new Vector3();
   yaw = 0;
   carrying = false;
+  /** How freely you walk: cold feet are slower ones. */
+  ease = 1;
   /** What's being carried is too big for the arms, and goes over the head. */
   aloft = false;
   /** Where the hands go on whatever is being carried. */
@@ -88,7 +90,7 @@ export class Player {
   step(dt: number, input: WalkInput) {
     if (!this.active) return;
     const len = Math.hypot(input.x, input.y);
-    const top = (input.sprint ? SPRINT : WALK) * (this.carrying ? 0.78 : 1) * Math.min(1, len); // a half-pushed stick strolls
+    const top = (input.sprint ? SPRINT : WALK) * (this.carrying ? 0.78 : 1) * this.ease * Math.min(1, len); // a half-pushed stick strolls
     let wx = 0, wz = 0;
     if (len > 0) {
       const f = input.y / len, r = input.x / len, s = Math.sin(input.yaw), c = Math.cos(input.yaw);
