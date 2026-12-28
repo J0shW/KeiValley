@@ -50,15 +50,24 @@ export class HomeYard {
       add(new CylinderGeometry(0.11, 0.085, 0.17, 14), cream, 0.62, 0.09, 0.2); for (let i = 0; i < 9; i++) { const a = i * 2.4, o = new SphereGeometry(0.075, 8, 5).scale(0.6, 0.12, 1.3); add(o, leaf, 0.62 + Math.cos(a) * 0.08, 0.27 + (i % 3) * 0.05, 0.2 + Math.sin(a) * 0.08, 0.5, -a); }
     });
     const mail = at(LETTERS.x, LETTERS.z), red = new MeshStandardMaterial({ color: '#b83a2c', roughness: 0.5 });
-    const letters = (add: (g: Mesh['geometry'], m: Material, x: number, y: number, z: number, rz?: number, ry?: number) => void) => { add(new RoundedBoxGeometry(0.075, 1.02, 0.075, 1, 0.01), wood, 0, 0.5, 0); add(new RoundedBoxGeometry(0.36, 0.25, 0.23, 3, 0.03), red, 0, 1.13, 0); add(new RoundedBoxGeometry(0.41, 0.025, 0.29, 2, 0.01), wood, 0, 1.27, 0.01); add(new RoundedBoxGeometry(0.24, 0.022, 0.01, 1, 0.003), dark, 0, 1.18, 0.117); };
-    piece('letterbox', mail.x, y, mail.z, letters); piece('post', mail.x, y, mail.z, (add) => { add(new RoundedBoxGeometry(0.17, 0.12, 0.006, 1, 0.002), white, 0.02, 1.215, 0.135, 0.08); add(new RoundedBoxGeometry(0.012, 0.22, 0.012, 1, 0.003), steel, 0.2, 1.25, 0); add(new RoundedBoxGeometry(0.012, 0.09, 0.13, 1, 0.003), cloth, 0.2, 1.33, 0.06); });
-    // Facing the house, since that is where you come from to look in it
-    for (const id of ['letterbox', 'post']) this.pieces[id].rotation.y = mail.yaw + Math.PI;
+    // As they are here: the slot is on the street side, for the postman, and you empty it from a door round the back
+    piece('letterbox', mail.x, y, mail.z, (add) => {
+      add(new RoundedBoxGeometry(0.075, 1.02, 0.075, 1, 0.01), wood, 0, 0.5, 0); add(new RoundedBoxGeometry(0.4, 0.27, 0.23, 3, 0.025), red, 0, 1.14, 0); add(new RoundedBoxGeometry(0.45, 0.025, 0.3, 2, 0.01), wood, 0, 1.29, 0);
+      add(new RoundedBoxGeometry(0.29, 0.03, 0.01, 1, 0.003), dark, 0, 1.2, 0.113); add(new RoundedBoxGeometry(0.31, 0.012, 0.035, 1, 0.004), steel, 0, 1.223, 0.125); add(new RoundedBoxGeometry(0.15, 0.05, 0.008, 1, 0.003), cream, 0, 1.09, 0.115);
+      add(new RoundedBoxGeometry(0.32, 0.19, 0.006, 1, 0.002), dark, 0, 1.135, -0.1135);
+    });
+    piece('shut', mail.x, y, mail.z, (add) => { add(new RoundedBoxGeometry(0.33, 0.2, 0.014, 2, 0.005), red, 0, 1.135, -0.121); add(new RoundedBoxGeometry(0.05, 0.016, 0.016, 1, 0.005), steel, 0, 1.205, -0.133); });
+    // Something in it: the door won't close
+    piece('post', mail.x, y, mail.z, (add) => {
+      add(new RoundedBoxGeometry(0.33, 0.014, 0.2, 2, 0.005), red, 0, 1.037, -0.215); add(new RoundedBoxGeometry(0.05, 0.016, 0.016, 1, 0.005), steel, 0, 1.026, -0.285);
+      add(new RoundedBoxGeometry(0.23, 0.15, 0.006, 1, 0.002), white, -0.015, 1.125, -0.128, 0.07); add(new RoundedBoxGeometry(0.2, 0.13, 0.006, 1, 0.002), cream, 0.035, 1.115, -0.121, -0.1); add(new RoundedBoxGeometry(0.03, 0.036, 0.003, 1, 0.001), cloth, 0.066, 1.17, -0.133, 0.07);
+    });
+    for (const id of ['letterbox', 'shut', 'post']) this.pieces[id].rotation.y = mail.yaw;
     this.show([]); this.settle(0); this.post(false);
   }
 
   show(owned: string[]) { for (const id of ['furniture', 'sprinkler', 'greenhouse']) this.pieces[id].visible = owned.includes(id); }
   /** By the second chapter you've finally unpacked. */
   settle(chapter: number) { this.pieces.boxes.visible = this.pieces.case.visible = chapter < 1; }
-  post(waiting: boolean) { this.pieces.post.visible = waiting; }
+  post(waiting: boolean) { this.pieces.post.visible = waiting; this.pieces.shut.visible = !waiting; }
 }

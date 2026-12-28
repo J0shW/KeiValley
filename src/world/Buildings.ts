@@ -149,7 +149,7 @@ export function house(kit: Kit, site: Site, styleIndex = site.style ?? 0) {
     airConditioner(kit, -s.w / 2 - 0.1, -1.2, -Math.PI / 2);
     // The working side of the house
     kit.at(s.w / 2 + 0.05, 0, 0, Math.PI / 2, () => { gasBottles(kit, 2.1); meter(kit, 0.35, 1.75); tapAndHose(kit, -1.5); });
-    kit.at(0, 0, front, 0, () => { doorway(kit, doorX + 1.05); letterbox(kit, doorX - 1.15, 1.5); });
+    kit.at(0, 0, front, 0, () => { doorway(kit, doorX + 1.05); if (site.kind !== 'home') letterbox(kit, doorX - 1.15, 1.5); });
     if (s.floors === 1) for (const x of [-1, 1]) downpipe(kit, x * (s.w / 2 - 0.05), base + 2.45, front + 0.02, 0.85);
     waterButt(kit, -s.w / 2 + 0.2, front + 0.42);
     if (site.empty) woodpile(kit, -s.w / 2 - 0.4, 1.4, Math.PI / 2);
