@@ -13,7 +13,7 @@ interface Staff extends Omit<Neighbour, 'at'> { shop: Shop }
 
 /** Shopkeepers who are only ever that: everyone else with a counter has a whole life besides. */
 const STAFF: Staff[] = [
-  { shop: 'depot', name: 'Mr. Hamada', body: 's-depot', hours: [[6.5, 19]], doing: ['idle', 'write', 'lookOut', 'drink'], says: [
+  { shop: 'depot', name: 'Mr. Hamada', body: 's-depot', hours: [[6.5, 19]], doing: ['sit'], up: 0.2, says: [
     ['Timber, tiles, paint, lamps. If it holds a house up, I have it.', 'Tell me what you want and I will set it down outside.'],
     ['That is a small truck. No offence. I have seen what you fit on it.'],
     ['Lay the timber along the bed. I say it to everybody. One in three listens.'],
@@ -68,6 +68,6 @@ export class Counters {
       spots.add({ x: at.x, z: at.z, r: 1.9, prompt: () => (serving(who) ? null : 'Ring the bell on the counter'), use: () => this.onBell(shop) });
     }
   }
-  /** There's a roof or an awning over every one of them, so the rain is no business of theirs. */
+  /** There's a roof, an awning or a wall round every one of them, so the rain is no business of theirs. */
   update(dt: number, eye: Vector3) { for (const { r, shop } of this.folk) r.update(dt, eye, this.hour(), this.open(shop), 0, this.ground); }
 }

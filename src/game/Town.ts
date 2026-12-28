@@ -48,7 +48,7 @@ export class Resident {
     if (!out) return;
     if ((this.next -= dt) < 0) { this.next = 6 + ((this.n++ * 5) % 9); this.doing = this.who.doing[this.n % this.who.doing.length]; }
     const g = this.model.group, turned = Math.atan2(eye.x - at.x, eye.z - at.z), doing = this.talking && !this.sits ? 'idle' : this.doing;
-    g.position.copy(this.position); if (this.sits) g.position.y += 0.46 + 0.09 - (0.875 - SEATED);
+    g.position.copy(this.position); g.position.y += this.who.up ?? 0; if (this.sits) g.position.y += 0.46 + 0.09 - (0.875 - SEATED);
     g.rotation.y = this.talking && !this.sits ? turned : at.yaw;
     const wet = rain > 0.15 && !this.sits, need = !wet && ['sweep', 'drink', 'write'].includes(doing) ? doing : null;
     if (need !== this.held) { this.held = need; this.model.hold(need ? propFor(need) : null); }

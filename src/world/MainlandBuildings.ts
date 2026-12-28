@@ -1,3 +1,4 @@
+import { COUNTERS, office } from './counters';
 import { SphereGeometry } from 'three';
 import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, vendingMachine, WOOD } from './Buildings';
 import { bicycle, downpipe, gasBottles, weeds, woodpile } from './Details';
@@ -90,10 +91,15 @@ export function depot(kit: Kit) {
   kit.box('concrete', '#a9a69c', 25, 0.3, 9, 0, -0.12, 4.6, { solid: true }); bays(kit, 6, 6.2, 3);
   kit.at(-3.6, 0, -4, 0, () => {
     kit.box('concrete', '#b3ad9f', w + 0.3, 0.6, d + 0.3, 0, -0.14, 0, { solid: true });
-    kit.box('corrugated', '#d9c9a0', w, h, d, 0, h / 2 + 0.15, 0, { solid: true });
+    // The front is in pieces, round a little office that serves through a window
+    const c = COUNTERS.depot!, at = c.x + 3.6, deep = 1.9, high = 2.5, WALL = '#d9c9a0', y = h / 2 + 0.15, l = at - c.w / 2 + w / 2, r = w / 2 - at - c.w / 2, z = (d - deep) / 2;
+    kit.box('corrugated', WALL, w, h, d - deep, 0, y, -deep / 2, { solid: true });
+    kit.box('corrugated', WALL, l, h, deep, -w / 2 + l / 2, y, z, { solid: true }); kit.box('corrugated', WALL, r, h, deep, w / 2 - r / 2, y, z, { solid: true });
+    kit.box('corrugated', WALL, c.w, h + 0.15 - high, deep, at, (h + 0.15 + high) / 2, z);
+    kit.at(at, 0, d / 2, 0, () => office(kit, c, deep, high, WALL, '#a2402c'));
     gable(kit, { w, d, y: h + 0.15, rise: 1.5, over: 0.5, tile: '#7d5a48', mat: 'corrugated', wall: 'corrugated', wallColor: '#d9c9a0' });
     const f = d / 2 + 0.05;
-    sash(kit, 5, 2.4, -3, 1.45, f, { panes: 5, frame: STEEL }); sash(kit, 2.2, 2.5, 1.6, 1.5, f, { panes: 2, frame: STEEL });
+    sash(kit, 5, 2.4, -3, 1.45, f, { panes: 5, frame: STEEL });
     board(kit, 'depot', '浜崎建材', -1, 3.6, f + 0.1, 8, '#a2402c');
     kit.box('corrugated', '#7f8f8c', 3.2, 3.3, 0.1, 5.4, 1.8, f); kit.box('glow', '#fff6e0', 4, 0.08, 0.3, -1, 3, f + 0.3); kit.lamp(-1, 2.8, f + 1.2, 1);
     // Paint tins and brooms by the door

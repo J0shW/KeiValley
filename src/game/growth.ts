@@ -6,7 +6,8 @@ export interface Neighbour {
   body: string;
   name: string;
   at: { x: number; z: number; yaw: number };
-  /** Stood on something: metres above the ground. */
+  /** Up on something: metres above the ground. */
+  up?: number;
   hours: [from: number, to: number][];
   doing: Doing[];
   /** A few things to say, one a day. */

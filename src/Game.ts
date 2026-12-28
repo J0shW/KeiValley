@@ -574,7 +574,7 @@ export class Game {
     // Shops have put counters out since some saves were made, and it may have been parked just there
     for (const [id, c] of Object.entries(COUNTERS) as [SiteId, Counter][]) {
       const q = by(id, c.x, c.z, c.yaw);
-      if ((id === 'grocer' && !this.market.open('grocer')) || Math.hypot(q.x - at[0], q.z - at[2]) > 2.9) continue;
+      if (c.window || (id === 'grocer' && !this.market.open('grocer')) || Math.hypot(q.x - at[0], q.z - at[2]) > 2.9) continue;
       const dx = q.x + Math.sin(q.yaw) * 3.4 - at[0], dz = q.z + Math.cos(q.yaw) * 3.4 - at[2];
       for (const k of s.cargo ?? []) if (Math.hypot(k.p[0] - at[0], k.p[2] - at[2]) < 3) { k.p[0] += dx; k.p[2] += dz; }
       at[0] += dx; at[2] += dz;
