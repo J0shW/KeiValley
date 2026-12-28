@@ -10,4 +10,16 @@ export const ICONS = {
   radio: draw('<rect x="3" y="8.5" width="18" height="11.5" rx="2"/><path d="M7 8.5 17 3.5M13.5 12.5h4M13.5 16h4"/><circle cx="8.3" cy="14.3" r="2.6"/>'),
   options: draw('<path d="M4 7h8M17 7h3M4 17h3M12 17h8"/><circle cx="14.5" cy="7" r="2.3"/><circle cx="9.5" cy="17" r="2.3"/>'),
 };
+/** For the buttons on a phone. */
+export const BUTTON_ICONS = {
+  menu: draw('<path d="M5 7.500h14M5 12h14M5 16.500h14"/>'),
+  bag: draw('<path d="M6 8.500h12l1 11H5zM9 8.500V7a3 3 0 0 1 6 0v1.500"/>'),
+  jump: draw('<path d="M12 19V6M6.500 11.500 12 6l5.500 5.500"/>'),
+  view: draw('<rect x="3" y="7" width="18" height="12" rx="3"/><circle cx="12" cy="13" r="3.400"/><path d="M8.500 7l1.400-2.500h4.200L15.500 7"/>'),
+  horn: draw('<path d="M4 10v4h3l7 4V6l-7 4z"/><path d="M17.500 9a4 4 0 0 1 0 6M20 6.500a8 8 0 0 1 0 11"/>'),
+  park: draw('<circle cx="12" cy="12" r="6.500"/><path d="M12 8.600v4M12 15.200v.2M3.600 6.500a10 10 0 0 0 0 11M20.400 6.500a10 10 0 0 1 0 11"/>'),
+  cruise: draw('<path d="M5 17a8.500 8.500 0 1 1 14 0M12 13l4-4.500"/><circle cx="12" cy="13" r="1.200"/>'),
+  song: draw('<path d="M9 17.500V6l9-2v11.500"/><circle cx="6.600" cy="17.500" r="2.400"/><circle cx="15.600" cy="15.500" r="2.400"/>'),
+  turn: draw('<path d="M19 12a7 7 0 1 1-2.200-5.100M19 3.500v4h-4"/>'),
+};
 export type Icon = keyof typeof ICONS;

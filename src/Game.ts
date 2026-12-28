@@ -75,6 +75,7 @@ import { IslandMap, type Marks } from './ui/IslandMap';
 import { CornerMap } from './ui/CornerMap';
 import { MapView } from './ui/MapView';
 import { Ticker } from './ui/Ticker';
+import { Calm } from './ui/Calm';
 import { Panel } from './ui/Panel';
 import { Portraits } from './ui/Portraits';
 import { TouchControls } from './ui/TouchControls';
@@ -186,6 +187,7 @@ export class Game {
   mapView!: MapView;
   private corner!: CornerMap;
   private readonly ticker = new Ticker();
+  private readonly calm = new Calm();
   /** What's being followed, as of this frame. */
   private goal: Task | undefined;
   private called = new Set<VillagerId>();
@@ -229,6 +231,7 @@ export class Game {
 
     this.input = new Input(canvas);
     this.touch = new TouchControls(this.input, canvas, document.getElementById('prompt')!);
+    this.touch.onStir = () => this.calm.stir();
     if (this.input.touch) this.setQuality(1); // phones start a step down
     this.sky = new Sky(this.scene, r);
     this.weather.onThunder = (delay, near) => this.sound.thunder(delay, near);
@@ -1143,6 +1146,10 @@ export class Game {
     this.hud.setMode(mode, this.potato.aboard && this.potato.left > 0);
     this.touch.setMode(mode);
     if (this.driving) this.hud.setSpeed(this.truck.speed);
+    this.calm.update(dt, this.settings.now.calm, {
+      playing: this.input.touch && this.playing && !this.panel.open && !this.dialogue.open && !this.card.open, driving: this.driving, reversing: this.reversing, news: this.hud.said,
+      speed: this.driving ? Math.abs(this.truck.speed) : this.skiff.aboard ? this.skiff.speed : Math.hypot(this.input.moveX, this.input.moveY),
+    });
     this.input.endFrame();
   }
 
@@ -1502,9 +1509,19 @@ export class Game {
     }), first = this.tracked(tasks); this.goal = first; const i = first ? tasks.indexOf(first) : -1;
     if (i > 0) slips.unshift(...slips.splice(i, 1));
     const { notes } = this.settings.now, shown = slips.slice(0, notes === 'none' ? 0 : notes === 'one' ? (first ? 1 : 0) : this.input.touch ? 3 : 5);
+    if (shown[0]) shown[0].short = this.nearby(shown[0]);
     this.hud.setTasks(shown, notes === 'none' || !shown.length ? 0 : slips.length - shown.length);
     this.pinTo(first && shown.length && slips[0].distance > 5 ? first : null);
   }
+  /** Where a task is, in as few words as will do. */
+  private nearby(t: Task) {
+    const who = /^(?:Talk to|Tell|Say good morning to) (.+)$/.exec(t.detail)?.[1];
+    if (who) return who;
+    let best = 30, name = t.title;
+    for (const p of Object.values(PLACE)) for (const at of [[p.drop.x, p.drop.z], p.pickup]) { const d = at ? Math.hypot(at[0] - t.x, at[1] - t.z) : best; if (d < best) { best = d; name = p.name; } }
+    return name.replace(/^the (.)/, (_, c: string) => c.toUpperCase()).replace(/^./, (c) => c.toUpperCase());
+  }
+
   /** Has a delivery to ask about. */
   private wants(id: VillagerId) { return !this.refused.has(id) && (!!this.deliveries.askFrom(id) || !!this.works.askFrom(id, this.friends.tier(id)) || !!this.market.offer(id)); }
 

@@ -1,5 +1,6 @@
 import type { Input } from '../core/Input';
 import type { Mode } from './Hud';
+import { BUTTON_ICONS } from './icons';
 
 const RADIUS = 52; // how far the thumb travels for full deflection, in CSS pixels
 const DEAD = 0.12;
@@ -9,12 +10,15 @@ const LOOK_GAIN = 2.1;
 /** Where a left thumb rests: the bottom left corner. Everywhere else looks around. */
 const inCorner = (x: number, y: number) => x < Math.min(innerWidth * 0.46, 250) && y > innerHeight - Math.min(innerHeight * 0.55, 270);
 
-/** [key it stands in for, label, style] */
-const BUTTONS: Record<Mode, [string, string, string][]> = {
-  walk: [['Space', 'Jump', 'a'], ['KeyR', 'Switch seed', 'b swap'], ['Escape', 'Menu', 'top1'], ['KeyB', 'Bag', 'top2']],
-  carry: [['Space', 'Jump', 'a'], ['KeyR', 'Turn box', 'b'], ['Escape', 'Menu', 'top1']],
-  row: [['Escape', 'Menu', 'top1'], ['KeyB', 'Bag', 'top2']],
-  drive: [['KeyW', 'Go', 'gas'], ['KeyS', 'Brake', 'brake'], ['Space', 'Hand-brake', 'c'], ['Escape', 'Menu', 'top1'], ['KeyV', 'View', 'top2'], ['KeyH', 'Horn', 'top3'], ['KeyC', 'Cruise', 'cruise'], ['KeyT', 'Song', 'song']],
+/** A touch this short and this still is a tap, not a look around. */
+const TAP = 280, STRAY = 10;
+
+/** [key it stands in for, label, style, picture]. A round one shows only its picture. */
+const BUTTONS: Record<Mode, [string, string, string, (keyof typeof BUTTON_ICONS)?][]> = {
+  walk: [['Space', 'Jump', 'a tool', 'jump'], ['KeyR', 'Switch seed', 'b tool swap'], ['Escape', 'Menu', 'top1', 'menu'], ['KeyB', 'Bag', 'top2', 'bag']],
+  carry: [['Space', 'Jump', 'a tool', 'jump'], ['KeyR', 'Turn box', 'b tool', 'turn'], ['Escape', 'Menu', 'top1', 'menu']],
+  row: [['Escape', 'Menu', 'top1', 'menu'], ['KeyB', 'Bag', 'top2', 'bag']],
+  drive: [['KeyW', 'Go', 'gas'], ['KeyS', 'Brake', 'brake'], ['Escape', 'Menu', 'top1', 'menu'], ['KeyV', 'View', 'tool view', 'view'], ['KeyH', 'Horn', 'tool horn', 'horn'], ['Space', 'Park', 'tool park', 'park'], ['KeyC', 'Cruise', 'tool cruise', 'cruise'], ['KeyT', 'Song', 'tool song', 'song']],
 };
 
 /**
@@ -31,7 +35,10 @@ export class TouchControls {
   private lookId: number | null = null;
   private origin = { x: 0, y: 0 };
   private lookAt = { x: 0, y: 0 };
+  private lookFrom = { x: 0, y: 0, at: 0 };
   private mode: Mode | null = null;
+  /** The view was tapped, or a button that isn't a pedal. */
+  onStir: () => void = () => {};
   private heldKeys = new Set<string>();
 
   constructor(private input: Input, canvas: HTMLElement, prompt: HTMLElement) {
@@ -80,7 +87,7 @@ export class TouchControls {
     // Picking something up mid-stride shouldn't interrupt walking; getting in or out should.
     if (wheelChange) this.releaseStick();
     this.stick.classList.toggle('steer', mode === 'drive');
-    this.buttons.replaceChildren(...BUTTONS[mode].map(([key, label, style]) => this.button(key, label, style)));
+    this.buttons.replaceChildren(...BUTTONS[mode].map((b) => this.button(...b)));
   }
 
   private enable(on: boolean) {
@@ -90,15 +97,19 @@ export class TouchControls {
     if (!on) this.releaseAll();
   }
 
-  private button(key: string, label: string, style: string) {
+  private button(key: string, label: string, style: string, picture?: keyof typeof BUTTON_ICONS) {
     const b = document.createElement('button');
     b.className = style;
-    b.textContent = label;
+    b.setAttribute('aria-label', label);
+    if (picture) b.innerHTML = BUTTON_ICONS[picture];
+    if (!style.startsWith('top')) b.append(Object.assign(document.createElement('span'), { textContent: label }));
+    const pedal = style === 'gas' || style === 'brake';
     b.tabIndex = -1;
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       b.setPointerCapture(e.pointerId);
       b.classList.add('on');
+      if (!pedal) this.onStir();
       this.heldKeys.add(key);
       this.input.press(key);
     });
@@ -123,6 +134,7 @@ export class TouchControls {
     } else if (this.lookId === null) {
       this.lookId = e.pointerId;
       this.lookAt = { x: e.clientX, y: e.clientY };
+      this.lookFrom = { ...this.lookAt, at: e.timeStamp };
     }
   }
 
@@ -136,7 +148,11 @@ export class TouchControls {
 
   private end(e: PointerEvent) {
     if (e.pointerId === this.stickId) this.releaseStick();
-    else if (e.pointerId === this.lookId) this.lookId = null;
+    else if (e.pointerId === this.lookId) {
+      this.lookId = null;
+      const { x, y, at } = this.lookFrom;
+      if (e.type === 'pointerup' && e.timeStamp - at < TAP && Math.hypot(e.clientX - x, e.clientY - y) < STRAY) this.onStir();
+    }
   }
 
   private moveStick(dx: number, dy: number) {

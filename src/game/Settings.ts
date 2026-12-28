@@ -1,4 +1,5 @@
 import { SEASONS, type SeasonId } from '../world/Season';
+import type { Calming } from '../ui/Calm';
 import { VIEWS, type DrivingView } from '../camera/CameraRig';
 
 /** How each player likes it. Kept apart from the game itself, so starting again doesn't undo it. */
@@ -22,6 +23,8 @@ export interface Choices {
   corner: boolean;
   /** The view behind, while reversing. */
   rear: boolean;
+  /** On a phone: whether everything but the pedals fades once you're under way. */
+  calm: Calming;
 }
 
 /** How much faster the clock runs for each length of day: about 88, 44 and 22 minutes. */
@@ -29,7 +32,7 @@ export const PACE = { long: 1, medium: 2, short: 4 };
 const KEY = 'kei-truck-island-settings', REV = 2;
 
 export class Settings {
-  readonly now: Choices = { view: 'close', notes: 'one', sound: 1, look: 1, day: 'medium', season: 'auto', guide: true, songs: true, corner: true, rear: true };
+  readonly now: Choices = { view: 'close', notes: 'one', sound: 1, look: 1, day: 'medium', season: 'auto', guide: true, songs: true, corner: true, rear: true, calm: 'auto' };
   onChange: () => void = () => {};
 
   constructor() {
@@ -41,6 +44,7 @@ export class Settings {
     } catch { /* the usual will do */ }
     if (!(this.now.day in PACE)) this.now.day = 'medium';
     if (this.now.season !== 'auto' && !SEASONS.includes(this.now.season)) this.now.season = 'auto';
+    if (!['auto', 'show', 'quiet'].includes(this.now.calm)) this.now.calm = 'auto';
     if (!(this.now.view in VIEWS)) this.now.view = 'close';
   }
 

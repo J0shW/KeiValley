@@ -1,4 +1,4 @@
-import { season } from '../world/Season';
+import { season, SEASON_NAMES } from '../world/Season';
 import { sulks, thrives } from './seasonal';
 import type { Game } from '../Game';
 import { CARGO, howMany, type CargoKind } from '../cargo/CrateModels';
@@ -394,6 +394,7 @@ export class Menus {
         this.choose('view', 'Driving view', (Object.keys(VIEWS) as DrivingView[]).map((v) => [v, VIEWS[v].name]), touch ? 'The View button steps through these.' : 'V steps through these.'),
         { title: 'The truck', detail: 'Stuck somewhere? The load comes too.', buttons: [{ label: 'Back to the road', act: () => g.toRoad() }] },
         { title: 'Screen and sound', head: true },
+        ...(touch ? [this.choose('calm', 'Buttons and notes', [['auto', 'Settle'], ['show', 'Always show'], ['quiet', 'Hide']], 'Settle fades them once you are moving. Tap the view to bring them back.')] : []),
         this.choose('notes', 'Notes on screen', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]),
         this.choose('corner', 'Small map', [[true, 'Show'], [false, 'Hide']], touch ? 'Tap it to open the big one.' : 'G shows and hides it.'),
         this.choose('rear', 'Reversing camera', [[true, 'Show'], [false, 'Hide']]),
@@ -403,7 +404,7 @@ export class Menus {
         this.choose('sound', 'Sound', [[1, 'Full'], [0.45, 'Quiet'], [0, 'Off']]),
         { title: 'The game', head: true },
         { title: 'How to play', detail: 'Boxes, the garden, fishing and friends.', go: () => { this.reading = true; }, buttons: [{ label: 'Read', act: () => { this.reading = true; } }] },
-        { title: 'Rest your eyes', detail: 'Until when? Crops keep growing.', pick: ([['Morning', 6], ['Noon', 12], ['Evening', 17], ['Night', 21]] as const).map(([label, h]) => ({ label, act: () => g.rest(h) })) },
+        { title: 'Rest your eyes', detail: `${SEASON_NAMES[season.id].name} ${season.day}, ${g.weather.sort.toLowerCase()}. Until when? Crops keep growing.`, pick: ([['Morning', 6], ['Noon', 12], ['Evening', 17], ['Night', 21]] as const).map(([label, h]) => ({ label, act: () => g.rest(h) })) },
         this.choose('day', 'Length of a day', [['long', 'Long'], ['medium', 'Medium'], ['short', 'Short']], 'About 90, 45 or 20 minutes from one morning to the next.'),
         this.choose('season', 'Season', [['auto', 'Goes by'], ['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']], 'Five days of each. Or stay in the one you like best.'),
         { title: 'Start again', detail: 'Puts everything back to the first morning.', buttons: [{ label: this.sure ? 'Really?' : 'New game', act: () => { if (this.sure) g.startAgain(); this.sure = !this.sure; } }] },

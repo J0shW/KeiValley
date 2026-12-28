@@ -3,7 +3,8 @@ import type { Action } from '../interaction/Interaction';
 import type { Task } from '../story/Story';
 
 export type Mode = 'walk' | 'carry' | 'drive' | 'row';
-export type Slip = Task & { distance: number; bearing: number };
+/** `short` is where it is in a word or two, for when there's little room. */
+export type Slip = Task & { distance: number; bearing: number; short?: string };
 
 const GUIDE: Record<Mode, [string, string][]> = {
   walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['F', 'Follow next'], ['B', 'Notebook'], ['J', 'Map']],
@@ -24,6 +25,10 @@ const DIAL = (() => {
   return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56"/><g class="marks">${marks}</g><g class="needle"><path d="M58.4 66 60 15l1.6 51z"/></g><circle class="hub" cx="60" cy="60" r="5"/></svg>`;
 })();
 
+/** On a phone the speed runs round the small map instead. */
+const ROUND = 2 * Math.PI * 40;
+const RING = `<svg class="ring" viewBox="0 0 90 90" aria-hidden="true"><g transform="rotate(135 45 45)"><circle cx="45" cy="45" r="40" stroke-dasharray="${ROUND * 0.75} ${ROUND}"/><circle class="now" cx="45" cy="45" r="40" stroke-dasharray="0 ${ROUND}"/></g></svg><p><strong>0</strong> km/h</p>`;
+
 /** Thin DOM overlay. Only touches the page when something actually changes. */
 export class Hud {
   private guide = el('guide');
@@ -34,6 +39,8 @@ export class Hud {
   private speed = el('speed');
   private speedText = document.createElement('b');
   private needle: SVGGElement;
+  private ring: SVGCircleElement;
+  private pill: HTMLElement;
   private place = el('place');
   private fader = el('fader');
   private tasks = el('tasks');
@@ -56,6 +63,8 @@ export class Hud {
     const unit = document.createElement('span');
     unit.textContent = 'km/h';
     this.speed.append(this.speedText, unit);
+    this.speed.insertAdjacentHTML('beforeend', RING);
+    this.ring = this.speed.querySelector('.now')!; this.pill = this.speed.querySelector('strong')!;
     this.needle = this.speed.querySelector('.needle')!;
     this.speedText.textContent = '0';
     this.clock.innerHTML = '<i></i><div><b></b><span></span></div>';
@@ -85,6 +94,7 @@ export class Hud {
     const keys = [...GUIDE[mode]]; if (oven && mode === 'drive') keys.splice(4, 0, ['T', 'Song']);
     this.guide.innerHTML = keys.map(([k, v]) => `<div><kbd>${k}</kbd><span>${v}</span></div>`).join('') + '<div class="dim"><kbd>Tab</kbd><span>Hide</span></div>';
     this.speed.classList.toggle('on', mode === 'drive');
+    document.body.classList.toggle('wheel', mode === 'drive');
   }
 
   showGuide(on: boolean) { this.guide.classList.toggle('off', !on); }
@@ -108,10 +118,15 @@ export class Hud {
 
   setSpeed(metresPerSecond: number) {
     const v = Math.abs(metresPerSecond) * 3.6, text = String(Math.round(v));
-    if (this.speedText.textContent !== text) this.speedText.textContent = text;
+    if (this.speedText.textContent !== text) {
+      this.speedText.textContent = this.pill.textContent = text;
+      this.ring.setAttribute('stroke-dasharray', `${((Math.min(v, TOP) / TOP) * ROUND * 0.75).toFixed(1)} ${ROUND}`);
+    }
     this.needle.style.transform = `rotate(${(-SWEEP / 2 + (Math.min(v, TOP + 4) / TOP) * SWEEP).toFixed(1)}deg)`;
   }
 
+  /** Everything there is to read, run together: it changes when any of it does. */
+  get said() { return `${this.hint}|${this.tasksKey}|${this.money}`; }
   /** What to try next. Words in [brackets] are drawn as keys. */
   setHint(text: string | null) {
     if (text === this.hint) return;
@@ -130,7 +145,7 @@ export class Hud {
 
   /** Delivery slips: what, for whom, how far and which way. `more` is how many others are waiting in the notebook. */
   setTasks(tasks: Slip[], more = 0) {
-    const key = `${more}|${tasks.map((t) => t.title + t.detail + t.ready).join('|')}`;
+    const key = `${more}|${tasks.map((t) => t.title + t.detail + t.ready + t.short).join('|')}`;
     if (key !== this.tasksKey) {
       this.tasksKey = key;
       this.tasks.replaceChildren(...tasks.map((t) => {
@@ -138,18 +153,36 @@ export class Hud {
         arrow.innerHTML = ARROW; title.textContent = t.title; detail.textContent = t.detail;
         row.classList.toggle('ready', t.ready);
         row.classList.toggle('lead', !!t.lead);
-        body.append(title, detail); row.append(arrow, body, far);
+        // On a phone the distance follows the words, and there's a short way of saying it for when things settle
+        const brief = document.createElement('p');
+        brief.append(Object.assign(document.createElement('strong'), { textContent: t.short ?? t.title }), document.createElement('small'));
+        body.append(title, detail, document.createElement('small')); row.append(arrow, body, brief, far);
         return row;
       }));
       if (more) { const p = document.createElement('p'), k = document.createElement('kbd'); k.textContent = 'F'; p.append(k, `${more} more`); this.tasks.append(p); }
+      this.fit();
     }
     tasks.forEach((t, i) => {
       const row = this.tasks.children[i] as HTMLElement, far = row.lastElementChild!, known = !Number.isNaN(t.distance), text = !known ? '' : t.distance < 6 ? 'here' : t.distance > 950 ? `${(t.distance / 1000).toFixed(1)} km` : `${Math.round(t.distance / 5) * 5} m`;
       if (known) (row.firstElementChild as HTMLElement).style.transform = `rotate(${t.bearing.toFixed(2)}rad)`;
       row.classList.toggle('here', !known || t.distance < 6);
-      if (far.textContent !== text) far.textContent = text;
+      if (far.textContent !== text) { far.textContent = text; for (const s of row.querySelectorAll('small')) s.textContent = text; if (!i) this.fit(); }
     });
   }
+
+  /** The followed note changes size as things settle, and can only slide between sizes it's been told. */
+  fit() {
+    const row = this.tasks.firstElementChild as HTMLElement | null, body = row?.querySelector('div'), brief = row?.querySelector('p');
+    const tall = body && brief ? Math.max(50, body.offsetHeight + 14) : 50, style = document.body.style;
+    if (tall !== this.tall) { this.tall = tall; style.setProperty('--note', `${tall}px`); }
+    const all = tall + [...this.tasks.children].slice(1).reduce((sum, c) => sum + (c as HTMLElement).offsetHeight + 6, 0);
+    if (all !== this.all) { this.all = all; style.setProperty('--notes', `${all}px`); }
+    const wide = brief ? brief.offsetWidth + 58 : 120;
+    if (wide !== this.brief) { this.brief = wide; style.setProperty('--brief', `${wide}px`); }
+  }
+  private tall = 0;
+  private all = 0;
+  private brief = 0;
 
   /** A marker over the place you're heading for, in screen coordinates. Null when it's out of view. */
   setPin(at: { x: number; y: number } | null) {
