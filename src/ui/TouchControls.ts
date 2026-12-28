@@ -13,6 +13,7 @@ const inCorner = (x: number, y: number) => x < Math.min(innerWidth * 0.46, 250) 
 const BUTTONS: Record<Mode, [string, string, string][]> = {
   walk: [['Space', 'Jump', 'a'], ['KeyR', 'Switch seed', 'b swap'], ['Escape', 'Menu', 'top1'], ['KeyB', 'Bag', 'top2']],
   carry: [['Space', 'Jump', 'a'], ['KeyR', 'Turn box', 'b'], ['Escape', 'Menu', 'top1']],
+  row: [['Escape', 'Menu', 'top1'], ['KeyB', 'Bag', 'top2']],
   drive: [['KeyW', 'Go', 'gas'], ['KeyS', 'Brake', 'brake'], ['Space', 'Hand-brake', 'c'], ['Escape', 'Menu', 'top1'], ['KeyV', 'View', 'top2'], ['KeyH', 'Horn', 'top3'], ['KeyC', 'Cruise', 'cruise'], ['KeyT', 'Song', 'song']],
 };
 

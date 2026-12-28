@@ -186,6 +186,12 @@ export class Sound {
   dig() { this.burst(520, 0.16, 0.2); setTimeout(() => this.burst(700, 0.1, 0.12), 150); }
   pour() { this.burst(1700, 0.7, 0.13, 'bandpass'); }
   splash(big: boolean) { this.burst(big ? 1300 : 2100, big ? 0.5 : 0.22, big ? 0.24 : 0.12, 'bandpass'); }
+  /** One sweep of a wooden oar: a creak, and then water. */
+  oar(hard: boolean) { this.chirp(196 + Math.random() * 24, 150, 0.09, 0.022); this.burst(hard ? 1100 : 850, 0.34, hard ? 0.075 : 0.05, 'bandpass'); }
+  gull(near: number) { const f = 1150 + Math.random() * 260, v = 0.035 * near; for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) this.chirp(f * (1.18 - i * 0.03), f * 0.76, 0.2, v, i * 0.27); }
+  mew() { const f = 640 + Math.random() * 160; this.chirp(f, f * 1.35, 0.13, 0.03); this.chirp(f * 1.35, f * 0.86, 0.24, 0.026, 0.12); }
+  /** A big old bell, and a long way for it to go. */
+  gong() { for (const [k, v, l] of [[1, 0.17, 5], [2.02, 0.08, 3.6], [2.76, 0.05, 2.4], [5.4, 0.025, 1]]) this.chirp(118 * k, 117.4 * k, l, v); this.burst(300, 0.12, 0.2); }
   /** The evening cicada: a long falling run, like somebody winding down a very small clock. */
   higurashi() { const f = 4000 + Math.random() * 500, far = 0.3 + Math.random() * 0.7; for (let i = 0; i < 17; i++) this.chirp(f * (1 - i * 0.006), f * (0.94 - i * 0.006), 0.1, 0.02 * far * Math.min(1, (i + 2) / 5) * (1 - i / 22), i * (0.115 + i * 0.0035)); }
   /** The bush warbler, who means it is spring: one long note, and then a flourish. */

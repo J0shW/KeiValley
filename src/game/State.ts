@@ -42,6 +42,8 @@ export interface GameState {
   found: string[];
   orders: Order[];
   stall: { boxes: CargoKind[]; cash: number; clock: number };
+  /** Your shelf at the Okuyama store: as the stall, and what has gone since you last looked, and in all. */
+  shelf?: { boxes: CargoKind[]; cash: number; clock: number; gone: CargoKind[]; sold: number };
   /** Hints that have done their job. */
   learned: string[];
   /** The day the harbour festival was held, or 0. */
@@ -100,6 +102,14 @@ export interface GameState {
   boat?: LandingId;
   /** Days the calendar is ahead of the count of days, for saves from when seasons were longer. */
   shift?: number;
+  /** Nagi's skiff: where she lies and which way she points, where you step aboard, and whether you're out in her. */
+  skiff?: { at: number[]; tie: number[]; out?: boolean };
+  /** The cats on their islet: times fed, and the last day. From the third time, one of them is crew. */
+  cats?: { times: number; day: number };
+  /** The last day you rang the bell on the rock. */
+  rang?: number;
+  /** How many times today the gulls have moved on. */
+  gulls?: { day: number; moves: number; left: number };
   /** How many of Grandpa's postcards have been read. */
   cards: number;
 }

@@ -5,7 +5,7 @@ import type { CargoKind } from '../cargo/CrateModels';
  * box they become real cargo you carry, stack and drive around.
  */
 export type CropId = 'tomato' | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi';
-export type FishId = 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout';
+export type FishId = 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'yellowtail';
 export type WildId = 'mushroom' | 'loquat' | 'flower' | 'shell' | 'herb' | 'shoot' | 'chestnut' | 'persimmon' | 'yuzu';
 export type GoodId = CropId | FishId | WildId;
 
@@ -32,6 +32,7 @@ export const GOODS: Record<GoodId, Good> = {
   sardine: { name: 'sardine', many: 'sardines', color: '#93a9b4', value: 90, group: 'fish', box: 5 },
   squid: { name: 'squid', many: 'squid', color: '#ead3c6', value: 205, group: 'fish', box: 3 },
   trout: { name: 'trout', many: 'trout', color: '#a58a5c', value: 210, group: 'fish', box: 3 },
+  yellowtail: { name: 'yellowtail', many: 'yellowtail', color: '#5f7f86', value: 460, group: 'fish', box: 2 },
   mushroom: { name: 'mushroom', many: 'mushrooms', color: '#a8794c', value: 85, group: 'wild', box: 5 },
   loquat: { name: 'loquat', many: 'loquats', color: '#efa73a', value: 70, group: 'wild', box: 6 },
   flower: { name: 'wildflower', many: 'wildflowers', color: '#7c86cf', value: 60, group: 'wild', box: 5 },

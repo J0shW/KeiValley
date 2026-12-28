@@ -247,7 +247,7 @@ export class CoastBoat {
 }
 
 /** Two long lines and a broken road of white water. Points along +z, with the middle of the boat at the origin. */
-function wake() {
+export function wake() {
   const g = new PlaneGeometry(44, 84, 1, 1).rotateX(-Math.PI / 2).translate(0, 0, -33);
   const m = new ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { ...shared, uSpeed: { value: 0 }, uRun: { value: 60 } },

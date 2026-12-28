@@ -192,15 +192,14 @@ kit.at(u, 0.34, v, k, () => plant(kit, k + i * 11, full, built > 2 ? 1.25 : 1));
   skiff: (kit, _b, done, g) => on(kit, 'boatyard', g, () => kit.at(-11.8, 0, -0.6, 0.35, () => {
     for (const z of [-0.9, 0.9]) kit.box('timber', '#6e5138', 1.5, 0.34, 0.16, 0, 0.17, z);
     const shell = (r: number, up: boolean) => new SphereGeometry(r, 22, 9, 0, Math.PI * 2, up ? 0 : Math.PI / 2, Math.PI / 2).scale(0.68, 0.56, 1.85);
-    if (done) { // the right way up
-      kit.geo('plain', '#3b7f8f', shell(1, false), 0, 0.88, 0); kit.geo('plain', '#f4efe0', shell(1.015, false).scale(1, 0.32, 1), 0, 0.89, 0);
-      kit.geo('planks', '#b98d60', new CylinderGeometry(1, 1, 0.03, 26).scale(0.64, 1, 1.78), 0, 0.72, 0); kit.geo('timber', '#c69a6a', new TorusGeometry(1, 0.045, 6, 30).rotateX(Math.PI / 2).scale(0.68, 1, 1.85), 0, 0.89, 0);
-      for (const z of [-0.8, 0.1, 0.9]) kit.box('timber', '#c69a6a', 1.12 - Math.abs(z) * 0.18, 0.05, 0.24, 0, 0.85, z); for (const s of [-1, 1]) kit.box('timber', '#d8b98a', 0.05, 0.05, 2.3, s * 0.2, 0.92, 0.1, { ry: s * 0.05 });
+    if (done) { // she's in the water: only the trestles are left, and the paint
+      for (const [i, c] of ['#3b7f8f', '#f4efe0'].entries()) { kit.cyl('metal', '#d3d7d6', 0.11, 0.11, 0.2, 0.35 + i * 0.3, 0.1, 0.1, { seg: 16 }); kit.cyl('plain', c, 0.1, 0.1, 0.012, 0.35 + i * 0.3, 0.2, 0.1, { seg: 16 }); }
+      for (let i = 0; i < 5; i++) kit.geo('plain', '#c9b98e', new TorusGeometry(0.22 - i * 0.014, 0.024, 6, 20).rotateX(Math.PI / 2), -0.4, 0.03 + i * 0.04, 0.1);
     } else {
       kit.geo('planks', '#8f8168', shell(1, true), 0, 0.36, 0); kit.box('timber', '#6e6350', 0.07, 0.08, 2.9, 0, 0.9, 0);
       for (const [x, y, z, r] of [[0.42, 0.72, 0.5, 0.17], [-0.5, 0.62, -0.4, 0.14], [0.36, 0.74, -0.8, 0.12]]) kit.geo('plain', '#2b2622', new SphereGeometry(r, 9, 6).scale(0.7, 0.5, 1.2), x, y, z);
     }
-    kit.solid(1.4, 0.9, 3.3, 0, 0.6, 0);
+    if (!done) kit.solid(1.4, 0.9, 3.3, 0, 0.6, 0);
   })),
   upstoreroof: (kit, _b, done, g) => on(kit, 'upstore', g, () => { kit.at(-1, 0, -2.4, 0, () => roofPatch(kit, { d: 6, y: 3.1, rise: 2.9, over: 1.2 }, 2.6, 3.2, done ? '#6b5b50' : null)); if (!done) note(kit, 5.2, 4.4, -0.2); }),
   stationseats: (kit, _b, done, g) => on(kit, 'station', g, () => {

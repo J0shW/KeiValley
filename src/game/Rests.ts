@@ -10,8 +10,9 @@ import { by, PADDY_BENCH, SHELTER } from '../world/layout';
 import { season, type SeasonId } from '../world/Season';
 import type { Spots } from '../interaction/Spots';
 import type { State } from './State';
+import { DRIFTWOOD } from './Islets';
 
-type RestId = 'coffee' | 'view' | 'garden' | 'bath' | 'cone' | 'stop' | 'tower' | 'paddy';
+type RestId = 'coffee' | 'view' | 'garden' | 'bath' | 'cone' | 'stop' | 'tower' | 'paddy' | 'drift';
 interface At { x: number; z: number; yaw: number }
 interface Rest {
   id: RestId;
@@ -40,6 +41,7 @@ const RESTS: Rest[] = [
   { id: 'cone', fix: 'stationseats', from: by('station', -8.9, 4.9, 0.5), r: 1.9, at: by('station', -7.54, 5.27, -0.07), seat: 0.475, doing: 'drink', side: 0.35, pitch: 0.2 },
   { id: 'stop', fix: 'busstop', from: off(SHELTER, SHELTER.rot, -0.3, 0.7), r: 1.8, at: off(SHELTER, SHELTER.rot, -0.35, -0.5), seat: 0.495, doing: 'sit', side: 2.5, pitch: 0.12 },
   { id: 'tower', fix: 'lamp', from: by('lighthouse', 0, 5, 0), r: 2.4, at: by('lighthouse', 0, -GALLERY, Math.PI), seat: 0, up: 9.575, doing: 'lean', side: 1.2, pitch: 0.16 },
+  { id: 'drift', fix: 'skiff', from: off(DRIFTWOOD, DRIFTWOOD.yaw, 0.2, 1), r: 1.9, at: off(DRIFTWOOD, DRIFTWOOD.yaw, 0.2, 0.04), seat: 0.42, doing: 'sit', side: 0.3, pitch: 0.14 },
   { id: 'paddy', fix: 'paddylights', from: off(PADDY_BENCH, PADDY_BENCH.yaw, 0, 1), r: 1.9, at: off(PADDY_BENCH, PADDY_BENCH.yaw, 0.4, 0.05), seat: 0.465, doing: 'sit', side: 0.3, pitch: 0.12 },
 ];
 const SURFACE = 0.34;
@@ -86,6 +88,7 @@ export class Rests {
     if (r.id === 'cone') return h < 9 || h >= 18 ? null : `Have a ${CONES[season.id][0]} ice cream (¥${CONE})`;
     if (r.id === 'stop') return this.company() ? 'Sit down beside Ono' : 'Sit down at the bus stop';
     if (r.id === 'tower') return 'Climb the lighthouse';
+    if (r.id === 'drift') return 'Sit down on the driftwood';
     if (r.id === 'paddy') return this.glowing() ? 'Sit and watch the fireflies' : 'Sit down by the paddies';
     if (h < 6 || h >= 23) return null;
     void this.dressed.refine(); // so it's here by the time you're in
@@ -150,7 +153,7 @@ export class Rests {
       this.onMove(g.position);
       this.you.update(dt, { ...pose, speed: this.stroll * 1.3 * GALLERY, doing: walking ? 'idle' : doing });
     } else this.you.update(dt, pose);
-    if (before < 5 && this.t >= 5 && !this.log.at.includes(r.id)) { this.log.at.push(r.id); this.onThought(this.thought(r.id), { coffee: '珈', view: '峠', garden: '庭', bath: '湯', cone: '甘', stop: '停', tower: '灯', paddy: '田' }[r.id], r.id); }
+    if (before < 5 && this.t >= 5 && !this.log.at.includes(r.id)) { this.log.at.push(r.id); this.onThought(this.thought(r.id), { coffee: '珈', view: '峠', garden: '庭', bath: '湯', cone: '甘', stop: '停', tower: '灯', paddy: '田', drift: '島' }[r.id], r.id); }
   }
 
   private thought(id: RestId) {
@@ -161,6 +164,7 @@ export class Rests {
     if (id === 'cone') return s === 'winter' ? 'Ice cream, in this weather. The lady at the counter did not even blink.' : pick('It is winning. You have to go round and round it.', 'A family goes by with five cones and one napkin.', 'It tastes the way the valley smells.');
     if (id === 'stop') return pick('The bus is not due for hours. That is not really the point of it.', 'One plank of the bench is shorter than the others.', 'Somebody has watered the flowers already.');
     if (id === 'tower') return night ? pick('The beam goes round, and for a second there is a boat out there. Then only the dark, then the boat again.', 'Twenty miles of sea, and you are the one with the light on.') : late ? 'The road you came along looks very thin from here, and rather brave.' : 'You can see both ways round the cape. The gulls are below you, which they do not like.';
+    if (id === 'drift') return night ? 'The lights of Kitaura, from the outside. It looks like somewhere you would want to go.' : late ? 'The whole coast goes gold, and then pink, and then thinks better of it.' : pick('Water on three sides of you, and the skiff on the other. That is everything accounted for.', 'Somebody had a fire here once. You wonder what they talked about.', 'Kitaura is right there. It might as well be a painting.');
     if (id === 'paddy') return this.glowing() ? pick('One. Then three. Then you stop counting.', 'They go on and off together, as if somebody had told them to.') : night ? 'Lanterns along the road, and the same lanterns in the water, upside down.' : s === 'autumn' ? 'The rice is gold, and it hisses when the wind goes over it.' : pick('A heron stands in the water, pretending to be a post.', 'The frogs stop when you sit down. Then one of them forgets.');
     return s === 'winter' ? 'Your nose is freezing. The rest of you has never been better.' : night ? 'Steam going up past the stars.' : s === 'autumn' ? 'A red leaf comes across the water, in no hurry.' : pick('Every bump in the road, going out of your shoulders one at a time.', 'Setsu says ten minutes is polite, and an hour is better.', 'You can see the big bridge from here. You came over that. It feels like somebody else did.');
   }

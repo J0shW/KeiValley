@@ -95,14 +95,14 @@ export const FIXES: Fix[] = [
     id: 'skiff', title: 'A small boat', kind: 'repair', at: by('boatyard', -11.6, 1.6), where: 'the Kitaura boatyard', sight: 'the upturned skiff', who: 'nagi', tier: 1,
     notice: ['A little boat, upside down, with daylight coming through it.', 'Two bundles of timber and some paint, and she would float.'],
     ask: ['That skiff was the first boat I ever built. It shows.', 'I would like to put her right. Two bundles from Kanbe, and some paint. It would be nice to finish something for once.'],
-    thanks: ['She floats! I mean, she would. She will. I am so pleased.', 'I am going to name her after the truck. Does the truck have a name?'],
-    stages: [{ need: { lumber: 2, paint: 1 }, verb: 'Plank and paint the skiff' }], after: 'Nagi\'s first boat, as good as new.',
+    thanks: ['She floats! I mean, she would. She will. I am so pleased.', 'I have named her after the truck. She is in the water by the shed, and she is yours whenever you want her.', 'There are three little islands out there. When you see birds going round over the water, there are fish under them. That is all I know about fishing.'],
+    stages: [{ need: { lumber: 2, paint: 1 }, verb: 'Plank and paint the skiff' }], after: 'Nagi\'s first boat is tied up at the Kitaura boatyard, for you to take out. There are three islets, and better fish than you can reach from the shore.',
   },
   {
     id: 'upstoreroof', title: 'The Okuyama store roof', kind: 'repair', at: by('upstore', 5.8, 5.4), where: 'the Okuyama store', sight: 'the note on the roof tarpaulin', 
     notice: ['There is a note: "Roof leaks. We know. Tiles are down in Hamasaki, and so is the last person who said they would bring them."', 'Two stacks would cover it.'],
-    thanks: ['The note has gone. There is a new one: "Roof does not leak. Thank you, whoever you are, with the little truck."'],
-    stages: [{ need: { tiles: 2 }, verb: 'Lay the tiles' }], after: 'The store in Okuyama is dry.',
+    thanks: ['The note has gone. There is a new one: "Roof does not leak. Thank you, whoever you are, with the little truck."', 'And under it: "There is a dry shelf by the window now. It is yours. Fill it with whatever you have grown, caught or picked, and come back for the money."'],
+    stages: [{ need: { tiles: 2 }, verb: 'Lay the tiles' }], after: 'The store in Okuyama is dry, and the shelf under the window is yours to fill. It sells while you are away.',
   },
   {
     id: 'stationseats', title: 'Shade at the station', kind: 'furnish', at: by('station', -7, 6.4), where: 'Nogawa roadside station', sight: 'the note on the forecourt',

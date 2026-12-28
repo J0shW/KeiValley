@@ -4,6 +4,7 @@
  * The mainland has a file of its own, `mainland.ts`, and joins the same lists.
  */
 import { smoothstep } from '../core/math';
+import { ISLET_LANDS, ISLET_PLACES } from './islets';
 import { MAINLAND, MAINLAND_PLACES, MAINLAND_ROADS, MAINLAND_SITES } from './mainland';
 
 export type XZ = readonly [number, number];
@@ -59,6 +60,7 @@ export const LANDS: Landmass[] = [
       smoothstep(40, 14, Math.hypot(x + 98, z - 222))),
   },
   MAINLAND,
+  ...ISLET_LANDS,
 ];
 /** The square of map worth drawing, sea included. Everything beyond is open water. */
 export const BOUNDS = { x0: -1408, x1: 2688, z0: -3456, z1: 640 };
@@ -349,4 +351,5 @@ export const PLACES = [
   { ...by('school', 10, 6), r: 30, name: 'Shiomi Island School', jp: '潮見島小学校' },
   { ...by('whale', 0, 0), r: 18, name: 'Whale Point', jp: '鯨ヶ岬' },
   ...MAINLAND_PLACES,
+  ...ISLET_PLACES,
 ];

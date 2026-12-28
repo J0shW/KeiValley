@@ -11,8 +11,8 @@ import type { State } from './State';
 import { season } from '../world/Season';
 import { RUN } from './seasonal';
 
-type Water = 'harbour' | 'beach' | 'rocks' | 'pool';
-const SIZE: Record<FishId, [number, number]> = { mackerel: [24, 46], seabream: [26, 62], sardine: [11, 22], squid: [18, 44], trout: [18, 48] };
+type Water = 'harbour' | 'beach' | 'rocks' | 'pool' | 'open' | 'shoal';
+const SIZE: Record<FishId, [number, number]> = { mackerel: [24, 46], seabream: [26, 62], sardine: [11, 22], squid: [18, 44], trout: [18, 48], yellowtail: [52, 98] };
 
 /** Who's about, by place, hour and rain. Bigger numbers bite more often. */
 function shoal(water: Water, hour: number, wet: boolean, lamps: boolean): [FishId, number][] {
@@ -22,6 +22,8 @@ function shoal(water: Water, hour: number, wet: boolean, lamps: boolean): [FishI
     case 'beach': return [['sardine', 4], ['seabream', dawn || night ? 3 : 1.5], ['mackerel', 1.5]];
     case 'rocks': return [['seabream', 4], ['mackerel', 3], ['squid', night ? 4 : 0.5]];
     case 'pool': return [['trout', 1]];
+    case 'open': return [['mackerel', 4], ['sardine', 2], ['seabream', 2.5], ['squid', night ? 7 : 0.3], ['yellowtail', dawn ? 0.9 : 0.35]];
+    case 'shoal': return [['yellowtail', 4], ['mackerel', 3], ['seabream', 2.4], ['sardine', 1]];
   }
 }
 
@@ -44,6 +46,8 @@ export class Fishing {
   onSplash: (big: boolean) => void = () => {};
   /** Shortens the wait. Genzo's advice, mostly. */
   luck = 1;
+  /** Out in a boat, looking this way: plain water, or water with birds over it. */
+  afloat: { yaw: number; birds: boolean } | null = null;
   /** Lamps on the quay, and it's dark: the squid come in to look. */
   lamps = false;
   private get lit() { const { x } = this.at; return this.lamps && this.water === 'harbour' && x > LIT.x0 && x < LIT.x1; }
@@ -59,11 +63,18 @@ export class Fishing {
   }
 
   get busy() { return this.phase !== 'idle'; }
+  /** Under the birds, last time you cast. */
+  get amongBirds() { return this.water === 'shoal'; }
   get poolLevel() { return this.terrain.siteHeight(this.pool) + 0.07; }
 
   /** Water in front of you to cast into, if there is any. */
   private aim(): { at: Vector3; water: Water } | null {
-    const p = this.player.position, f = this.player.forward();
+    const p = this.player.position, f = this.player.forward(), sea = this.afloat;
+    if (sea) { // over the side, whichever way you're looking
+      const s = Math.sin(sea.yaw), c = Math.cos(sea.yaw);
+      for (const far of [7, 5.5]) if (this.terrain.heightAt(p.x + s * far, p.z + c * far) < -0.8) return { at: new Vector3(p.x + s * far, 0, p.z + c * far), water: sea.birds ? 'shoal' : 'open' };
+      return null;
+    }
     for (const far of [6.5, 9, 5, 3.6]) {
       const x = p.x + f.x * far, z = p.z + f.z * far;
       if (Math.hypot((x - this.pool.x) / 5.2, (z - this.pool.z) / 3.5) < 0.9) return { at: new Vector3(x, this.poolLevel, z), water: 'pool' };
@@ -86,9 +97,10 @@ export class Fishing {
       const a = this.aim();
       if (!a) return;
       this.at.copy(a.at); this.water = a.water;
+      if (this.afloat) this.player.yaw = this.afloat.yaw;
       this.phase = 'cast'; this.t = 0;
       const quick = (hour > 4.5 && hour < 9) || (hour > 16.5 && hour < 20) || wet ? 0.7 : 1;
-      this.until = (5 + Math.random() * 7.5) * quick * this.luck * (this.lit ? 0.6 : 1);
+      this.until = (5 + Math.random() * 7.5) * quick * this.luck * (this.lit ? 0.6 : 1) * (a.water === 'shoal' ? 0.5 : 1);
       this.player.carrying = true; // both hands forward
       this.rod.visible = this.float.visible = this.line.visible = true;
     } else if (this.phase === 'bite') this.land(hour, wet);

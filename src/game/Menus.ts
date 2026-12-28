@@ -17,7 +17,7 @@ import { COSMETICS, HOME, UPGRADES, type Cosmetic, type Upgrade } from './garage
 import type { Choices } from './Settings';
 import { FIXES } from './fixes';
 import { FINDS } from './finds';
-import { BUYERS, buyerIds, lineOf, LINES, Market, SELLERS, worth, yours, type BuyerId, type Line, type Ware } from './market';
+import { BUYERS, buyerIds, lineOf, LINES, SELLERS, worth, yours, type BuyerId, type Line, type Ware, STALLS, type StallId } from './market';
 import { LANDINGS, landingIds } from './CoastBoat';
 import { count, cropIds, CROPS, GOODS, goodIds, isGood, yen, type CropId, type GoodId } from './goods';
 import { PLACE, type PlaceId } from './places';
@@ -132,20 +132,37 @@ export class Menus {
     const b = buyerIds.find((k) => BUYERS[k].place === place && this.g.market.open(k));
     return { title: b ? BUYERS[b].title : cap(PLACE[place].name), aside: this.purse, rows: [...(b ? this.selling(b) : []), ...this.buying(place)], empty: 'Closed.' };
   };
-  /** Your own table at the roadside station. */
-  stall = (): View => {
-    const { stall } = this.s, { market } = this.g, full = stall.boxes.length >= Market.STALL;
-    const near = yours(this.g.cargo.items, this.g.cargo.held, PLACE.station.drop, SOLD_FROM, (k) => !!lineOf(k) && lineOf(k) !== 'lumber' && lineOf(k) !== 'net');
+  /** Your own table at the roadside station, or your shelf in Okuyama. */
+  stall = (at: StallId = 'station') => (): View => {
+    const { market, cargo } = this.g, own = market.own(at), { title, room } = STALLS[at], up = at === 'upstore', full = own.boxes.length >= room, shelf = this.s.shelf;
+    const sells = (k: CargoKind) => !!lineOf(k) && lineOf(k) !== 'lumber' && lineOf(k) !== 'net', price = (k: CargoKind) => `${yen(market.stallPrice(k, at))}${up && lineOf(k) === market.asked ? ', and somebody has asked for it' : ''}`;
+    const near = yours(cargo.items, cargo.held, PLACE[at].drop, SOLD_FROM, sells), color = (k: CargoKind) => (isGood(k) ? GOODS[k].color : '#b98d60');
+    // Enough loose in the bag to make up a box of it
+    const loose = goodIds.filter((g) => GOODS[g].box && sells(g as CargoKind) && (this.s.bag[g] ?? 0) >= GOODS[g].box!);
+    const collect = () => { this.earn(own.cash); own.cash = 0; if (up && shelf) shelf.gone = []; };
     return {
-      title: 'Your stall', aside: `${stall.boxes.length} of ${Market.STALL}`,
+      title, aside: `${own.boxes.length} of ${room}`,
       rows: [
-        ...(stall.cash ? [{ title: 'In the honesty box', detail: 'Everybody has paid. Somebody has also left a sweet.', buttons: [{ label: `Take ${yen(stall.cash)}`, act: () => { this.earn(stall.cash); stall.cash = 0; } }] }] : []),
-        ...(near.length ? [{ title: 'Set out', head: true }, ...near.map((i) => ({ title: cap(this.g.cargo.label(i)), color: isGood(i.kind) ? GOODS[i.kind as GoodId].color : '#b98d60', detail: `Sells for ${yen(market.stallPrice(i.kind))} while you're elsewhere`, buttons: [{ label: 'Set out', off: full, act: () => { stall.boxes.push(i.kind); this.g.cargo.remove(i); this.g.sound.step(true); } }] }))] : []),
-        ...(stall.boxes.length ? [{ title: 'On the table', head: true }, ...stall.boxes.map((k, n) => ({ title: cap(CARGO[k].label), detail: yen(market.stallPrice(k)), buttons: [{ label: 'Take back', off: !this.g.canPack, act: () => { stall.boxes.splice(n, 1); this.g.pack(k); } }] }))] : []),
+        ...(own.cash ? [{ title: 'In the honesty box', detail: up ? this.uphill() : 'Everybody has paid. Somebody has also left a sweet.', buttons: [{ label: `Take ${yen(own.cash)}`, act: collect }] }] : []),
+        ...(up ? [{ title: `Asked for: ${LINES[market.asked]}`, detail: 'Somebody has written it on the slate by the door. It sells first, and for a third more.' }] : []),
+        ...(near.length || loose.length ? [{ title: 'Set out', head: true }] : []),
+        ...near.map((i) => ({ title: cap(cargo.label(i)), color: color(i.kind), detail: `Sells for ${price(i.kind)}`, buttons: [{ label: 'Set out', off: full, act: () => { own.boxes.push(i.kind); cargo.remove(i); this.g.sound.step(true); } }] })),
+        ...loose.map((g) => ({ title: `${GOODS[g].box} ${GOODS[g].many}, from your bag`, color: GOODS[g].color, detail: `Sells for ${price(g as CargoKind)}`, buttons: [{ label: 'Set out', off: full, act: () => { if (!this.g.state.take(g, GOODS[g].box!)) return; own.boxes.push(g as CargoKind); this.g.sound.rustle(); } }] })),
+        ...(own.boxes.length ? [{ title: up ? 'On the shelf' : 'On the table', head: true }, ...own.boxes.map((k, n) => ({ title: cap(CARGO[k].label), detail: price(k), buttons: [{ label: 'Take back', off: !this.g.canPack, act: () => { own.boxes.splice(n, 1); this.g.pack(k); } }] }))] : []),
       ],
       empty: 'A table, some shade and an honesty box. Bring anything you have boxed up, set it out, and come back later for the money. A box sells every couple of hours.',
     };
   };
+  /** The note in the honesty box. Whoever keeps the store has never been seen, but has opinions. */
+  private uphill() {
+    const { gone, sold } = this.s.shelf!, first = gone[0] && lineOf(gone[0]), what = gone[0] && isGood(gone[0]) ? GOODS[gone[0]].many : 'rice';
+    if (sold >= 9 && sold - gone.length < 9) return 'There is a note: "Mrs. Arai has stopped going down to the valley on Thursdays. She says there is no need to now."';
+    if (sold >= 30 && sold - gone.length < 30) return 'There is a note: "The slate used to say what we were out of. Now people write down what they would like. Thank you for that."';
+    if (first === 'fish') return `There is a note: "The ${what} lasted eleven minutes. Two people are not speaking."`;
+    if (first === 'wild') return `There is a note: "Whoever picked the ${what} knows where to look. We are not asking where."`;
+    if (first === 'veg') return `There is a note: "The ${what} went first. Not much grows this high up, you understand."`;
+    return 'There is a note: "All gone. The roof is still not leaking."';
+  }
 
   private seedRows(from: VillagerId): Row[] {
     return cropIds.map((c) => {
@@ -397,7 +414,7 @@ export class Menus {
         { title: 'Back to options', go: () => { this.reading = false; }, buttons: [{ label: 'Back', act: () => { this.reading = false; } }] },
         { title: 'You have the only truck', detail: 'The bridge has just opened, the ferry has stopped, and yours is the only truck in the village. So people ask. A red mark over someone\'s head is part of the story, and a white one is a favour. Nothing has to be done first, or by any particular day. Set the goods down inside the chalk ring and it\'s done. Goods are put out for you when you say yes.' },
         { title: 'Putting things right', detail: 'A dark lamp, a tarpaulin on a roof, a note on a door: walk up and look. Buy what it takes, mostly at the building yard in Hamasaki or the sawmill, set it down in the chalk ring, and get to work. It stays mended.' },
-        { title: 'Buying and selling', detail: 'Every shop has its own shelves. The emptier they are, the more a box fetches, and it fetches least where everybody already has some. Fish is worth most up in the mountains. Your stall at the Nogawa roadside station sells while you are away.' },
+        { title: 'Buying and selling', detail: 'Every shop has its own shelves. The emptier they are, the more a box fetches, and it fetches least where everybody already has some. Fish is worth most up in the mountains. Your stall at the Nogawa roadside station sells while you are away, and so does your shelf in Okuyama, once the roof there is mended.' },
         { title: 'Boxes', detail: 'Six tomatoes make a crate, three mackerel make a box. Box them up from your bag or the shelves at home, then load the truck.' },
         { title: 'The garden', detail: `Beds beside your house. Plant, water, and come back later. Things grow by the hour, as long as the ground is wet, and a watering lasts most of a day.${touch ? '' : ' R switches seeds.'} Nothing dies if you forget.` },
         { title: 'Fishing', detail: 'Face the sea, or the pool up on the mountain road, and cast. When the float goes under, pull.' },

@@ -40,7 +40,7 @@ export const CHARACTER: Record<VillagerId, Character> = {
     present: { seeds: ['eggplant', 6], says: 'Mrs. Hayashi gave you 6 aubergine seeds' }, perk: 'A tenth off at the shop',
   },
   genzo: {
-    loves: ['negi', 'tomato'], likes: ['daikon', 'mushroom', 'herb'],
+    loves: ['negi', 'tomato'], likes: ['daikon', 'mushroom', 'herb', 'yellowtail'],
     stories: [
       ['Fifty-one years on this water. It has never once done what I told it to.', 'That is why I like it.'],
       ['I was caught out once. Fog, no engine, no radio. I heard a truck horn. Three long ones, every minute, all night.', 'Only one truck here, so I knew who it was. Your grandfather, parked at the end of the pier. I rowed to it.', 'I painted the boat for that. There was paint left over. Put this on your doors.'],
@@ -103,7 +103,7 @@ export const CHARACTER: Record<VillagerId, Character> = {
     present: { seeds: ['tomato', 8], says: 'Sachiko gave you 8 tomato seeds' },
   },
   umeda: {
-    loves: ['seabream', 'mushroom'], likes: ['squid', 'trout', 'daikon', 'negi', 'herb'],
+    loves: ['seabream', 'mushroom', 'yellowtail'], likes: ['squid', 'trout', 'daikon', 'negi', 'herb'],
     stories: [
       ['I trained in a kitchen with nineteen chefs and no windows. I can open the back door here and touch my ingredients.'],
       ['A critic came once. He wrote that the soup was "honest". I had it framed.', 'Then Haru read it and said, "Well, what else would it be?" I took it down again.', 'Bream. From this morning. Eat it yourself, do not deliver it to anyone.'],

@@ -16,6 +16,8 @@ export interface CameraSubject {
   body: Object3D;
   /** Sit back this far instead, to take in more than one person. */
   from?: number;
+  /** On foot, but aboard something: swing round behind it as it goes. */
+  trail?: { yaw: number; pace: number };
 }
 
 const SENSITIVITY = 0.0023;
@@ -62,6 +64,7 @@ export class CameraRig {
   /** How far the view has turned into the bend. */
   private bend = 0;
   private lastYaw = 0;
+  private trailing = 10;
   private ready = false;
   /** 0 behind the truck, 1 riding on it. */
   private aboard = 0;
@@ -127,6 +130,8 @@ export class CameraRig {
       this.yaw += angleDelta(this.yaw, s.truckYaw + this.offset + (riding ? 0 : this.bend)) * (moved ? 1 : damp(lerp(1.6, 5, m), dt));
     } else {
       this.yaw -= look.x * SENSITIVITY;
+      this.trailing = moved ? 0 : this.trailing + dt;
+      if (s.trail) this.yaw += angleDelta(this.yaw, s.trail.yaw) * damp(1.5, dt) * smoothstep(1.4, 2.8, this.trailing) * smoothstep(0.4, 1.6, s.trail.pace);
       // Entering the truck should start from wherever we're looking now.
       this.offset = angleDelta(s.truckYaw, this.yaw);
       this.lookIdle = 10;

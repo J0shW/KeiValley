@@ -2,12 +2,13 @@ import { SEASON_NAMES, type SeasonId } from '../world/Season';
 import type { Action } from '../interaction/Interaction';
 import type { Task } from '../story/Story';
 
-export type Mode = 'walk' | 'carry' | 'drive';
+export type Mode = 'walk' | 'carry' | 'drive' | 'row';
 export type Slip = Task & { distance: number; bearing: number };
 
 const GUIDE: Record<Mode, [string, string][]> = {
   walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['F', 'Follow next'], ['B', 'Notebook'], ['J', 'Map']],
   carry: [['Mouse', 'Aim'], ['E', 'Set down'], ['R', 'Turn box'], ['WASD', 'Walk']],
+  row: [['W S', 'Row / back up'], ['A D', 'Turn'], ['Shift', 'Pull harder'], ['E', 'Cast / step ashore'], ['Mouse', 'Look'], ['B', 'Notebook'], ['J', 'Map']],
   drive: [['W S', 'Go / brake'], ['A D', 'Steer'], ['Space', 'Handbrake'], ['H', 'Horn'], ['Q', 'Radio'], ['C', 'Cruise'], ['R', 'Reset truck'], ['V', 'Change view'], ['F', 'Follow next'], ['E', 'Get out']],
 };
 

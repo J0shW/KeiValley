@@ -71,6 +71,13 @@ const key = (b: BuyerId, l: Line) => `${b}:${l}`;
 /** A steady number for a buyer, a line and a day, 0 to 1. */
 const luck = (b: BuyerId, l: Line, day: number) => { let h = day * 374761393; for (const c of key(b, l)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 
+/** Places that sell your boxes while you're away: how many they hold, and how many hours it takes to sell one. */
+export type StallId = 'station' | 'upstore';
+export const STALLS: Record<StallId, { title: string; room: number; pace: number }> = { station: { title: 'Your stall', room: 6, pace: 2.2 }, upstore: { title: 'Your shelf in Okuyama', room: 9, pace: 2.8 } };
+/** Fish is worth most where there is no sea. */
+const UPHILL: Partial<Record<Line, number>> = { fish: 1.3, veg: 1.1, wild: 1.12, rice: 1, tea: 1 };
+const ASKED: Line[] = ['fish', 'veg', 'wild', 'fish', 'veg'];
+
 /** Who wants what, and what they'll give for it. Filling a shelf brings the price down; time brings it back. */
 export class Market {
   constructor(private state: State, private friendly: (id: VillagerId) => number) {}
@@ -123,18 +130,30 @@ export class Market {
     return true;
   }
 
-  // ---- your stall at the roadside station ----
-  static readonly STALL = 6;
-  /** Hours it takes to sell one box. */
-  static readonly PACE = 2.2;
-  /** The station has its own rice on sale, so nobody pays much for yours. */
-  stallPrice(kind: CargoKind) { return Math.round((worth(kind) * (kind === 'rice' ? 0.62 : 0.94)) / 10) * 10; }
+  // ---- places that sell for you while you're elsewhere ----
+  own(at: StallId) { const s = this.state.s; return at === 'station' ? s.stall : (s.shelf ??= { boxes: [], cash: 0, clock: 0, gone: [], sold: 0 }); }
+  /** What somebody in Okuyama has asked for, for the next few days. */
+  get asked(): Line { return ASKED[Math.floor(luck('upstore', 'veg', Math.floor((this.state.s.day - 1) / 3) + 7) * ASKED.length)]; }
+  /** The station has its own rice on sale, so nobody pays much for yours. Up the mountain, they've been waiting. */
+  stallPrice(kind: CargoKind, at: StallId = 'station') {
+    const line = lineOf(kind), rate = at === 'station' ? (kind === 'rice' ? 0.62 : 0.94) : (UPHILL[line!] ?? 0.9) * (line === this.asked ? 1.35 : 1);
+    return Math.round((worth(kind) * rate) / 10) * 10;
+  }
+  /** What's been sold, by place. */
   tend(hours: number) {
-    const s = this.state.s.stall;
-    if (!s.boxes.length) { s.clock = 0; return 0; }
-    s.clock += hours;
-    let n = 0;
-    while (s.clock >= Market.PACE && s.boxes.length) { s.clock -= Market.PACE; s.cash += this.stallPrice(s.boxes.shift()!); n++; }
+    const n: Record<StallId, number> = { station: 0, upstore: 0 };
+    for (const at of Object.keys(STALLS) as StallId[]) {
+      if (at === 'upstore' && !this.state.s.shelf) continue;
+      const s = this.own(at), { pace } = STALLS[at];
+      if (!s.boxes.length) { s.clock = 0; continue; }
+      s.clock += hours;
+      while (s.clock >= pace && s.boxes.length) {
+        // People take what they came for first
+        const i = at === 'upstore' ? Math.max(0, s.boxes.findIndex((k) => lineOf(k) === this.asked)) : 0, kind = s.boxes[i];
+        s.clock -= pace; s.cash += this.stallPrice(kind, at); s.boxes.splice(i, 1); n[at]++;
+        if (at === 'upstore') { const { shelf } = this.state.s; shelf!.gone.push(kind); shelf!.sold++; }
+      }
+    }
     return n;
   }
 }

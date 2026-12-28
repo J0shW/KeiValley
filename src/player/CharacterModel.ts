@@ -24,7 +24,7 @@ export interface Pose {
   /** Swinging a foot at a ball: -1 is drawn back, 1 is followed through. */
   kick?: number;
   /** Things in hand, right then left, in world space, and how firmly (0..1). */
-  hold?: { at: Vector3[]; sure: number };
+  hold?: { at: Vector3[]; sure: number; /** On your feet, rather than in a seat. */ standing?: boolean };
 }
 /** Little bits of business people do on their own. */
 export type Doing = 'idle' | 'wave' | 'sweep' | 'dig' | 'lookOut' | 'stretch' | 'write' | 'drink' | 'sit' | 'cheer' | 'lean';
@@ -348,7 +348,7 @@ export class CharacterModel {
       if (this.brolly && right && this.shelter > 0.01) to(0.155, 0.075, 0.3, this.shelter, { elbow: [0.35, -1, -0.2] });
       const down = this.sit * (1 - say) * (1 - busy * (act === 'sit' || (p.perched && !right) ? 0 : 1));
       if (down > 0.01) { if (hands === 'lap' || !p.seated) this.feel(arm, this.legs[i].upper, side * 0.018, -0.27, 0.098 * girth, down, { elbow: [0.8, -0.6, -0.5], turn: 0.95, wrist: 0.1, palm: 0.055 }); else arm.lay(down, 0.9 + p.steer * side * 0.35, 0, -0.05, 0.62 - p.steer * side * 0.25, 0.8); }
-      if (p.hold) this.touch(arm, p.hold.at[side < 0 ? 0 : 1], p.hold.sure * this.sit, { elbow: [0.55, -1, -0.15], turn: 0.55 });
+      if (p.hold) this.touch(arm, p.hold.at[side < 0 ? 0 : 1], p.hold.sure * (p.hold.standing ? 1 : this.sit), { elbow: [0.55, -1, -0.15], turn: 0.55 });
       // Left standing for a moment, they find their way in
       if (hands === 'pockets' && this.ease > 0.01) this.feel(arm, B.hips, side * 0.128, -0.052, 0.062, this.ease, { elbow: [0.6, -0.4, -0.8], turn: 0.25 });
     });

@@ -1,5 +1,6 @@
 import { CatmullRomCurve3, Color, Vector3 } from 'three';
 import { fbm, lerp, noise, smoothstep } from '../core/math';
+import { onIslet } from './islets';
 import { HILLS, ISLAND, LANDS, onIsland, PADDIES, QUAY, ROADS, SITES, TUNNEL_HEIGHT, type Box, type Landmass, type Paddy, type Quay, type Site, type SiteKind } from './layout';
 import { built, FRONTAGES, HARBOURS, openness, PADDY_FIELDS, PLOT, RIVERS } from './mainland';
 import { Relief } from './Relief';
@@ -195,7 +196,7 @@ export class Land {
 
   /** How thickly trees grow on the mainland, 0 to 1. */
   wood(x: number, z: number, coast: number) {
-    if (coast < 9) return 0;
+    if (coast < 9 || onIslet(x, z)) return 0;
     const open = openness(x, z);
     return open >= 1 ? 0 : smoothstep(-0.62, -0.38, fbm(x * 0.009, z * 0.009, 3)) * smoothstep(9, 24, coast) * (1 - open);
   }
@@ -579,7 +580,7 @@ function paint(p: Patch, ground: (Site | null)[], forest: (x: number, z: number,
 
     const beach = smoothstep(17, 9, d + n1 * 9) * smoothstep(3.4, 2, h);
     c.lerp(PAL.sand, beach);
-    c.lerp(PAL.wetSand, smoothstep(0.7, 0.1, h) * smoothstep(8, 3, d) * 0.7);
+    c.lerp(PAL.wetSand, smoothstep(0.7, 0.1, h) * smoothstep(8, 3, d) * (onIslet(x, z) ? 0.25 : 0.7));
     if (h < 0) c.lerp(PAL.seabed, smoothstep(-0.4, -5, h));
     grass *= 1 - smoothstep(0.1, 0.7, beach);
 

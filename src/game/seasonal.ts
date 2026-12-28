@@ -18,7 +18,7 @@ export const FOUND: Record<WildId, SeasonId[]> = {
 };
 /** Who's running. Multiplies how often each fish bites. */
 export const RUN: Record<SeasonId, Partial<Record<FishId, number>>> = {
-  spring: { seabream: 2.4, squid: 0.7 }, summer: { squid: 1.7, sardine: 1.5 }, autumn: { mackerel: 2.2, sardine: 1.3 }, winter: { seabream: 1.4, squid: 1.3, sardine: 0.5 },
+  spring: { seabream: 2.4, squid: 0.7 }, summer: { squid: 1.7, sardine: 1.5 }, autumn: { mackerel: 2.2, sardine: 1.3 }, winter: { yellowtail: 2, seabream: 1.4, squid: 1.3, sardine: 0.5 },
 };
 /** Vegetables nobody else has just now are worth a good deal more. */
 export const dearness = (id: GoodId, s: SeasonId) => (id in BEST && sulks(id as CropId, s) ? 1.6 : 1);

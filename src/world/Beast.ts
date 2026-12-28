@@ -56,6 +56,33 @@ const hog = (piglet: boolean): Breed => ({
   eye: { at: [0.077, 0.045, 0.135], r: 0.0115, color: '#120d0a' }, nose: { at: [0, -0.077, piglet ? 0.318 : 0.388], r: [0.042, 0.037, 0.014], color: '#6d5148' },
 });
 
+/** Rounder in the face than a fox, longer in the tail, and entirely its own idea. */
+type Coat = 'ginger' | 'tabby' | 'patch' | 'grey';
+const cat = (coat: Coat): Breed => ({
+  tall: 0.235, cell: 0.0085, stride: 0.42,
+  torso: blend(0.05, ball([0, 0.004, 0.1], [0.055, 0.064, 0.085]), ball([0, 0, -0.02], [0.054, 0.06, 0.12]), ball([0, 0, -0.135], [0.06, 0.066, 0.08]), ball([0, 0.026, 0.155], 0.044)),
+  head: blend(0.016, ball([0, 0.02, 0.012], [0.052, 0.046, 0.048]), ball([0, 0.004, 0.048], [0.025, 0.018, 0.02]), pair(ball([0.026, 0.008, 0.026], [0.024, 0.021, 0.022])), pair(blend(0.006, limb([0.029, 0.05, 0.004], [0.039, 0.089, 0], 0.016, 0.003), limb([0.017, 0.055, 0.004], [0.037, 0.082, 0], 0.01, 0.003)))),
+  tail: blend(0.02, limb([0, 0, 0.01], [0, -0.03, -0.12], 0.0165, 0.0155), limb([0, -0.03, -0.12], [0, -0.012, -0.25], 0.0155, 0.0125)),
+  nape: [0, 0.026, 0.152], neck: [0, 0.062, 0.046], rump: [0, 0.03, -0.2], throat: limb([0, 0, 0], [0, 0.066, 0.045], 0.043, 0.036),
+  box: { torso: [[-0.09, -0.1, -0.25], [0.09, 0.12, 0.23]], head: [[-0.08, -0.05, -0.06], [0.08, 0.11, 0.09]], tail: [[-0.04, -0.07, -0.29], [0.04, 0.04, 0.05]] },
+  coat: (part, x, y, z) => {
+    const n = noise(x * 1.4, y * 1.4, z * 1.4) * 0.02, [base, dark, pale] = { ginger: ['#cf8440', '#b0662b', '#f4e6d2'], tabby: ['#8f8068', '#4c4236', '#d6c8ae'], patch: ['#f2ede2', '#2f2b2a', '#f2ede2'], grey: ['#7c838a', '#666d75', '#99a0a6'] }[coat];
+    if (coat === 'patch') {
+      if (part === 'head') return y > 0.03 + n + Math.abs(x) * -0.25 && z < 0.045 ? (x > 0.004 ? dark : '#c67a3c') : base;
+      if (part === 'tail') return dark; if (part === 'thigh' || part === 'shin') return base;
+      return Math.sin(z * 21 + 1.2) * Math.sin(x * 17 + y * 12 + 0.6) + n * 6 > 0.24 ? (z > 0 ? dark : '#c67a3c') : base;
+    }
+    const band = (v: number) => Math.sin(v) + n * 14 > 0.45;
+    if (part === 'shin') return y < -0.075 + n && coat !== 'grey' ? pale : band(y * 170) ? dark : base;
+    if (part === 'thigh') return band(y * 130) ? dark : base;
+    if (part === 'tail') return z < -0.215 ? dark : band(z * 95) ? dark : base;
+    if (part === 'head') return y < 0.006 + n && z > 0.012 ? pale : y > 0.034 && Math.abs(x) < 0.03 && band(x * 330) ? dark : base;
+    return y < -0.036 + n ? pale : z > 0.15 && y < 0.03 ? pale : band(z * 92 + y * 14) && y > -0.02 ? dark : base;
+  },
+  leg: { front: [0.031, -0.02, 0.105], hind: [0.034, -0.012, -0.14], thigh: 0.105, shin: 0.1, r: [0.028, 0.0145, 0.0115], paw: [0.0145, 0.011, 0.02] },
+  eye: { at: [0.0215, 0.024, 0.0525], r: 0.0082, color: coat === 'grey' ? '#7a6a1c' : coat === 'patch' ? '#54602a' : '#4d5220' }, nose: { at: [0, 0.011, 0.0675], r: [0.0052, 0.0038, 0.0038], color: '#b06a62' },
+});
+
 const FUR = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
 const made = new Map<string, { torso: BufferGeometry; head: BufferGeometry; tail: BufferGeometry; throat?: BufferGeometry; thigh: BufferGeometry; shin: BufferGeometry; breed: Breed }>();
 const c = new Color();
@@ -69,9 +96,9 @@ function flesh(f: Form, [min, max]: [V3, V3], cell: number, coat: (x: number, y:
 function shape(kind: BeastKind) {
   let m = made.get(kind);
   if (m) return m;
-  const breed = kind === 'fox' ? FOX : hog(kind === 'piglet'), { cell, box, coat, leg: { thigh, shin, r, paw } } = breed, w = r[0] + 0.02, on = (p: Parameters<Breed['coat']>[0]) => (x: number, y: number, z: number) => coat(p, x, y, z);
+  const breed = kind === 'fox' ? FOX : kind.startsWith('cat-') ? cat(kind.slice(4) as Coat) : hog(kind === 'piglet'), { cell, box, coat, leg: { thigh, shin, r, paw } } = breed, w = r[0] + 0.02, on = (p: Parameters<Breed['coat']>[0]) => (x: number, y: number, z: number) => coat(p, x, y, z);
   m = {
-    breed, throat: breed.throat && flesh(breed.throat, [[-0.09, -0.09, -0.09], [0.09, 0.2, 0.17]], cell, (x, y, z) => (z - y * 0.75 > 0.012 + noise(x, y, z) * 0.012 && Math.abs(x) < 0.043 ? '#f1e9dc' : '#c4652f')), torso: flesh(breed.torso, box.torso, cell, on('torso')), head: flesh(breed.head, box.head, cell * 0.62, on('head')), tail: flesh(breed.tail, box.tail, cell * 0.9, on('tail')),
+    breed, throat: breed.throat && flesh(breed.throat, [[-0.09, -0.09, -0.09], [0.09, 0.2, 0.17]], cell, (x, y, z) => { const front = z - y * 0.75 > 0.012 + noise(x, y, z) * 0.012; return kind === 'fox' ? (front && Math.abs(x) < 0.043 ? '#f1e9dc' : '#c4652f') : coat('head', x, front ? 0 : 0.026, front ? 0.03 : -0.02); }), torso: flesh(breed.torso, box.torso, cell, on('torso')), head: flesh(breed.head, box.head, cell * 0.62, on('head')), tail: flesh(breed.tail, box.tail, cell * 0.9, on('tail')),
     thigh: flesh(limb([0, 0, 0], [0, -thigh, 0], r[0], r[1]), [[-w, -thigh - w, -w], [w, w, w]], cell * 0.7, on('thigh')),
     shin: flesh(blend(0.01, limb([0, 0, 0], [0, -shin, 0], r[1], r[2]), ball([0, -shin, paw[2] * 0.4], paw)), [[-w, -shin - w, -w], [w, w, w]], cell * 0.55, on('shin')),
   };
@@ -79,8 +106,8 @@ function shape(kind: BeastKind) {
   return m;
 }
 
-export type BeastKind = 'fox' | 'boar' | 'piglet';
-/** What it's up to. `sit` is for foxes; `root` is nose down, `alert` is head up. */
+export type BeastKind = 'fox' | 'boar' | 'piglet' | `cat-${Coat}`;
+/** What it's up to. `sit` is for foxes and cats, `curl` for cats with nowhere to be; `root` is nose down, `alert` is head up. */
 export type Mood = 'idle' | 'sit' | 'root' | 'alert' | 'curl';
 
 /** An animal. It goes where it's told, and its legs keep up. */
@@ -93,7 +120,7 @@ export class Beast {
   private torso = new Group(); private nape = new Group(); private head = new Group(); private tail = new Group();
   private legs: { hip: Group; knee: Group; front: boolean; phase: number }[] = [];
   private breed: Breed; private step = 0; private clock = Math.random() * 9;
-  private low = 0; private down = 0; private up = 0; private look = 0; private lean = 0;
+  private low = 0; private down = 0; private up = 0; private look = 0; private lean = 0; private loaf = 0;
 
   constructor(readonly kind: BeastKind, scene: Scene, readonly size = 1) {
     const s = shape(kind), { breed } = s, add = (to: Group, g: BufferGeometry, mat = FUR) => { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; to.add(m); return m; };
@@ -102,6 +129,7 @@ export class Beast {
     this.head.position.set(...breed.neck); this.tail.position.set(...breed.rump); this.nape.position.set(...breed.nape); this.nape.add(this.head); if (s.throat) add(this.nape, s.throat); this.torso.add(this.nape, this.tail);
     const shiny = (color: string) => new MeshStandardMaterial({ color, roughness: 0.22 }), eye = shiny(breed.eye.color), { eye: e, nose: n } = breed;
     for (const k of [1, -1]) add(this.head, new SphereGeometry(e.r, 10, 8).translate(k * e.at[0], e.at[1], e.at[2]), eye).castShadow = false;
+    if (kind.startsWith('cat-')) for (const k of [1, -1]) add(this.head, new SphereGeometry(1, 8, 6).scale(0.0027, 0.0066, 0.002).translate(k * (e.at[0] + 0.0012), e.at[1], e.at[2] + e.r * 0.86), shiny('#0d0c0a')).castShadow = false;
     add(this.head, new SphereGeometry(1, 12, 8).scale(...n.r).translate(...n.at), shiny(n.color)).castShadow = false;
     if (kind === 'boar') { const ivory = new MeshStandardMaterial({ color: '#e6dcc3', roughness: 0.5 }); for (const k of [1, -1]) { const t = add(this.head, new SphereGeometry(1, 8, 6).scale(0.008, 0.034, 0.008), ivory); t.position.set(k * 0.05, -0.058, 0.3); t.rotation.set(-0.35, 0, -k * 0.5); } }
     for (const front of [true, false]) for (const k of [1, -1]) {
@@ -137,20 +165,21 @@ export class Beast {
     this.down = lerp(this.down, this.mood === 'root' ? 1 : 0, k); this.up = lerp(this.up, this.mood === 'alert' ? 1 : 0, k);
     this.look = lerp(this.look, clamp(this.gaze, -1.1, 1.1), k);
     this.group.rotation.y = this.yaw;
-    const sit = this.low, fox = this.kind === 'fox', swing = lerp(0.34, 0.62, run) * moving;
+    const curled = this.mood === 'curl' && moving < 0.2; this.loaf = lerp(this.loaf, curled ? 1 : 0, damp(3, dt));
+    const sit = this.low, loaf = this.loaf, fox = this.kind !== 'boar' && this.kind !== 'piglet', swing = lerp(0.34, 0.62, run) * moving;
     this.lean = -0.72 * sit + (fox ? 0.1 : 0.05) * this.down * (1 - sit) + Math.sin(this.step * (run > 0.5 ? 1 : 2)) * 0.03 * moving * (1 + run);
     this.torso.rotation.x = this.lean;
-    this.torso.position.y = b.tall * (1 - sit) + b.tall * 0.665 * sit + Math.sin(t * 1.9) * 0.002 + Math.abs(Math.sin(this.step)) * 0.012 * moving - this.down * b.tall * 0.05;
+    this.torso.position.y = b.tall * (1 - sit) + b.tall * 0.665 * sit + Math.sin(t * 1.9) * 0.002 + Math.abs(Math.sin(this.step)) * 0.012 * moving - this.down * b.tall * 0.05 - loaf * b.tall * 0.7;
     const sniff = this.down * Math.sin(t * 7) * 0.05;
     this.nape.rotation.x = fox ? this.down * 1.25 - sit * 0.1 : 0;
-    this.head.rotation.set((fox ? -0.35 : 0.62) * this.down * (1 - sit * 0.4) + sniff - this.up * 0.18 - this.lean * 0.95 + (fox ? 0.05 : 0.2) * (1 - this.up), this.look, 0);
+    this.head.rotation.set((fox ? -0.35 : 0.62) * this.down * (1 - sit * 0.4) + sniff - this.up * 0.18 - this.lean * 0.95 + (fox ? 0.05 : 0.2) * (1 - this.up) + loaf * (0.34 + Math.sin(t * 0.9) * 0.03), this.look, 0);
     this.head.position.y = b.neck[1] - this.down * b.tall * (fox ? 0 : 0.12);
-    this.tail.rotation.set(fox ? 0.1 + sit * 0.75 - run * 0.35 : this.up * -0.9, Math.sin(t * (fox ? 1.3 : 6)) * (fox ? 0.18 + sit * 0.1 : 0.4) + (fox ? sit * 0.7 : 0), 0);
+    this.tail.rotation.set(fox ? 0.1 + sit * 0.75 - run * 0.35 : this.up * -0.9, Math.sin(t * (fox ? 1.3 : 6)) * (fox ? 0.18 + sit * 0.1 : 0.4) + (fox ? sit * 0.7 + loaf * 1.7 : 0), 0);
     for (const l of this.legs) {
       const ph = this.step + (run > 0.5 ? (l.front ? 0 : Math.PI * 0.85) + (l.phase ? 0.5 : 0) : l.phase), s = Math.sin(ph) * swing, lift = Math.max(0, Math.cos(ph)) * swing * 1.5;
       const stand = l.front ? 0.05 : -0.32, bend = l.front ? -0.08 : 0.56;
       // Sitting: the front legs stay upright under the chest, the back ones fold away
-      l.hip.rotation.x = lerp(stand - s, l.front ? -this.lean : -1.25 - this.lean, sit); l.knee.rotation.x = lerp(bend + lift, l.front ? 0 : 2.55, sit);
+      l.hip.rotation.x = lerp(lerp(stand - s, l.front ? -this.lean : -1.25 - this.lean, sit), l.front ? -1.35 : -1.45, loaf); l.knee.rotation.x = lerp(lerp(bend + lift, l.front ? 0 : 2.55, sit), l.front ? 2.75 : 2.85, loaf);
     }
   }
 }
