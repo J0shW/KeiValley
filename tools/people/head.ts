@@ -15,7 +15,12 @@ const lens = (r: number, open: number): Form => { const [ex, ey, ez] = EYE, h = 
 const SHUT: V3[] = curve([[0.0165, -0.006, 0.08], [0.0245, 0.0012, 0.084], [0.0335, 0.003, 0.083], [0.0415, -0.001, 0.0775], [0.0485, -0.0085, 0.069]], 14);
 
 /** Half the width of the mouth, and how far its corners lift. */
-const mouthOf = (f: Face) => [(f.young ? 0.0125 : 0.0185) + f.smile * 0.0065, (f.young ? 0.0002 : 0.001) + f.smile * 0.0078];
+const mouthOf = (f: Face) => [(f.young ? 0.0192 : 0.0185) + f.smile * 0.0065, (f.young ? 0.0002 : 0.001) + f.smile * 0.0078];
+/** Where the lips meet, found by looking straight at the face, so it lies exactly on it. */
+const parting = (d: Form, f: Face, n: number): V3[] => { const [w, up] = mouthOf(f); return Array.from({ length: n + 1 }, (_, i) => {
+  const u = i / n, x = u * w, y = f.my - 0.0622 + up * u * u; let a = 0.03, b = 0.115; for (let k = 0; k < 22; k++) { const m = (a + b) / 2; if (d(x, y, m) < 0) a = m; else b = m; }
+  return [x, y, a] as V3;
+}); };
 /** Clean planes and simple shapes: brow, cheeks, nose, one line for the mouth, and no fuss. */
 function visageForm(f: Face): Form {
   const [nw, nl, nh] = f.nose, s = f.smile, a = f.age, W = f.wide, shut = f.open === 0;
@@ -37,9 +42,13 @@ function visageForm(f: Face): Form {
     d = blend(0.008, d, pair(ball([0.0108 * nw, -0.0345 * nl, 0.0845 + nh * 0.6], [0.0068 * nw, 0.0062, 0.008])));
   }
   const [w, up] = mouthOf(f), Z = 0.0835;
-  d = blend(0.01, d, limb([-w * 0.32, f.my - 0.0685, Z - 0.0022], [w * 0.32, f.my - 0.0685, Z - 0.0022], 0.0048), pair(limb([0.0015, f.my - 0.057, Z - 0.0012], [w * 0.55, f.my - 0.0585 + up * 0.25, Z - 0.0045], 0.0036, 0.0024)));
+  if (f.young) {
+    // An upper lip that comes forward to a soft bow, and a fuller lower one under it
+    const at = (u: number, y: number, z: number): V3 => [u * w, f.my + y + up * u * u, Z + z];
+    d = blend(0.007, d, pair(limb(at(0.08, -0.0592, 0.0004), at(0.62, -0.0608, -0.0066), 0.0032, 0.0016)), limb(at(-0.25, -0.0662, -0.0012), at(0.25, -0.0662, -0.0012), 0.0038), pair(limb(at(0.25, -0.0662, -0.0012), at(0.64, -0.0645, -0.0068), 0.0038, 0.0018)));
+  } else d = blend(0.01, d, limb([-w * 0.32, f.my - 0.0685, Z - 0.0022], [w * 0.32, f.my - 0.0685, Z - 0.0022], 0.0048), pair(limb([0.0015, f.my - 0.057, Z - 0.0012], [w * 0.55, f.my - 0.0585 + up * 0.25, Z - 0.0045], 0.0036, 0.0024)));
   const lines: { pts: V3[]; w: number; d: number; both?: boolean }[] = [
-    { pts: curve([[0, f.my - 0.0622, 0.09], [w * 0.55, f.my - 0.0618 + up * 0.3, 0.086], [w, f.my - 0.0622 + up, 0.076], [w + 0.0022, f.my - 0.0608 + up * 1.15, 0.073]], 8), w: f.young ? 0.0021 : 0.0026, d: f.young ? 0.0013 : 0.0022, both: true },
+    { pts: f.young ? parting(d, f, 10) : curve([[0, f.my - 0.0622, 0.09], [w * 0.55, f.my - 0.0618 + up * 0.3, 0.086], [w, f.my - 0.0622 + up, 0.076], [w + 0.0022, f.my - 0.0608 + up * 1.15, 0.073]], 8), w: f.young ? 0.0021 : 0.0026, d: f.young ? 0.0013 : 0.0022, both: true },
     { pts: curve([[0.0165 * nw, -0.0345, 0.083], [0.0275, -0.0485, 0.079], [0.0325 + s * 0.003, -0.063, 0.069]], 6), w: 0.0042, d: a * 0.0028 + s * a * 0.001, both: true },
   ];
   if (a > 0.3) {
@@ -67,6 +76,11 @@ function lash(r: number, open: number, wing: number): V3[] {
   const h = LR - open * r * 0.66, W = LR * 1.1 * Math.sqrt(1 - (h / LR) ** 2);
   return Array.from({ length: 15 }, (_, i) => { const t = i / 14, dx = -W * 0.9 + t * (W * 1.86 + wing), y = EYE[1] - h + LR * Math.sqrt(Math.max(0, 1 - (dx / (LR * 1.1)) ** 2)), q = r + 0.0026; return [EYE[0] + dx, Math.max(y, EYE[1] - 0.001) + Math.max(0, t - 0.86) * wing * 4, EYE[2] + Math.sqrt(Math.max(0, q * q - Math.min(q * q * 0.8, dx * dx) - (y - EYE[1]) ** 2)) + 0.0004] as V3; });
 }
+/** The outline of the lips, seen from the front: less than 0 inside. */
+const lips = (f: Face): Form => { const [w, up] = mouthOf(f); return (x, y) => {
+  const X = Math.abs(x) / w, v = y - (f.my - 0.0622 + up * X * X); if (X >= 1) return Math.max(Math.abs(x) - w, 0.0002);
+  return Math.abs(v) - (v > 0 ? 0.0043 * (1 - X ** 1.9) * (1 - 0.2 * Math.exp(-((X / 0.14) ** 2))) : 0.0056 * (1 - X * X) ** 0.8);
+}; };
 /** The edge of the lower lid, from corner to corner. */
 function rim(r: number, open: number): V3[] {
   const h = LR - open * r * 0.66, W = LR * 1.1 * Math.sqrt(1 - (h / LR) ** 2), q = r + 0.0016;
@@ -79,7 +93,7 @@ const complexion = (L: Look, smile: number): Paint => {
   const base = L.skin ?? '#e2b08c', age = L.age ?? 0, ruddy = L.young ? -0.18 : 0.25 + age * 0.55 + ((L.cheeks ?? 1) - 1) * 2, blush = tone(mixHex(base, '#d2553f', 0.55), 0), lip = mixHex(base, '#a8443c', 0.5);
   return layers(base, [blush, (x, y, z) => near([0.043, -0.0325, 0.066], 0.032)(x, y, z) * (L.young ? 0.3 : 0.42 + ruddy * 0.3)], [blush, (x, y, z) => near([0, -0.031, 0.1], 0.021)(x, y, z) * (L.young ? 0.16 : 0.34 + ruddy * 0.3)], [blush, (x, _y, z) => smoothstep(0.078, 0.09, Math.abs(x)) * (z < 0.03 ? (L.young ? 0.2 : 0.5) : 0)],
     ['#a8653f', (x, y, z) => smoothstep(0.5, 0.66, noise(x * 170 + 9, y * 170, z * 170)) * 0.5 * (L.freckles ?? 0) * smoothstep(0.03, 0.012, Math.abs(y + 0.022)) * smoothstep(0.05, 0.075, z)],
-    [lip, (x, y, z) => { const w = (L.young ? 0.0115 : 0.0165) + smile * 0.005, X = Math.abs(x) / w, mid = mouthUp(L) - 0.0632 + smile * 0.0055 * X * X; return z > 0.068 && X < 1 ? smoothstep(1, 0.6, X) * smoothstep(0.0085, 0.005, Math.abs(y - mid)) * 0.62 : 0; }]);
+    ...(L.young ? [] : [[lip, (x, y, z) => { const w = 0.0165 + smile * 0.005, X = Math.abs(x) / w, mid = mouthUp(L) - 0.0632 + smile * 0.0055 * X * X; return z > 0.068 && X < 1 ? smoothstep(1, 0.6, X) * smoothstep(0.0085, 0.005, Math.abs(y - mid)) * 0.62 : 0; }] as [string, (x: number, y: number, z: number) => number]]));
 };
 export function mixHex(a: string, b: string, t: number) { return '#' + [1, 3, 5].map((i) => Math.round(lerp(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), t)).toString(16).padStart(2, '0')).join(''); }
 
@@ -213,7 +227,8 @@ export function head(L: Look): Pieces {
   const neck = limb([0, -0.19, L.young ? -0.016 : -0.034], [0, -0.075, -0.014], (L.bust || kid ? 0.0465 : 0.054) * (L.neck ?? 1), (L.bust || kid ? 0.0435 : 0.051) * (L.neck ?? 1));
   // The back of the skull is never seen under hair, so it isn't made
   const covered: Form = L.hairStyle === 'none' ? () => -1 : (_x, y, z) => Math.min(-0.012 - z, y - 0.0) - Math.max(0, 0.01 - y);
-  add(both(0.002, blend(0.02, F, neck), covered), [-0.115, -0.185, -0.13], [0.115, 0.135, 0.125], L.hat === 'ballcap' ? 0.0026 : 0.0031, 'skin', complexion(L, f.smile), visage(L));
+  const under = lips(f), face: Form = L.young ? (x, y, z) => { const d = F(x, y, z); return Math.abs(d) > 0.01 || z < 0.03 ? d : d + 0.0014 * smoothstep(-0.0002, -0.0012, under(x, y, z)); } : F;
+  add(both(0.002, blend(0.02, face, neck), covered), [-0.115, -0.185, -0.13], [0.115, 0.135, 0.125], L.young && L.hairStyle === 'crop' ? 0.0022 : 0.0031, 'skin', complexion(L, f.smile), visage(L));
   const h = hair(L); if (h) add(h.form, [-0.15, h.low, -0.21], [0.15, 0.185, 0.14], L.young && L.hairStyle === 'crop' && L.hat === 'ballcap' ? 0.0029 : 0.0045, 'hair', L.hairStyle === 'crop' ? layers(locks, [tone(locks, 0.16), (x, y, z) => smoothstep(0.1, 0.7, noise(x * 60, y * 22, z * 60)) * 0.5], [mixHex(locks, skin, 0.62), (_x, y, z) => smoothstep(0.012, -0.044, y - Math.max(0, z + 0.02) * 0.9) * (L.young && z > -0.002 ? 0 : 1)]) : strands(locks, h.tall));
   for (const q of hats(L)) add(q.form, q.min, q.max, q.cell, q.stuff, q.paint);
 
@@ -225,9 +240,13 @@ export function head(L: Look): Pieces {
   // Brows, brushed on in one stroke each
   const heavy = L.beard ? 1.45 : L.bust ? 0.82 : L.young ? 0.92 : 1.15, len = L.bust ? 0.0305 : L.young ? 0.0315 : 0.035, arch = L.young ? 0.0035 : 0.0055, by = L.hat === 'cap' || L.beard ? 0.0225 : L.hat === 'ballcap' ? 0.0218 : 0.0255, browTint = age > 0.75 ? mixHex(L.beard ?? locks, '#8f877c', 0.35) : L.young ? mixHex(locks, skin, 0.1) : tone(L.beard ?? locks, -0.06);
   both2(steady(onto(F, curve([[0.0135, by, 0.088], [0.0135 + len * 0.45, by + arch, 0.083], [0.0135 + len, by - (L.bust ? 0.001 : -0.0008), 0.069]], 11), 0.0003), 3), [0.62, 0.92, 1, 1, 1, 0.97, 0.92, 0.86, 0.76, 0.62, 0.42, 0.15].map((k) => k * 0.0037 * heavy), 'hair', browTint, only('brows'), 0.62);
+  if (L.young) {
+    const shape = lips(f), my = f.my - 0.0622;
+    add(both(0.0018, grow(F, 0.0008), shape), [-0.026, my - 0.0105, 0.045], [0.026, my + 0.0095, 0.099], 0.0011, 'skin', layers(mixHex(skin, '#b9584b', 0.3), [mixHex(skin, '#a34a40', 0.4), (_x, y) => smoothstep(-0.0004, 0.0006, y - my)]), visage(L));
+  }
   // One line for the mouth, and a dark behind it for talking
-  const [w, up] = mouthOf(f), half = steady(onto(F, curve([[0, f.my - 0.0622, 0.09], [w * 0.55, f.my - 0.0618 + up * 0.3, 0.086], [w, f.my - 0.0622 + up, 0.076], [w + 0.0025, f.my - 0.06 + up * 1.15, 0.073]], 10), 0.0004)), line = [...mirror(half).reverse(), ...half.slice(1)];
-  draw(line, line.map((_, i) => 0.00125 * (1 - Math.abs(i / 10 - 1) ** 3 * 0.8)), 'hide', mixHex(skin, L.young ? '#8a3f36' : '#6e2a24', 0.72), visage(L));
+  const [w, up] = mouthOf(f), half = L.young ? parting(F, f, 10).map(([x, y, z]) => [x, y, z + 0.0009] as V3) : steady(onto(F, curve([[0, f.my - 0.0622, 0.09], [w * 0.55, f.my - 0.0618 + up * 0.3, 0.086], [w, f.my - 0.0622 + up, 0.076], [w + 0.0025, f.my - 0.06 + up * 1.15, 0.073]], 10), 0.0004)), line = [...mirror(half).reverse(), ...half.slice(1)];
+  draw(line, line.map((_, i) => (L.young ? 0.00085 : 0.00125) * (1 - Math.abs(i / 10 - 1) ** 3 * 0.8)), 'hide', mixHex(skin, L.young ? '#8a3f36' : '#6e2a24', 0.72), visage(L));
   parts.push({ form: sit(ball([0, f.my - 0.0655, 0.0805], [0.0155, 0.0105, 0.0075])), min: lift([-0.02, f.my - 0.08, 0.07]), max: lift([0.02, f.my - 0.05, 0.092]), cell: 0.003, stuff: 'hide', paint: '#5a1f1d', bind: only('mouth'), ghost: true });
 
   if (L.beard) {
