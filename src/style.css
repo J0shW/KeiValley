@@ -47,18 +47,18 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #clock > i.snow::before { content: "❄"; position: absolute; z-index: 1; left: 11px; top: 17px; color: #fff; font-size: 15px; line-height: 1; }
 #clock b { display: block; font-size: 18px; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; }
 #clock span { display: block; font-size: 12px; line-height: 1.25; color: var(--soft); white-space: nowrap; }
-#purse { right: var(--r); top: calc(var(--t) + 60px); padding: 3px 13px 4px; border-radius: 8px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; box-shadow: 0 2px 0 #b9a677, 0 4px 12px #1b2a3533; }
 #purse.up { animation: gain 0.9s; }
 #purse.down { animation: spend 0.9s; }
 @keyframes gain { 25% { transform: scale(1.18); color: var(--moss); } }
 @keyframes spend { 25% { transform: scale(0.94); color: var(--red); } }
 
-/* Delivery slips, torn off a pad */
-#tasks { left: var(--l); top: var(--t); display: grid; gap: 9px; width: min(318px, 60vw); }
-#tasks > div { position: relative; display: flex; align-items: center; gap: 11px; padding: 9px 13px 10px 20px; border-radius: 3px 9px 9px 3px; filter: drop-shadow(0 2px 5px #1b2a3540); animation: slip 0.35s ease-out; }
-#tasks > div::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 9px; background: radial-gradient(circle at 0 6px, transparent 3px, var(--red) 3.6px) 0 0 / 9px 12px; border-radius: 3px 0 0 3px; }
-#tasks > div.lead::before { background: repeating-linear-gradient(0deg, var(--line) 0 5px, transparent 5px 10px); left: 4px; width: 3px; }
-#tasks > div.ready::before { background: radial-gradient(circle at 0 6px, transparent 3px, var(--moss) 3.6px) 0 0 / 9px 12px; }
+#purse { font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Delivery slips */
+#tasks { left: var(--l); top: var(--t); }
+#tasks > div { position: relative; animation: slip 0.35s ease-out; }
+#guide { left: var(--l); bottom: 34px; display: flex; gap: 6px; max-width: calc(100vw - 260px); }
+#guide div { flex: none; display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 56px; height: 54px; padding: 0 8px; border: 1.5px solid #f8f0dc66; border-radius: 16px; font-size: 11.5px; line-height: 13px; white-space: nowrap; color: #fdf6e6; background: #22364bcc; transition: opacity 0.28s, transform 0.28s; }
+#guide kbd { font-size: 12px; line-height: 17px; color: var(--ink); background: var(--paper); box-shadow: 0 2px 0 #b9a677; }
 #tasks > div.lead, #tasks > div:nth-child(n + 2) { opacity: 0.88; }
 @keyframes slip { from { transform: translateX(-26px); opacity: 0; } }
 #tasks i { flex: none; width: 25px; height: 25px; color: var(--red); }
@@ -71,7 +71,6 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #tasks b { display: block; font-size: 14.5px; line-height: 1.3; font-weight: 700; }
 #tasks span { display: block; font-size: 13px; line-height: 1.3; color: var(--soft); }
 #tasks div > small, #tasks > div > p, #speed .ring, #speed > p { display: none; }
-#tasks em { flex: none; margin-left: auto; font-style: normal; font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
 
 #tasks > p { justify-self: start; display: flex; align-items: center; gap: 7px; margin: 0; padding: 2px 11px 3px; border-radius: 12px; font-size: 12.5px; font-weight: 700; color: var(--paper); background: #22364bc0; }
 #tasks kbd { color: var(--ink); background: var(--paper); box-shadow: none; }
@@ -79,12 +78,8 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 .touch.playing #tasks { pointer-events: auto; }
 .touch.talking #tasks, .touch.paneled #tasks { pointer-events: none; }
 
-#guide { left: var(--l); bottom: var(--b); display: grid; gap: 7px; font-size: 13px; color: var(--paper); text-shadow: 0 1px 4px #14222cd0; }
 .playing #guide { opacity: 0.94; }
 .playing #guide.off { opacity: 0; }
-#guide div { display: flex; align-items: center; gap: 9px; }
-#guide kbd { min-width: 4.4em; text-shadow: none; }
-#guide .dim { opacity: 0.65; }
 
 #speed { right: var(--r); bottom: var(--b); width: 132px; height: 132px; text-align: center; }
 .playing #speed.on { opacity: 1; }
@@ -314,48 +309,48 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
 .touch.talking #touch { opacity: 0; visibility: hidden; }
 
 /* One bar: where you're going on the left, the time and your money on the right */
-.touch #tasks { display: block; width: var(--bar); }
-.touch #tasks > div { display: block; min-height: 50px; margin-bottom: 6px; padding: 6px 12px 8px 44px; overflow: hidden; border-radius: 14px; filter: none; box-shadow: 0 2px 0 #b9a677, 0 5px 14px #14222c40; animation: none; opacity: 1; }
-.touch #tasks > div:first-child { height: var(--note, 50px); padding-right: 0; }
-.touch #tasks > div::before, .touch #tasks em, .touch #tasks > p { display: none; }
-.touch #tasks i { position: absolute; left: 12px; top: 25px; width: 22px; height: 22px; margin-top: -11px; }
-.touch #tasks > div > div { line-height: 16px; }
-.touch #tasks > div:first-child > div { width: calc(var(--bar) - 44px - 118px); }
-.touch #tasks b { font-size: 14.5px; line-height: 18px; text-wrap: balance; }
-.touch #tasks span { display: inline; font-size: 12.5px; line-height: 16px; }
-.touch #tasks div > small { display: inline; font-size: 12.5px; line-height: 16px; color: var(--soft); white-space: nowrap; }
-.touch #tasks div > small:not(:empty)::before { content: ' · '; }
-.touch #tasks > div:first-child > p { display: flex; position: absolute; left: 42px; top: 11px; margin: 0; max-width: calc(100vw - 200px); white-space: nowrap; font-size: 15px; line-height: 21px; font-weight: 700; color: #fdf6e6; opacity: 0; }
-.touch #tasks p strong { overflow: hidden; text-overflow: ellipsis; }
-.touch #tasks p small { margin-left: 7px; font-size: 14px; font-weight: 500; color: #d6dbe0; }
-.touch #tasks p small::before { content: none !important; }
-.touch #clock { z-index: 1; left: calc(var(--l) + var(--bar) - 112px); right: auto; top: var(--t); width: 112px; min-width: 0; height: 50px; padding: 0 14px 0 11px; border-radius: 14px; box-shadow: 0 2px 0 #b9a677, 0 5px 14px #14222c40; }
+.playing #tasks { display: block; width: var(--bar); }
+.playing #tasks > div { display: block; min-height: 50px; margin-bottom: 6px; padding: 6px 12px 8px 44px; overflow: hidden; border-radius: 14px; filter: none; box-shadow: 0 2px 0 #b9a677, 0 5px 14px #14222c40; animation: none; opacity: 1; }
+.playing #tasks > div:first-child { height: var(--note, 50px); padding-right: 0; }
+.playing #tasks > div::before, .playing #tasks em, .playing #tasks > p { display: none; }
+.playing #tasks i { position: absolute; left: 12px; top: 25px; width: 22px; height: 22px; margin-top: -11px; }
+.playing #tasks > div > div { line-height: 16px; }
+.playing #tasks > div:first-child > div { width: calc(var(--bar) - 44px - 118px); }
+.playing #tasks b { font-size: 14.5px; line-height: 18px; text-wrap: balance; }
+.playing #tasks span { display: inline; font-size: 12.5px; line-height: 16px; }
+.playing #tasks div > small { display: inline; font-size: 12.5px; line-height: 16px; color: var(--soft); white-space: nowrap; }
+.playing #tasks div > small:not(:empty)::before { content: ' · '; }
+.playing #tasks > div:first-child > p { display: flex; position: absolute; left: 42px; top: 11px; margin: 0; max-width: calc(100vw - 200px); white-space: nowrap; font-size: 15px; line-height: 21px; font-weight: 700; color: #fdf6e6; opacity: 0; }
+.playing #tasks p strong { overflow: hidden; text-overflow: ellipsis; }
+.playing #tasks p small { margin-left: 7px; font-size: 14px; font-weight: 500; color: #d6dbe0; }
+.playing #tasks p small::before { content: none !important; }
+.playing #clock { z-index: 1; left: calc(var(--l) + var(--bar) - 112px); right: auto; top: var(--t); width: 112px; min-width: 0; height: 50px; padding: 0 14px 0 11px; border-radius: 14px; box-shadow: 0 2px 0 #b9a677, 0 5px 14px #14222c40; }
 .touch.playing #clock { pointer-events: auto; }
 .touch.talking #clock { pointer-events: none; }
-.touch #clock > i { width: 24px; height: 24px; }
-.touch #clock > i::after { transform: scale(0.63) translate(-11px, -11px); }
-.touch #clock > i.snow::before { transform: scale(0.63) translate(-10px, -14px); }
-.touch #clock > div { margin: 0 0 18px auto; }
-.touch #clock b { font-size: 14.5px; line-height: 18px; }
-.touch #clock span { display: none; }
-.touch #purse { z-index: 1; left: calc(var(--l) + var(--bar) - 112px); right: auto; top: calc(var(--t) + 26px); width: 98px; padding: 0; text-align: right; transform-origin: 100% 50%; font-size: 12px; line-height: 16px; color: var(--soft); background: none; box-shadow: none; }
+.playing #clock > i { width: 24px; height: 24px; }
+.playing #clock > i::after { transform: scale(0.63) translate(-11px, -11px); }
+.playing #clock > i.snow::before { transform: scale(0.63) translate(-10px, -14px); }
+.playing #clock > div { margin: 0 0 18px auto; }
+.playing #clock b { font-size: 14.5px; line-height: 18px; }
+.playing #clock span { display: none; }
+.playing #purse { z-index: 1; left: calc(var(--l) + var(--bar) - 112px); right: auto; top: calc(var(--t) + 26px); width: 98px; padding: 0; text-align: right; transform-origin: 100% 50%; font-size: 12px; line-height: 16px; color: var(--soft); background: none; box-shadow: none; }
 /* Set into the note when there is one */
-.touch:not(.talking, .sailing, .film):has(#tasks > div) #clock { background: none; border-radius: 0; box-shadow: inset 1px 0 #cbb98d; clip-path: inset(10px 0); }
+.playing:not(.talking, .sailing, .film):has(#tasks > div) #clock { background: none; border-radius: 0; box-shadow: inset 1px 0 #cbb98d; clip-path: inset(10px 0); }
 
 /* The small map, with the speed running round it */
-.touch #corner { right: auto; left: calc(var(--l) + 4px); bottom: calc(var(--b) + 140px); width: 84px; height: 84px; box-shadow: 0 0 0 3px #22364b, 0 0 0 4.5px #d9d3c2, 0 3px 9px #14222c55; }
-.touch.wheel #corner { left: calc(var(--l) + 15px); bottom: calc(var(--b) + 93px); width: 68px; height: 68px; box-shadow: none; }
-.touch #speed { left: calc(var(--l) + 4px); right: auto; bottom: calc(var(--b) + 82px); width: 90px; height: 90px; }
-.touch #speed > svg, .touch #speed b, .touch #speed > span { display: none; }
-.touch #speed .ring { display: block; border-radius: 50%; background: #22364b; box-shadow: 0 0 0 1.5px #d9d3c2, 0 3px 9px #14222c55; filter: none; }
-.touch #speed .ring circle { fill: none; stroke: #ffffff30; stroke-width: 5; stroke-linecap: round; filter: none; }
-.touch #speed .ring .now { stroke: #f0803c; }
-.touch #speed > p { display: block; position: absolute; left: 50%; bottom: -7px; z-index: 1; margin: 0; padding: 0 9px 1px; transform: translateX(-50%); border-radius: 11px; font-size: 12px; line-height: 21px; white-space: nowrap; color: #fdf6e6; background-color: #22364b; box-shadow: 0 0 0 1.5px #d9d3c2; }
-.touch #speed strong { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.playing #corner { right: auto; left: calc(var(--l) + 4px); bottom: calc(var(--b) + 140px); width: 84px; height: 84px; box-shadow: 0 0 0 3px #22364b, 0 0 0 4.5px #d9d3c2, 0 3px 9px #14222c55; }
+.playing.wheel #corner { left: calc(var(--l) + 15px); bottom: calc(var(--b) + 93px); width: 68px; height: 68px; box-shadow: none; }
+.playing #speed { left: calc(var(--l) + 4px); right: auto; bottom: calc(var(--b) + 82px); width: 90px; height: 90px; }
+.playing #speed > svg, .playing #speed b, .playing #speed > span { display: none; }
+.playing #speed .ring { display: block; border-radius: 50%; background: #22364b; box-shadow: 0 0 0 1.5px #d9d3c2, 0 3px 9px #14222c55; filter: none; }
+.playing #speed .ring circle { fill: none; stroke: #ffffff30; stroke-width: 5; stroke-linecap: round; filter: none; }
+.playing #speed .ring .now { stroke: #f0803c; }
+.playing #speed > p { display: block; position: absolute; left: 50%; bottom: -7px; z-index: 1; margin: 0; padding: 0 9px 1px; transform: translateX(-50%); border-radius: 11px; font-size: 12px; line-height: 21px; white-space: nowrap; color: #fdf6e6; background-color: #22364b; box-shadow: 0 0 0 1.5px #d9d3c2; }
+.playing #speed strong { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* No map: the dial goes where it was */
-.touch:not(.mapped) #speed .ring { display: none; }
-.touch:not(.mapped) #speed > svg:first-child { display: block; }
-.touch:not(.mapped) #speed .marks text { display: none; }
+.playing:not(.mapped) #speed .ring { display: none; }
+.playing:not(.mapped) #speed > svg:first-child { display: block; }
+.playing:not(.mapped) #speed .marks text { display: none; }
 
 .touch #prompt { left: auto; right: var(--r); bottom: calc(var(--b) + 74px); min-height: 50px; max-width: 70vw; padding: 7px 22px 9px; border-radius: 25px; font-size: 16px; color: #fff6e6; background: var(--red); box-shadow: 0 3px 0 #842114, 0 6px 16px #14222c55; transform: translateY(8px); touch-action: none; }
 .touch.playing #prompt.on { transform: none; pointer-events: auto; }
@@ -370,19 +365,19 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
 .touch:not(.wheel) #coach { max-width: min(430px, calc(100vw - 156px)); }
 
 /* ---- under way: everything but the pedals steps aside. Slow to go, and quick to come back ---- */
-.touch #tasks > div, .touch #tasks > div > *, .touch #clock, .touch #purse, .touch #corner, .touch #speed .ring, .touch #speed > svg, .touch #speed > p, .touch #speed strong, #touch button { transition: 0.28s ease; transition-property: opacity, transform, width, height, border-radius, background-color, box-shadow, color, font-size, line-height, visibility; }
-.touch #tasks > div { width: 100%; }
-.touch.quiet #tasks > div, .touch.quiet #tasks > div > *, .touch.quiet #clock, .touch.quiet #purse, .touch.quiet #corner, .touch.quiet #speed .ring, .touch.quiet #speed > svg, .touch.quiet #speed > p, .touch.quiet #speed strong, .quiet #touch button { transition-duration: 0.8s; }
-.touch.quiet #clock, .touch.quiet #purse { opacity: 0; pointer-events: none; transition-duration: 0.35s; }
-.touch.quiet #tasks > div:nth-child(n + 2), .touch.rearing #tasks > div:nth-child(n + 2) { opacity: 0; visibility: hidden; }
-.touch.quiet #tasks > div:first-child { width: var(--brief, 150px); height: 44px; min-height: 0; border-radius: 22px; background: #22364bcc; box-shadow: 0 2px 0 #14222c00, 0 5px 14px #14222c30; }
-.touch.quiet #tasks > div:first-child > div { opacity: 0; transition-duration: 0.35s; }
-.touch.quiet #tasks > div:first-child > p { opacity: 1; transition-delay: 0.4s; }
-.touch.quiet #tasks > div:first-child > i { top: 22px; color: #ff8a63; }
-.touch.quiet #corner { opacity: 0; visibility: hidden; transform: scale(0.8); }
-.touch.quiet #speed .ring, .touch.quiet #speed > svg { opacity: 0; transform: scale(0.8); }
-.touch.quiet #speed > p { line-height: 32px; background-color: #22364b00; box-shadow: 0 0 0 1.5px #d9d3c200; text-shadow: 0 1px 6px #14222ccc, 0 0 2px #14222c; }
-.touch.quiet #speed strong { font-size: 30px; }
+.playing #tasks > div, .playing #tasks > div > *, .playing #clock, .playing #purse, .playing #corner, .playing #speed .ring, .playing #speed > svg, .playing #speed > p, .playing #speed strong, #touch button { transition: 0.28s ease; transition-property: opacity, transform, width, height, border-radius, background-color, box-shadow, color, font-size, line-height, visibility; }
+.playing #tasks > div { width: 100%; }
+.playing.quiet #tasks > div, .playing.quiet #tasks > div > *, .playing.quiet #clock, .playing.quiet #purse, .playing.quiet #corner, .playing.quiet #speed .ring, .playing.quiet #speed > svg, .playing.quiet #speed > p, .playing.quiet #speed strong, .quiet #touch button { transition-duration: 0.8s; }
+.playing.quiet #clock, .playing.quiet #purse { opacity: 0; pointer-events: none; transition-duration: 0.35s; }
+.playing.quiet #tasks > div:nth-child(n + 2), .playing.rearing #tasks > div:nth-child(n + 2) { opacity: 0; visibility: hidden; }
+.playing.quiet #tasks > div:first-child { width: var(--brief, 150px); height: 44px; min-height: 0; border-radius: 22px; background: #22364bcc; box-shadow: 0 2px 0 #14222c00, 0 5px 14px #14222c30; }
+.playing.quiet #tasks > div:first-child > div { opacity: 0; transition-duration: 0.35s; }
+.playing.quiet #tasks > div:first-child > p { opacity: 1; transition-delay: 0.4s; }
+.playing.quiet #tasks > div:first-child > i { top: 22px; color: #ff8a63; }
+.playing.quiet #corner { opacity: 0; visibility: hidden; transform: scale(0.8); }
+.playing.quiet #speed .ring, .playing.quiet #speed > svg { opacity: 0; transform: scale(0.8); }
+.playing.quiet #speed > p { line-height: 32px; background-color: #22364b00; box-shadow: 0 0 0 1.5px #d9d3c200; text-shadow: 0 1px 6px #14222ccc, 0 0 2px #14222c; }
+.playing.quiet #speed strong { font-size: 30px; }
 .quiet #touch .gas:not(.on), .quiet #touch .brake:not(.on) { background-color: #22364b80; }
 .wheel.quiet #touch .tool { opacity: 0; transform: translateY(12px); pointer-events: none; }
 .quiet #touch .horn { transition-delay: 0.07s; }
@@ -390,6 +385,30 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
 .quiet #touch .cruise { transition-delay: 0.21s; }
 /* Except whatever is switched on */
 .wheel.quiet.cruising #touch .cruise, .wheel.quiet.singing #touch .song { opacity: 1; transform: none; pointer-events: auto; }
+
+/* The keys go too, bar the one that brings them back */
+.quiet #guide div { opacity: 0; transform: translateY(12px); transition-duration: 0.8s; }
+.quiet #guide div[data-key='Tab'] { opacity: 0.55; transform: none; border-color: transparent; background: none; }
+.quiet #guide div[data-key='Tab'] span { visibility: hidden; }
+.cruising #guide div[data-key='C'], .singing #guide div[data-key='T'] { opacity: 1; transform: none; background: #d9562f; }
+
+/* With room to spare: the map in the far corner, and bigger */
+body:not(.touch) { --bar: 400px; }
+body:not(.touch) #corner { left: auto; right: var(--r); bottom: 38px; width: 156px; height: 156px; box-shadow: 0 0 0 4px #22364b, 0 0 0 5.5px #d9d3c2, 0 5px 14px #14222c55; }
+body:not(.touch).wheel #corner { left: auto; right: calc(var(--r) + 14px); bottom: 58px; width: 136px; height: 136px; box-shadow: none; }
+body:not(.touch) #coach { bottom: auto; top: var(--t); max-width: min(520px, calc(100vw - 880px)); font-size: 15px; }
+@media (max-width: 1200px) { body:not(.touch) #coach { top: calc(var(--t) + var(--notes, 50px) + 42px); max-width: min(520px, calc(100vw - 40px)); } }
+body:not(.touch):has(#coach.on) #place { top: 124px; }
+@media (max-width: 1200px) { body:not(.touch):has(#coach.on) #place { top: 190px; } }
+@media (max-width: 960px) { #guide { gap: 4px; max-width: none; } #guide div { min-width: 46px; padding: 0 5px; font-size: 11px; } }
+body:not(.touch) #speed { left: auto; right: calc(var(--r) - 3px); bottom: 41px; width: 170px; height: 170px; }
+body:not(.touch) #speed .ring circle { stroke-width: 4; }
+body:not(.touch) #speed > p { bottom: -8px; padding: 0 13px 2px; border-radius: 15px; font-size: 14px; line-height: 28px; }
+body:not(.touch) #speed strong { font-size: 20px; }
+body:not(.touch).quiet #speed > p { line-height: 44px; }
+body:not(.touch).quiet #speed strong { font-size: 40px; }
+body:not(.touch) #tasks > p { display: flex; width: max-content; transition: opacity 0.35s; }
+body:not(.touch).quiet #tasks > p { opacity: 0; }
 
 @media (max-width: 560px) {
   #title .card { margin: 0 18px; column-gap: 16px; }
@@ -449,7 +468,7 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
   .touch.playing #coach.on { transform: none; }
   .touch #coach.fresh { animation: none; }
 }
-@media (prefers-reduced-motion: reduce) { #pin i, #coach.fresh, #tasks > div, #toast .on i { animation: none; } .touch #tasks > div, .touch #tasks > div > *, .touch #clock, .touch #purse, .touch #corner, .touch #speed *, #touch button { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { #pin i, #coach.fresh, #tasks > div, #toast .on i { animation: none; } #tasks > div, #tasks > div > *, #clock, #purse, #corner, #speed *, #guide div, #touch button { transition: none !important; } }
 
 /* Out on the water there's nothing to do but look */
 .sailing #guide, .sailing #coach, .sailing #tasks, .sailing #pin, .sailing #speed { opacity: 0 !important; pointer-events: none; }
@@ -463,13 +482,13 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
 .film #touch .stick, .film #touch .b, .film #touch .top2 { opacity: 0; visibility: hidden; pointer-events: none; }
 
 /* The reversing camera: the picture is drawn on the canvas behind, and this is only the frame round it */
-#rear { position: fixed; left: 50%; top: var(--t); width: clamp(230px, calc(100vw - 720px), 420px); height: 124px; transform: translateX(-50%); box-sizing: border-box; border: 4px solid #22364b; border-radius: 99px; box-shadow: 0 0 0 2px #d9d3c2, 0 5px 14px #14222c66; opacity: 0; pointer-events: none; }
+#rear { position: fixed; left: 50%; top: var(--t); width: clamp(230px, calc(100vw - 870px), 420px); height: 124px; transform: translateX(-50%); box-sizing: border-box; border: 4px solid #22364b; border-radius: 99px; box-shadow: 0 0 0 2px #d9d3c2, 0 5px 14px #14222c66; opacity: 0; pointer-events: none; }
 .rearing #coach, .rearing #place { opacity: 0 !important; }
 .rearing #toast { top: calc(var(--rear-end, 140px) + 12px); }
 .reading #rear, .film #rear { visibility: hidden; }
 .touch #rear { top: calc(var(--t) + var(--note, 50px) + 14px); width: clamp(240px, calc(100vw - 580px), 340px); height: 92px; border-width: 3px; }
 @media (max-height: 460px) and (min-width: 640px) { .touch #rear { top: var(--t); left: calc((100vw + var(--l) + var(--bar) - var(--r) - 50px) / 2); width: min(310px, calc(100vw - var(--l) - var(--r) - var(--bar) - 74px)); } }
-@media (max-width: 960px) { body:not(.touch) #rear { top: calc(var(--t) + 62px); width: 300px; height: 92px; } }
+@media (max-width: 960px) { body:not(.touch) #rear { top: calc(var(--t) + var(--note, 50px) + 14px); width: 300px; height: 92px; } }
 @media (max-width: 560px) {
   .touch #rear { width: min(330px, calc(100vw - 48px)); height: 98px; }
 }

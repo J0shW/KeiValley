@@ -7,10 +7,10 @@ export type Mode = 'walk' | 'carry' | 'drive' | 'row';
 export type Slip = Task & { distance: number; bearing: number; short?: string };
 
 const GUIDE: Record<Mode, [string, string][]> = {
-  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['F', 'Follow next'], ['B', 'Notebook'], ['J', 'Map']],
+  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['F', 'Next note'], ['B', 'Notebook'], ['J', 'Map']],
   carry: [['Mouse', 'Aim'], ['E', 'Set down'], ['R', 'Turn box'], ['WASD', 'Walk']],
-  row: [['W S', 'Row / back up'], ['A D', 'Turn'], ['Shift', 'Pull harder'], ['E', 'Cast / step ashore'], ['Mouse', 'Look'], ['B', 'Notebook'], ['J', 'Map']],
-  drive: [['W S', 'Go / brake'], ['A D', 'Steer'], ['Space', 'Handbrake'], ['H', 'Horn'], ['Q', 'Radio'], ['C', 'Cruise'], ['R', 'Reset truck'], ['V', 'Change view'], ['F', 'Follow next'], ['E', 'Get out']],
+  row: [['W S', 'Row'], ['A D', 'Turn'], ['Shift', 'Pull hard'], ['E', 'Cast, or ashore'], ['Mouse', 'Look'], ['B', 'Notebook'], ['J', 'Map']],
+  drive: [['WASD', 'Drive'], ['Space', 'Handbrake'], ['H', 'Horn'], ['C', 'Cruise'], ['Q', 'Radio'], ['V', 'View'], ['F', 'Next note'], ['R', 'Reset'], ['E', 'Get out']],
 };
 
 const el = (id: string) => document.getElementById(id)!;
@@ -25,7 +25,7 @@ const DIAL = (() => {
   return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56"/><g class="marks">${marks}</g><g class="needle"><path d="M58.4 66 60 15l1.6 51z"/></g><circle class="hub" cx="60" cy="60" r="5"/></svg>`;
 })();
 
-/** On a phone the speed runs round the small map instead. */
+/** The speed runs round the small map when there is one. */
 const ROUND = 2 * Math.PI * 40;
 const RING = `<svg class="ring" viewBox="0 0 90 90" aria-hidden="true"><g transform="rotate(135 45 45)"><circle cx="45" cy="45" r="40" stroke-dasharray="${ROUND * 0.75} ${ROUND}"/><circle class="now" cx="45" cy="45" r="40" stroke-dasharray="0 ${ROUND}"/></g></svg><p><strong>0</strong> km/h</p>`;
 
@@ -92,7 +92,7 @@ export class Hud {
     if (mode === this.mode && oven === this.oven) return;
     this.mode = mode; this.oven = oven;
     const keys = [...GUIDE[mode]]; if (oven && mode === 'drive') keys.splice(4, 0, ['T', 'Song']);
-    this.guide.innerHTML = keys.map(([k, v]) => `<div><kbd>${k}</kbd><span>${v}</span></div>`).join('') + '<div class="dim"><kbd>Tab</kbd><span>Hide</span></div>';
+    this.guide.innerHTML = '<div data-key="Tab"><kbd>Tab</kbd><span>Hide</span></div>' + keys.map(([k, v]) => `<div data-key="${k}"><kbd>${k}</kbd><span>${v}</span></div>`).join('');
     this.speed.classList.toggle('on', mode === 'drive');
     document.body.classList.toggle('wheel', mode === 'drive');
   }
@@ -153,7 +153,7 @@ export class Hud {
         arrow.innerHTML = ARROW; title.textContent = t.title; detail.textContent = t.detail;
         row.classList.toggle('ready', t.ready);
         row.classList.toggle('lead', !!t.lead);
-        // On a phone the distance follows the words, and there's a short way of saying it for when things settle
+        // The distance follows the words, and there's a short way of saying it for when things settle
         const brief = document.createElement('p');
         brief.append(Object.assign(document.createElement('strong'), { textContent: t.short ?? t.title }), document.createElement('small'));
         body.append(title, detail, document.createElement('small')); row.append(arrow, body, brief, far);

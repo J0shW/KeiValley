@@ -394,12 +394,12 @@ export class Menus {
         this.choose('view', 'Driving view', (Object.keys(VIEWS) as DrivingView[]).map((v) => [v, VIEWS[v].name]), touch ? 'The View button steps through these.' : 'V steps through these.'),
         { title: 'The truck', detail: 'Stuck somewhere? The load comes too.', buttons: [{ label: 'Back to the road', act: () => g.toRoad() }] },
         { title: 'Screen and sound', head: true },
-        ...(touch ? [this.choose('calm', 'Buttons and notes', [['auto', 'Settle'], ['show', 'Always show'], ['quiet', 'Hide']], 'Settle fades them once you are moving. Tap the view to bring them back.')] : []),
+        this.choose('calm', touch ? 'Buttons and notes' : 'Keys, map and notes', [['auto', 'Settle'], ['show', 'Always show'], ['quiet', 'Hide']], `Settle fades them once you are moving. ${touch ? 'Tap the view' : 'Tab'} brings them back.`),
         this.choose('notes', 'Notes on screen', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]),
         this.choose('corner', 'Small map', [[true, 'Show'], [false, 'Hide']], touch ? 'Tap it to open the big one.' : 'G shows and hides it.'),
         this.choose('rear', 'Reversing camera', [[true, 'Show'], [false, 'Hide']]),
         this.choose('songs', 'Song titles', [[true, 'Show'], [false, 'Hide']]),
-        ...(touch ? [] : [this.choose('guide', 'Keys in the corner', [[true, 'Show'], [false, 'Hide']])]),
+        ...(touch ? [] : [this.choose('guide', 'Row of keys', [[true, 'Show'], [false, 'Hide']])]),
         this.choose('look', 'Looking around', [[0.6, 'Slow'], [1, 'Normal'], [1.6, 'Fast']]),
         this.choose('sound', 'Sound', [[1, 'Full'], [0.45, 'Quiet'], [0, 'Off']]),
         { title: 'The game', head: true },
@@ -425,7 +425,7 @@ export class Menus {
         { title: 'Friends', detail: 'A chat a day, a present now and then. People remember.' },
         { title: 'Home', detail: 'Sleep at your front door to start the next day, or rest your eyes anywhere from the options page. The game saves as you go.' },
         { title: 'The arrow', detail: `It leads to whatever you follow in the notebook, one thing at a time, or nothing at all. ${touch ? 'Tap the note' : 'Press F for the next one, or L'} to pick another.` },
-        ...(touch ? [] : [{ title: 'Other keys', detail: 'Esc menu, L notebook, B bag, J map, G small map, F next thing to follow, V change view and Q next station (in the truck), M mute, Tab hide the keys.' }]),
+        ...(touch ? [] : [{ title: 'Other keys', detail: 'Esc menu, L notebook, B bag, J map, G small map, F next thing to follow, V change view and Q next station (in the truck), M mute, Tab hide or show the keys, map and notes.' }]),
       ],
     };
   }

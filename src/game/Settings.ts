@@ -23,7 +23,7 @@ export interface Choices {
   corner: boolean;
   /** The view behind, while reversing. */
   rear: boolean;
-  /** On a phone: whether everything but the pedals fades once you're under way. */
+  /** Whether everything you can do without fades once you're under way. */
   calm: Calming;
 }
 

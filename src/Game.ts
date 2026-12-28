@@ -232,6 +232,7 @@ export class Game {
     this.input = new Input(canvas);
     this.touch = new TouchControls(this.input, canvas, document.getElementById('prompt')!);
     this.touch.onStir = () => this.calm.stir();
+    canvas.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') this.calm.stir(); });
     if (this.input.touch) this.setQuality(1); // phones start a step down
     this.sky = new Sky(this.scene, r);
     this.weather.onThunder = (delay, near) => this.sound.thunder(delay, near);
@@ -1147,7 +1148,7 @@ export class Game {
     this.touch.setMode(mode);
     if (this.driving) this.hud.setSpeed(this.truck.speed);
     this.calm.update(dt, this.settings.now.calm, {
-      playing: this.input.touch && this.playing && !this.panel.open && !this.dialogue.open && !this.card.open, driving: this.driving, reversing: this.reversing, news: this.hud.said,
+      playing: this.playing && !this.panel.open && !this.dialogue.open && !this.card.open, driving: this.driving, reversing: this.reversing, news: this.hud.said,
       speed: this.driving ? Math.abs(this.truck.speed) : this.skiff.aboard ? this.skiff.speed : Math.hypot(this.input.moveX, this.input.moveY),
     });
     this.input.endFrame();
@@ -1240,7 +1241,7 @@ export class Game {
     const i = this.input;
     if (this.card.open) { if (['KeyE', 'Enter', 'Space', 'Escape'].some((k) => i.hit(k))) this.card.next(); this.sound.setHorn(false); return; }
     if (this.panel.open) { this.panel.keys(i); this.sound.setHorn(false); return; }
-    if (i.hit('Tab')) this.settings.set('guide', !this.settings.now.guide);
+    if (i.hit('Tab')) { if (this.settings.now.calm === 'show') this.settings.set('guide', !this.settings.now.guide); else this.calm.flip(); }
     if (i.hit('KeyM')) this.sound.toggleMute();
     this.sound.setHorn(this.driving && i.held('KeyH'));
     if (this.debug && i.hit('KeyN')) this.weather.cycle();
