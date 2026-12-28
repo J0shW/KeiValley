@@ -21,6 +21,8 @@ import { COSMETICS, tune } from './game/garage';
 import { Garden } from './game/Garden';
 import { IceRun } from './game/IceRun';
 import { ISAMU, IceStand, PRICE, type Flavour } from './game/IceStand';
+import { Penalties } from './game/Penalties';
+import { COFFEE, Rests } from './game/Rests';
 import { Plough } from './game/Plough';
 import { ROUND, SweetPotato } from './game/SweetPotato';
 import { about, TURNS } from './game/seasonal';
@@ -338,18 +340,47 @@ export class Game {
     this.stand.onTalk = this.town.onTalk;
     this.stand.onLook = () => { this.stand.natsue.talking = true; this.panel.show(this.menus.shavedIce); };
     this.stand.onSign = () => this.dialogue.start('The ice stand', season.is('summer') ? ['"Half past nine until half past five. If it is raining sideways, I have gone home."'] : ['"Closed until the summer. The bottles are wrapped in newspaper, and so am I. Natsue."']);
-    this.stand.onSit = ({ x, y, z, yaw }) => {
-      this.player.setActive(false);
-      this.player.position.set(x, y + 0.1, z); this.player.yaw = yaw;
-      const g = this.player.model.group; g.position.set(x, y, z); g.rotation.set(0, yaw, 0);
-      this.rig.cut(yaw + 0.3, false); this.rig.pitch = 0.16;
-    };
+    this.stand.onSit = (at) => this.stay(at, 0.3, 0.16);
     this.stand.onUp = (to, yaw, f, done) => {
-      this.player.setActive(true); this.player.teleport(to, yaw);
+      this.getUp(to, yaw);
       if (!done) return;
       this.hud.toast(f.after, '氷');
       if (f !== ISAMU && this.stand.flavours.includes(ISAMU) && !this.state.s.shaved!.tried.includes('isamu')) this.hud.toast('That is all four. Natsue is holding up a bigger bowl, and pointing at it');
       this.save();
+    };
+    Villager.mended = (id) => this.works.isDone(id);
+    const kenta = this.villagers.get('kenta')!;
+    this.penalties = new Penalties(this.state, this.scene, this.spots, this.player.model, kenta, floor, () => this.works.isDone('goals'), () => this.typhoon.raging || this.festival.visible);
+    this.penalties.onStart = (at) => { if (!this.cargo.held) this.stay(at, 0, 0.12); };
+    this.penalties.onUp = (to, yaw) => this.getUp(to, yaw);
+    const over = by('playground', 0.5, 12.6), voice = { position: new Vector3(over.x, floor(over.x, over.z), over.z), tall: 2, indoors: false, talking: false }; // over the goal, or he'd be hidden by his own remarks
+    this.penalties.onSay = (line) => this.bubbles.say(voice, line);
+    this.penalties.onKick = () => this.sound.thud(1.8);
+    this.penalties.onResult = (r) => { if (r === 'goal') this.sound.coin(); else if (r === 'post') this.sound.knock(); else if (r === 'save') this.sound.thud(1.2); };
+    this.penalties.onEnd = (n, best) => {
+      this.hud.toast(`${n} out of 5${best && n ? ', your best yet' : ''}`, '球');
+      if (n >= 4) this.sound.done();
+      const log = this.state.s.goals!; if (log.day !== this.state.s.day) { log.day = this.state.s.day; this.friends.add('kenta', 4); }
+      this.save();
+    };
+    this.penalties.onNobody = () => this.hud.toast('No fun without somebody in goal. Kenta is here before school, from noon until four, and after tea');
+    this.rests = new Rests(this.state, this.scene, this.spots, this.player.model, this.dust, floor, () => this.weather.hour, (id) => this.works.isDone(id), () => this.typhoon.raging);
+    this.rests.onChoose = (settle) => { if (!this.fading && !this.cargo.held) this.transition(settle); };
+    this.rests.onSettle = (at, side, pitch) => this.stay(at, side, pitch);
+    this.rests.onUp = (to, yaw) => this.getUp(to, yaw);
+    this.rests.onCoffee = (first) => {
+      if (this.cargo.held) return false;
+      const v = this.villagers.get('sachiko')!;
+      if (first) { this.friends.add('sachiko', 4); this.bubbles.say(v, 'Sit. Sit! It is on its way.'); return true; }
+      if (!this.state.pay(COFFEE)) { this.hud.toast('Not enough for a coffee just now'); return false; }
+      this.sound.coin(); return true;
+    };
+    this.rests.onBath = () => { this.sound.splash(true); if (this.bathed !== this.state.s.day) { this.bathed = this.state.s.day; this.friends.add('setsu', 3); } };
+    this.rests.onThought = (line, stamp) => {
+      this.hud.toast(line, stamp);
+      // Whoever is sitting nearby has something to say too
+      const next = [...this.villagers].find(([, v]) => !v.indoors && !v.walking && v.position.distanceTo(this.player.position) < 3.4);
+      if (next) setTimeout(() => { if (this.rests.on) this.bubbles.say(next[1], this.friends.smallTalk(next[0], this.weather.now.rain > 0.12 ? 'rain' : this.weather.night > 0.6 ? 'night' : null)); }, 3500);
     };
     this.ice.onDone = (title, pay, left, thanks, to) => { if (to === 'icehut') this.stand.thank(); this.hud.toast(`${title}: ${Math.round(left * 100)}% of it got here. ${yen(pay)}`, '済'); this.hud.toast(thanks); this.sound.done(); if (this.state.s.following === title) this.follow(''); this.save(); };
     this.ice.onLost = (title) => { this.hud.toast(`${title}: nothing left but a wet truck`); if (this.state.s.following === title) this.follow(''); };
@@ -476,8 +507,8 @@ export class Game {
     this.lastHour = this.weather.hour;
     this.calendar(); this.weather.settle();
     this.island.mist.settle(...this.air);
-    if (this.stand.eating) this.player.setActive(true);
-    this.stand.forget(this.player.model);
+    if (this.staying) this.player.setActive(true);
+    this.stand.forget(this.player.model); this.rests.forget(); this.penalties.forget();
     if (this.driving) { this.driving = this.truck.occupied = false; this.player.setActive(true); }
     this.truck.model.group.updateMatrixWorld();
     // The ground has been reshaped here and there, so nothing is left buried in it
@@ -714,7 +745,22 @@ export class Game {
   }
   private ice!: IceRun;
   stand!: IceStand;
-  private upSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => 'Get up', use: () => this.stand.rise(this.player.model) };
+  private rests!: Rests;
+  private penalties!: Penalties;
+  private bathed = 0;
+  /** Sat down, or otherwise staying put on purpose. */
+  private get staying() { return this.stand.eating || this.rests.on || this.penalties.on; }
+  /** Stay put, looking about you, until it's time to get up. */
+  private stay({ x, y, z, yaw }: { x: number; y: number; z: number; yaw: number }, side: number, pitch: number) {
+    this.player.setActive(false);
+    this.player.position.set(x, y + 0.1, z); this.player.yaw = yaw;
+    const g = this.player.model.group; g.position.set(x, y, z); g.rotation.set(0, yaw, 0);
+    this.rig.cut(yaw + side, false); this.rig.pitch = pitch;
+  }
+  private getUp(to: Vector3, yaw: number) { this.player.setActive(true); this.player.teleport(to, yaw); }
+  private riseUp() { if (this.stand.eating) this.stand.rise(this.player.model); this.rests.rise(); this.penalties.stop(); }
+  private kickSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.penalties.prompt, use: () => this.penalties.kick() };
+  private upSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => 'Get up', use: () => this.riseUp(), alt: () => { if (this.rests.on) this.transition(() => this.later(1)); } };
   haveIce(f: Flavour) {
     this.panel.close();
     if (this.fading || this.cargo.held || (!this.stand.treat && !this.state.pay(PRICE))) return;
@@ -850,7 +896,8 @@ export class Game {
 
     this.player.update(dt, this.physics.alpha);
     if (this.stand.natsue.talking && !this.panel.open) this.stand.natsue.talking = false;
-    if (this.stand.eating && !busy && !this.fading && Math.hypot(this.input.moveX, this.input.moveY) > 0.5) this.stand.rise(this.player.model);
+    if (this.staying && !busy && !this.fading && Math.hypot(this.input.moveX, this.input.moveY) > 0.5) this.riseUp();
+    this.rests.update(dt); this.penalties.update(dt);
     this.stand.update(dt, this.rig.camera.position, this.weather.now.rain, this.player.model);
     this.truck.update(dt);
     this.poseDriver(dt);
@@ -1006,7 +1053,7 @@ export class Game {
       this.nextStation();
     }
     if (this.fishing.busy) { if (i.hit('KeyE') || i.hit('Space')) this.castLine(); return; }
-    if (i.hit('Space') && !this.driving) this.player.requestJump();
+    if (i.hit('Space') && !this.driving && !this.staying) this.player.requestJump();
     if (i.hit('KeyR')) {
       if (this.cargo.held) this.cargo.rotateHeld();
       else if (this.driving) this.resetTruck(this.truck.upright > 0.6);
@@ -1125,15 +1172,21 @@ export class Game {
 
   private castLine() { this.fishing.use(this.weather.hour, this.weather.now.rain > 0.2); }
 
+  private waiting = false;
   private findInteraction() {
     const eye = this.rig.camera.position, look = this.rig.look;
     this.cargo.updatePlacement(eye, look);
     this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : findAction(this.player, this.truck, this.cargo, this.villagers.values(), this.spots, this.fishing, this.driving, eye, look);
     const { boat } = this;
     if (boat.voyage) this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : { type: 'use', spot: this.skipSpot, prompt: 'Skip ahead' };
-    else if (this.stand.eating) this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : { type: 'use', spot: this.upSpot, prompt: 'Get up' };
+    else if (this.staying) {
+      const spot = this.penalties.on ? this.kickSpot : this.upSpot, prompt = spot.prompt();
+      this.action = !prompt || this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : { type: 'use', spot, prompt: this.rests.on && !this.input.touch ? `${prompt}, or R to let an hour go by` : prompt };
+    }
     else if (this.action?.type === 'exit' && Math.abs(this.truck.speed) < 0.6 && boat.loaded) this.action = { type: 'use', spot: this.boatSpot, prompt: this.boatSpot.prompt()! };
-    document.body.classList.toggle('alt', this.action?.type === 'use' && this.action.prompt.startsWith('Plant') && this.garden.canSwitch());
+    const wait = !!this.action && this.rests.on;
+    document.body.classList.toggle('alt', wait || (this.action?.type === 'use' && this.action.prompt.startsWith('Plant') && this.garden.canSwitch()));
+    if (wait !== this.waiting) { this.waiting = wait; const b = document.querySelector('#touch .swap'); if (b) b.textContent = wait ? 'Wait an hour' : 'Switch seed'; }
     this.cargo.highlight(this.action?.type === 'pickUp' ? this.action.item : null);
     const flipped = this.truck.stuck && (this.driving || this.player.position.distanceTo(this.truck.model.group.position) < 4);
     // "Get out" is in the guide; only nag about it when parked.
@@ -1219,7 +1272,7 @@ export class Game {
       around.others = this.villagers.values();
       v.update(dt, around);
       // There's only one truck, and everyone can hear it coming
-      if (!this.driving && !v.indoors && !this.stand.eating && v.position.distanceTo(at) < 4.5) { const seen = this.stand.remark(id); if (seen) this.bubbles.say(v, seen); }
+      if (!this.driving && !v.indoors && !this.staying && v.position.distanceTo(at) < 4.5) { const seen = this.stand.remark(id); if (seen) this.bubbles.say(v, seen); }
       if (this.driving && !v.indoors && !this.called.has(id) && this.wants(id) && v.position.distanceTo(at) < 17) {
         this.called.add(id);
         this.bubbles.say(v, CALLS[(this.state.s.day + this.called.size) % CALLS.length]);

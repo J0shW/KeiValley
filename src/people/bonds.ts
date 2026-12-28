@@ -8,7 +8,7 @@ export const TIER_NAMES = ['New face', 'Neighbour', 'Friend', 'Old friend'];
 export const tierOf = (points: number) => TIERS.filter((t) => points >= t).length;
 
 export interface Present { seeds?: [CropId, number]; goods?: [GoodId, number]; owned?: string; says: string }
-export interface Hours { from: number; to: number; x: number; z: number; yaw: number; doing?: Doing | Doing[] }
+export interface Hours { from: number; to: number; x: number; z: number; yaw: number; doing?: Doing | Doing[]; /** Only once this has been mended. */ needs?: string; /** On a seat this high. */ seat?: number }
 export interface Character {
   loves: GoodId[];
   likes: GoodId[];

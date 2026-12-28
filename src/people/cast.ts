@@ -25,6 +25,9 @@ export interface VillagerDef {
 /** You. */
 export const YOU: Look = { hair: '#2a1f1a', hairStyle: 'crop', hat: 'ballcap', hatColor: '#efe5cc', peak: '#1c1b1e', top: '#f3f0ea', sleeves: 'elbow', outfit: 'dungarees', bottoms: '#6e4630', boots: false, shoes: '#c28c26', socks: ['#f1eee6', '#f1eee6'], towel: null, hands: 'pockets', eyes: 'calm', jaw: 0.95, chin: 0.94, wide: 0.95, nose: 0.86, cheeks: 0.96, smile: 0.42, broad: 1.04, neck: 0.82, young: true };
 
+/** You, in the bath: no hat, and in up to the neck. */
+export const BATHER: Look = { ...YOU, hat: 'none' };
+
 /** Him. Three months of temples have not improved the hat. */
 export const GRANDPA: Look = { hair: '#dcd8d0', hairStyle: 'crop', hat: 'none', skin: '#c48f69', top: '#e9e3d4', sleeves: 'long', layer: 'vest', layerColor: '#f7f4ec', layerTrim: '#d9d2c0', outfit: 'trousers', cut: 'gathered', bottoms: '#8d8672', shoes: '#e4e0d4', boots: false, towel: '#7d5a94', moustache: '#dcd8d0', age: 0.95, stoop: 0.1, height: 0.96, girth: 1.02, hands: 'behind', eyes: 'smile', smile: 1.1 };
 

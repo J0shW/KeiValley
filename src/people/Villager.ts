@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { angleDelta, damp } from '../core/math';
 import { ALL, groups, Layer, Physics, RAPIER } from '../core/Physics';
 import { CharacterModel, type Doing } from '../player/CharacterModel';
+import { SITTING } from '../player/rig';
 import type { XZ } from '../world/layout';
 import type { Hours } from './bonds';
 import type { VillagerDef } from './cast';
@@ -23,6 +24,11 @@ export interface Around {
  * notice you, get out of the way of the truck, and stop to talk to each other.
  */
 export class Villager {
+  /** What's been mended, as far as anybody's plans depend on it. */
+  static mended: (id: string) => boolean = () => false;
+  /** Taken in hand for a game: where they are and how they lean. Their feet are at `y` above the ground. */
+  act: { x: number; y: number; z: number; yaw: number; roll: number; doing: Doing } | null = null;
+  private lift = 0;
   readonly model: CharacterModel;
   readonly position = new Vector3();
   talking = false;
@@ -70,9 +76,9 @@ export class Villager {
   /** Where they ought to be by now. They set off on foot; `instantly` is for when time has jumped. */
   follow(hour: number, player: Vector3, wanted: boolean, instantly = false, upLate = false) {
     const d = DAYS[this.def.id], within = (a: number, b: number) => (a < b ? hour >= a && hour < b : hour >= a || hour < b);
-    const i = wanted ? -1 : d.hours.findIndex((h) => within(h.from, h.to)), asleep = !wanted && !upLate && !!d.bed && within(...d.bed);
+    const i = wanted ? -1 : d.hours.findIndex((h) => within(h.from, h.to) && (!h.needs || Villager.mended(h.needs))), asleep = !wanted && !upLate && !!d.bed && within(...d.bed);
     const spot = asleep ? 'bed' : i < 0 ? 'day' : `h${i}`;
-    if ((spot === this.spot && !instantly) || this.talking) return;
+    if ((spot === this.spot && !instantly) || this.talking || this.act) return;
     const waking = this.indoors && !asleep, to: Hours | null = d.hours[i] ?? null, x = to?.x ?? this.def.x, z = to?.z ?? this.def.z, yaw = to?.yaw ?? this.def.yaw;
     this.spot = spot;
     this.company = null;
@@ -102,9 +108,14 @@ export class Villager {
   private sync(jump = false) {
     const at = { x: this.position.x, y: this.position.y + HALF + RADIUS, z: this.position.z };
     if (jump) this.body.setTranslation(at, true); else this.body.setNextKinematicTranslation(at);
-    this.model.group.position.copy(this.position);
-    this.model.group.rotation.y = this.yaw;
+    this.model.group.position.copy(this.position); this.model.group.position.y += this.lift;
+    this.model.group.rotation.set(0, this.yaw, 0);
   }
+
+  /** The seat they've got to, if that's what they were heading for. */
+  private get seat() { if (this.way.length || this.aside || this.cheerFor > 0 || !this.spot.startsWith('h')) return 0; const h = DAYS[this.def.id].hours[+this.spot.slice(1)]; return h.seat && Math.hypot(h.x - this.position.x, h.z - this.position.z) < 0.45 ? h.seat : 0; }
+  /** Back to whatever they were doing. */
+  release() { if (!this.act) return; const { x, z, yaw } = this.act; this.act = null; this.position.set(x, this.ground(x, z), z); this.yaw = yaw; this.way = [this.home()]; this.sync(true); }
 
   /** Good news. */
   cheer() { this.cheerFor = 2.6; }
@@ -124,6 +135,14 @@ export class Villager {
     this.model.detail(away);
     if (this.shadows !== away < 45) this.model.shadows = this.shadows = away < 45;
 
+    if (this.act) {
+      const { act } = this;
+      this.position.set(act.x, this.ground(act.x, act.z), act.z); this.yaw = act.yaw; this.lift = act.y; this.sync(true);
+      this.model.group.rotation.z = act.roll;
+      if (this.prop) { this.prop = null; this.model.hold(null); }
+      this.model.update(dt, { speed: 0, grounded: act.y < 0.02, rising: 0, carrying: false, seated: false, steer: 0, doing: act.doing });
+      return;
+    }
     this.minding(dt, a, away);
     const toPlayer = Math.atan2(a.player.x - this.position.x, a.player.z - this.position.z), noticed = away < 5.5;
     let want = this.restYaw, go = 0;
@@ -153,6 +172,9 @@ export class Villager {
         want += this.detour;
       }
     }
+    const { seat } = this;
+    if (seat) want = this.restYaw;
+    this.lift += ((seat ? seat + 0.035 - SITTING * (this.def.look.height ?? 1) * (this.def.look.child ? 0.72 : 1) : 0) - this.lift) * damp(5, dt);
     this.yaw += angleDelta(this.yaw, want) * damp(this.talking ? 5 : go ? 6 : 3, dt);
     this.speed += (go - this.speed) * damp(6, dt);
     if (this.speed > 0.02) {
@@ -163,7 +185,7 @@ export class Villager {
     this.sync();
 
     const chat = this.company && Math.floor(this.clock / 3.1) % 2 === (this.def.id < this.company.def.id ? 0 : 1);
-    const gaze = this.startled > 0 || noticed || (this.greeted > this.clock - 4 && away < 14) ? angleDelta(this.yaw, toPlayer) : 0, still = !this.talking && !this.way.length && !this.company && !this.aside;
+    const gaze = this.startled > 0 || noticed || (this.greeted > this.clock - 4 && away < 14) ? angleDelta(this.yaw, toPlayer) : 0, still = (!this.talking || !!seat) && !this.way.length && !this.company && !this.aside;
     let doing: Doing = still ? this.doing : 'idle';
     if (this.cheerFor > 0) { this.cheerFor -= dt; doing = 'cheer'; }
     else if (this.greeted > this.clock - 2.2 && !this.talking) doing = 'wave';
@@ -171,7 +193,7 @@ export class Villager {
     const need = this.speed < 0.3 && ['sweep', 'dig', 'drink', 'write'].includes(doing) ? doing : null;
     if (need !== this.prop) { this.prop = need; this.model.hold(need ? propFor(need) : null); }
     this.model.update(dt, {
-      speed: this.speed, grounded: true, rising: 0, carrying: false, seated: false, steer: 0, doing,
+      speed: this.speed, grounded: true, rising: 0, carrying: false, seated: false, perched: !!seat, steer: 0, doing,
       talking: this.talking || chat ? 1 : 0, umbrella: a.raining, gaze: Math.abs(gaze) < 1.9 ? gaze : 0,
     });
   }

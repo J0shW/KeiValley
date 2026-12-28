@@ -166,7 +166,7 @@ kit.at(u, 0.34, v, k, () => plant(kit, k + i * 11, full, built > 2 ? 1.25 : 1));
   farmfence: (kit, _b, done, g) => on(kit, 'farm', g, () => { fenceRun(kit, -8.6, 3.8, 14.6, done); }),
   busstop: (kit, _b, done, g) => { for (const s of [-1, 1]) { const x = -204.5 - Math.cos(2.02) * s * 2.9, z = 18.2 + Math.sin(2.02) * s * 2.9; kit.at(x, g(x, z), z, 2.02, () => planter(kit, 0, 0.3, 1.7, done, s + 2)); } },
   goals: (kit, _b, done, g) => on(kit, 'playground', g, () => {
-    if (done) { goal(kit, 0.5, 12.6, Math.PI); goal(kit, 0.5, -0.4, 0); kit.geo('plain', '#f4f1e6', new SphereGeometry(0.11, 14, 10), 1.6, 0.14, 7); return; }
+    if (done) { goal(kit, 0.5, 12.6, Math.PI); goal(kit, 0.5, -0.4, 0); return; }
     for (const [x, z] of [[-0.8, 7], [1.8, 7]]) for (const s of [-0.09, 0.09]) kit.geo('plain', x > 0 ? '#c9523f' : '#3f6f9a', new SphereGeometry(0.1, 9, 6).scale(0.55, 0.5, 1.35), x + s, 0.08, z);
   }),
   shrinelights: (kit, _b, done, g) => on(kit, 'shrine', g, () => {

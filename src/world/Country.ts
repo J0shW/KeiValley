@@ -55,6 +55,12 @@ export class Country {
 
   /** Room for whatever stands by the road here. */
   private stops: { x: number; z: number }[] = [];
+  /** Somebody keeps the trees down below the viewpoint on the pass, or it would be a view of trees. */
+  private view = SITES.find((s) => s.kind === 'passview')!;
+  private outlook(x: number, z: number) {
+    const { view } = this, dx = x - view.x, dz = z - view.z, s = Math.sin(view.rot), c = Math.cos(view.rot), out = -dx * s - dz * c;
+    return out > 0 && out < 230 && Math.abs(dx * c - dz * s) < 12 + out * 0.6;
+  }
   private kept(x: number, z: number) { return this.stops.some((s) => Math.abs(s.x - x) < 6.5 && Math.abs(s.z - z) < 6.5); }
 
   constructor(private terrain: Terrain, private physics: Physics, private lamps: Lamps) {
@@ -233,6 +239,7 @@ export class Country {
       if (++since % 60 === 0) yield;
       const coast = terrain.coastAt(x, z), wood = terrain.land.wood(x, z, coast);
       if (a > wood * 0.93 || (terrain.clearance(x, z) < 2.6 || this.kept(x, z)) || terrain.slopeAt(x, z) > 1.7 || terrain.land.rivers.some((v) => v.within(x, z, 8))) continue;
+      if (this.outlook(x, z)) continue;
       const stand = stands.find((v) => Math.hypot(v.x - x, v.z - z) < v.r * (0.85 + 0.3 * fbm(x * 0.02, z * 0.02, 2))), kinds: TreeKind[] = stand?.kinds ?? (coast < 34 ? ['pine', 'broadleaf', 'broadleaf'] : fbm(x * 0.006 + 30, z * 0.006, 2) > 0.12 ? ['cedar', 'cedar', 'broadleaf'] : ['broadleaf', 'broadleaf', 'broadleaf', 'cedar']);
       const kind = kinds[Math.floor(b * kinds.length)], size = (kind === 'broadleaf' ? 0.95 : 1) * (0.85 + d * 0.55), y = terrain.heightAt(x, z) - 0.05, name = kind === 'broadleaf' ? (isCherry(x, z, terrain.clearance(x, z)) ? 'cherry' : b * 7 % 1 < 0.5 ? 'broad0' : 'broad1') : kind;
       let list = out.get(name);

@@ -12,6 +12,8 @@ export interface Spot {
   use(): void;
   /** Everything is ready for it, so it comes before picking things up. */
   keen?(): boolean;
+  /** Next to where somebody sits, so it wins over talking to them unless you're facing them squarely. */
+  seat?: boolean;
   /** What R would do here, if anything. */
   alt?(): void;
 }

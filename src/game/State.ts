@@ -71,6 +71,10 @@ export interface GameState {
   ice?: { day: number; done: number[]; on: number | null; /** The stand at Hino Beach was open when the slate was written. */ stand?: boolean };
   /** Shaved ice: flavours finished, the colour of your tongue and the day it was, and the last day you brought the ice. */
   shaved?: { tried: string[]; day: number; tongue: string; treat: number };
+  /** Places to sit: what's been said about them today, and whether Sachiko has stood you that coffee. */
+  sat?: { day: number; at: string[]; coffee?: boolean };
+  /** Penalties: most scored out of five, and the last day you played. */
+  goals?: { best: number; day: number };
   /** Today's sweet potatoes: how many are left, what they've made, and who has had one. `off` when the oven is at home. */
   oven?: { day: number; left: number; took: number; served: string[]; off?: boolean };
   /** Today's passengers: which parties have been, who is on the benches, and how they're finding it. */

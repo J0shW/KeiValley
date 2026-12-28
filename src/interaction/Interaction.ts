@@ -37,6 +37,8 @@ export function findAction(player: Player, truck: Truck, cargo: Cargo, villagers
     const dist = to.length();
     if (dist < best && (dist < 0.9 || to.normalize().dot(fwd) > 0.35)) { best = dist; near = v; }
   }
+  const seat = near && spots.nearest(player.position, fwd);
+  if (near && seat?.spot.seat && to.copy(near.position).sub(player.position).normalize().dot(fwd) < 0.9) return { type: 'use', spot: seat.spot, prompt: seat.prompt };
   if (near) return { type: 'talk', villager: near, prompt: `Talk to ${near.def.name}` };
 
   const spot = spots.nearest(player.position, fwd), target = cargo.findTarget(eye, look);

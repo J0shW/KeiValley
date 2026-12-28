@@ -21,11 +21,13 @@ export interface Pose {
   doing?: Doing;
   /** On a bench, whatever the hands are up to. */
   perched?: boolean;
+  /** Swinging a foot at a ball: -1 is drawn back, 1 is followed through. */
+  kick?: number;
   /** Things in hand, right then left, in world space, and how firmly (0..1). */
   hold?: { at: Vector3[]; sure: number };
 }
 /** Little bits of business people do on their own. */
-export type Doing = 'idle' | 'wave' | 'sweep' | 'dig' | 'lookOut' | 'stretch' | 'write' | 'drink' | 'sit' | 'cheer';
+export type Doing = 'idle' | 'wave' | 'sweep' | 'dig' | 'lookOut' | 'stretch' | 'write' | 'drink' | 'sit' | 'cheer' | 'lean';
 
 export type Floor = (x: number, z: number, y: number) => number;
 
@@ -146,8 +148,13 @@ export class CharacterModel {
   /** Something on their head, over whatever's there already. */
   wear(what: Group) { this.bones.head.add(what); }
 
-  /** Empty hands and no umbrella, for having their likeness taken. */
-  pose(sitting: boolean) { for (const o of [this.brolly, this.prop]) if (o) { if (sitting) { o.userData.was = o.visible; o.visible = false; } else o.visible = o.userData.was; } }
+  /** Standing up, with empty hands and no umbrella, for having their likeness taken. */
+  private before: [number, number] = [0, 0];
+  pose(sitting: boolean) {
+    if (sitting) { this.before = [this.sit, this.busy]; this.sit = this.busy = 0; this.update(0, { speed: 0, grounded: true, rising: 0, carrying: false, seated: false, steer: 0 }); this.group.updateMatrixWorld(true); }
+    else [this.sit, this.busy] = this.before;
+    for (const o of [this.brolly, this.prop]) if (o) { if (sitting) { o.userData.was = o.visible; o.visible = false; } else o.visible = o.userData.was; }
+  }
   /** Pick the mesh to suit the distance. */
   detail(distance: number) {
     this.distance = distance;
@@ -272,6 +279,7 @@ export class CharacterModel {
     if (act === 'dig') { lean += (0.36 - chop * 0.3) * busy; nod = 0.05 * busy; }
     if (act === 'stretch') { lean -= 0.12 * busy; side = -Math.sin(t * 0.9) * 0.1 * busy; }
     if (act === 'cheer') { lean -= 0.05 * busy; nod = -0.1 * busy; }
+    if (act === 'lean') { lean += 0.42 * busy; nod = 0.04 * busy; }
     if (act === 'write') nod = 0.3 * busy;
     if (act === 'drink') nod = -this.sip(t) * 0.2 * busy;
     B.spine.rotation.x = lean * 0.45; B.chest.rotation.x = lean * 0.55;
@@ -297,7 +305,8 @@ export class CharacterModel {
       leg.upper.rotation.y = leg.side * 0.1 * (1 - over);
       leg.foot.rotation.x = lerp(clamp(-(ux + lx) * 0.75, -0.5, 0.5) + Math.max(0, -swing) * lift * 0.3 * walk + this.air * 0.35, 0.1 - over * 0.5, this.sit);
     });
-    this.plant(dt, (1 - this.sit) * (1 - this.air), sprint * 0.7);
+    if (p.kick !== undefined) { const { upper, lower } = this.legs[0], q = p.kick; upper.rotation.x = q < 0 ? -q * 0.75 : -q * 1.15; lower.rotation.x = q < 0 ? 0.15 - q * 1.25 : 0.15; }
+    this.plant(dt, p.kick === undefined ? (1 - this.sit) * (1 - this.air) : 0, sprint * 0.7);
     this.legs.forEach(({ upper, lower, seat, knee }) => {
       seat.quaternion.copy(NONE).slerp(upper.quaternion, 0.5);
       knee.rotation.x = lower.rotation.x / 2; knee.position.z = lower.position.z + 0.014 * Math.sin(Math.min(2.2, Math.max(0, lower.rotation.x)) / 2);
@@ -326,6 +335,7 @@ export class CharacterModel {
         if (act === 'sweep' || act === 'dig') arm.lay(a, 0.6, 0, 0.1, 0.8, 0);
         if (act === 'lookOut' && right) this.feel(arm, B.head, side * (peak ? 0.095 : 0.066), peak ? 0.235 : 0.255, peak ? 0.235 : 0.172, a, { elbow: [1, -0.15, 0.25], turn: 1.25, wrist: 0.1, palm: 0.125 });
         if (act === 'stretch') { const sway = Math.sin(t * 0.9) * 0.06; arm.reach(AT.set(side * 0.03 + sway, 0.745, 0.01), a, { elbow: [1, 0, 0.35], turn: 1.2, wrist: 0.15 }); }
+        if (act === 'lean') to(0.1, -0.04, 0.3, a, { elbow: [1, -0.5, -0.1], turn: -0.2, wrist: 0 });
         if (act === 'write') { if (right) to(0.015 + Math.sin(t * 5) * 0.014, 0.0 + Math.sin(t * 7.3) * 0.006, 0.245, a, { elbow: [0.9, -1, -0.3], turn: 0.75, wrist: 0.1 }); else to(0.055, -0.035, 0.235, a, { elbow: [0.6, -1, -0.3], turn: -1.05, wrist: 0 }); }
         if (act === 'drink' && right) { const up = this.sip(t); to(lerp(0.11, 0.05, up), lerp(0.02, 0.262, up), lerp(0.25, 0.185, up), a, { elbow: [lerp(0.4, 0.9, up), -1, 0], turn: 0, wrist: up * 0.2 }); }
       }

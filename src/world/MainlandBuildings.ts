@@ -178,7 +178,7 @@ export function foxShrine(kit: Kit) {
   });
 }
 
-/** Where the road comes over the top: a rail, a map board and the whole valley. */
+/** A lay-by on the way up to the pass, where the hill drops away: a rail, a map board and the whole valley. */
 export function passView(kit: Kit) {
   kit.box('concrete', '#b1ab9d', 16, 0.3, 6, 0, -0.12, 2.6, { solid: true }); bays(kit, 2.4, 3, 3, 4.4);
   // Most of the rail. The far end is somebody's job, some day

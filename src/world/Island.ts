@@ -1,4 +1,4 @@
-import { CircleGeometry, Group, InstancedMesh, Mesh, PlaneGeometry, SphereGeometry, Vector3 } from 'three';
+import { CircleGeometry, Group, InstancedMesh, Mesh, PlaneGeometry, SphereGeometry, Vector3, MeshStandardMaterial } from 'three';
 import type { Physics } from '../core/Physics';
 import * as build from './Buildings';
 import * as outer from './OuterBuildings';
@@ -112,7 +112,9 @@ export class Island {
     kit.at(98, -0.2, -358, 0.1, () => outer.seaGate(kit));
     const spa = SITES.find((s) => s.kind === 'onsen')!, spring = new Mesh(new CircleGeometry(1, 40).rotateX(-Math.PI / 2).scale(3.3, 1, 2.7), paddyWaterMaterial());
     spring.position.set(7.4, 0.34, -1.6).applyAxisAngle(new Vector3(0, 1, 0), spa.rot).add(new Vector3(spa.x, this.terrain.siteHeight(spa), spa.z));
-    this.group.add(spring);
+    // Milky, the way hot springs are: you can't see the bottom, or anybody's knees
+    const milk = new Mesh(spring.geometry, new MeshStandardMaterial({ color: '#bcd2cc', roughness: 0.5 })); milk.position.copy(spring.position); milk.position.y -= 0.012; milk.receiveShadow = true;
+    this.group.add(milk, spring);
 
     // Furrows and a scarecrow for the vegetable field
     const f = SITES.find((s) => s.kind === 'field')!, y = this.terrain.siteHeight(f);
@@ -124,7 +126,7 @@ export class Island {
   /** Wherever anyone stands about in the course of a day, and the last few steps from the road to there. */
   private trodden() {
     const out: { x: number; z: number; r: number }[] = [];
-    for (const v of CAST) for (const s of [v, ...DAYS[v.id].hours]) {
+    for (const v of CAST) for (const s of [v, ...DAYS[v.id].hours.filter((h) => !h.needs)]) {
       let best: Vector3 | null = null, bd = 30;
       for (const r of this.terrain.roads) { const hit = r.within(s.x, s.z, bd); if (hit) { best = hit.p; bd = hit.dist; } }
       const n = best ? Math.ceil(bd / 1.5) : 0; for (let i = 0; i <= n; i++) { const t = n ? i / n : 0; out.push({ x: s.x + ((best?.x ?? s.x) - s.x) * t, z: s.z + ((best?.z ?? s.z) - s.z) * t, r: i ? 1.7 : 2.3 }); }
@@ -223,9 +225,12 @@ export class Island {
   /** How hard it's snowing, and how many fireflies there are about. */
   snowing = 0; fireflies = 0;
   private lastEye = new Vector3(Infinity, 0, 0);
+  private placed = false;
 
   /** Drop whatever has gone into the haze. */
   private hideFar(eye: Vector3) {
+    // The first time, nothing has been drawn yet, so nothing knows where it is
+    if (!this.placed) { this.placed = true; this.group.updateMatrixWorld(true); }
     for (const m of this.near) { const s = m.geometry.boundingSphere!; m.visible = Math.hypot(s.center.x - eye.x, s.center.z - eye.z) - s.radius < DOORSTEP; }
     for (const m of this.parts) {
       const s = (m instanceof InstancedMesh ? m.boundingSphere : m.geometry.boundingSphere)!, k = m.matrixWorld.elements;

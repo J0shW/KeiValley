@@ -39,7 +39,7 @@ export const FIXES: Fix[] = [
     notice: ['A gravel terrace in the sun, and nowhere on it to sit.', 'Some timber and a pot of paint would make two good tables.'],
     ask: ['Can I ask you something practical? People keep standing up to drink their coffee.', 'There is a perfectly good terrace out there with nothing on it. If somebody with a truck fetched timber and paint, I know how to hold a paintbrush.'],
     thanks: ['Oh, look at it. It looks like a place.', 'You get the first coffee. You have to sit down for it. That is the rule now.'],
-    stages: [{ need: { lumber: 1, paint: 1 }, verb: 'Build the tables' }], after: 'Two tables on the café terrace, and people at them.',
+    stages: [{ need: { lumber: 1, paint: 1 }, verb: 'Build the tables' }], after: 'Two tables on the café terrace, and people at them. Sachiko brings coffee until six.',
   },
   {
     id: 'hallroof', title: 'The hall roof', kind: 'repair', at: by('hall', 6.2, 2.4), where: 'the community hall', sight: 'the tarpaulin on the roof', who: 'riku', tier: 0,
@@ -74,7 +74,7 @@ export const FIXES: Fix[] = [
     notice: ['Two pairs of shoes on the ground, with a football between them.', 'Timber and a bundle of net would make real goals.'],
     ask: ['We have a football now. What we do not have is anything to kick it at.', 'At the moment it is two pairs of shoes, and then nobody can find their shoes. Some timber and some net? Nagi has nets, over in Kitaura.'],
     thanks: ['Real goals. With nets. I may have to sit down.', 'Kenta has scored eleven times already. There is nobody in the other goal, but he has asked me not to write that down.'],
-    stages: [{ need: { lumber: 1, net: 1 }, verb: 'Put up the goals' }], after: 'Proper goals on the school field.',
+    stages: [{ need: { lumber: 1, net: 1 }, verb: 'Put up the goals' }], after: 'Proper goals on the school field. Kenta will go in goal for anybody, if he is about.',
   },
   {
     id: 'shrinelights', title: 'Lanterns for the shrine', kind: 'fit', at: by('shrine', 3.4, 9), where: 'the shrine', sight: 'the bare posts', who: 'priest', tier: 1,
@@ -119,8 +119,8 @@ export const FIXES: Fix[] = [
   {
     id: 'passrail', title: 'The rail at the viewpoint', kind: 'repair', at: by('passview', 5.6, -1), where: 'the viewpoint on the pass', sight: 'the rope across the gap',
     notice: ['A piece of rope, where some railing used to be. It is a long way down.', 'One bundle of timber would close it.'],
-    thanks: ['You can lean on it now. It is the best place on the whole road to lean on something.'],
-    stages: [{ need: { lumber: 1 }, verb: 'Mend the rail' }], after: 'A new rail and a bench at the top of the pass.',
+    thanks: ['You can lean on it now, and look. It is the best place on the whole road to lean on something.'],
+    stages: [{ need: { lumber: 1 }, verb: 'Mend the rail' }], after: 'A new rail at the viewpoint on the pass, to lean on and look out over the valley.',
   },
   {
     id: 'beachhut', title: 'The beach hut', kind: 'repair', at: by('beachstop', -4.6, 3.4), where: 'the beach on the cape road', sight: 'the note on the old hut',
@@ -157,7 +157,7 @@ export const FIXES: Fix[] = [
       { need: { lumber: 2 }, verb: 'Build the beds', says: 'Four beds, and Haru has already planted one of them. She did not wait. Benches next, and paint.' },
       { need: { lumber: 1, paint: 1 }, verb: 'Build the benches and the arch', says: 'It has an arch! People keep walking through it for no reason. All it wants now is light.' },
       { need: { bulbs: 1 }, verb: 'Hang the lights' },
-    ], after: 'A garden by the harbour, with lights in the evening.',
+    ], after: 'A garden by the harbour, with lights in the evening, and somebody on the benches most nights.',
   },
   {
     id: 'landslip', title: 'The landslip on the bay road', kind: 'project', at: { x: 553.6, z: -1360.7 }, where: 'the bay road, past the hot spring', sight: 'the landslip', who: 'setsu', tier: 0, seen: 420, all: ['setsu', 'tomoe', 'umeda', 'kiyo'],
@@ -168,7 +168,7 @@ export const FIXES: Fix[] = [
       { need: { lumber: 2 }, verb: 'Shore up the bank', says: 'That will hold it. The farmers have dug one side out. Two more bundles for the wall, and the rest can go.' },
       { need: { lumber: 2 }, verb: 'Build the wall and clear the road', says: 'It is open! The bay road is open, all the way from Nogawa to Hamasaki. It could do with a rail and a lamp or two before somebody finds the edge.' },
       { need: { paint: 1, bulbs: 1 }, verb: 'Fit the rail and the lamps' },
-    ], after: 'The bay road runs all the way through, from Nogawa to Hamasaki.',
+    ], after: 'The bay road runs all the way through, from Nogawa to Hamasaki, and the bath at the hot spring inn is yours whenever you like.',
   },
   {
     id: 'paddylights', title: 'Lanterns through the paddies', kind: 'project', at: { x: -29.6, z: -1321.4 }, where: 'the paddy road at Nogawa', sight: 'the bare posts', who: 'tomoe', tier: 1, seen: 480, all: ['tomoe', 'kiyo', 'haru', 'hoshino', 'aoi'],
