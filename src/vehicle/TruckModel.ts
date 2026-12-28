@@ -30,6 +30,8 @@ export const TRUCK = {
 };
 /** The folding benches: how far out from the middle, how high above the bed, and how deep. */
 export const BENCH = { x: 0.47, up: 0.42, deep: 0.32 };
+/** Length of the tailgate chains, pulled tight. */
+const CHAIN = 0.37;
 /** Radius of the steering wheel. */
 const RIM = 0.165;
 
@@ -83,8 +85,8 @@ export class TruckModel {
     const { floor, halfWidth, rear } = TRUCK.bed, hinge = new Vector3(id === 'tail' ? 0 : (halfWidth + 0.012) * (id === 'left' ? 1 : -1), floor, id === 'tail' ? rear - 0.012 : 0);
     return [id, { hinge, pivot: new Group(), up: new Group(), on: new Group(), k: 0 }];
   })) as Record<'left' | 'right' | 'tail', { hinge: Vector3; pivot: Group; up: Group; on: Group; k: number }>;
-  /** Stays that swing out to hold the tailgate level. */
-  private stays = new Group();
+  /** Chains from the backs of the side gates that hold the tailgate level. */
+  private chains: Group[] = [];
   private doorOpen = 0;
   private headlight = new SpotLight('#ffe2b0', 0, 60, 0.7, 1, 1.25);
   private beams = 0;
@@ -160,17 +162,30 @@ export class TruckModel {
     this.wipe = pace ? next % turn : this.wipe === 0 || next >= turn ? 0 : next;
     for (const w of this.wipers) w.rotation.z = (0.5 - 0.5 * Math.cos(this.wipe)) * 1.65;
   }
-  /** Let a gate down, `k` from 0 to 1. The sides hang; the tail stops level, on its stays, and makes the bed longer. */
+  /** Let a gate down, `k` from 0 to 1. The sides hang; the tail stops level until `setHang` lets it go. */
   setGate(id: 'left' | 'right' | 'tail', k: number) {
     const g = this.gates[id], s = Math.max(0.001, 1 - k * 5), fall = Math.max(0, (k - 0.15) / 0.85), side = id === 'left' ? 1 : -1, top = TRUCK.bed.floor + TRUCK.bed.gate;
     g.k = k;
     g.pivot.position.copy(g.hinge);
-    if (id === 'tail') { g.pivot.rotation.x = -fall * Math.PI / 2; this.stays.visible = fall > 0.02; this.stays.scale.setScalar(0.3 + fall * 0.7); }
-    else { g.pivot.rotation.z = -side * fall * 3.02; g.pivot.position.x += side * 0.04 * Math.min(1, fall * 2); }
+    if (id !== 'tail') { g.pivot.rotation.z = -side * fall * 3.02; g.pivot.position.x += side * 0.04 * Math.min(1, fall * 2); }
     // Boards and rails lift out of their sockets first
     g.up.visible = s > 0.01; g.up.scale.y = s; g.up.position.copy(g.hinge).negate().setY(-g.hinge.y + top * (1 - s));
     g.on.position.copy(g.hinge).negate();
   }
+  /** The tailgate: `k` down as far as its chains let it, and `hang` the rest of the way, with the chains off. */
+  setHang(k: number, hang: number) {
+    const { pivot, hinge } = this.gates.tail, { gate, halfWidth } = TRUCK.bed, turn = Math.max(0, (k - 0.15) / 0.85) * (Math.PI / 2 + hang * 1.5);
+    pivot.position.copy(hinge); pivot.position.z -= Math.max(0, turn - Math.PI / 2) * 0.05;
+    pivot.rotation.x = -turn;
+    this.chains.forEach((c, i) => {
+      const s = i ? -1 : 1;
+      c.visible = turn > 0.1 && hang < 0.02;
+      c.position.set(s * (halfWidth + 0.004), hinge.y + gate - 0.035, hinge.z);
+      const end = this.chainEnd.set(s * (halfWidth - 0.03), hinge.y + Math.cos(turn) * (gate - 0.04) + 0.02, hinge.z - Math.sin(turn) * (gate - 0.04)).sub(c.position), l = end.length();
+      c.rotation.set(-Math.atan2(end.y, Math.hypot(end.x, end.z)), Math.atan2(end.x, end.z), 0, 'YXZ'); c.scale.z = l / CHAIN;
+    });
+  }
+  private chainEnd = new Vector3();
   openDoor() { this.doorOpen = 1; }
   update(dt: number) {
     this.doorOpen = Math.max(0, this.doorOpen - dt * 1.6);
@@ -587,9 +602,11 @@ export class TruckModel {
     panel(len, hw + 0.012, mid, Math.PI / 2);
     panel(len, -hw - 0.012, mid, -Math.PI / 2);
     panel(hw * 2 + 0.06, 0, rear - 0.012, Math.PI);
-    this.stays.position.set(0, floor - 0.02, rear); this.stays.visible = false;
-    for (const x of [-0.5, 0.5]) this.add(this.rounded(0.022, 0.012, 0.29, 0.004), this.steel, x, -0.09, -0.115, 0.7, 0, 0, this.stays);
-    this.group.add(this.stays);
+    for (let s = 0; s < 2; s++) {
+      const c = new Group(), n = 14, step = CHAIN / n;
+      for (let i = 0; i < n; i++) this.add(this.rounded(i % 2 ? 0.005 : 0.015, i % 2 ? 0.015 : 0.005, step * 1.35, 0.002), this.steel, 0, 0, (i + 0.5) * step, 0, 0, 0, c);
+      c.visible = false; this.chains.push(c); this.group.add(c);
+    }
     // Side rails under the bed, with the fuel flap ahead and splash guards round the wheel
     const { rearAxle: ra } = TRUCK;
     for (const k of [1, -1]) {

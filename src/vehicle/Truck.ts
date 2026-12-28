@@ -84,9 +84,13 @@ export class Truck {
   private bolted = new Map<string, RAPIER.Collider[]>();
   /** Which gates of the bed are down. */
   readonly gates: Record<GateId, boolean> = { left: false, right: false, tail: false };
+  /** Is the tailgate down and held level, making the bed longer? */
+  get level() { return this.gates.tail && !this.gates.left && !this.gates.right; }
   private swing: Record<GateId, number> = { left: 0, right: 0, tail: 0 };
   private walls = {} as Record<GateId, RAPIER.Collider>;
-  /** The lowered tailgate, level with the floor. */
+  /** How far a lowered tailgate has dropped from level: its chains hook onto the side gates, and need both of them up. */
+  private hang = 0;
+  /** The tailgate while its chains hold it level with the floor. */
   private shelf!: RAPIER.Collider;
   /** What those weigh. */
   ballast = 0;
@@ -169,14 +173,16 @@ export class Truck {
   /** Raise or lower one side or the tail. `now` skips the swing. */
   setGate(id: GateId, open: boolean, now = false) {
     this.gates[id] = open;
-    if (now) this.swing[id] = open ? 1 : 0;
-    this.model.setGate(id, ease(this.swing[id])); this.shutter();
+    if (now) { this.swing[id] = open ? 1 : 0; this.hang = this.slack ? 1 : 0; }
+    this.pose(id);
   }
+  private get slack() { return this.gates.left || this.gates.right; }
+  private pose(id: GateId) { this.model.setGate(id, ease(this.swing[id])); this.model.setHang(ease(this.swing.tail), ease(this.hang)); this.shutter(); }
   /** Only a gate that's up holds anything in, and only one right down holds anything up. */
   private shutter() {
     const shut = (id: GateId) => this.swing[id] < 0.3;
     for (const id of GATES) this.walls[id].setEnabled(shut(id));
-    this.shelf.setEnabled(this.swing.tail > 0.9);
+    this.shelf.setEnabled(this.swing.tail > 0.9 && this.hang < 0.1);
     for (const [part, cs] of this.bolted) if (part === 'boards' || part === 'removal') cs.forEach((c, i) => c.setEnabled(shut(GATES[i])));
   }
   private swingGates(dt: number) {
@@ -184,8 +190,10 @@ export class Truck {
       const to = this.gates[id] ? 1 : 0;
       if (this.swing[id] === to) continue;
       this.swing[id] = clamp(this.swing[id] + Math.sign(to - this.swing[id]) * dt / 0.7, 0, 1);
-      this.model.setGate(id, ease(this.swing[id])); this.shutter();
+      this.pose(id);
     }
+    const to = this.slack ? 1 : 0;
+    if (this.hang !== to) { this.hang = clamp(this.hang + Math.sign(to - this.hang) * dt / 0.45, 0, 1); this.pose('tail'); }
   }
   /** Why a gate can't be let down just now. */
   fixed(id: GateId) { return this.bolted.has('riders') && id !== 'tail' ? 'The benches are out. That side has to stay up' : null; }
@@ -196,7 +204,7 @@ export class Truck {
   bounds(hx: number, hz: number) {
     const b = TRUCK.bed, { left, right, tail } = this.gates, wide = hx > b.halfWidth, long = hz * 2 > this.bedFront - b.rear;
     const x0 = -b.halfWidth - (wide && right ? OVERHANG.side : 0) + hx, x1 = b.halfWidth + (wide && left ? OVERHANG.side : 0) - hx;
-    const z0 = b.rear - (tail ? b.gate + (long ? OVERHANG.tail : 0) : 0) + hz, z1 = this.bedFront - hz;
+    const z0 = b.rear - (tail ? (this.level ? b.gate : 0) + (long ? OVERHANG.tail + (this.level ? 0 : b.gate) : 0) : 0) + hz, z1 = this.bedFront - hz;
     return x0 <= x1 && z0 <= z1 ? { x0, x1, z0, z1 } : null;
   }
 
@@ -217,8 +225,16 @@ export class Truck {
   /** Is a truck-local point within the cargo bed's walls (at any stacking height)? */
   inBed(local: Vector3, margin = 0) {
     const b = TRUCK.bed;
-    return Math.abs(local.x) < b.halfWidth + margin && local.z < b.front + margin && local.z > b.rear - (this.gates.tail ? b.gate : 0) - margin && local.y > b.floor - 0.1 && local.y < b.floor + 2.2;
+    return Math.abs(local.x) < b.halfWidth + margin && local.z < b.front + margin && local.z > b.rear - (this.level ? b.gate : 0) - margin && local.y > b.floor - 0.1 && local.y < b.floor + 2.2;
   }
+
+  /** The nearest way out for somebody whose feet are inside the truck's own outline, or null for anybody else. */
+  clear(p: Vector3): Vector3 | null {
+    const l = this.toLocal(p), r = this.reach;
+    if (Math.abs(l.x) > r.side || Math.abs(l.z) > r.end || Math.abs(l.y) > 1.7) return null;
+    return this.toWorld(l.setX((l.x < 0 ? -1 : 1) * (r.side + 0.35)));
+  }
+  private reach = { side: TRUCK.cab.halfWidth + 0.12, end: TRUCK.cab.front + 0.1 };
 
   private velocityAt(p: Vector3, out: Vector3) {
     return out.copy(p).sub(this.com).cross(this.ang).negate().add(this.vel);
@@ -367,13 +383,24 @@ export class Truck {
     this.lastSafe.yaw = this.yaw;
   }
 
+  /** Nowhere it remembers is any use, as when it was already off the road when the game was opened. */
+  private nearestRoad(at: Vector3) {
+    let best = Infinity;
+    for (const r of this.terrain.roads) {
+      if (r.def.kind === 'steps') continue;
+      const { p, i } = r.nearest(at.x, at.z), d = Math.hypot(p.x - at.x, p.z - at.z);
+      if (d < best) { best = d; const way = r.dir(i); this.lastSafe.p.copy(p); this.lastSafe.yaw = Math.atan2(way.x, way.z); }
+    }
+  }
+
   get submerged() { return this.body.translation().y < -0.75; }
   get stuck() { return this.upright < 0.35; }
 
   /** Put the truck back on its wheels: in place, or on the last road it used. */
   recover(toRoad: boolean) {
-    const b = this.body, p = toRoad ? this.lastSafe.p.clone() : new Vector3().copy(b.translation());
-    const yaw = toRoad ? this.lastSafe.yaw : this.yaw;
+    const b = this.body, at = new Vector3().copy(b.translation());
+    if (toRoad && Math.hypot(this.lastSafe.p.x - at.x, this.lastSafe.p.z - at.z) > 150) this.nearestRoad(at);
+    const p = toRoad ? this.lastSafe.p.clone() : at, yaw = toRoad ? this.lastSafe.yaw : this.yaw;
     p.y = Math.max(p.y, this.terrain.groundAt(p.x, p.z, p.y + 1)) + 0.35;
     b.setTranslation(p, true);
     b.setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw), true);

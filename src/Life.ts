@@ -8,6 +8,8 @@ import type { Terrain } from './world/Terrain';
 export interface Now {
   look: Vector3; hour: number; dark: number; rain: number; wet: number; light: boolean;
   truck: { x: number; y: number; z: number; yaw: number; speed: number; velocity: { x: number; z: number } };
+  /** Is this inside the truck's outline? */
+  under: (p: Vector3) => boolean;
   /** You, if you're on foot. */
   you: Vector3 | null;
   people: Iterable<{ position: Vector3; indoors: boolean }>;
@@ -22,6 +24,7 @@ export class Life {
   private was = new Vector3(1e6, 0, 0);
   private hour = -1;
   private truck = new Vector3();
+  private under: Now['under'] = () => false;
 
   constructor(terrain: Terrain, physics: Physics, ground: (x: number, z: number, near?: number) => number, private now: () => Now) {
     this.walkers = new Passersby(terrain, physics, ground, this.group);
@@ -30,10 +33,10 @@ export class Life {
   }
 
   private read(eye: Vector3) {
-    const n = this.now(); this.truck.set(n.truck.x, n.truck.y, n.truck.z); this.walkers.light = n.light;
+    const n = this.now(); this.truck.set(n.truck.x, n.truck.y, n.truck.z); this.walkers.light = n.light; this.under = n.under;
     const people: Other[] = this.walkers.out.map((p) => ({ x: p.position.x, z: p.position.z, r: 0.3 }));
     for (const v of n.people) if (!v.indoors && v.position.distanceToSquared(eye) < 9e4) people.push({ x: v.position.x, z: v.position.z, r: 0.35 });
-    return { walk: { eye, look: n.look, hour: n.hour, rain: n.rain, truck: this.truck, truckVelocity: n.truck.velocity, you: n.you }, drive: { ...n, eye, people } };
+    return { walk: { eye, look: n.look, hour: n.hour, rain: n.rain, truck: this.truck, truckVelocity: n.truck.velocity, you: n.you, under: this.under }, drive: { ...n, eye, people } };
   }
 
   /** Everyone where they'd be if you'd been here all along. */

@@ -50,7 +50,7 @@ export class Gates {
   }
 
   private turn(id: GateId) {
-    const open = !this.truck.gates[id], why = open ? this.truck.fixed(id) : this.cargo.inWay(id) ? 'Something on the bed is in the way' : null;
+    const open = !this.truck.gates[id], why = open ? this.truck.fixed(id) ?? (id !== 'tail' && this.cargo.onTail() ? 'That side holds the tailgate up, and there is something on it' : null) : this.cargo.inWay(id) ? 'Something on the bed is in the way' : null;
     if (why) { this.onRefuse(why); return; }
     this.truck.setGate(id, open);
     this.cargo.wake();

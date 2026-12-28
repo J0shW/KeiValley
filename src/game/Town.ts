@@ -1,5 +1,5 @@
 import { Group, Vector3, type Mesh, type Scene } from 'three';
-import { ALL, groups, Layer, RAPIER, type Physics } from '../core/Physics';
+import { folk, RAPIER, type Physics } from '../core/Physics';
 import type { Spots } from '../interaction/Spots';
 import { CROWD } from '../people/crowd';
 import { propFor } from '../people/props';
@@ -29,13 +29,14 @@ export class Resident {
   private doing: Doing = 'idle';
   private next = 0; private n = 0;
   private held: Doing | null = null;
+  private under = false;
   constructor(readonly who: Neighbour, private physics: Physics, private parent: Group) {
     const look = CROWD[who.body].look;
     this.model = new CharacterModel(who.body, look); this.model.lead = true; this.tall = 1.72 * (look.height ?? 1) * (look.child ? 0.72 : 1);
-    this.body = physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, 0.24).setCollisionGroups(groups(Layer.Thin, ALL))); this.body.setEnabled(false);
+    this.body = physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, 0.24).setCollisionGroups(folk(false))); this.body.setEnabled(false);
   }
   get sits() { return this.who.doing[0] === 'sit'; }
-  update(dt: number, eye: Vector3, hour: number, here: boolean, rain: number, ground: (x: number, z: number) => number) {
+  update(dt: number, eye: Vector3, hour: number, here: boolean, rain: number, ground: (x: number, z: number) => number, under: (p: Vector3) => boolean = () => false) {
     const { at, hours } = this.who, away = Math.hypot(at.x - eye.x, at.z - eye.z), out = here && hours.some(([a, b]) => hour >= a && hour < b) && away < NEAR;
     if (out === this.indoors) {
       this.indoors = !out;
@@ -44,6 +45,7 @@ export class Resident {
       this.body.setEnabled(out);
     }
     if (!out) return;
+    if (under(this.position) !== this.under) this.body.setCollisionGroups(folk((this.under = !this.under)));
     if ((this.next -= dt) < 0) { this.next = 6 + ((this.n++ * 5) % 9); this.doing = this.who.doing[this.n % this.who.doing.length]; }
     const g = this.model.group, turned = Math.atan2(eye.x - at.x, eye.z - at.z), doing = this.talking && !this.sits ? 'idle' : this.doing;
     g.position.copy(this.position); if (this.sits) g.position.y += 0.46 + 0.09 - (0.875 - SEATED);
@@ -73,7 +75,7 @@ export class Town {
   onTalk: (r: Resident, lines: string[]) => void = () => {};
   private gate: { x: number; z: number; yaw: number };
 
-  constructor(private state: State, private physics: Physics, private lamps: Lamps, terrain: Terrain, scene: Scene, spots: Spots, private ground: (x: number, z: number) => number, private friends: () => number) {
+  constructor(private state: State, private physics: Physics, private lamps: Lamps, terrain: Terrain, scene: Scene, spots: Spots, private ground: (x: number, z: number) => number, private friends: () => number, private under: (p: Vector3) => boolean) {
     scene.add(this.group);
     this.folk = GROWTH.flatMap((c) => c.folk.map((f) => ({ r: new Resident(f, physics, this.group), of: c })));
     for (const { r } of this.folk) spots.add({ x: r.who.at.x, z: r.who.at.z, r: 1.9, prompt: () => (r.indoors || r.sits ? null : `Talk to ${r.who.name.replace(/^A /, 'the ')}`), use: () => this.onTalk(r, r.who.says[(state.s.day + state.s.delivered) % r.who.says.length]) });
@@ -127,7 +129,7 @@ export class Town {
       for (const c of GROWTH) { const packed = this.hush && (c.id === 'morning' || c.id === 'noodles'); this.show(c.id, near, `${this.has(c.id) && !packed}`, (kit) => TOWN_MODELS[c.id](kit, this.has(c.id) && !packed, this.ground)); }
       this.show('welcome', near, `${this.people}`, (kit) => { const { x, z, yaw } = this.gate; kit.at(x, this.ground(x, z), z, yaw, () => welcome(kit, this.people)); });
     }
-    for (const { r, of } of this.folk) r.update(dt, eye, hour, this.has(of.id) && !this.hush, rain, this.ground);
+    for (const { r, of } of this.folk) r.update(dt, eye, hour, this.has(of.id) && !this.hush, rain, this.ground, this.under);
     const fresh = GROWTH[this.state.s.townSeen ?? 0];
     if (fresh && (this.state.s.townSeen ?? 0) < this.count && Math.hypot(fresh.see.x - you.x, fresh.see.z - you.z) < LOOKED) { this.state.s.townSeen = (this.state.s.townSeen ?? 0) + 1; this.onSeen(fresh); }
   }

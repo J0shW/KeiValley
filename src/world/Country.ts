@@ -7,7 +7,7 @@ import { fbm, seeded } from '../core/math';
 import { Kit, type Lamp } from './Kit';
 import type { Lamps } from './Lamps';
 import { CELL, CELLS } from './Land';
-import { onIsland, SITES, type TreeKind } from './layout';
+import { onIsland, SITES, type Paddy, type TreeKind } from './layout';
 import { isLandmark, raise } from './Landmarks';
 import { HARBOURS, PLOT, STANDS } from './mainland';
 import { foliageMaterial, type Habit } from './materials';
@@ -208,6 +208,7 @@ export class Country {
       const x = (p.x0 + p.x1) / 2, z = (p.z0 + p.z1) / 2;
       if (z > -460 || x < x0 || x >= x0 + TILE || z < z0 || z >= z0 + TILE) continue;
       kit.stamp((terraceMould ??= Kit.mould(terrace)), x, p.level, z);
+      paddyRamps(kit, terrain, p);
       field.push(new PlaneGeometry(PLOT.w + 0.2, PLOT.d + 0.2).rotateX(-Math.PI / 2).translate(x, p.level - 0.14, z));
       yield;
     }
@@ -379,6 +380,37 @@ function shapeOf(kind: 'tall' | 'round') {
     };
   }
   return shapes[kind];
+}
+
+/** Turf between the foot of a paddy's bank and the top of it, not drawn, so that a wheel can get up one from either side. Too high a drop on the far side is left alone. */
+export function paddyRamps(kit: Kit, terrain: Terrain, p: Paddy) {
+  const T = 0.95, RUN = 1.15, top = p.level + 0.1, bed = p.level - 0.38, pts: number[] = [], idx: number[] = [];
+  const quad = (...q: [number, number, number][]) => { const n = pts.length / 3; for (const v of q) pts.push(...v); idx.push(n, n + 2, n + 1, n, n + 3, n + 2); };
+  const { x0, x1, z0, z1 } = p;
+  // Each side from its left-hand corner, seen from the middle of the field looking out
+  for (const [ax, az, bx, bz] of [[x1, z1, x0, z1], [x0, z1, x0, z0], [x0, z0, x1, z0], [x1, z0, x1, z1]]) {
+    const long = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / long, dz = (bz - az) / long, ox = dz, oz = -dx;
+    // `s` along the side, `o` out from the inner edge
+    const at = (s: number, o: number, y: number): [number, number, number] => [ax + dx * s + ox * o, y, az + dz * s + oz * o];
+    quad(at(0, 0, top), at(long, 0, top), at(long - RUN, -RUN, bed), at(RUN, -RUN, bed));
+    const n = Math.max(1, Math.round((long + T * 2) / 3)), step = (long + T * 2) / n, foot = (s: number) => { const [x, , z] = at(s, T + RUN, 0); return terrain.heightAt(x, z) - 0.03; };
+    // Whichever paddy is over the way at each point, and where its bank begins
+    const over = (s: number) => {
+      const [x, , z] = at(s, 2.6, 0), q = terrain.land.paddies.find((o) => o !== p && x > o.x0 - T && x < o.x1 + T && z > o.z0 - T && z < o.z1 + T);
+      return q ? { top: q.level + 0.1, far: Math.max(T, (ox > 0.5 ? q.x0 - x1 : ox < -0.5 ? x0 - q.x1 : oz > 0.5 ? q.z0 - z1 : z0 - q.z1) - T) } : null;
+    };
+    for (let i = 0; i < n; i++) {
+      const s0 = -T + i * step, s1 = s0 + step, next = over((s0 + s1) / 2), up = next ? next.top - top : 0;
+      if (next && Math.abs(up) < 0.9) {
+        // Across from bank to bank. The lower of the two starts early if it has a way to climb
+        if (up >= 0) { const from = up > 0.4 ? 0.3 : T; quad(at(s0, next.far + 0.02, next.top), at(s1, next.far + 0.02, next.top), at(s1, from, top), at(s0, from, top)); }
+        continue;
+      }
+      const y0 = foot(s0), y1 = foot(s1);
+      if (Math.min(y0, y1) > top - 0.8 && Math.max(y0, y1) < top) quad(at(s0, T + RUN, y0), at(s1, T + RUN, y1), at(s1, T, top), at(s0, T, top));
+    }
+  }
+  kit.mesh(new Float32Array(pts), new Uint32Array(idx));
 }
 
 /** One paddy's grassy banks, with a trodden top. */

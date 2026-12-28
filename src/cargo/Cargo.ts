@@ -503,6 +503,12 @@ export class Cargo {
     });
   }
 
+  /** Is anything resting only on the tailgate, and about to lose it? */
+  onTail() {
+    const { bed } = TRUCK, l = new Vector3();
+    return this.truck.level && this.items.some((i) => { if (!i.body.isEnabled()) return false; this.truck.toLocal(l.copy(i.body.translation()), l); return Math.abs(l.x) < bed.halfWidth && l.z < bed.rear && l.z > bed.rear - bed.gate - 0.6 && l.y > bed.floor && l.y < bed.floor + 1.5; });
+  }
+
   /** Is this part of the truck's load, on it or fallen off it? */
   owns(item: CargoItem) { return this.aboard.has(item); }
   own(item: CargoItem) { this.aboard.add(item); }

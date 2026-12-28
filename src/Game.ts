@@ -243,18 +243,19 @@ export class Game {
     // The quay slab sits above the terrain beneath it.
     const base = (x: number, z: number, near?: number) => quayAt(x, z)?.y ?? t.groundAt(x, z, near);
     // Given a height to look from, porches, steps and decks count too
-    const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), solid = groups(ALL, Layer.Static | Layer.Truck);
-    const floor = (x: number, z: number, near?: number) => {
+    const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), solid = groups(ALL, Layer.Static);
+    // Never the truck, except for you: anybody standing on it as well as in its way would climb it as they pushed it up
+    const floor = (x: number, z: number, near?: number, on = solid) => {
       const under = base(x, z, near);
       if (near === undefined) return under;
       ray.origin.x = x; ray.origin.y = near + 0.4; ray.origin.z = z;
-      const hit = this.physics.world.castRay(ray, 0.8, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, solid);
+      const hit = this.physics.world.castRay(ray, 0.8, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, on);
       if (hit && hit.timeOfImpact > 0) return Math.max(under, near + 0.4 - hit.timeOfImpact);
       return Math.abs(under - near) < 0.4 ? under : near;
     };
     // The surface of a road is drawn a little above the ground it lies on, and shoes belong on top of it
     this.player.raise = (x, z) => clamp(-t.roadClearance(x, z) / 0.3, 0, 1) * ROAD_LIFT;
-    this.player.model.floor = (x, z, near) => floor(x, z, near) + this.player.raise(x, z);
+    this.player.model.floor = (x, z, near) => floor(x, z, near, groups(ALL, Layer.Static | Layer.Truck)) + this.player.raise(x, z);
     const paths = (this.paths = new Paths(t));
     for (const def of CAST) {
       const v = new Villager(def, this.physics, floor, paths);
@@ -266,7 +267,7 @@ export class Game {
       const v = this.truck.body.linvel(), at = this.truck.model.group.position;
       return {
         look: this.rig.look.setY(0).normalize(), hour: this.clock, dark: this.weather.dark, rain: this.weather.now.rain, wet: this.weather.wet, light: this.input.touch || this.quality > 1,
-        truck: { x: at.x, y: at.y, z: at.z, yaw: this.truck.yaw, speed: this.truck.speed, velocity: v }, you: this.driving ? null : this.player.position, people: this.villagers.values(), blocked: [...(this.landslid ? [LANDSLIP] : []), ...(this.typhoon?.blocked ?? [])],
+        truck: { x: at.x, y: at.y, z: at.z, yaw: this.truck.yaw, speed: this.truck.speed, velocity: v }, under: this.under, you: this.driving ? null : this.player.position, people: this.villagers.values(), blocked: [...(this.landslid ? [LANDSLIP] : []), ...(this.typhoon?.blocked ?? [])],
       };
     });
     this.life.traffic.onHorn = (where) => { const d = where.distanceTo(this.driving ? this.truck.model.group.position : this.player.position); if (d < 70) this.sound.toot(1 / (1 + d / 12)); };
@@ -320,7 +321,7 @@ export class Game {
     this.friends.onPresent = (p) => { this.hud.toast(p.says); this.sound.done(); this.applyTruck(); };
 
     this.works = new Works(this.state, this.scene, this.cargo, this.truck, this.physics, this.island.lamps, this.spots, floor, fares, paths);
-    this.town = new Town(this.state, this.physics, this.island.lamps, this.island.terrain, this.scene, this.spots, floor, () => [...this.villagers.keys()].reduce((n, id) => n + (this.state.s.bonds[id] ? this.friends.tier(id) : 0), 0));
+    this.town = new Town(this.state, this.physics, this.island.lamps, this.island.terrain, this.scene, this.spots, floor, () => [...this.villagers.keys()].reduce((n, id) => n + (this.state.s.bonds[id] ? this.friends.tier(id) : 0), 0), this.under);
     this.town.onSeen = (c) => { this.sound.done(); this.hud.announce(c.jp, c.title); if (c.people) this.hud.toast(`${this.town.people} people live in Minato now`, '新'); if (this.state.s.following === NEWS) this.follow(''); };
     this.town.onTalk = (r, lines) => { r.talking = true; this.dialogue.start(r.who.name, lines, () => { r.talking = false; }); };
     this.spots.add({ x: 82.8, z: 135.9, r: 3.2, prompt: () => (this.town.has('morning') && !this.town.hush && this.weather.hour >= 6 && this.weather.hour < 13 ? 'Look round the market' : null), use: () => this.panel.show(this.menus.trade('morning')) });
@@ -544,6 +545,18 @@ export class Game {
     this.spots.add({ x: hall.x + BOARD_AT.x * c + BOARD_AT.z * s, z: hall.z - BOARD_AT.x * s + BOARD_AT.z * c, y: T.siteHeight(hall), r: 2.2, prompt: () => 'Read the delivery board', use: () => this.panel.show(this.menus.board) });
   }
 
+  /** A truck that was saved up in the air comes down, with whatever was on it. */
+  private bringDown() {
+    const s = this.state.s, at = s.truck;
+    if (!at) return;
+    const [x, y, z] = at, ground = quayAt(x, z)?.y ?? this.island.terrain.groundAt(x, z, y + 1), drop = y - ground;
+    if (drop < 1.6 || ground < 0.4 || this.boat.carries({ x, y, z })) return;
+    for (const c of s.cargo ?? []) if (Math.hypot(c.p[0] - x, c.p[2] - z) < 3 && Math.abs(c.p[1] - y) < 3) c.p[1] -= drop - 0.05;
+    at[1] = ground + 0.05;
+    const yaw = new Vector3(0, 0, 1).applyQuaternion(new Quaternion(at[3], at[4], at[5], at[6]));
+    if (new Vector3(0, 1, 0).applyQuaternion(new Quaternion(at[3], at[4], at[5], at[6])).y < 0.9) { const a = Math.atan2(yaw.x, yaw.z) / 2; at.splice(3, 4, 0, Math.sin(a), 0, Math.cos(a)); }
+  }
+
   /** Make the world match the saved state. Used for loading, and for starting again. */
   private applyState() {
     const s = this.state.s, t = this.island.terrain;
@@ -557,6 +570,7 @@ export class Game {
     if (this.driving) { this.driving = this.truck.occupied = false; this.player.setActive(true); }
     this.truck.model.group.updateMatrixWorld();
     // The ground has been reshaped here and there, so nothing is left buried in it
+    this.bringDown();
     if (s.truck) s.truck[1] = Math.max(s.truck[1], t.groundAt(s.truck[0], s.truck[2], s.truck[1] + 1) + 0.02);
     if (s.you) s.you.p[1] = Math.max(s.you.p[1], t.groundAt(s.you.p[0], s.you.p[2], s.you.p[1] + 1));
     const [x, h, z, ax, ay, az, aw] = s.truck ?? [TRUCK_SPAWN.x, t.heightAt(TRUCK_SPAWN.x, TRUCK_SPAWN.z) + 0.05, TRUCK_SPAWN.z, 0, 0, 0, 1], b = this.truck.body;
@@ -602,7 +616,11 @@ export class Game {
     this.festival.visible = s.festival === s.day;
     if (this.festival.visible) for (const v of this.villagers.values()) v.gather(...v.def.festival);
     else for (const v of this.villagers.values()) v.follow(this.weather.hour, this.player.position, false, true);
+    this.makeWay();
   }
+  private under = (p: Vector3) => !!this.truck.clear(p);
+  /** Everybody has just been put where they belong. Not underneath the truck. */
+  private makeWay() { for (const v of this.villagers.values()) v.makeWay((p) => this.truck.clear(p)); }
   applyTruck() {
     const s = this.state.s;
     tune(s.upgrades);
@@ -709,6 +727,7 @@ export class Game {
     this.island.mist.settle(...this.air);
     if (dawn) this.newDay(ready, overnight); else { this.ripe(ready); this.save(); }
     for (const v of this.villagers.values()) v.follow(until, this.player.position, false, true);
+    this.makeWay();
   }
   private ripe(ready: CropId[]) { if (ready.length) this.hud.toast(`Ready to harvest: ${ready.map((c) => GOODS[c].many).join(', ')}`); }
   /** Five o'clock: things have grown back, and there may be new notes up. */
@@ -1345,11 +1364,12 @@ export class Game {
     this.cargo.highlight(this.action?.type === 'pickUp' ? this.action.item : null);
     const flipped = this.truck.stuck && (this.driving || this.player.position.distanceTo(this.truck.model.group.position) < 4);
     // "Get out" is in the guide; only nag about it when parked.
+    const bogged = this.bogged(dt) && !flipped && this.driving;
     const quiet = this.driving && !flipped && (Math.abs(this.truck.speed) > 0.3 || this.input.moveY !== 0);
     const free = !this.driving && !this.staying && !boat.voyage && !this.skiff.aboard && !this.fishing.busy && !this.fading && !this.dialogue.open && !this.panel.open && !this.card.open;
     this.gates.update(dt, this.input, free ? this.player.position : null);
     this.hud.setHold(this.gates.prompt, this.gates.held);
-    this.hud.setAction(quiet ? null : this.action, flipped && this.driving ? this.input.touch ? 'Turn the truck upright' : 'R  Turn the truck upright' : undefined);
+    this.hud.setAction(quiet ? null : this.action, flipped && this.driving ? this.input.touch ? 'Turn the truck upright' : 'R  Turn the truck upright' : bogged ? this.input.touch ? 'Put the truck back on the road' : 'R  Put the truck back on the road' : undefined);
   }
 
   private talkTo(v: Villager) {
@@ -1424,7 +1444,7 @@ export class Game {
     if (this.speaker && !this.dialogue.open) { this.speaker.talking = false; this.speaker = null; }
     const at = this.driving ? this.truck.model.group.position : this.player.position;
     const partying = this.festival.visible, truck = this.truck.model.group.position, spoken = this.truck.body.linvel();
-    const around = { player: at, truck, truckVelocity: new Vector3(spoken.x, spoken.y, spoken.z), truckSpeed: this.truck.speed, horn: this.driving && this.input.held('KeyH'), hour: this.weather.hour, raining: this.weather.now.rain > 0.12, others: this.villagers.values() };
+    const around = { player: at, truck, clear: (p: Vector3) => this.truck.clear(p), truckVelocity: new Vector3(spoken.x, spoken.y, spoken.z), truckSpeed: this.truck.speed, horn: this.driving && this.input.held('KeyH'), hour: this.weather.hour, raining: this.weather.now.rain > 0.12, others: this.villagers.values() };
     for (const [id, v] of this.villagers) {
       if (!partying) v.follow(this.clock, at, this.story.needs(id) || !!this.deliveries.readyFor(id), false, this.story.offering(id) && !this.typhoon.raging);
       around.others = this.villagers.values();
@@ -1539,6 +1559,16 @@ export class Game {
     if (this.fading) return;
     this.fading = true;
     this.hud.fade(() => { fn(); this.fading = false; });
+  }
+  /** Seconds of pedal without getting anywhere, and where that began. */
+  private spinning = 0;
+  private spunAt = new Vector3();
+  /** Pushing and going nowhere, or going round and round in the mud. */
+  private bogged(dt: number) {
+    const p = this.truck.model.group.position, mud = this.truck.wheels[2].surface === 'mud';
+    if (!this.driving || (!mud && p.distanceTo(this.spunAt) > 2.5)) { this.spinning = 0; this.spunAt.copy(p); }
+    else if (Math.abs(this.input.moveY) > 0.3) this.spinning += p.distanceTo(this.spunAt) > 2.5 ? dt * 0.35 : dt;
+    return this.spinning > 4.5;
   }
   private rescue() {
     if (this.fading || this.boat.voyage) return;

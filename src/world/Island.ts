@@ -3,7 +3,7 @@ import type { Physics } from '../core/Physics';
 import * as build from './Buildings';
 import * as outer from './OuterBuildings';
 import { townBuilding } from './TownBuildings';
-import { Country, townKinds } from './Country';
+import { Country, paddyRamps, townKinds } from './Country';
 import { CAST } from '../people/cast';
 import { DAYS } from '../people/days';
 import { edgeLanes } from './Edging';
@@ -168,6 +168,7 @@ export class Island {
       };
       bank(w + T * 2, T, cx, p.z0 - T / 2); bank(w + T * 2, T, cx, p.z1 + T / 2);
       bank(T, d, p.x0 - T / 2, cz); bank(T, d, p.x1 + T / 2, cz);
+      paddyRamps(kit, this.terrain, p);
     }
   }
 

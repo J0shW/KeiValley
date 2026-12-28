@@ -1,6 +1,6 @@
 import { Vector3, type Group } from 'three';
 import { angleDelta, damp, smoothstep } from '../core/math';
-import { ALL, groups, Layer, Physics, RAPIER } from '../core/Physics';
+import { folk, Physics, RAPIER } from '../core/Physics';
 import { CharacterModel, type Doing } from '../player/CharacterModel';
 import type { Road } from '../world/Road';
 import type { Terrain } from '../world/Terrain';
@@ -33,7 +33,7 @@ const HOURS: Record<Role, [from: number, to: number][]> = { pupil: [[7, 8.6], [1
 const about = (r: Role, h: number) => HOURS[r].some(([a, b]) => h >= a && h < b);
 
 interface Ahead { x: number; z: number; r: number }
-export interface Scene { eye: Vector3; look: Vector3; hour: number; rain: number; truck: Vector3; truckVelocity: { x: number; z: number }; you: Vector3 | null }
+export interface Scene { eye: Vector3; look: Vector3; hour: number; rain: number; truck: Vector3; truckVelocity: { x: number; z: number }; you: Vector3 | null; /** Is this under the truck? */ under: (p: Vector3) => boolean }
 
 /** Called away from whatever they were doing: somewhere to be, straight there, and what to do on arrival. */
 export interface Errand { to: Vector3; pace: number; /** What to look at once they're there. */ face: Vector3 | null; doing: Doing; hold: (() => Group) | null }
@@ -55,7 +55,7 @@ export class Someone {
   private body: RAPIER.RigidBody;
   private shape: RAPIER.Collider;
   /** Somebody leaning on the side of a truck mustn't push it down the road. */
-  private lean(on: boolean) { this.shape.setCollisionGroups(groups(Layer.Thin, on ? ALL & ~Layer.Truck : ALL)); }
+  private lean(on: boolean) { this.shape.setCollisionGroups(folk(on)); }
   private owed = 0;
   private held: Doing | null = null;
   private dodge = 0;
@@ -73,7 +73,7 @@ export class Someone {
   constructor(readonly id: string, readonly who: Passer, physics: Physics, private ground: (x: number, z: number, near?: number) => number, private parent: Group) {
     this.model = new CharacterModel(id, who.look); this.model.lead = true; // their nearer body is a simple one already
     this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
-    this.shape = physics.world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(groups(Layer.Thin, ALL)), this.body);
+    this.shape = physics.world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(folk(false)), this.body);
     this.body.setEnabled(false);
   }
 
@@ -122,6 +122,7 @@ export class Someone {
 
   update(dt: number, s: Scene, ends: [number, number], others: Someone[]) {
     if (this.errand) { this.run(dt, s, this.errand); return; }
+    if (!this.leaning && s.under(this.position)) this.lean((this.leaning = true));
     if (this.leaning && Math.hypot(s.truck.x - this.position.x, s.truck.z - this.position.z) > 3.6) this.lean((this.leaning = false));
     const away = this.position.distanceTo(s.eye), near = away < 34;
     if (near !== this.body.isEnabled()) this.body.setEnabled(near);

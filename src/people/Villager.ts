@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { angleDelta, damp } from '../core/math';
-import { ALL, groups, Layer, Physics, RAPIER } from '../core/Physics';
+import { ALL, folk, groups, Layer, Physics, RAPIER } from '../core/Physics';
 import { CharacterModel, type Doing } from '../player/CharacterModel';
 import { SITTING } from '../player/rig';
 import type { XZ } from '../world/layout';
@@ -15,7 +15,7 @@ const HALF = 0.52, RADIUS = 0.24, WALK = 1.35, HURRY = 2.3;
 const UNSEEN = 80;
 
 export interface Around {
-  player: Vector3; truck: Vector3; truckVelocity: Vector3; truckSpeed: number;
+  player: Vector3; truck: Vector3; /** The way out from under the truck, for anyone who is. */ clear: (p: Vector3) => Vector3 | null; truckVelocity: Vector3; truckSpeed: number;
   horn: boolean; hour: number; raining: boolean; others: Iterable<Villager>;
 }
 
@@ -40,6 +40,8 @@ export class Villager {
   onBark: (v: Villager, what: Bark) => void = () => {};
   private spot = 'day';
   private body: RAPIER.RigidBody;
+  private shape: RAPIER.Collider;
+  private under = false;
   private yaw: number;
   private restYaw: number;
   private speed = 0;
@@ -63,7 +65,7 @@ export class Villager {
     this.model = new CharacterModel(def.id, def.look);
     this.yaw = this.restYaw = def.yaw;
     this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
-    physics.world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(groups(Layer.Thin, ALL)), this.body);
+    this.shape = physics.world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(folk(false)), this.body);
     this.standAt(def.x, def.z, def.yaw);
   }
 
@@ -99,6 +101,9 @@ export class Villager {
 
   /** Leave the timetable for a special occasion. */
   gather(x: number, z: number, yaw: number) { this.spot = 'away'; this.vanish(false); this.business = ['cheer', 'drink', 'idle']; this.standAt(x, z, yaw); }
+
+  /** Out from under the truck, at once. For when they and it have both just been put somewhere. */
+  makeWay(clear: Around['clear']) { const to = this.indoors || this.act ? null : clear(this.position); if (to) this.standAt(to.x, to.z, this.restYaw); }
 
   private standAt(x: number, z: number, yaw: number) {
     this.way = [];
@@ -152,6 +157,9 @@ export class Villager {
       this.model.update(dt, { speed: 0, grounded: act.set || act.y < 0.02, rising: 0, carrying: false, seated: false, steer: 0, doing: act.doing });
       return;
     }
+    const out = a.clear(this.position);
+    if (!!out !== this.under) this.shape.setCollisionGroups(folk((this.under = !!out)));
+    if (out && !this.talking && Math.abs(a.truckSpeed) < 1.2) this.aside = { x: out.x, z: out.z, t: 2.2 };
     this.minding(dt, a, away);
     const toPlayer = Math.atan2(a.player.x - this.position.x, a.player.z - this.position.z), noticed = away < 5.5;
     let want = this.restYaw, go = 0;
