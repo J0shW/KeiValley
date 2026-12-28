@@ -52,6 +52,8 @@ export class HomeYard {
     const mail = at(LETTERS.x, LETTERS.z), red = new MeshStandardMaterial({ color: '#b83a2c', roughness: 0.5 });
     const letters = (add: (g: Mesh['geometry'], m: Material, x: number, y: number, z: number, rz?: number, ry?: number) => void) => { add(new RoundedBoxGeometry(0.075, 1.02, 0.075, 1, 0.01), wood, 0, 0.5, 0); add(new RoundedBoxGeometry(0.36, 0.25, 0.23, 3, 0.03), red, 0, 1.13, 0); add(new RoundedBoxGeometry(0.41, 0.025, 0.29, 2, 0.01), wood, 0, 1.27, 0.01); add(new RoundedBoxGeometry(0.24, 0.022, 0.01, 1, 0.003), dark, 0, 1.18, 0.117); };
     piece('letterbox', mail.x, y, mail.z, letters); piece('post', mail.x, y, mail.z, (add) => { add(new RoundedBoxGeometry(0.17, 0.12, 0.006, 1, 0.002), white, 0.02, 1.215, 0.135, 0.08); add(new RoundedBoxGeometry(0.012, 0.22, 0.012, 1, 0.003), steel, 0.2, 1.25, 0); add(new RoundedBoxGeometry(0.012, 0.09, 0.13, 1, 0.003), cloth, 0.2, 1.33, 0.06); });
+    // Facing the house, since that is where you come from to look in it
+    for (const id of ['letterbox', 'post']) this.pieces[id].rotation.y = mail.yaw + Math.PI;
     this.show([]); this.settle(0); this.post(false);
   }
 
