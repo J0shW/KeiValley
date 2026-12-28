@@ -1,4 +1,4 @@
-export interface CardText { jp: string; title: string; lines: string[]; /** Above the title. */ over?: string; /** A letter is set in a hand, and signed. */ letter?: boolean; button?: string; /** Something printed on it, brought down with a thump. */ print?: HTMLElement }
+export interface CardText { jp: string; title: string; lines: string[]; /** Above the title. */ over?: string; /** A letter is set in a hand, and signed. */ letter?: boolean; /** Seen in the dark, so nothing on it is white. */ dark?: boolean; button?: string; /** Something printed on it, brought down with a thump. */ print?: HTMLElement }
 
 /** A sheet of paper held up in front of you: chapter openings and letters. */
 export class Card {
@@ -17,7 +17,7 @@ export class Card {
   show(c: CardText, after?: () => void) {
     const add = (tag: string, cls: string, text: string, i = 0) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; e.style.setProperty('--i', String(i)); return e; };
     const sheet = document.createElement('div'), body = document.createElement('div'), words = document.createElement('div');
-    sheet.className = `sheet${c.letter ? ' letter' : ''}`;
+    sheet.className = `sheet${c.letter ? ' letter' : ''}${c.dark ? ' dark' : ''}`;
     words.className = 'words';
     c.lines.forEach((l, i) => words.append(add('p', i === c.lines.length - 1 && c.letter ? 'sign' : '', l, i + 1)));
     body.append(...(c.over ? [add('span', 'over', c.over)] : []), add('h2', '', c.title), words, add('button', '', c.button ?? 'Begin', c.lines.length + 2));

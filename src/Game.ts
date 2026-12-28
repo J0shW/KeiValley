@@ -11,6 +11,9 @@ import { Deliveries } from './game/Deliveries';
 import { Fares } from './game/fares';
 import { FINDS } from './game/finds';
 import { StampBook, STAMPS_LABEL } from './game/StampBook';
+import { OnlyHere } from './game/OnlyHere';
+import { TOYS, TURN, type Special } from './game/specials';
+import { eyepiece } from './ui/skyArt';
 import { HIS, PAGES, type Stamp } from './game/stamps';
 import { stampPicture } from './ui/stampArt';
 import { PACE, Settings, type Choices } from './game/Settings';
@@ -401,6 +404,10 @@ export class Game {
     this.book = new StampBook(this.state, this.physics, this.scene, this.spots, floor);
     this.book.onLook = () => this.panel.show(this.menus.stampBook);
     this.book.onEmptyHanded = () => this.dialogue.start('A stamp on a chain', ['A little roof, an ink pad, and a fat wooden stamp with a picture cut into the bottom of it.', 'It is for a travelling book. You do not have a travelling book. Haru might know somebody who does.']);
+    this.only = new OnlyHere(this.state, this.cargo);
+    this.only.hour = () => intoDay(this.weather.hour); this.only.onMade = (q) => this.made(q);
+    this.spots.add({ ...by('observatory', 1.2, 5.3), r: 1.6, prompt: () => (!this.only.has('glass') ? 'Look at the telescope' : this.clearNight ? 'Look through the telescope' : null), use: () => this.stargaze() });
+    this.spots.add({ ...by('konbini', 1.5, 0.95), r: 1.7, prompt: () => (this.only.turns ? `Turn the handle (${yen(TURN)})` : 'Look at the toy machine'), use: () => this.capsule() });
     this.book.onStamp = (s, all) => this.stamped(s, all);
     this.wash = new Wash(this.state, this.truck, this.dust, this.scene, this.spots, floor);
     this.wash.onStart = () => this.sound.hose(3); this.wash.onDone = () => { this.hud.toast(WASHED[this.state.s.day % WASHED.length]); this.sound.done(); this.save(); };
@@ -757,9 +764,9 @@ export class Game {
   private chilled = 0;
   /** Snow is hard going without the right coat: a little slower on foot, and nothing worse. */
   private wrapUp(dt: number) {
-    const s = this.state.s, p = this.player.position, warm = outfitOf(this.wearing)?.id === 'winter';
+    const s = this.state.s, p = this.player.position, warm = this.only.warm || outfitOf(this.wearing)?.id === 'winter';
     const cold = this.weather.snow > 0.2 && !warm && !this.driving && !this.skiff.aboard && !this.island.terrain.indoors(p.x, p.y, p.z);
-    this.player.ease = cold ? 0.86 : 1;
+    this.player.ease = cold ? 0.86 : this.only.warm ? 1.12 : 1;
     this.chilled = cold && this.player.speed > 1 ? this.chilled + dt : 0;
     const word = s.clothes?.owned.includes('winter') ? 'coat' : 'cold';
     if (this.chilled < 3 || s.learned.includes(word)) return;
@@ -799,6 +806,46 @@ export class Game {
     this.card.show({ jp: c.jp, title: c.title, over: n ? `Chapter ${n + 1}` : undefined, lines: c.opening, letter: c.letter, button: c.letter ? 'Fold it away' : 'Turn the page' }, () => { this.state.s.met = true; this.input.lockPointer(); });
     this.sound.paper();
   }
+  /** Something that's only made in one place, made. */
+  private made(q: Special) {
+    if (this.state.s.following === q.name) this.follow('');
+    this.applyTruck(); this.sound.done(); this.panel.close(); this.hud.toast(q.name, '済');
+    if (q.who) this.friends.add(q.who, 10);
+    this.dialogue.start(q.maker, q.thanks);
+    this.save();
+  }
+  private get clearNight() { return this.weather.night > 0.6 && this.weather.now.cover < 0.68 && this.weather.now.rain < 0.05 && this.weather.now.mist < 0.3; }
+  /** One eye shut. */
+  private stargaze() {
+    if (!this.only.has('glass')) { this.dialogue.start('The telescope', ['There is a label on it, in very small neat writing.', '"NOT YET. Waiting for red lamps and a swallow net. Dr. Hoshino, observatory, nights."'], undefined, [{ label: 'I can help with that', act: () => this.panel.show(this.menus.trade('observatory')) }, { label: 'Leave it' }]); return; }
+    const { sight, fresh, all } = this.only.look();
+    this.card.show({ jp: '', title: sight.name, lines: sight.says, dark: true, button: 'Open the other eye', print: eyepiece(sight.id, 300) }, () => {
+      if (all) {
+        this.state.s.owned.push('cab-stars'); this.state.s.worn.push('cab-stars'); this.applyTruck(); this.friends.add('hoshino', 15);
+        this.dialogue.start('Dr. Hoshino', ['That is all of them. The whole year, through one small hole.', 'Here. They stick on, and they glow. I have marked which way is north. Put them on the ceiling of the truck.']); this.hud.toast('Stars on the ceiling of the cab', '済');
+      } else this.input.lockPointer();
+    });
+    if (fresh) this.sound.paper();
+    this.save();
+  }
+  private pourFor(id: VillagerId) {
+    this.only.pour(id); this.friends.add(id, 5); this.sound.pour();
+    const v = this.villagers.get(id)!; this.speaker = v; v.talking = true;
+    const said = ['Tea? Out here? ...Oh, that is Kiyo\'s. I would know it anywhere.', 'You sit on the edge of the truck, and neither of you says anything for a bit.', 'It is still hot. How is it still hot?', 'I will wash the cup. No, I will. Sit.', 'That is the hills, that is. You can taste the fog.'];
+    this.speak(v, [said[(this.state.s.day + id.length * 2 + this.only.cups) % said.length]]);
+  }
+  /** Something off the hot shelf. */
+  haveHot(says: string) { this.panel.close(); this.only.cheer(6); this.dialogue.start('Something hot', [says, this.weather.snow > 0.2 ? 'You could walk to Okuyama. The cold can do as it likes for a while.' : 'There is a spring in your step. It will last until you forget about it.']); this.save(); }
+  private capsule() {
+    if (!this.only.turns) { this.dialogue.start('The toy machine', ['It has a little card in the window: "Two turns each, please. There are children. Back tomorrow."']); return; }
+    if (!this.state.pay(TURN)) { this.hud.toast(`It takes ${yen(TURN)}, in coins`); return; }
+    const { toy, fresh, all } = this.only.turn();
+    this.sound.coin(); setTimeout(() => this.sound.knock(), 420);
+    this.dialogue.start(toy.name, fresh ? [`Clunk. ${toy.note}.`, all ? 'And that is all six of them. They take up the whole dashboard. It is perfect.' : `On the dashboard, with ${this.only.toys.length > 1 ? 'the others' : 'plenty of room for more'}. ${this.only.toys.length} of ${TOYS.length}.`] : [`Clunk. You have this one already.`, 'You leave it on top of the machine, for whoever is next.']);
+    if (fresh) this.applyTruck();
+    this.save();
+  }
+
   /** Postcards that have come and not been read. */
   mail!: Mail;
   private get mailbox() { return this.post > 0 || !!this.mail.waiting; }
@@ -916,7 +963,7 @@ export class Game {
     const story = this.story.tasks();
     const orders: Task[] = this.market.due().map((o) => { const p = PLACE[BUYERS[o.buyer].place]; return { title: `Regular order: ${BUYERS[o.buyer].title}`, detail: `${o.left} ${o.left > 1 ? 'boxes' : 'box'} of ${LINES[o.line]}, whenever it suits`, ready: false, x: p.drop.x, z: p.drop.z }; });
     const box = by('home', LETTERS.x, LETTERS.z), post: Task[] = this.mailbox ? [{ title: 'Something in the letterbox', detail: this.post > 0 ? 'A card from Grandpa, at home' : 'A letter, at home', ready: true, lead: true, x: box.x, z: box.z }] : [];
-    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.book.tasks(this.state.s.following), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.earth.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
+    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.book.tasks(this.state.s.following), ...this.only.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.earth.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
   }
   /** The one the marker points to, if you've asked to follow anything. */
   tracked(tasks = this.tasks()): Task | undefined { const { following } = this.state.s; return following ? tasks.find((t) => t.title === following) : undefined; }
@@ -1081,6 +1128,7 @@ export class Game {
   get iceRun() { return this.ice; }
   private earth!: EarthRun;
   book!: StampBook;
+  only!: OnlyHere;
   private wash!: Wash;
   get earthRun() { return this.earth; }
   takeEarth(i: number) { this.panel.close(); this.earth.take(i); const w = this.earth.current; if (w) { this.follow(w.title); this.hud.toast(w.title, '受'); } this.sound.paper(); this.save(); }
@@ -1603,11 +1651,13 @@ export class Game {
     const counters: Partial<Record<VillagerId, [string, () => void]>> = {
       hayashi: ['See the shop', () => this.panel.show(this.menus.shop)], tomoe: ['Buy seeds', () => this.panel.show(this.menus.seeds)], genzo: ['Sell fish', () => this.panel.show(this.menus.trade('market'))],
       sachiko: ['Sell something', () => this.panel.show(this.menus.trade('cafe'))], umeda: ['Sell something', () => this.panel.show(this.menus.trade('restaurant'))], setsu: ['Sell something', () => this.panel.show(this.menus.trade('onsen'))],
-      nagi: ['Buy and sell', () => this.panel.show(this.menus.trade('boatyard'))], kiyo: ['Buy tea', () => this.panel.show(this.menus.trade('teahouse'))], kanbe: ['Buy timber', () => this.panel.show(this.menus.trade('sawmill'))],
+      nagi: ['Buy and sell', () => this.panel.show(this.menus.trade('boatyard'))], kiyo: ['Buy and sell', () => this.panel.show(this.menus.trade('teahouse'))], hoshino: ['Buy and sell', () => this.panel.show(this.menus.trade('observatory'))], kanbe: ['Buy and sell', () => this.panel.show(this.menus.trade('sawmill'))],
       daigo: ['Look round the garage', () => this.panel.show(this.menus.garage)], riku: ['Read the board', () => this.panel.show(this.menus.board)],
     };
-    const counter = v.atWork ? counters[id] : undefined, choices = [
+    const dome = PLACE.observatory.drop, up = id === 'hoshino' && Math.hypot(v.position.x - dome.x, v.position.z - dome.z) < 20; // no counter, and mostly open at night
+    const counter = v.atWork || up ? counters[id] : undefined, choices = [
       ...(counter ? [{ label: counter[0], act: counter[1] }] : []),
+      ...(this.only.canPour(id) ? [{ label: 'Pour them some tea', act: () => this.pourFor(id) }] : []),
       ...(this.friends.canGive(id) && State.total(this.state.s.bag) ? [{ label: 'Give something', act: () => this.panel.show(this.menus.gift(id)) }] : []),
     ];
     this.speak(v, line, undefined, choices.length ? [...choices, { label: 'Goodbye' }] : []);
@@ -1616,6 +1666,7 @@ export class Game {
   /** Word gets round when somewhere runs out of something. */
   private gossip(id: VillagerId): string | null {
     const b = this.friends.bond(id), short = this.market.short();
+    if (b.talked === this.state.s.day && (this.state.s.day + id.length) % 2 && this.story.isDone('line')) return this.only.word(id);
     if (b.talked !== this.state.s.day || !short.length || (this.state.s.day + id.length) % 2) return null; // the first chat of the day is their own
     const own = short.find((q) => BUYERS[q.buyer].who === id);
     if (own) return `We have no ${LINES[own.line]} left at all. Whoever turns up with a box can more or less name their price.`;

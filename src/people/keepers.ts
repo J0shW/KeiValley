@@ -10,4 +10,6 @@ export const KEEPERS: Record<string, { look: Look }> = {
   's-fishhall': like('p-fisher', { hat: 'band', hatColor: '#f0ede2', beard: undefined, hair: '#1f1b19', age: 0.4, accent: '#245a78', bottoms: '#2f6b8c' }),
   's-upstore': like('p-gramps', { hat: 'none', top: '#8a7f9a', layerColor: '#4a4238', layerTrim: '#3a332b', bottoms: '#5a5348', beard: '#d8d4cc' }),
   's-grocer': like('p-grocer', { top: '#c9d2bd', accent: '#7a3b2c', hatColor: '#3f6b46', age: 0.35 }),
+  's-konbini': like('p-beanie', { hat: 'none', hairStyle: 'short', hair: '#241d1b', skin: '#ecc6a6', top: '#f1ece0', layer: 'vest', layerColor: '#2f7d5c', layerTrim: '#d9782f', bottoms: '#3a3f47' }),
+  's-petrol': like('p-fisher', { hat: 'cap', hatColor: '#d9562f', beard: undefined, hair: '#4a4038', age: 0.55, top: '#e9e4d0', accent: '#2f6b8c', bottoms: '#2f4a5c' }),
 };

@@ -37,6 +37,18 @@ const STAFF: Staff[] = [
     ['My grandfather opened this shop. He was also called Mr. Okuyama. It saved on the sign.'],
     ['The stove goes on in October and off in May. In between I open the door.'],
   ] },
+  { shop: 'konbini', name: 'Sota', body: 's-konbini', hours: [[0, 24]], doing: ['idle', 'write', 'lookOut', 'stretch'], says: [
+    ['Welcome to Maruhama! Sorry. It comes out by itself now.'],
+    ['Open all night, every night. A deer came in at four this morning and looked at the magazines.'],
+    ['People stop here, and they get back in, and they go somewhere else. I like to guess where.'],
+    ['I am only doing this until I decide what to do. It has been six years. The lights are very nice, though.'],
+  ] },
+  { shop: 'petrol', name: 'Mr. Endo', body: 's-petrol', hours: [[6, 21]], doing: ['idle', 'lookOut', 'drink'], says: [
+    ['Fill her up? She takes about a teacup, that one. I can see it from here.'],
+    ['There is a hose round the side, if you have been up the mountain. You have been up the mountain.'],
+    ['I used to do your grandfather\'s oil. He brought me a squid every time. I am not saying anything.'],
+    ['Everybody asks me the way to somewhere. Nobody asks if it is worth going. It is, mostly.'],
+  ] },
   { shop: 'grocer', name: 'Maru', body: 's-grocer', hours: [[7, 19]], doing: ['idle', 'lookOut', 'write'], says: [
     ['Open again! I still turn round when somebody says it.', 'Anything green, I will take it off your hands.'],
     ['My father shouted the prices. I tried it. A dog barked and I apologised.'],

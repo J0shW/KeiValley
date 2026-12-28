@@ -43,6 +43,16 @@ export interface GameState {
   /** Grandpa's stamp book, once it's out of the glovebox: which pages you've filled, and the day. */
   stamps?: Record<string, number>;
   orders: Order[];
+  /** Things only one place makes: boxes handed over towards each, which ones you've said you'll see about, and the ones that aren't parts of the truck. */
+  brought?: Record<string, string[]>; after?: string[]; made?: string[];
+  /** Seen through the big telescope. */
+  sky?: string[];
+  /** Kiyo's flask: cups left, and who has had one today. */
+  flask?: { cups: number; day: number; had: VillagerId[] };
+  /** Full of something hot until then, in hours since the start. */
+  warm?: number;
+  /** Goes on the toy machine today. */
+  turns?: { day: number; n: number };
   stall: { boxes: CargoKind[]; cash: number; clock: number };
   /** Your shelf at the Okuyama store: as the stall, and what has gone since you last looked, and in all. */
   shelf?: { boxes: CargoKind[]; cash: number; clock: number; gone: CargoKind[]; sold: number };

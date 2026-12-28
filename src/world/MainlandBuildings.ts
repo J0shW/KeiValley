@@ -1,4 +1,4 @@
-import { COUNTERS, office } from './counters';
+import { COUNTERS, office, type Counter } from './counters';
 import { SphereGeometry } from 'three';
 import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, vendingMachine, WOOD } from './Buildings';
 import { bicycle, downpipe, gasBottles, weeds, woodpile } from './Details';
@@ -139,8 +139,8 @@ export function earthYard(kit: Kit) {
 export function petrol(kit: Kit) {
   kit.box('concrete', '#aaa79d', 21, 0.3, 15.5, 0, -0.12, 0.4, { solid: true });
   kit.at(0, 0, -5.4, 0, () => {
-    kit.box('concrete', '#ece8dc', 8.4, 3, 4, 0, 1.5, 0, { solid: true }); kit.box('plain', '#2f6b8c', 8.8, 0.5, 4.4, 0, 3.1, 0);
-    sash(kit, 4.2, 1.8, -1.6, 1.5, 2.05, { panes: 3, frame: STEEL }); sash(kit, 1.6, 2.2, 2.6, 1.2, 2.05, { panes: 2, frame: STEEL }); kit.lamp(0, 2, 3, 0.8);
+    around(kit, COUNTERS.petrol!, 0, { w: 8.4, h: 3, d: 4, y: 1.5 }, 'concrete', '#ece8dc', '#2f6b8c'); kit.box('plain', '#2f6b8c', 8.8, 0.5, 4.4, 0, 3.1, 0);
+    sash(kit, 2.5, 1.5, -2.7, 1.6, 2.05, { panes: 2, frame: STEEL }); sash(kit, 1.15, 2.1, -0.55, 1.15, 2.05, { panes: 1, frame: STEEL }); kit.lamp(0, 2, 3, 0.8);
   });
   for (const x of [-4.6, 4.6]) kit.cyl('metal', '#e8e6dc', 0.17, 0.17, 4.6, x, 2.3, 2, { seg: 12, solid: true });
   kit.box('plain', '#f0ede2', 13, 0.7, 7, 0, 4.9, 2); kit.box('plain', '#d9562f', 13.1, 0.28, 7.1, 0, 4.82, 2);
@@ -155,20 +155,45 @@ export function petrol(kit: Kit) {
   kit.cyl('metal', '#c9ccc6', 0.1, 0.12, 6.6, -9.4, 3.3, 6.6, { seg: 10, solid: true }); kit.at(-9.4, 0, 6.6, Math.PI / 2, () => { for (const r of [0, Math.PI]) kit.at(0, 0, 0, r, () => board(kit, 'petrolTall', '給油', 0, 6, 0.14, 2, '#d9562f', '#fff', 1.2)); });
 }
 
+/** The walls of a shop with an office let into the front of it, `at` off the plot's middle. */
+function around(kit: Kit, c: Counter, at: number, b: { w: number; h: number; d: number; y: number }, mat: 'concrete' | 'corrugated', wall: string, trim: string) {
+  const deep = 1.9, high = 2.5, x = c.x - at, top = b.y + b.h / 2, l = x - c.w / 2 + b.w / 2, r = b.w / 2 - x - c.w / 2, z = (b.d - deep) / 2;
+  kit.box(mat, wall, b.w, b.h, b.d - deep, 0, b.y, -deep / 2, { solid: true });
+  kit.box(mat, wall, l, b.h, deep, -b.w / 2 + l / 2, b.y, z, { solid: true }); kit.box(mat, wall, r, b.h, deep, b.w / 2 - r / 2, b.y, z, { solid: true });
+  kit.box(mat, wall, c.w, top - high, deep, x, (top + high) / 2, z);
+  kit.at(x, 0, b.d / 2, 0, () => office(kit, c, deep, high, wall, trim, mat));
+}
+
+/** Two of them, one on top of the other, full of little plastic eggs. */
+function capsules(kit: Kit, x: number, z: number) {
+  kit.at(x, 0, z, 0, () => {
+    kit.solid(0.62, 1.45, 0.5, 0, 0.75, 0);
+    for (const [k, color] of [[0, '#d5402f'], [1, '#e0a63c']] as const) kit.at(0, 0.06 + k * 0.7, 0, 0, () => {
+      kit.box('plain', color, 0.58, 0.3, 0.46, 0, 0.15, 0); kit.box('plain', color, 0.58, 0.05, 0.46, 0, 0.67, 0); kit.box('plain', color, 0.56, 0.36, 0.03, 0, 0.47, -0.21);
+      for (const s of [-1, 1]) for (const t of [-1, 1]) kit.box('plain', color, 0.03, 0.4, 0.03, s * 0.275, 0.47, t * 0.215);
+      kit.fine(() => { for (let i = 0; i < 24; i++) kit.geo('plain', ['#f3efe4', '#3c78b8', '#d5402f', '#4c9a5c', '#e9b53a', '#d98b80'][(i * 5 + k) % 6], new SphereGeometry(0.052, 8, 6), -0.21 + (i % 5) * 0.105, 0.355 + Math.floor(i / 10) * 0.085, i % 10 < 5 ? 0.12 : 0.01); });
+      kit.cyl('metal', '#d6d9d4', 0.075, 0.075, 0.03, 0.02, 0.17, 0.24, { rx: Math.PI / 2, seg: 18 }); kit.box('metal', '#b9bdb8', 0.12, 0.025, 0.03, 0.02, 0.17, 0.265); kit.box('plain', '#2c2d30', 0.13, 0.1, 0.02, -0.19, 0.1, 0.232); kit.box('plain', '#f6f1e2', 0.12, 0.13, 0.012, 0.2, 0.16, 0.232);
+    });
+    kit.lamp(0, 1.2, 0.8, 0.35);
+  });
+}
+
 /** Open all hours. The brightest thing on the coast after dark. */
 export function konbini(kit: Kit) {
   const w = 13, d = 7.6, h = 3.5;
   kit.box('concrete', '#a5a299', 19.5, 0.3, 8.6, 0, -0.12, 3.6, { solid: true }); bays(kit, 0, 5.4, 6, 4);
   kit.at(0, 0, -4, 0, () => {
-    kit.box('concrete', '#e8e5da', w, h, d, 0, h / 2 + 0.1, 0, { solid: true });
+    // Served through a window at the end, so nobody has to park, get out and go in
+    around(kit, COUNTERS.konbini!, 0, { w, h, d, y: h / 2 + 0.1 }, 'concrete', '#e8e5da', '#2f7d5c');
     const f = d / 2 + 0.05;
-    kit.box('glow', '#fdf8ea', w - 1, 2.1, 0.04, 0, 1.35, f); for (let i = 0; i <= 7; i++) kit.box('metal', '#c9cdc9', 0.08, 2.3, 0.1, -w / 2 + 0.5 + (i * (w - 1)) / 7, 1.35, f + 0.03);
-    for (let i = 0; i < 9; i++) kit.box('plain', ['#c8574a', '#4d7a8c', '#e0b04a', '#6b8f5a'][i % 4], 0.8, 0.75, 0.03, -5.4 + i * 1.02, 0.7, f + 0.02);
+    kit.box('glow', '#fdf8ea', 8.5, 2.1, 0.04, -1.75, 1.35, f); kit.box('glow', '#fdf8ea', 0.75, 2.1, 0.04, 5.65, 1.35, f); for (let i = 0; i <= 5; i++) kit.box('metal', '#c9cdc9', 0.08, 2.3, 0.1, -6 + i * 1.7, 1.35, f + 0.03);
+    capsules(kit, 1.5, f + 0.42);
+    for (let i = 0; i < 6; i++) kit.box('plain', ['#c8574a', '#4d7a8c', '#e0b04a', '#6b8f5a'][i % 4], 0.8, 0.75, 0.03, -5.4 + i * 1.02, 0.7, f + 0.02);
     kit.box('plain', '#f4f1e6', w + 0.3, 0.95, 0.4, 0, 3.1, f + 0.12); kit.box('plain', '#2f7d5c', w + 0.32, 0.18, 0.42, 0, 3.3, f + 0.12); kit.box('plain', '#d9782f', w + 0.32, 0.12, 0.42, 0, 2.82, f + 0.12);
     board(kit, 'konbini', 'マルハマ', 0, 3.06, f + 0.34, 3.6, '#f4f1e6', '#2f7d5c', 0.42);
     for (const x of [-4, 0, 4]) kit.lamp(x, 2, f + 1.6, 1.1);
     kit.box('metal', '#b4bab6', 2, 0.9, 1.4, 3, h + 0.6, -1);
-    for (let i = 0; i < 3; i++) kit.box('plain', ['#4d7a8c', '#c8574a', '#6b8f5a'][i], 0.55, 0.95, 0.5, 5.4 - i * 0.6, 0.55, f + 0.5);
+    for (let i = 0; i < 3; i++) kit.box('plain', ['#4d7a8c', '#c8574a', '#6b8f5a'][i], 0.55, 0.95, 0.5, -5.5 + i * 0.6, 0.55, f + 0.5);
   });
   bicycle(kit, -7.2, 1.4, 0.2, '#b8b4a2'); bench(kit, 7.6, 0.4, 0);
 }

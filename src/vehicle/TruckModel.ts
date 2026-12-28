@@ -1,3 +1,4 @@
+import { buildStars, buildToys } from './toys';
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, type CanvasTexture, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh,
   MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, Path, Quaternion, Shape, SphereGeometry, SpotLight, TorusGeometry, Vector2, Vector3, type Material, type Texture,
@@ -362,6 +363,7 @@ export class TruckModel {
       g.add(arm);
       arm.add(new Mesh(new CylinderGeometry(0.008, 0.01, 0.05, 8).translate(0, 0.025, 0), white));
     }
+    g.add(buildToys(worn)); if (worn.includes('cab-stars')) g.add(buildStars(ROOF - 0.045));
     if (worn.includes('fox-bell')) { // hangs from the mirror
       const red = new MeshStandardMaterial({ color: '#c0392b', roughness: 0.4 }), cord = new MeshStandardMaterial({ color: '#e9ddc4', roughness: 0.9 }), gold = new MeshStandardMaterial({ color: '#d9a93c', roughness: 0.35, metalness: 0.5 }), x = 0, y = 1.5, z = 1.12;
       add(new CylinderGeometry(0.0022, 0.0022, 0.11, 5), cord, x, y - 0.055, z); add(new SphereGeometry(0.021, 14, 10), red, x, y - 0.128, z); add(new TorusGeometry(0.0212, 0.0024, 6, 18).rotateX(Math.PI / 2), gold, x, y - 0.128, z); add(new CylinderGeometry(0.0012, 0.009, 0.045, 7), red, x, y - 0.17, z);

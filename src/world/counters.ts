@@ -31,6 +31,8 @@ export const COUNTERS: Partial<Record<SiteId, Counter>> = {
   fishhall: { x: 0, z: 4.7, yaw: 0, w: 2.6, laid: 'fish' },
   depot: { x: -2, z: 0.1, yaw: 0, w: 2.2, laid: 'paint', window: true },
   upstore: { x: -2.15, z: 1.85, yaw: 0, w: 1.9, laid: 'sundries' },
+  konbini: { x: 3.9, z: -0.15, yaw: 0, w: 2.4, laid: 'sundries', window: true },
+  petrol: { x: 2.4, z: -3.4, yaw: 0, w: 2.3, laid: 'paint', window: true },
   grocer: { x: -0.1, z: 3.3, yaw: 0, w: 1.5, laid: 'greens' },
 };
 
@@ -72,9 +74,9 @@ export function counter(kit: Kit, c: Counter) {
  * The office behind a serving window, `w` wide and `deep`, set into a wall whose face is at z = 0. The wall itself
  * leaves a gap from the ground to `high` for it; this fills in below and above the opening, and everything seen through it.
  */
-export function office(kit: Kit, c: Counter, deep: number, high: number, wall: string, trim: string) {
+export function office(kit: Kit, c: Counter, deep: number, high: number, wall: string, trim: string, mat: 'corrugated' | 'concrete' | 'plaster' = 'corrugated') {
   const { w } = c, sill = 1.02, head = 2.12, half = w / 2, LINING = '#e6dfca';
-  kit.box('corrugated', wall, w, sill - 0.1, 0.12, 0, (sill - 0.1) / 2 + 0.08, -0.06, { solid: true }); kit.box('corrugated', wall, w, high - head, 0.12, 0, (high + head) / 2, -0.06);
+  kit.box(mat, wall, w, sill - 0.1, 0.12, 0, (sill - 0.1) / 2 + 0.08, -0.06, { solid: true }); kit.box(mat, wall, w, high - head, 0.12, 0, (high + head) / 2, -0.06);
   kit.solid(w, high - sill, 0.12, 0, (high + sill) / 2, -0.06); // served through, not climbed through
   kit.box('plaster', LINING, w, high, 0.04, 0, high / 2, -deep + 0.03); for (const s of [-1, 1]) kit.box('plaster', LINING, 0.04, high, deep - 0.12, s * (half - 0.02), high / 2, -deep / 2 - 0.05);
   kit.box('plaster', '#d9d2be', w, 0.04, deep - 0.12, 0, high - 0.04, -deep / 2 - 0.05);

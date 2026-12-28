@@ -173,6 +173,13 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #card .print { flex: none; align-self: center; display: grid; place-items: center; width: 250px; height: 250px; border: 2px dashed #cbb98d; border-radius: 8px; }
 #card.on .print canvas { animation: pressed 0.42s 0.45s cubic-bezier(0.5, 0, 0.9, 0.5) both; }
 @keyframes pressed { 0% { opacity: 0; transform: scale(2.1) rotate(9deg); } 45% { opacity: 0.55; } 82% { opacity: 1; transform: scale(0.965); } 100% { opacity: 1; transform: none; } }
+#card .sheet.dark { background: #0b111c; color: #cdd5e2; transform: translateY(26px); box-shadow: 0 24px 80px #000a; }
+#card.on .sheet.dark { transform: none; }
+#card:has(.dark) { background: #04070dd9; }
+#card .dark h2 { color: #f2ecd9; }
+#card .dark .print { width: 300px; height: 300px; border: 0; }
+#card.on .dark .print canvas { animation: none; }
+#card .dark button { background: #7e2f28; box-shadow: 0 3px 0 #4c1a16; }
 #card button { margin-top: 16px; padding: 9px 22px 10px; border: 0; border-radius: 10px; font-size: 16px; color: var(--paper); background: var(--indigo); box-shadow: 0 3px 0 #16273a; }
 
 /* ---- talk ---- */
@@ -446,6 +453,8 @@ body:not(.touch).quiet #tasks > p { opacity: 0; }
   #card .sheet:has(.print) { flex-direction: column; padding: 20px; }
   #card .print { width: 220px; height: 220px; }
   #card .print canvas { width: 200px !important; height: 200px !important; }
+  #card .dark .print { width: 260px; height: 260px; }
+  #card .dark .print canvas { width: 260px !important; height: 260px !important; }
   #card h2 { font-size: 27px; }
   #card p { font-size: 15.5px; }
   #panel header { padding: 11px 9px 11px 17px; gap: 9px; }
@@ -486,6 +495,8 @@ body:not(.touch).quiet #tasks > p { opacity: 0; }
   #card .jp { font-size: 22px; }
   #card .print { width: 200px; height: 200px; }
   #card .print canvas { width: 180px !important; height: 180px !important; }
+  #card .dark .print { width: 230px; height: 230px; }
+  #card .dark .print canvas { width: 230px !important; height: 230px !important; }
   #card h2 { font-size: 25px; margin-bottom: 6px; }
   #card p { font-size: 15px; margin-bottom: 5px; line-height: 1.45; max-width: none; }
   #card .letter .words { background: none; }

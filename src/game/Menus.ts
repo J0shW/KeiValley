@@ -7,6 +7,8 @@ import { CAST, type VillagerId } from '../people/cast';
 import { VIEWS, type DrivingView } from '../camera/CameraRig';
 import { STATIONS } from '../audio/Music';
 import { PRICE } from './IceStand';
+import { atPlace, FLASK, SNACKS, SPECIALS, WANTS, type Special } from './specials';
+import { SKY } from './sky';
 import { WARDROBE, YOURS, type Outfit, type Tailor } from '../people/wardrobe';
 import { pictureOf } from '../ui/outfitPictures';
 import { KINDS, OWN, type Reception, type Station } from '../audio/Radio';
@@ -139,7 +141,44 @@ export class Menus {
   /** Any counter where things change hands. */
   trade = (place: PlaceId) => (): View => {
     const b = buyerIds.find((k) => BUYERS[k].place === place && this.g.market.open(k));
-    return { title: b ? BUYERS[b].title : cap(PLACE[place].name), aside: this.purse, pages: this.counter([...this.buying(place), ...this.clothing(place)], b ? this.selling(b) : []), empty: 'Closed.' };
+    return { title: b ? BUYERS[b].title : cap(PLACE[place].name), aside: this.purse, pages: this.counter([...this.hot(place), ...this.special(place), ...this.refill(place), ...this.buying(place), ...this.clothing(place)], b ? this.selling(b) : []), empty: 'Closed.' };
+  };
+
+  /** The one thing that's only made here, and whatever it's still waiting for. */
+  private special(place: PlaceId): Row[] {
+    const q = atPlace(place), { only } = this.g;
+    if (!q || (q.id === 'hotshelf' && only.has(q))) return [];
+    const have = only.has(q), left = only.left(q), cost = this.price(q);
+    return [{ title: 'Only made here', head: true },
+      { title: q.name, detail: `${q.note}.${have || left.length === q.wants.length ? '' : left.length ? ' Half of it is here already.' : ' Everything is here.'}`,
+        ...(have ? { stamp: '済' } : { right: cost ? yen(cost) : undefined, buttons: [left.length ? { label: only.asked(q) ? 'In your notebook' : 'I will find them', off: only.asked(q), act: () => { only.ask(q); this.g.follow(q.name); this.g.sound.paper(); } } : { label: q.verb, off: this.s.money < cost, act: () => { if (only.make(q, cost) && cost) this.g.sound.coin(); } }] }) },
+      ...(have ? [] : q.wants.map((w): Row => {
+        const need = left.includes(w), near = need && only.find(q, w.of);
+        return { title: `${need ? 'Wanted: ' : ''}${need ? WANTS[w.of].box.toLowerCase() : WANTS[w.of].box}`, quiet: !need, detail: need ? `${w.why}\n${WANTS[w.of].from}.` : 'Handed over', buttons: need ? [{ label: 'Hand it over', off: !near, act: () => { if (only.hand(q, w.of)) this.g.sound.thud(1.1); } }] : [] };
+      })),
+    ];
+  }
+  private price(q: Special) { return q.who ? this.off(q.who, q.cost) : q.cost; }
+  private refill(place: PlaceId): Row[] {
+    const { only } = this.g;
+    return place !== 'teahouse' || !only.has('flask') ? [] : [{ title: 'Your flask', color: '#3f6b46', detail: `${only.cups} of ${FLASK.cups} cups left`, buttons: [{ label: `Fill it, ${yen(FLASK.fill)}`, off: only.cups >= FLASK.cups || this.s.money < FLASK.fill, act: () => { if (only.fill()) this.g.sound.coin(); } }] }];
+  }
+  private hot(place: PlaceId): Row[] {
+    if (place !== 'konbini' || !this.g.only.has('hotshelf')) return [];
+    return [{ title: 'The hot shelf', head: true }, ...SNACKS.map((f): Row => ({ title: f.name, color: f.color, detail: f.id === 'riceball' ? 'Your rice, and your fish, more or less' : f.id === 'bun' ? 'Out of the steamer' : 'Two minutes old', buttons: [{ label: `Have one, ${yen(f.price)}`, off: this.s.money < f.price, act: () => this.buy(f.price, () => this.g.haveHot(f.says)) }] }))];
+  }
+  /** Everything there's only one place for, and how far off having it you are. */
+  worthTheDrive = (): View => {
+    const { g } = this, { only } = g, row = (q: Special): Row => {
+      const left = only.left(q), on = this.s.following === q.name;
+      return { title: q.name, on, detail: `${cap(PLACE[q.place].name)}. ${only.has(q) ? `${q.note}.` : `${q.maker} still needs ${left.length ? left.map((w) => WANTS[w.of].box.toLowerCase()).join(' and ') : 'nothing. It is ready'}.`}`,
+        ...(only.has(q) ? { stamp: '済' } : { buttons: [{ label: on ? 'Stop following' : 'Follow', act: () => { only.ask(q); g.follow(on ? '' : q.name); g.sound.paper(); } }] }) };
+    };
+    const mine = SPECIALS.filter((q) => only.has(q)), rest = SPECIALS.filter((q) => !only.has(q)), sky = this.s.sky ?? [];
+    return { title: 'Worth the drive', aside: `${mine.length} of ${SPECIALS.length}`, rows: [
+      ...(rest.length ? [{ title: 'Only made in one place', head: true }, ...rest.map(row)] : []), ...(mine.length ? [{ title: 'Yours', head: true }, ...mine.map(row)] : []),
+      ...(only.has('glass') ? [{ title: `Seen through the telescope: ${sky.length} of ${SKY.length}`, head: true }, ...SKY.map((q): Row => (sky.includes(q.id) ? { title: q.name, detail: q.says[0] } : { title: 'Something else', quiet: true, detail: q.when === 'any' ? 'Up at any time of year' : `Up in the ${q.when}` }))] : []),
+    ] };
   };
   /** Your own table at the roadside station, or your shelf in Okuyama. */
   stall = (at: StallId = 'station') => (): View => {
@@ -184,7 +223,7 @@ export class Menus {
   }
 
   shop = (): View => {
-    const rods = [{ name: 'A better rod', note: 'More time to pull, and bigger fish', cost: 1300 }, { name: 'A very good rod', note: 'Genzo looked at it for a while and said nothing', cost: 3400 }][this.s.rod];
+    const rods = [{ name: 'A better rod', note: 'More time to pull, and bigger fish', cost: 1300 }][this.s.rod];
     return {
       title: 'Minato Shop', aside: this.purse,
       pages: this.counter([
@@ -265,7 +304,8 @@ export class Menus {
     return {
       title: 'Daigo Motors', aside: this.purse,
       pages: [
-        { label: 'Parts', tone: 'buy', rows: this.fittings(UPGRADES, this.s.upgrades, 'daigo', () => this.g.applyTruck()) },
+        { label: 'Parts', tone: 'buy', rows: [...this.fittings(UPGRADES, this.s.upgrades, 'daigo', () => this.g.applyTruck()), { title: 'Not made here', head: true },
+          ...SPECIALS.filter((q) => ['boards', 'net', 'winter', 'spots'].includes(q.id)).map((q): Row => ({ title: q.name, quiet: !this.g.only.has(q), detail: this.g.only.has(q) ? q.note : `Ask ${q.maker}, at ${PLACE[q.place].name}`, stamp: this.g.only.has(q) ? '済' : undefined }))] },
         { label: 'Paint', tone: 'buy', rows: COSMETICS.filter((c) => c.slot === 'paint').map(part) },
         { label: 'Extras', tone: 'buy', rows: COSMETICS.filter((c) => c.slot !== 'paint').map(part) },
         { label: 'To wear', tone: 'buy', rows: this.clothing('garage', 'daigo') },
@@ -334,6 +374,7 @@ export class Menus {
       const n = this.g.state.has(id), box = GOODS[id].box;
       return { title: cap(count(n, id)), color: GOODS[id].color, detail: box ? n >= box ? 'Enough to fill a box' : `${box - n} more to fill a box` : 'Worth keeping, or giving', buttons: box ? [{ label: 'Box up', off: n < box || !this.g.canPack, act: () => { this.g.state.take(id, box); this.g.pack(id); } }] : [] };
     });
+    if (s.flask) rows.push({ title: 'Flask of mountain tea', color: '#3f6b46', detail: s.flask.cups ? `${s.flask.cups} of ${FLASK.cups} cups left. Pour one for somebody when you stop to talk` : 'Empty. Kiyo fills it, up at the tea hills' });
     const seeds = cropIds.filter((c: CropId) => s.seeds[c]);
     if (seeds.length) rows.push({ title: 'Seeds', head: true }, ...seeds.map((c) => ({ title: `${cap(GOODS[c].name)} seeds`, color: GOODS[c].color, detail: `${s.seeds[c]}` })));
     return { title: 'Your bag', aside: `${State.total(s.bag)} of ${this.g.state.bagRoom} · ${this.purse}`, rows, empty: 'Nothing in it yet. The hedgerows are a good place to start.' };
@@ -389,6 +430,7 @@ export class Menus {
     if (story.finished) rows.push({ title: 'The next page', head: true }, { title: ENDING.title, detail: ENDING.opening.slice(1).join('\n') });
     const moved = this.g.families;
     if (town.count || moved.length) rows.push({ title: 'Minato, since you came', head: true }, ...[...moved].reverse().map((f) => ({ title: `${f.name[0].toUpperCase()}${f.name.slice(1)} moved in`, detail: `${f.news}.`, stamp: '新' })), ...[...town.done].reverse().map((c) => ({ title: c.title, detail: c.note, stamp: '新' })));
+    if (this.g.story.isDone('line') || this.s.after?.length || this.s.made?.length) rows.unshift({ title: 'Over the bridge', head: true }, { title: 'Worth the drive', detail: `Things that are only made in one place. You have ${SPECIALS.filter((q) => this.g.only.has(q)).length} of ${SPECIALS.length}.`, buttons: [{ label: 'Have a look', act: () => this.g.panel.show(this.worthTheDrive) }] });
     if (this.g.book.found) rows.unshift({ title: 'In the glovebox', head: true }, { title: 'The other book', detail: `${this.g.book.count + HIS.length} of ${PAGES} pages stamped.`, face: stampPicture('station', STAMPS[0].jp, '', 44), buttons: [{ label: 'Open it', act: () => this.g.panel.show(this.stampBook) }] });
     return { title: 'The delivery ledger', aside: `${story.ticked} of ${QUESTS.filter((q) => !q.side).length}`, rows };
   }

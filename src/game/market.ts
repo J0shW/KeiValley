@@ -20,7 +20,7 @@ const isWare = (k: CargoKind): k is Ware => k in WARES;
 export const lineOf = (kind: CargoKind): Line | null => (isGood(kind) ? GOODS[kind].group : isWare(kind) && kind in LINES ? (kind as Line) : null);
 export const worth = (kind: CargoKind) => (isGood(kind) ? boxValue(kind) * dearness(kind, season.id) : isWare(kind) ? WARES[kind] : 0);
 
-export type BuyerId = 'shop' | 'cafe' | 'restaurant' | 'market' | 'station' | 'fishhall' | 'upstore' | 'onsen' | 'boatyard' | 'depot' | 'grocer' | 'morning';
+export type BuyerId = 'shop' | 'cafe' | 'restaurant' | 'market' | 'station' | 'fishhall' | 'upstore' | 'onsen' | 'boatyard' | 'depot' | 'grocer' | 'morning' | 'sawmill' | 'observatory' | 'teahouse' | 'konbini' | 'petrol';
 export interface Buyer {
   title: string;
   /** Where the counter is. */
@@ -50,6 +50,12 @@ export const BUYERS: Record<BuyerId, Buyer> = {
   boatyard: { title: 'Kitaura boatyard', place: 'boatyard', who: 'nagi', takes: { lumber: 2.1, wild: 0.9 }, shelf: 5 },
   depot: { title: 'Hamasaki building yard', place: 'depot', takes: { lumber: 0.68 }, shelf: 6 },
   grocer: { title: 'Arcade greengrocer', place: 'grocer', takes: { veg: 1.3, wild: 1.3, tea: 1.2 }, shelf: 4, after: 'grocer' },
+  // Places that make things, and have to eat
+  sawmill: { title: 'Kanbe\'s mill', place: 'sawmill', who: 'kanbe', takes: { rice: 1.25, fish: 1.3, tea: 1.2 }, shelf: 3 },
+  observatory: { title: 'The observatory', place: 'observatory', who: 'hoshino', takes: { tea: 1.4, wild: 1.25, veg: 1.2 }, shelf: 3 },
+  teahouse: { title: 'The tea hills', place: 'teahouse', who: 'kiyo', takes: { rice: 1.15, wild: 1.2 }, shelf: 3 },
+  konbini: { title: 'Maruhama, open all hours', place: 'konbini', takes: { rice: 1.2, fish: 1.1, veg: 1.1 }, shelf: 4 },
+  petrol: { title: 'Hamasaki Petrol', place: 'petrol', takes: { veg: 1.15, tea: 1.2 }, shelf: 2 },
   morning: { title: 'The morning market', place: 'morning', takes: { veg: 0.95, fish: 0.95, wild: 1 }, shelf: 4, grown: 'morning' },
 };
 export const buyerIds = Object.keys(BUYERS) as BuyerId[];

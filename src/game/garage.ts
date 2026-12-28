@@ -1,11 +1,11 @@
 import { ENGINE } from '../vehicle/Engine';
+import { TOYS } from './specials';
 import { HANDLING } from '../vehicle/Truck';
 
 export interface Upgrade { id: string; name: string; note: string; cost: number }
-/** Things that change how the truck works. */
+/** Things that change how the truck works, and that Daigo can do himself. The rest are made elsewhere: see `SPECIALS`. */
 export const UPGRADES: Upgrade[] = [
   { id: 'tyres', name: 'Mud tyres', note: 'Deep, chunky tread. Dirt roads after rain hardly slow you down, and you go where you point', cost: 2400 },
-  { id: 'winter', name: 'Winter tyres', note: 'Snow and ice hardly matter. Stays on all year', cost: 2400 },
   { id: 'plough', name: 'Snow plough', note: 'Goes on by itself when it snows. The hall pays for every road you clear', cost: 4800 },
   { id: 'icebed', name: 'Ice tray and straw quilts', note: 'On all summer. Haul ice from the old ice house in the north, and get it there before the sun does', cost: 3800 },
   { id: 'oven', name: 'Sweet potato oven', note: 'For the winter. Put the song on, drive at a walk, and people come out to you', cost: 5600 },
@@ -13,11 +13,8 @@ export const UPGRADES: Upgrade[] = [
   { id: 'removal', name: 'Removal quilts and rails', note: 'For the autumn. Families are waiting to move into the empty houses, wardrobes and all', cost: 4400 },
   { id: 'tipper', name: 'Tipping bed', note: 'A ram under the bed. Haul earth from Iwata\'s yard over the bridge, stop, and tip it all out at the other end', cost: 5800 },
   { id: 'springs', name: 'New springs', note: 'Soaks up rough roads. The load stays calmer', cost: 2800 },
-  { id: 'net', name: 'Cargo net', note: 'Holds the load down through corners and bumps', cost: 1600 },
-  { id: 'boards', name: 'Tall side boards', note: 'Doubles the height of the bed, so you can stack', cost: 4200 },
   { id: 'brakes', name: 'Fresh brakes', note: 'Stops a good deal shorter', cost: 1800 },
   { id: 'engine', name: 'Engine rebuild', note: 'Pulls harder uphill and runs a little faster', cost: 6500 },
-  { id: 'spots', name: 'Roof lamps', note: 'Lights up the whole road at night', cost: 2000 },
   { id: 'bag', name: 'Canvas satchel', note: 'Your bag holds twice as much', cost: 1500 },
 ];
 
@@ -36,6 +33,8 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'fox-bell', name: 'Fox bell', note: 'Red, old, and slightly chewed', slot: 'extra', from: 'the fox on the pass' },
   { id: 'mirrors', name: 'Chrome mirrors', note: 'Off a nicer truck, on the mainland', slot: 'extra', from: 'Daigo' },
   { id: 'bed-lanterns', name: 'Festival lanterns', note: 'Strung across the guard frame', slot: 'extra', from: 'Father Asahi' },
+  { id: 'cab-stars', name: 'Stars on the ceiling', note: 'They glow after dark. All the right ones, in the right places', slot: 'extra', from: 'Dr. Hoshino' },
+  ...TOYS.map((t): Cosmetic => ({ ...t, slot: 'extra', from: 'The machine outside the convenience store' })),
   { id: 'sticker-wave', name: 'Wave stripe', note: 'Leftover boat paint', slot: 'side', from: 'Genzo' },
   { id: 'sticker-sakura', name: 'Cherry blossoms', note: 'Painted by hand', slot: 'side', from: 'Mika' },
   { id: 'sticker-stamps', name: 'Stamped all over', note: 'Everywhere she has been, down both sides', slot: 'side', from: 'Grandpa\'s stamp book' },
