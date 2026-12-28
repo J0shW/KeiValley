@@ -74,6 +74,14 @@ const PARCELS: Template[] = [
   () => ({ kind: 'parcel', title: 'Shrine offerings', note: 'Small parcel. Large number of steps.', need: { parcelSmall: 1 }, from: 'cafe', to: 'shrine' }),
 ];
 
+/** Things that hang over the sides or off the back. Pays for the trouble. */
+const BIG: Partial<Record<CargoKind, number>> = { beam: 2.5, tank: 2.5, dinghy: 3.5 };
+const OUTSIZE: Template[] = [
+  (r) => { const to = pick(r, ['onsen', 'boatyard', 'farm'] as const); return { kind: 'parcel', title: { onsen: 'A new beam for the inn', boatyard: 'A keel for Nagi', farm: 'A beam for the barn' }[to], note: 'One piece of cedar, two metres seventy. Kanbe will not cut it. Let the tailgate down and it will lie along the bed.', need: { beam: 1 }, from: 'sawmill', to }; },
+  (r) => { const to = pick(r, ['farm', 'school', 'observatory'] as const); return { kind: 'parcel', title: `A water tank for ${PLACE[to].name}`, note: 'It is mostly air. It is also wider than the truck. Let a side down before you load it.', need: { tank: 1 }, from: 'depot', to }; },
+  () => ({ kind: 'parcel', title: 'A rowing boat for West Beach', note: 'Ono has bought a boat. He has not told his wife it is a boat. A side and the tailgate will have to come down.', need: { dinghy: 1 }, from: 'boatyard', to: 'beach' }),
+];
+
 /** Work there wasn't, before there was anybody to want it. */
 const GROWN: { needs: ChangeId; make: Template }[] = [
   { needs: 'boats', make: () => ({ kind: 'parcel', title: 'Nets for Captain Mori', note: 'New ones, from Nagi. The old ones have more hole than net, he says, and it was the net he was paying for.', need: { net: 1 }, from: 'boatyard', to: 'quay' }) },
@@ -175,7 +183,7 @@ export class Deliveries {
       if (!d || taken.has(d.title)) return false;
       taken.add(d.title);
       const value = (Object.entries(d.need) as [CargoKind, number][]).reduce((n, [k, c]) => n + (isGood(k) ? boxValue(k) * c : 0), 0);
-      const base = d.from ? this.fares.haul(d.from, d.to, Object.values(d.need).reduce((a, b) => a + b, 0)) : value * (d.kind === 'personal' ? 1.15 : 1.3) + this.fares.effort('home', d.to) * 0.2;
+      const base = d.from ? this.fares.haul(d.from, d.to, (Object.entries(d.need) as [CargoKind, number][]).reduce((n, [k, c]) => n + c * (BIG[k] ?? 1), 0)) : value * (d.kind === 'personal' ? 1.15 : 1.3) + this.fares.effort('home', d.to) * 0.2;
       const quick = d.kind !== 'personal' && r() < 0.55;
       out.push({ ...d, note: (s.town ?? 0) > TENTH ? ten(d.note) : d.note, id: `${day}-${out.length}`, reward: tidy(base), ...(quick ? { tip: { by: Math.floor(day) + (d.from ? 0 : 3), yen: tidy(base * 0.25) } } : {}) });
       return true;
@@ -184,6 +192,7 @@ export class Deliveries {
     if (day === 1) push(FIRST); // something close to home to start with
     if (day > 1) some(SEASONAL[season.id], 1);
     some(PARCELS, 1);
+    if (day >= 2 && Math.floor(day) % 2 === 0) some(OUTSIZE, 1);
     // More people, more notes
     const town = s.town ?? 0, fresh = GROWN.filter((g) => GROWTH.findIndex((c) => c.id === g.needs) < town).map((g) => g.make);
     if (fresh.length) some(fresh, town >= 6 ? 2 : 1);

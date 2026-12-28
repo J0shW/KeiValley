@@ -4,7 +4,7 @@ import {
 import { clamp } from '../core/math';
 import { ALL, groups, Layer, Physics, RAPIER } from '../core/Physics';
 import type { Player } from '../player/Player';
-import type { Truck } from '../vehicle/Truck';
+import type { GateId, Truck } from '../vehicle/Truck';
 import { TRUCK } from '../vehicle/TruckModel';
 import type { Terrain } from '../world/Terrain';
 import { CARGO, createCargoModel, type CargoKind } from './CrateModels';
@@ -25,7 +25,7 @@ export interface CargoItem {
   age?: number;
 }
 
-interface Placement { p: Vector3; q: Quaternion; valid: boolean; onTruck: boolean }
+interface Placement { p: Vector3; q: Quaternion; valid: boolean; onTruck: boolean; /** What would make room for it. */ why?: string }
 
 const UP = new Vector3(0, 1, 0);
 const AXES = [new Vector3(1, 0, 0), UP, new Vector3(0, 0, 1)];
@@ -60,6 +60,8 @@ export class Cargo {
   /** A cargo net holds the load to the bed. */
   netted = false;
   private seats = new Map<CargoItem, Vector3>();
+  /** Which way round a roped load was when it was tied, in truck space. */
+  private lashed = new Map<CargoItem, Quaternion>();
   /** Put on the truck and not taken off again by hand, wherever it is now. */
   private aboard = new Set<CargoItem>();
 
@@ -96,7 +98,7 @@ export class Cargo {
     if (this.held === item) { this.held = null; this.player.carrying = false; }
     this.items.splice(this.items.indexOf(item), 1);
     this.still.delete(item.body);
-    this.seats.delete(item);
+    this.seats.delete(item); this.lashed.delete(item);
     this.speeds.delete(item); this.aboard.delete(item);
     this.scene.remove(item.model);
     this.physics.untrack(item.body);
@@ -204,7 +206,7 @@ export class Cargo {
 
   pickUp(item: CargoItem) {
     this.held = item;
-    this.seats.delete(item); this.aboard.delete(item);
+    this.seats.delete(item); this.lashed.delete(item); this.aboard.delete(item);
     this.pickT = 0;
     this.turn = 0;
     this.pickFrom.p.copy(item.model.position);
@@ -212,7 +214,7 @@ export class Cargo {
     // Wake the neighbours so anything stacked on top settles.
     for (const o of this.items) if (o !== item) o.body.wakeUp();
     item.body.setEnabled(false);
-    this.player.carrying = true;
+    this.player.carrying = true; this.player.aloft = !!CARGO[item.kind].aloft;
   }
 
   rotateHeld() { this.turn = (this.turn + 1) % 4; }
@@ -235,7 +237,7 @@ export class Cargo {
         item.body.setTranslation(p, false);
         item.body.setRotation(q, false);
         item.body.setEnabled(true);
-        this.seats.delete(item);
+        this.seats.delete(item); this.lashed.delete(item);
         item.body.setLinvel({ x: 0, y: -0.2, z: 0 }, true);
         item.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
         this.physics.snap(item.body);
@@ -275,14 +277,21 @@ export class Cargo {
     const local = this.truck.toLocal(p.clone().setY(this.truck.body.translation().y + TRUCK.bed.floor + 0.2));
     const onTruck = this.truck.upright > 0.85 && this.truck.inBed(local, 0.45);
     const down = new Vector3(0, -1, 0);
-    let start: Vector3, range: number;
+    let start: Vector3, range: number, why: string | undefined;
     if (onTruck) {
       const b = TRUCK.bed, tq = this.truck.rotation(), sideways = this.turn % 2 === 1;
       // Long side across the bed by default
       const hx = (sideways ? item.half.z : item.half.x) + 0.012, hz = (sideways ? item.half.x : item.half.z) + 0.012;
-      local.x = clamp(local.x, -b.halfWidth + hx, b.halfWidth - hx);
-      local.z = clamp(local.z, b.rear + hz, b.front - hz);
-      this.nestle(item, local, hx, hz);
+      const room = this.truck.bounds(hx, hz);
+      if (room) {
+        local.x = clamp(local.x, room.x0, room.x1);
+        local.z = clamp(local.z, room.z0, room.z1);
+        this.nestle(item, local, hx, hz, room);
+      } else {
+        local.x = 0; local.z = Math.min(b.front - hz, local.z);
+        const { left, right, tail } = this.truck.gates;
+        why = hx > b.halfWidth && !left && !right ? (hx > 1 ? 'Too long that way round. Turn it' : 'Too wide. Lower a side gate') : !tail ? 'Too long. Lower the tailgate' : hx > b.halfWidth ? 'Too wide. Turn it, or lower the other side' : undefined;
+      }
       local.y = b.floor + 1.75;
       q.copy(tq).multiply(quarter);
       down.applyQuaternion(tq);
@@ -299,18 +308,18 @@ export class Cargo {
     let valid = !!drop && drop.time_of_impact > 0.02;
     const rest = start.addScaledVector(down, drop ? Math.max(0, drop.time_of_impact - 0.006) : range);
     if (!onTruck && rest.y - item.half.y > feet.y + 1.3) valid = false;
-    if (rest.y < 0) valid = false;
-    this.placement = { p: rest, q, valid, onTruck };
+    if (rest.y < 0 || why) valid = false;
+    this.placement = { p: rest, q, valid, onTruck, why };
   }
 
   /** Gently line up with neighbouring boxes so tidy rows are easy to build. */
-  private nestle(item: CargoItem, local: Vector3, hx: number, hz: number) {
+  private nestle(item: CargoItem, local: Vector3, hx: number, hz: number, room: { x0: number; x1: number; z0: number; z1: number }) {
     const SNAP = 0.09, c = new Vector3(), iq = this.truck.rotation().invert(), f = new Vector3();
     let dx = SNAP, dz = SNAP, sx = local.x, sz = local.z;
     const b = TRUCK.bed;
-    const tryX = (v: number) => { if (Math.abs(v) <= b.halfWidth - hx + 0.001 && Math.abs(v - local.x) < dx) { dx = Math.abs(v - local.x); sx = v; } };
-    const tryZ = (v: number) => { if (v >= b.rear + hz - 0.001 && v <= b.front - hz + 0.001 && Math.abs(v - local.z) < dz) { dz = Math.abs(v - local.z); sz = v; } };
-    tryX(-b.halfWidth + hx); tryX(b.halfWidth - hx); tryZ(b.rear + hz); tryZ(b.front - hz);
+    const tryX = (v: number) => { if (v >= room.x0 - 0.001 && v <= room.x1 + 0.001 && Math.abs(v - local.x) < dx) { dx = Math.abs(v - local.x); sx = v; } };
+    const tryZ = (v: number) => { if (v >= room.z0 - 0.001 && v <= room.z1 + 0.001 && Math.abs(v - local.z) < dz) { dz = Math.abs(v - local.z); sz = v; } };
+    if (hx > b.halfWidth) tryX(0); tryX(-b.halfWidth + hx); tryX(b.halfWidth - hx); tryZ(b.rear + hz); tryZ(b.front - hz);
     for (const o of this.items) {
       if (o === item || !o.body.isEnabled()) continue;
       this.truck.toLocal(c.copy(o.body.translation()), c);
@@ -369,8 +378,9 @@ export class Cargo {
         const carrier = tw.clone().cross(c.clone().sub(com)).add(tv);
         const rel = carrier.sub(v), lift = rel.dot(up);
         rel.addScaledVector(up, -lift);
-        const slip = rel.length();
-        if (slip > grip) rel.multiplyScalar(Math.max(grip / slip, this.netted ? 0.8 : 0.3));
+        // Anything too big for the bed is roped to it
+        const slip = rel.length(), tied = this.netted || !!CARGO[item.kind].aloft;
+        if (slip > grip) rel.multiplyScalar(Math.max(grip / slip, tied ? 0.8 : 0.3));
         // Static friction: pull back to the resting spot, or drag the spot along once pushed too far.
         this.truck.payload += b.mass();
         const seat = this.seats.get(item) ?? l.clone();
@@ -378,7 +388,7 @@ export class Cargo {
         const pull = seat.clone().sub(l).setY(0), off = pull.length();
         if (off > SEAT_SLACK) { pull.multiplyScalar(SEAT_SLACK / off); seat.copy(l).add(pull); }
         rel.addScaledVector(pull.applyQuaternion(this.truck.rotation()), 3);
-        rel.add(surge).addScaledVector(up, -surge.dot(up) + lift * (this.netted ? 0.5 : lift < 0 ? 0.12 : 0));
+        rel.add(surge).addScaledVector(up, -surge.dot(up) + lift * (tied ? 0.5 : lift < 0 ? 0.12 : 0));
         b.setLinvel(v.add(rel), true);
         const w = new Vector3().copy(b.angvel()), q = new Quaternion().copy(b.rotation());
         // Boxes sitting square also resist tipping; anything knocked well over is on its own.
@@ -387,8 +397,15 @@ export class Cargo {
           const a = axis.clone().applyQuaternion(q), d = a.dot(up);
           if (Math.abs(d) > 0.9) tilt.crossVectors(a.multiplyScalar(Math.sign(d)), up).multiplyScalar(9);
         }
-        b.setAngvel(w.lerp(tilt.add(tw), 0.26), true);
-      } else this.seats.delete(item);
+        if (CARGO[item.kind].aloft) {
+          // Long things would swing behind the truck in a bend and lever themselves off against the cab
+          const tq = this.truck.rotation(), was = this.lashed.get(item) ?? tq.clone().invert().multiply(q);
+          this.lashed.set(item, was);
+          const by = tq.multiply(was).multiply(q.clone().invert()), k = by.w < 0 ? -2 : 2, turn = new Vector3(by.x, by.y, by.z).multiplyScalar(k);
+          if (turn.length() < 0.35) w.lerp(turn.multiplyScalar(14).add(tw), 0.7); else { this.lashed.delete(item); w.lerp(tilt.add(tw), 0.26); }
+          b.setAngvel(w, true);
+        } else b.setAngvel(w.lerp(tilt.add(tw), 0.26), true);
+      } else { this.seats.delete(item); this.lashed.delete(item); }
       if (c.y - item.half.y < 0 && this.terrain.heightAt(c.x, c.z) < 0) {
         // Everything floats, bobbing back towards the shore.
         const depth = clamp((-c.y + item.half.y * 0.5) / (item.half.y * 2), 0, 1);
@@ -413,18 +430,13 @@ export class Cargo {
    * is put back where it came from, before it is ever drawn.
    */
   contain() {
-    const { bed, cab } = TRUCK, l = new Vector3(), iq = this.truck.rotation().invert(), q = new Quaternion(), a = new Vector3(), e = new Vector3();
+    const { bed, cab } = TRUCK, l = new Vector3(), iq = this.truck.rotation().invert(), a = new Vector3(), e = new Vector3();
     const at = this.truck.body.translation();
     for (const item of this.items) {
       const b = item.body, p = b.translation();
       if (!b.isEnabled() || Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z) > 3.5) continue;
       this.truck.toLocal(l.copy(p), l);
-      q.copy(b.rotation()).premultiply(iq);
-      e.set(0, 0, 0);
-      AXES.forEach((axis, i) => {
-        a.copy(axis).applyQuaternion(q).multiplyScalar(item.half.getComponent(i));
-        e.x += Math.abs(a.x); e.y += Math.abs(a.y); e.z += Math.abs(a.z);
-      });
+      this.extent(item, iq, e);
       const riding = this.seats.has(item);
       const over = cab.roof - (l.y - e.y), back = l.z + e.z - bed.front;
       if (over <= 0 || back <= 0.005 || l.y + e.y < cab.bottom) continue;
@@ -465,6 +477,32 @@ export class Cargo {
     }
   }
 
+  private quat = new Quaternion();
+  private axis = new Vector3();
+  /** Half sizes of an item's box as the truck sees it. `iq` undoes the truck's own rotation. */
+  private extent(item: CargoItem, iq: Quaternion, out: Vector3) {
+    const q = this.quat.copy(item.body.rotation()).premultiply(iq);
+    out.set(0, 0, 0);
+    AXES.forEach((axis, i) => {
+      const a = this.axis.copy(axis).applyQuaternion(q).multiplyScalar(item.half.getComponent(i));
+      out.x += Math.abs(a.x); out.y += Math.abs(a.y); out.z += Math.abs(a.z);
+    });
+    return out;
+  }
+  /** Is any of the load sitting where this gate has to come up? */
+  inWay(id: GateId) {
+    const { bed } = TRUCK, iq = this.truck.rotation().invert(), l = new Vector3(), e = new Vector3(), at = this.truck.body.translation();
+    return this.items.some((item) => {
+      const p = item.body.translation();
+      if (!item.body.isEnabled() || Math.hypot(p.x - at.x, p.z - at.z) > 4.5) return false;
+      this.truck.toLocal(l.copy(p), l); this.extent(item, iq, e);
+      if (l.y - e.y > bed.floor + bed.gate - 0.01 || l.y + e.y < bed.floor + 0.02) return false;
+      if (id === 'tail') return l.z - e.z < bed.rear - 0.015 && l.z + e.z > bed.rear - bed.gate && Math.abs(l.x) - e.x < bed.halfWidth;
+      const out = l.x * (id === 'left' ? 1 : -1);
+      return out + e.x > bed.halfWidth + 0.015 && out - e.x < bed.halfWidth + bed.gate && l.z - e.z < bed.front && l.z + e.z > bed.rear;
+    });
+  }
+
   /** Is this part of the truck's load, on it or fallen off it? */
   owns(item: CargoItem) { return this.aboard.has(item); }
   own(item: CargoItem) { this.aboard.add(item); }
@@ -486,8 +524,9 @@ export class Cargo {
       let best = { x: 0, z: (front + bed.rear) / 2, y: Infinity, turned: false };
       for (const turned of [false, true]) {
         const hx = (turned ? item.half.z : item.half.x) + GAP, hz = (turned ? item.half.x : item.half.z) + GAP;
-        if (hx > bed.halfWidth || hz * 2 > front - bed.rear) continue;
-        for (let z = front - hz; z >= bed.rear + hz - 1e-6; z -= 0.05) for (let x = hx - bed.halfWidth; x <= bed.halfWidth - hx + 1e-6; x += 0.05) {
+        const room = this.truck.bounds(hx, hz);
+        if (!room) continue;
+        for (let z = room.z1; z >= Math.min(room.z1, Math.max(room.z0, bed.rear + hz)) - 1e-6; z -= 0.05) for (let x = hx > bed.halfWidth ? clamp(0, room.x0, room.x1) : room.x0; x <= room.x1 + 1e-6; x += 0.05) {
           let y = bed.floor;
           for (const o of put) if (Math.abs(o.x - x) < o.hx + hx && Math.abs(o.z - z) < o.hz + hz) y = Math.max(y, o.top);
           if (y < best.y - 0.001) best = { x, z, y, turned };
@@ -501,7 +540,7 @@ export class Cargo {
   }
   private setDown(item: CargoItem, p: Vector3, q: Quaternion) {
     const b = item.body;
-    this.seats.delete(item); this.speeds.delete(item);
+    this.seats.delete(item); this.lashed.delete(item); this.speeds.delete(item);
     if (this.still.delete(b)) b.setEnabled(true);
     b.setTranslation(p, true); b.setRotation(q, true);
     b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -566,7 +605,8 @@ export class Cargo {
       const sway = Math.sin(performance.now() * 0.009) * 0.008 * Math.min(1, this.player.speed);
       // Long items are carried crosswise against the chest.
       const goal = new Vector3(p.x, p.y + 0.86 + item.half.y * 0.75 + sway, p.z).addScaledVector(f, 0.27 + Math.min(item.half.x, item.half.z));
-      const gq = new Quaternion().setFromAxisAngle(UP, this.player.yaw + (item.half.z > item.half.x ? Math.PI / 2 : 0));
+      if (this.player.aloft) goal.set(p.x, p.y + 1.88 + item.half.y + sway, p.z).addScaledVector(f, 0.1);
+      const gq = new Quaternion().setFromAxisAngle(UP, this.player.yaw + (item.half.z > item.half.x && !this.player.aloft ? Math.PI / 2 : 0));
       item.model.position.lerpVectors(this.pickFrom.p, goal, k);
       item.model.position.y += Math.sin(k * Math.PI) * 0.15;
       item.model.quaternion.slerpQuaternions(this.pickFrom.q, gq, k);

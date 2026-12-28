@@ -29,6 +29,8 @@ export class Hud {
   private guide = el('guide');
   private prompt = el('prompt');
   private promptText = el('prompt-text');
+  private hold = el('hold');
+  private holdText = el('hold-text');
   private speed = el('speed');
   private speedText = document.createElement('b');
   private needle: SVGGElement;
@@ -95,6 +97,13 @@ export class Hud {
     this.prompt.classList.toggle('bad', a?.type === 'place' && !a.valid);
     this.prompt.classList.toggle('note', !!note);
     if (key) this.promptText.textContent = note ?? a!.prompt;
+  }
+
+  /** Something done by holding a key down, and how far through it is. */
+  setHold(what: string | null, k: number) {
+    this.hold.classList.toggle('on', !!what);
+    if (what && this.holdText.textContent !== what) this.holdText.textContent = what;
+    this.hold.style.setProperty('--k', String(k));
   }
 
   setSpeed(metresPerSecond: number) {

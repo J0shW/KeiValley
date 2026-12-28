@@ -57,6 +57,14 @@ export class TouchControls {
     document.getElementById('clock')!.addEventListener('pointerdown', (e) => { if (this.input.touch) { e.preventDefault(); this.input.tap('KeyO'); } });
     // Tapping the quest note opens the list, to follow another
     document.getElementById('tasks')!.addEventListener('pointerdown', (e) => { if (this.input.touch) { e.preventDefault(); this.input.tap('KeyL'); } });
+    // Held down like a key, for things nobody should do by accident
+    const hold = document.getElementById('hold')!;
+    hold.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      e.preventDefault(); hold.setPointerCapture(e.pointerId);
+      this.heldKeys.add('KeyX'); this.input.press('KeyX');
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) hold.addEventListener(type, () => { if (this.heldKeys.delete('KeyX')) this.input.release('KeyX'); });
     prompt.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
       e.preventDefault();

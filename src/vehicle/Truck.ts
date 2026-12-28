@@ -32,8 +32,15 @@ export const HANDLING = {
   } satisfies Record<Surface, { grip: number; drag: number; rough: number }>,
 };
 
+export const GATES = ['left', 'right', 'tail'] as const;
+export type GateId = (typeof GATES)[number];
+/** How far a load may hang out past a lowered side, and past the end of a lowered tailgate. */
+const OVERHANG = { side: 0.45, tail: 0.55 };
+
 export interface DriveInput { throttle: number; steer: number; handbrake: boolean }
 const IDLE: DriveInput = { throttle: 0, steer: 0, handbrake: true };
+
+const ease = (k: number) => k * k * (3 - 2 * k);
 
 interface Wheel {
   front: boolean; hard: Vector3; length: number; compression: number; spin: number;
@@ -75,6 +82,12 @@ export class Truck {
   private lastVelocity = new Vector3();
   /** Solid parts of whatever has been bolted on. */
   private bolted = new Map<string, RAPIER.Collider[]>();
+  /** Which gates of the bed are down. */
+  readonly gates: Record<GateId, boolean> = { left: false, right: false, tail: false };
+  private swing: Record<GateId, number> = { left: 0, right: 0, tail: 0 };
+  private walls = {} as Record<GateId, RAPIER.Collider>;
+  /** The lowered tailgate, level with the floor. */
+  private shelf!: RAPIER.Collider;
   /** What those weigh. */
   ballast = 0;
 
@@ -112,7 +125,7 @@ export class Truck {
       const d = round
         ? RAPIER.ColliderDesc.roundCuboid(hx - round, hy - round, hz - round, round)
         : RAPIER.ColliderDesc.cuboid(hx, hy, hz);
-      this.physics.world.createCollider(
+      return this.physics.world.createCollider(
         d.setTranslation(x, y, z).setDensity(0).setFriction(friction).setRestitution(0.05)
           .setCollisionGroups(groups(Layer.Truck, ALL)), this.body);
     };
@@ -125,8 +138,10 @@ export class Truck {
     this.physics.world.createCollider(hull.setDensity(0).setFriction(0.15).setRestitution(0.05).setCollisionGroups(groups(Layer.Truck, ALL)), this.body);
     add(0.66, 0.07, 0.98, 0, bed.floor - 0.1, mid, 0.2);       // under-bed frame
     add(bed.halfWidth + 0.04, 0.03, len + 0.03, 0, bed.floor - 0.03, mid, 1); // bed floor
-    for (const k of [1, -1]) add(wall, gate, len, k * (bed.halfWidth + wall), bed.floor + gate, mid, 0.35);
-    add(bed.halfWidth, gate, wall, 0, bed.floor + gate, bed.rear - wall, 0.35);
+    for (const k of [1, -1]) this.walls[k > 0 ? 'left' : 'right'] = add(wall, gate, len, k * (bed.halfWidth + wall), bed.floor + gate, mid, 0.35);
+    this.walls.tail = add(bed.halfWidth, gate, wall, 0, bed.floor + gate, bed.rear - wall, 0.35);
+    this.shelf = add(bed.halfWidth, 0.02, gate, 0, bed.floor - 0.02, bed.rear - gate, 1);
+    this.shelf.setEnabled(false);
   }
 
   /** Fit whatever has been bought: looks go on the model, side boards also need to be solid. */
@@ -145,7 +160,44 @@ export class Truck {
       this.bolted.delete(id);
       if (upgrades.includes(id)) this.bolted.set(id, boxes.map(([hx, hy, hz, x, y, z]) => this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setDensity(0).setFriction(0.35).setCollisionGroups(groups(Layer.Truck, ALL)), this.body)));
     }
+    this.shutter();
     this.ballast = (upgrades.includes('oven') ? 85 : 0) + (upgrades.includes('riders') ? 170 : 0);
+  }
+
+  // ---- the gates of the bed ----
+
+  /** Raise or lower one side or the tail. `now` skips the swing. */
+  setGate(id: GateId, open: boolean, now = false) {
+    this.gates[id] = open;
+    if (now) this.swing[id] = open ? 1 : 0;
+    this.model.setGate(id, ease(this.swing[id])); this.shutter();
+  }
+  /** Only a gate that's up holds anything in, and only one right down holds anything up. */
+  private shutter() {
+    const shut = (id: GateId) => this.swing[id] < 0.3;
+    for (const id of GATES) this.walls[id].setEnabled(shut(id));
+    this.shelf.setEnabled(this.swing.tail > 0.9);
+    for (const [part, cs] of this.bolted) if (part === 'boards' || part === 'removal') cs.forEach((c, i) => c.setEnabled(shut(GATES[i])));
+  }
+  private swingGates(dt: number) {
+    for (const id of GATES) {
+      const to = this.gates[id] ? 1 : 0;
+      if (this.swing[id] === to) continue;
+      this.swing[id] = clamp(this.swing[id] + Math.sign(to - this.swing[id]) * dt / 0.7, 0, 1);
+      this.model.setGate(id, ease(this.swing[id])); this.shutter();
+    }
+  }
+  /** Why a gate can't be let down just now. */
+  fixed(id: GateId) { return this.bolted.has('riders') && id !== 'tail' ? 'The benches are out. That side has to stay up' : null; }
+  /**
+   * Where on the bed the middle of a load can go, given its half sizes; the floor by itself for anything that fits on it.
+   * With a gate down, something too big can hang out over it. Null if it won't go on.
+   */
+  bounds(hx: number, hz: number) {
+    const b = TRUCK.bed, { left, right, tail } = this.gates, wide = hx > b.halfWidth, long = hz * 2 > this.bedFront - b.rear;
+    const x0 = -b.halfWidth - (wide && right ? OVERHANG.side : 0) + hx, x1 = b.halfWidth + (wide && left ? OVERHANG.side : 0) - hx;
+    const z0 = b.rear - (tail ? b.gate + (long ? OVERHANG.tail : 0) : 0) + hz, z1 = this.bedFront - hz;
+    return x0 <= x1 && z0 <= z1 ? { x0, x1, z0, z1 } : null;
   }
 
   // ---- queries ---------------------------------------------------------------
@@ -165,7 +217,7 @@ export class Truck {
   /** Is a truck-local point within the cargo bed's walls (at any stacking height)? */
   inBed(local: Vector3, margin = 0) {
     const b = TRUCK.bed;
-    return Math.abs(local.x) < b.halfWidth + margin && local.z < b.front + margin && local.z > b.rear - margin && local.y > b.floor - 0.1 && local.y < b.floor + 2.2;
+    return Math.abs(local.x) < b.halfWidth + margin && local.z < b.front + margin && local.z > b.rear - (this.gates.tail ? b.gate : 0) - margin && local.y > b.floor - 0.1 && local.y < b.floor + 2.2;
   }
 
   private velocityAt(p: Vector3, out: Vector3) {
@@ -355,6 +407,7 @@ export class Truck {
     this.model.setSteering(-this.steer * 3);
     this.model.setLights(this.occupied && this.braking, this.occupied && this.speed < -0.2 && this.input.throttle < 0, this.occupied && this.conditions.dark > 0.24);
     this.model.setWipers(dt, this.occupied && this.conditions.rain > 0.06 ? 0.7 + this.conditions.rain : 0);
+    this.swingGates(dt);
     this.model.update(dt);
   }
 }

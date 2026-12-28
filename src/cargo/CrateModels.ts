@@ -1,17 +1,17 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshLambertMaterial, MeshStandardMaterial, SphereGeometry, type Material, type Texture,
+  BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Group, Mesh, MeshLambertMaterial, MeshStandardMaterial, SphereGeometry, TubeGeometry, Vector3, type Material, type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeByMaterial } from '../core/merge';
 import { canvasTexture, crateWood, JP_FONT } from '../world/textures';
 
-export type CargoKind = 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice' | 'ice'
+export type CargoKind = 'beam' | 'tank' | 'dinghy' | 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice' | 'ice'
   | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'yellowtail' | 'mushroom' | 'loquat' | 'flower' | 'herb' | 'shoot' | 'chestnut' | 'persimmon' | 'yuzu'
   | 'lumber' | 'tiles' | 'paint' | 'bulbs' | 'net' | 'tea' | 'diesel' | 'sandbag'
   | 'tansu' | 'fridge' | 'futon' | 'table' | 'clock' | 'plantpot';
 
-export interface CargoSpec { size: [number, number, number]; mass: number; label: string }
+export interface CargoSpec { size: [number, number, number]; mass: number; label: string; /** Carried over the head. */ aloft?: boolean }
 
 /** Outer dimensions (x, y, z) in metres are also the collider, so what you see is what you stack. */
 export const CARGO: Record<CargoKind, CargoSpec> = {
@@ -60,6 +60,10 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   plantpot: { size: [0.4, 0.86, 0.4], mass: 16, label: 'little pine in a pot' },
   sandbag: { size: [0.52, 0.18, 0.34], mass: 20, label: 'sandbag' },
   diesel: { size: [0.74, 0.66, 1], mass: 130, label: 'boat engine' },
+  // Too big for the bed with everything shut
+  beam: { size: [0.24, 0.22, 2.7], mass: 42, label: 'cedar beam', aloft: true },
+  tank: { size: [1.5, 0.86, 1.5], mass: 30, label: 'water tank', aloft: true },
+  dinghy: { size: [1.46, 0.5, 2.5], mass: 46, label: 'rowing boat', aloft: true },
 };
 
 /** The way you'd say it: "a crate", "two boxes of fish". */
@@ -198,6 +202,34 @@ function label(key: string, lines: string[], color: string, bg: string | null, w
   return new Mesh(tint(g, '#ffffff'), m);
 }
 
+/** A little clinker rowing boat: skin inside and out, two seats, and the oars laid along the bottom. */
+function rowingBoat(w: number, h: number, d: number) {
+  const N = 18, M = 14, parts: BufferGeometry[] = [];
+  /** `u` 0 at the square stern to 1 at the bow; `v` −1 to 1 from gunwale to gunwale. */
+  const at = (u: number, v: number, thin: number) => {
+    const beam = (w / 2 - 0.03 - thin) * (u < 0.4 ? 0.74 + 0.26 * Math.sin((u / 0.4) * Math.PI / 2) : Math.cos(((u - 0.4) / 0.6) ** 1.7 * Math.PI / 2) + 0.012), sheer = h / 2 - 0.03 - 0.09 * (1 - (2 * u - 0.9) ** 2), keel = -h / 2 + 0.02 + thin + 0.16 * Math.max(0, u - 0.62) ** 2 * 6.9;
+    const a = Math.abs(v);
+    return new Vector3(Math.sign(v) * beam * Math.sin(Math.min(1, a) * Math.PI / 2) ** 0.8, keel + (sheer - keel) * a ** 2.6, -d / 2 + 0.03 + u * (d - 0.06));
+  };
+  for (const inside of [false, true]) {
+    const pos: number[] = [], col: number[] = [];
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+      const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => at(a / N, (b / M) * 2 - 1, inside ? 0.022 : 0)), c = new Color(inside ? (j % 2 ? '#c49a68' : '#b98d5b') : Math.abs(j - (M - 1) / 2) > M / 2 - 1.6 ? '#c7392c' : j % 2 ? '#eef0ea' : '#e2e5de');
+      for (const k of inside ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { pos.push(...q[k].toArray()); col.push(c.r, c.g, c.b); }
+    }
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); parts.push(g);
+  }
+  // Transom: a flat board cut to the shape of the hull
+  const stern: number[] = [], top = at(0, 1, 0).y;
+  for (let j = 0; j < M; j++) { const a = at(0, (j / M) * 2 - 1, 0), b = at(0, ((j + 1) / M) * 2 - 1, 0); for (const [z, flip] of [[a.z, false], [a.z + 0.03, true]] as const) { const q = [[a.x, a.y], [b.x, b.y], [b.x, top], [a.x, top]]; for (const k of flip ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) stern.push(q[k][0], q[k][1], z); } }
+  const board = new BufferGeometry(); board.setAttribute('position', new BufferAttribute(new Float32Array(stern), 3)); board.setAttribute('uv', new BufferAttribute(new Float32Array(stern.length / 3 * 2), 2)); board.computeVertexNormals();
+  parts.push(tint(board, '#a83226'), box(at(0, 1, 0).x * 2, 0.03, 0.06, 0, top, -d / 2 + 0.045, '#8d5a34'));
+  for (const s of [-1, 1]) parts.push(tint(new TubeGeometry(new CatmullRomCurve3(Array.from({ length: 13 }, (_, i) => at(i / 12, s, 0))), 40, 0.022, 6), '#8d5a34'));
+  for (const u of [0.24, 0.52]) { const e = at(u, 1, 0.03); parts.push(box(e.x * 1.86, 0.03, 0.2, 0, 0.06, e.z, '#a5733f')); }
+  for (const s of [-1, 1]) { parts.push(tint(new CylinderGeometry(0.02, 0.02, 1.7, 8).rotateX(Math.PI / 2).translate(s * 0.15, 0.1, -0.12), '#d9b27c')); parts.push(box(0.12, 0.016, 0.42, s * 0.15, 0.1, -0.98 + 0.08, '#c7392c')); }
+  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!;
+}
+
 export function createCargoModel(kind: CargoKind) {
   const group = new Group(), { size } = CARGO[kind], [w, h, d] = size;
   const plain = lambert('plain', () => null);
@@ -283,6 +315,22 @@ export function createCargoModel(kind: CargoKind) {
       group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
       break;
     }
+    case 'beam': {
+      const parts = [box(w, h, d, 0, 0, 0, '#c99a66')];
+      for (const s of [-1, 1]) { parts.push(box(w - 0.05, h - 0.05, 0.006, 0, 0, s * (d / 2 + 0.001), '#e3bd8a')); parts.push(box(0.08, 0.075, 0.01, 0.01, -0.005, s * (d / 2 + 0.002), '#a86f42')); parts.push(box(w + 0.01, h + 0.01, 0.05, 0, 0, s * 0.85, '#d8c28e')); }
+      group.add(new Mesh(mergeGeometries(parts)!, wood()));
+      for (const s of [-1, 1]) { const m = label('beam', ['木場', '一番'], '#3a2417', null, 0.3, 0.17); m.rotation.y = s * Math.PI / 2; m.position.set(s * (w / 2 + 0.002), 0, s * 0.3); group.add(m); }
+      break;
+    }
+    case 'tank': { // the round cream sort that stands behind every farm
+      const r = w / 2, parts = [tint(new CylinderGeometry(r - 0.02, r, h - 0.16, 36, 1, true).translate(0, -0.08, 0), '#e6dcbf'), tint(new CylinderGeometry(r, r, 0.012, 36).translate(0, -h / 2 + 0.006, 0), '#c9bfa2'), tint(new CylinderGeometry(0.24, r - 0.02, 0.12, 36).translate(0, h / 2 - 0.1, 0), '#ece3c9'), tint(new CylinderGeometry(0.23, 0.23, 0.07, 24).translate(0, h / 2 - 0.035, 0), '#4a7f96')];
+      for (const y of [-0.3, -0.12, 0.06, 0.22]) parts.push(tint(new CylinderGeometry(r - 0.005, r - 0.005, 0.035, 36).translate(0, y, 0), '#d9cfb0'));
+      parts.push(tint(new CylinderGeometry(0.04, 0.04, 0.1, 10).rotateX(Math.PI / 2).translate(0, -h / 2 + 0.09, r - 0.03), '#4a7f96'));
+      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
+      const m = label('tank', ['貯水槽', '1000L'], '#4a7f96', null, 0.42, 0.26); m.position.set(0, -0.03, r + 0.004); group.add(m);
+      break;
+    }
+    case 'dinghy': group.add(new Mesh(rowingBoat(w, h, d), plain)); break;
     case 'lumber': {
       const parts = [];
       for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) parts.push(box(w / 3 - 0.008, h / 4 - 0.006, d - ((r * 5 + c * 3) % 4) * 0.02, (c - 1) * (w / 3), (r - 1.5) * (h / 4), 0, ['#d9b27c', '#cda268', '#e2bf8c'][(r + c) % 3]));

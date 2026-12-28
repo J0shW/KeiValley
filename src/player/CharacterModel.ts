@@ -9,7 +9,7 @@ import { personMaterial } from './skin';
 export type { Look } from './rig';
 
 export interface Pose {
-  speed: number; grounded: boolean; rising: number; carrying: boolean; seated: boolean; steer: number;
+  speed: number; grounded: boolean; rising: number; carrying: boolean; /** With whatever it is held up over the head. */ aloft?: boolean; seated: boolean; steer: number;
   /** Sitting on something with a leg either side, 0 to 1. */
   astride?: number;
   /** 0..1, hands moving as they speak. */
@@ -68,6 +68,7 @@ export class CharacterModel {
   private run = 0;
   private air = 0;
   private carry = 0;
+  private aloft = 0;
   private sit = 0;
   private talk = 0;
   private gaze = 0;
@@ -236,7 +237,7 @@ export class CharacterModel {
     const k = (rate: number) => damp(rate, dt), B = this.bones, doing = p.doing ?? 'idle';
     this.run = lerp(this.run, p.speed, k(10));
     this.air = lerp(this.air, p.grounded || p.seated ? 0 : 1, k(p.grounded ? 16 : 10));
-    this.carry = lerp(this.carry, p.carrying ? 1 : 0, k(9));
+    this.carry = lerp(this.carry, p.carrying ? 1 : 0, k(9)); this.aloft = lerp(this.aloft, p.carrying && p.aloft ? 1 : 0, k(9));
     this.sit = lerp(this.sit, p.seated || p.perched || (doing === 'sit' && p.speed < 0.1) ? 1 : 0, k(p.seated ? 9 : 4));
     this.talk = lerp(this.talk, p.talking ?? 0, k(5));
     this.gaze = lerp(this.gaze, clamp(p.gaze ?? 0, -1.1, 1.1), k(4));
@@ -352,6 +353,7 @@ export class CharacterModel {
       if (say > 0.01) to(0.15 + open * 0.08, -0.09 + open * 0.13 + quick * 0.025, 0.2 + open * 0.055, say, { elbow: [0.55, -1, -0.45], turn: lerp(0.2, -0.95, open), wrist: quick * 0.15 });
       arm.lay(this.air * 0.85, 0.35, 0, 0.4 + (p.rising > 0 ? 0.08 : 0.25), 0.8, 0.5);
       arm.lay(carry, 0.6 - Math.abs(c) * 0.03 * walk, 0, 0.12, 0.95, -0.25);
+      if (this.aloft > 0.01) arm.lay(carry * this.aloft, 2.75, 0, 0.12, 0.42, 0.2);
       if (this.brolly && right && this.shelter > 0.01) to(0.155, 0.075, 0.3, this.shelter, { elbow: [0.35, -1, -0.2] });
       const down = this.sit * (1 - say) * (1 - busy * (act === 'sit' || (p.perched && !right) ? 0 : 1));
       if (down > 0.01) { if (hands === 'lap' || !p.seated) this.feel(arm, this.legs[i].upper, side * 0.018, -0.27, 0.098 * girth, down, { elbow: [0.8, -0.6, -0.5], turn: 0.95, wrist: 0.1, palm: 0.055 }); else arm.lay(down, 0.9 + p.steer * side * 0.35, 0, -0.05, 0.62 - p.steer * side * 0.25, 0.8); }

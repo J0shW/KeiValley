@@ -20,6 +20,8 @@ export class Player {
   readonly position = new Vector3();
   yaw = 0;
   carrying = false;
+  /** What's being carried is too big for the arms, and goes over the head. */
+  aloft = false;
   grounded = true;
   landed = 0;
   private active = true;
@@ -167,6 +169,6 @@ export class Player {
     this.model.group.position.copy(this.position);
     if (this.grounded) this.model.group.position.y += this.raise(this.position.x, this.position.z);
     this.model.group.rotation.set(0, this.yaw, 0);
-    this.model.update(dt, { speed: this.going, grounded: this.grounded, rising: this.fall, carrying: this.carrying, seated: false, steer: 0 });
+    this.model.update(dt, { speed: this.going, grounded: this.grounded, rising: this.fall, carrying: this.carrying, aloft: this.aloft, seated: false, steer: 0 });
   }
 }

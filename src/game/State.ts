@@ -49,6 +49,8 @@ export interface GameState {
   /** The day the harbour festival was held, or 0. */
   festival: number;
   upgrades: string[];
+  /** Which gates of the truck's bed are down. */
+  gates?: ('left' | 'right' | 'tail')[];
   /** Cosmetics owned, and the ones on the truck. */
   owned: string[];
   worn: string[];

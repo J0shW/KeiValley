@@ -29,9 +29,9 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; border-radius: 6px; text-align: center; font: 700 0.86em/1.5 'Zen Maru', sans-serif; color: var(--paper); background: var(--indigo); box-shadow: 0 2px 0 #16273a; }
 
 /* ---- corner notes ---- */
-#guide, #speed, #prompt, #place, #clock, #purse, #tasks, #coach { position: fixed; pointer-events: none; opacity: 0; transition: opacity 0.35s, transform 0.35s; }
+#guide, #speed, #prompt, #hold, #place, #clock, #purse, #tasks, #coach { position: fixed; pointer-events: none; opacity: 0; transition: opacity 0.35s, transform 0.35s; }
 .playing #clock, .playing #purse, .playing #tasks { opacity: 1; }
-.reading #clock, .reading #purse, .reading #tasks, .reading #guide, .reading #coach, .reading #prompt, .reading #speed, .reading #touch, .reading #place { opacity: 0 !important; }
+.reading #clock, .reading #purse, .reading #tasks, .reading #guide, .reading #coach, .reading #prompt, .reading #hold, .reading #speed, .reading #touch, .reading #place { opacity: 0 !important; }
 
 #clock { right: var(--r); top: var(--t); display: flex; align-items: center; gap: 10px; min-width: 146px; height: 50px; padding: 5px 15px 6px 8px; border-radius: 25px 8px 8px 25px; box-shadow: 0 3px 0 #b9a677, 0 6px 16px #1b2a3540; }
 #clock > i { flex: none; position: relative; width: 38px; height: 38px; border-radius: 50%; background: #8fc3d6; overflow: hidden; }
@@ -103,6 +103,10 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #prompt.bad { background: #9a3324ea; }
 #prompt.bad kbd, #prompt.note kbd { display: none; }
 #prompt.bad, #prompt.note { padding-left: 18px; }
+#hold { left: 50%; bottom: calc(16vh - 44px); transform: translate(-50%, 8px); padding: 5px 15px 6px 8px; border-radius: 20px; display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; color: var(--paper); overflow: hidden; white-space: nowrap; background: linear-gradient(90deg, var(--red) calc(var(--k, 0) * 100%), #2b2620d9 0); }
+#hold kbd { color: var(--ink); background: var(--paper); box-shadow: 0 2px 0 var(--line); }
+#hold em { font-style: normal; font-weight: 500; opacity: 0.75; }
+.playing #hold.on { opacity: 1; transform: translate(-50%, 0); }
 
 /* Haru, more or less, over your shoulder */
 #coach { left: 50%; bottom: calc(16vh + 62px); width: max-content; max-width: min(520px, calc(100vw - 40px)); padding: 10px 20px 11px; border-radius: 12px; font-size: 16px; line-height: 1.55; text-align: center; text-wrap: balance; box-shadow: 0 3px 0 #b9a677, 0 8px 22px #14222c40; transform: translate(-50%, 8px); }
@@ -171,7 +175,7 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #card button { margin-top: 16px; padding: 9px 22px 10px; border: 0; border-radius: 10px; font-size: 16px; color: var(--paper); background: var(--indigo); box-shadow: 0 3px 0 #16273a; }
 
 /* ---- talk ---- */
-.talking #tasks, .talking #prompt, .talking #guide { opacity: 0 !important; }
+.talking #tasks, .talking #prompt, .talking #hold, .talking #guide { opacity: 0 !important; }
 #dialogue { position: fixed; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); width: min(700px, calc(100vw - 28px)); min-height: 136px; padding: 24px 26px 42px 30px; border-radius: 12px; box-shadow: 0 4px 0 #b9a677, 0 14px 38px #14222c60; transform: translate(-50%, 14px); opacity: 0; pointer-events: none; cursor: pointer; transition: opacity 0.2s, transform 0.2s; touch-action: none; }
 #dialogue.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; z-index: 5; }
 #dialogue.faced { padding-left: 172px; }
@@ -191,7 +195,7 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 /* ---- the notebook, counters and boards ---- */
 #panel { position: fixed; left: 50%; top: 50%; z-index: 6; display: flex; flex-direction: column; width: min(740px, calc(100vw - 20px)); max-height: min(740px, calc(100dvh - 20px)); border-radius: 12px; box-shadow: 0 4px 0 #b9a677, 0 22px 64px #14222c70; transform: translate(-50%, -47%); opacity: 0; visibility: hidden; transition: opacity 0.18s, transform 0.18s, visibility 0.18s; overflow: hidden; }
 .paneled #panel { opacity: 1; visibility: visible; transform: translate(-50%, -50%); }
-.paneled #prompt, .paneled #guide, .paneled #tasks, .paneled #place { opacity: 0 !important; }
+.paneled #prompt, .paneled #hold, .paneled #guide, .paneled #tasks, .paneled #place { opacity: 0 !important; }
 .touch.paneled #touch { opacity: 0; visibility: hidden; }
 #panel header { display: flex; align-items: center; gap: 14px; padding: 14px 14px 13px 26px; color: #fdf6e6; background: var(--indigo); }
 #panel h2 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 900; }
@@ -319,6 +323,9 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
 .touch #prompt { left: auto; right: var(--r); bottom: calc(var(--b) + 82px); min-height: 50px; max-width: 70vw; padding: 7px 22px 9px; border-radius: 25px; font-size: 16px; color: #fff6e6; background: var(--red); box-shadow: 0 3px 0 #842114, 0 6px 16px #14222c55; transform: translateY(8px); touch-action: none; }
 .touch.playing #prompt.on { transform: none; pointer-events: auto; }
 .touch #prompt kbd { display: none; }
+.touch #hold { left: auto; right: var(--r); bottom: calc(var(--b) + 142px); min-height: 44px; padding: 6px 18px 7px; border-radius: 22px; box-shadow: 0 4px 12px #14222c40; transform: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.touch #hold kbd { display: none; }
+.touch.playing #hold.on { transform: none; pointer-events: auto; }
 .touch #prompt.bad { background: #6d6257; box-shadow: none; }
 .touch:has(#speed.on) #prompt { bottom: calc(var(--b) + 160px); }
 .touch #coach { bottom: auto; top: calc(var(--t) + 112px); max-width: min(430px, calc(100vw - 28px)); padding: 7px 15px 8px; font-size: 14.5px; line-height: 1.4; }

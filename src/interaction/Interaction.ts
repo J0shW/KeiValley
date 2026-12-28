@@ -25,7 +25,7 @@ export function findAction(player: Player, truck: Truck, cargo: Cargo, villagers
   if (cargo.held) {
     const at = cargo.placement;
     if (!at) return null;
-    return { type: 'place', valid: at.valid, prompt: !at.valid ? 'No room there' : at.onTruck ? 'Load onto truck' : 'Put down' };
+    return { type: 'place', valid: at.valid, prompt: !at.valid ? at.why ?? 'No room there' : at.onTruck ? 'Load onto truck' : 'Put down' };
   }
 
   // Someone right in front of you comes before anything lying around.

@@ -22,6 +22,7 @@ import { Fishing } from './game/Fishing';
 import { Friendship } from './game/Friendship';
 import { COSMETICS, tune } from './game/garage';
 import { Garden } from './game/Garden';
+import { Gates } from './game/Gates';
 import { IceRun } from './game/IceRun';
 import { ISAMU, IceStand, PRICE, type Flavour } from './game/IceStand';
 import { Boar } from './game/Boar';
@@ -172,6 +173,7 @@ export class Game {
   private get air() { const w = this.weather; return [w.hour, w.wet, w.now.rain, w.now.wind, w.now.mist] as const; }
   private shelves: Shelves;
   readonly garden: Garden;
+  private gates!: Gates;
   readonly gathering: Gathering;
   readonly fishing: Fishing;
   readonly panel = new Panel();
@@ -346,6 +348,9 @@ export class Game {
       this.applyWorks();
       this.save();
     };
+    this.gates = new Gates(this.state, this.truck, this.cargo);
+    this.gates.onMove = (open) => { this.sound.gate(open); };
+    this.gates.onRefuse = (why) => { this.sound.knock(); this.hud.toast(why); };
     this.garden = new Garden(this.state, this.scene, t, this.spots);
     this.plough = new Plough(this.state, t, this.truck);
     this.plough.onDone = (title, pay) => { this.hud.toast(`${title}: ${yen(pay)}`, '済'); this.sound.done(); this.friends.add('riku', 2); };
@@ -577,6 +582,7 @@ export class Game {
     this.story.restore();
     this.coach.reset();
     if (!s.board.length && !s.jobs.length && !s.delivered) this.deliveries.post(s.day);
+    this.gates.restore();
     this.deliveries.restore();
     this.works.restore();
     this.ice.restore();
@@ -1061,7 +1067,7 @@ export class Game {
     this.watchGrandpa(dt);
     this.island.moor(this.town.has('boats')); this.life.walkers.town = this.town.count; this.town.hush = this.festival.visible;
     this.town.update(dt, this.rig.camera.position, this.driving ? truckAt : this.player.position, this.weather.hour, this.weather.raining);
-    this.findInteraction();
+    this.findInteraction(dt);
     this.cargo.update(dt);
     this.rescue();
     this.effects(dt);
@@ -1318,7 +1324,7 @@ export class Game {
   private castLine() { this.fishing.use(this.weather.hour, this.weather.now.rain > 0.2); }
 
   private waiting = false;
-  private findInteraction() {
+  private findInteraction(dt: number) {
     const eye = this.rig.camera.position, look = this.rig.look;
     this.cargo.updatePlacement(eye, look);
     this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : findAction(this.player, this.truck, this.cargo, this.villagers.values(), this.spots, this.fishing, this.driving, eye, look);
@@ -1340,6 +1346,9 @@ export class Game {
     const flipped = this.truck.stuck && (this.driving || this.player.position.distanceTo(this.truck.model.group.position) < 4);
     // "Get out" is in the guide; only nag about it when parked.
     const quiet = this.driving && !flipped && (Math.abs(this.truck.speed) > 0.3 || this.input.moveY !== 0);
+    const free = !this.driving && !this.staying && !boat.voyage && !this.skiff.aboard && !this.fishing.busy && !this.fading && !this.dialogue.open && !this.panel.open && !this.card.open;
+    this.gates.update(dt, this.input, free ? this.player.position : null);
+    this.hud.setHold(this.gates.prompt, this.gates.held);
     this.hud.setAction(quiet ? null : this.action, flipped && this.driving ? this.input.touch ? 'Turn the truck upright' : 'R  Turn the truck upright' : undefined);
   }
 

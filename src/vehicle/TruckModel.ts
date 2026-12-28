@@ -78,6 +78,13 @@ export class TruckModel {
   private brakeMat = new MeshStandardMaterial({ color: '#b3231c', emissive: '#ff2a18', emissiveIntensity: 0.12, roughness: 0.3 });
   private reverseMat = new MeshStandardMaterial({ color: '#f3f1ea', emissive: '#fff6dc', emissiveIntensity: 0, roughness: 0.3 });
   private driverDoor = new Group();
+  /** The three gates of the bed: each a hinge, with whatever stands on top of it and whatever is painted on it. `k` is 0 shut to 1 down. */
+  private gates = Object.fromEntries((['left', 'right', 'tail'] as const).map((id) => {
+    const { floor, halfWidth, rear } = TRUCK.bed, hinge = new Vector3(id === 'tail' ? 0 : (halfWidth + 0.012) * (id === 'left' ? 1 : -1), floor, id === 'tail' ? rear - 0.012 : 0);
+    return [id, { hinge, pivot: new Group(), up: new Group(), on: new Group(), k: 0 }];
+  })) as Record<'left' | 'right' | 'tail', { hinge: Vector3; pivot: Group; up: Group; on: Group; k: number }>;
+  /** Stays that swing out to hold the tailgate level. */
+  private stays = new Group();
   private doorOpen = 0;
   private headlight = new SpotLight('#ffe2b0', 0, 60, 0.7, 1, 1.25);
   private beams = 0;
@@ -120,6 +127,7 @@ export class TruckModel {
     this.headlight.position.set(0, 0.78, 1.72);
     this.headlight.target.position.set(0, -0.35, 11);
     this.group.add(this.headlight, this.headlight.target, this.extras);
+    for (const [id, q] of Object.entries(this.gates)) { q.pivot.add(q.up, q.on); this.setGate(id as 'left', 0); }
   }
 
   // ---- animation handles ----------------------------------------------------
@@ -152,6 +160,17 @@ export class TruckModel {
     this.wipe = pace ? next % turn : this.wipe === 0 || next >= turn ? 0 : next;
     for (const w of this.wipers) w.rotation.z = (0.5 - 0.5 * Math.cos(this.wipe)) * 1.65;
   }
+  /** Let a gate down, `k` from 0 to 1. The sides hang; the tail stops level, on its stays, and makes the bed longer. */
+  setGate(id: 'left' | 'right' | 'tail', k: number) {
+    const g = this.gates[id], s = Math.max(0.001, 1 - k * 5), fall = Math.max(0, (k - 0.15) / 0.85), side = id === 'left' ? 1 : -1, top = TRUCK.bed.floor + TRUCK.bed.gate;
+    g.k = k;
+    g.pivot.position.copy(g.hinge);
+    if (id === 'tail') { g.pivot.rotation.x = -fall * Math.PI / 2; this.stays.visible = fall > 0.02; this.stays.scale.setScalar(0.3 + fall * 0.7); }
+    else { g.pivot.rotation.z = -side * fall * 3.02; g.pivot.position.x += side * 0.04 * Math.min(1, fall * 2); }
+    // Boards and rails lift out of their sockets first
+    g.up.visible = s > 0.01; g.up.scale.y = s; g.up.position.copy(g.hinge).negate().setY(-g.hinge.y + top * (1 - s));
+    g.on.position.copy(g.hinge).negate();
+  }
   openDoor() { this.doorOpen = 1; }
   update(dt: number) {
     this.doorOpen = Math.max(0, this.doorOpen - dt * 1.6);
@@ -164,8 +183,7 @@ export class TruckModel {
     const key = [...fitted, '|', ...worn, paint].join();
     if (key === this.dressed) return;
     this.dressed = key;
-    this.extras.traverse((o) => (o as Mesh).geometry?.dispose());
-    this.extras.clear();
+    for (const part of [this.extras, ...Object.values(this.gates).flatMap((g) => [g.up, g.on])]) { part.traverse((o) => (o as Mesh).geometry?.dispose()); part.clear(); }
     this.cat = null;
     this.paint.color.set(paint);
     this.paint.userData.care.value = worn.includes('bodywork') ? 1 : 0;
@@ -173,14 +191,16 @@ export class TruckModel {
     this.spots = fitted.includes('spots');
     const { bed } = TRUCK, g = this.extras, mid = (bed.front + bed.rear) / 2, len = bed.front - bed.rear, hw = bed.halfWidth;
     const add = (geo: BufferGeometry, mat: Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => this.add(geo, mat, x, y, z, rx, ry, rz, g);
+    // Whatever stands on a gate goes with it. `k` is 1 for the left side, −1 for the right, 0 for the tail
+    const gate = (k: number) => this.gates[k > 0 ? 'left' : k < 0 ? 'right' : 'tail'], atop = (k: number) => (geo: BufferGeometry, mat: Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => this.add(geo, mat, x, y, z, rx, ry, rz, gate(k).up);
     if (fitted.includes('boards')) { // timber side boards in steel stakes
       const wood = new MeshStandardMaterial({ color: '#a77f55', roughness: 0.85 }), top = bed.floor + bed.gate;
       for (const h of [0.075, 0.215]) {
-        for (const k of [1, -1]) add(this.rounded(0.022, 0.125, len, 0.005), wood, k * (hw + 0.012), top + h, mid);
-        add(this.rounded(hw * 2, 0.125, 0.022, 0.005), wood, 0, top + h, bed.rear - 0.012);
+        for (const k of [1, -1]) atop(k)(this.rounded(0.022, 0.125, len, 0.005), wood, k * (hw + 0.012), top + h, mid);
+        atop(0)(this.rounded(hw * 2, 0.125, 0.022, 0.005), wood, 0, top + h, bed.rear - 0.012);
       }
-      for (const z of [bed.front - 0.12, mid, bed.rear + 0.1]) for (const k of [1, -1]) add(this.rounded(0.018, 0.42, 0.05, 0.004), this.steel, k * (hw + 0.033), top + 0.08, z);
-      for (const x of [-0.45, 0.45]) add(this.rounded(0.05, 0.42, 0.018, 0.004), this.steel, x, top + 0.08, bed.rear - 0.033);
+      for (const z of [bed.front - 0.12, mid, bed.rear + 0.1]) for (const k of [1, -1]) atop(k)(this.rounded(0.018, 0.42, 0.05, 0.004), this.steel, k * (hw + 0.033), top + 0.08, z);
+      for (const x of [-0.45, 0.45]) atop(0)(this.rounded(0.05, 0.42, 0.018, 0.004), this.steel, x, top + 0.08, bed.rear - 0.033);
     }
     if (fitted.includes('net')) { // rolled and hooked over the headboard
       const cord = new MeshLambertMaterial({ color: '#3f6a58' });
@@ -201,7 +221,7 @@ export class TruckModel {
       const zinc = new MeshStandardMaterial({ color: '#b9c2c4', roughness: 0.38, metalness: 0.65 }), straw = new MeshStandardMaterial({ color: '#cbb273', roughness: 1 }), cord = new MeshLambertMaterial({ color: '#6b5232' });
       add(new BoxGeometry(hw * 2 - 0.02, 0.006, len - 0.02), zinc, 0, bed.floor + 0.004, mid);
       for (let i = 0; i < 9; i++) add(new BoxGeometry(hw * 2 - 0.06, 0.006, 0.02), zinc, 0, bed.floor + 0.007, bed.rear + 0.14 + i * 0.21);
-      for (const k of [1, -1]) add(new BoxGeometry(0.008, 0.15, len - 0.02), zinc, k * (hw - 0.006), bed.floor + 0.08, mid);
+      for (const k of [1, -1]) atop(k)(new BoxGeometry(0.008, 0.15, len - 0.02), zinc, k * (hw - 0.006), bed.floor + 0.08, mid);
       add(new CylinderGeometry(0.09, 0.09, 1.1, 14).rotateZ(Math.PI / 2), straw, 0, 1.22, bed.front - 0.05); add(new CylinderGeometry(0.075, 0.075, 1.02, 14).rotateZ(Math.PI / 2), straw, 0, 1.375, bed.front - 0.045);
       for (const x of [-0.4, 0, 0.4]) add(new TorusGeometry(0.092, 0.007, 6, 16).rotateY(Math.PI / 2), cord, x, 1.22, bed.front - 0.05);
       const flag = new MeshStandardMaterial({ map: iceFlag(), roughness: 0.9, side: DoubleSide });
@@ -214,22 +234,22 @@ export class TruckModel {
           add(this.rounded(BENCH.deep, 0.035, long, 0.008), wood, k * BENCH.x, bed.floor + BENCH.up - 0.03, mid);
           add(this.rounded(BENCH.deep - 0.03, 0.035, long - 0.04, 0.015), red, k * BENCH.x, bed.floor + BENCH.up, mid);
           for (const z of [-0.8, 0, 0.8]) add(this.rounded(0.03, BENCH.up - 0.04, 0.05, 0.004), wood, k * (BENCH.x - 0.1), bed.floor + (BENCH.up - 0.04) / 2, mid + z);
-        } else { add(this.rounded(0.03, BENCH.deep, long, 0.006), wood, k * (hw - 0.02), bed.floor + 0.2, mid); add(this.rounded(0.02, BENCH.deep - 0.05, long - 0.04, 0.008), red, k * (hw - 0.042), bed.floor + 0.2, mid); }
+        } else { atop(k)(this.rounded(0.03, BENCH.deep, long, 0.006), wood, k * (hw - 0.02), bed.floor + 0.2, mid); atop(k)(this.rounded(0.02, BENCH.deep - 0.05, long - 0.04, 0.008), red, k * (hw - 0.042), bed.floor + 0.2, mid); }
         // A rail to lean on
-        for (const z of [bed.front - 0.06, mid, bed.rear + 0.06]) add(new CylinderGeometry(0.014, 0.014, 0.62, 8), this.steel, k * (hw + 0.02), bed.floor + 0.55, z);
-        for (const h of [0.6, 0.85]) add(new CylinderGeometry(0.014, 0.014, len - 0.1, 8).rotateX(Math.PI / 2), this.steel, k * (hw + 0.02), bed.floor + h, mid);
+        for (const z of [bed.front - 0.06, mid, bed.rear + 0.06]) atop(k)(new CylinderGeometry(0.014, 0.014, 0.62, 8), this.steel, k * (hw + 0.02), bed.floor + 0.55, z);
+        for (const h of [0.6, 0.85]) atop(k)(new CylinderGeometry(0.014, 0.014, len - 0.1, 8).rotateX(Math.PI / 2), this.steel, k * (hw + 0.02), bed.floor + h, mid);
       }
       const paper = new MeshStandardMaterial({ color: '#f2c3cf', roughness: 0.9 }); // and two paper lanterns, because it's that week
-      for (const k of [1, -1]) { add(new SphereGeometry(0.075, 14, 10).scale(1, 1.25, 1), paper, k * (hw + 0.02), bed.floor + 0.98, bed.rear + 0.06); add(new CylinderGeometry(0.035, 0.035, 0.02, 10), this.black, k * (hw + 0.02), bed.floor + 1.08, bed.rear + 0.06); }
+      for (const k of [1, -1]) { atop(k)(new SphereGeometry(0.075, 14, 10).scale(1, 1.25, 1), paper, k * (hw + 0.02), bed.floor + 0.98, bed.rear + 0.06); atop(k)(new CylinderGeometry(0.035, 0.035, 0.02, 10), this.black, k * (hw + 0.02), bed.floor + 1.08, bed.rear + 0.06); }
     }
     if (fitted.includes('removal')) { // quilts folded over the headboard, a coil of rope, and ladder sides to lash things to
       const pad = new MeshStandardMaterial({ color: '#4a6d92', roughness: 1 }), cord = new MeshLambertMaterial({ color: '#d8c28e' }), wood = new MeshStandardMaterial({ color: '#8d6a48', roughness: 0.85 });
       add(new CylinderGeometry(0.1, 0.1, 1.12, 14).rotateZ(Math.PI / 2), pad, 0, 1.25, bed.front - 0.05);
       for (const x of [-0.36, 0.36]) add(new TorusGeometry(0.104, 0.008, 6, 16).rotateY(Math.PI / 2), cord, x, 1.25, bed.front - 0.05);
-      for (const r of [0.1, 0.12, 0.14]) add(new TorusGeometry(r, 0.013, 6, 20).rotateY(Math.PI / 2), cord, hw + 0.055, bed.floor + 0.62, bed.rear + 0.35);
+      for (const r of [0.1, 0.12, 0.14]) atop(1)(new TorusGeometry(r, 0.013, 6, 20).rotateY(Math.PI / 2), cord, hw + 0.055, bed.floor + 0.62, bed.rear + 0.35);
       for (const k of [1, -1]) {
-        for (const z of [bed.front - 0.08, mid, bed.rear + 0.08]) add(this.rounded(0.035, 0.98, 0.05, 0.006), wood, k * (hw + 0.022), bed.floor + 0.5, z);
-        for (const h of [0.5, 0.72, 0.94]) add(this.rounded(0.022, 0.07, len, 0.006), wood, k * (hw + 0.018), bed.floor + h, mid);
+        for (const z of [bed.front - 0.08, mid, bed.rear + 0.08]) atop(k)(this.rounded(0.035, 0.98, 0.05, 0.006), wood, k * (hw + 0.022), bed.floor + 0.5, z);
+        for (const h of [0.5, 0.72, 0.94]) atop(k)(this.rounded(0.022, 0.07, len, 0.006), wood, k * (hw + 0.018), bed.floor + h, mid);
       }
     }
     if (this.spots) {
@@ -276,9 +296,9 @@ export class TruckModel {
     const art = worn.includes('sticker-wave') ? 'wave' : worn.includes('sticker-sakura') ? 'sakura' : null;
     if (art) for (const k of [1, -1]) {
       const m = new MeshLambertMaterial({ map: sideArt(art), transparent: true, polygonOffset: true, polygonOffsetFactor: -3 }), x = k * (hw + 0.0235), y0 = bed.floor + 0.045, y1 = y0 + 0.2;
-      this.quad(m, ([[0.92, y0], [-0.92, y0], [-0.92, y1], [0.92, y1]] as const).map(([z, y]): V3 => [x, y, mid + z * k]), g);
+      this.quad(m, ([[0.92, y0], [-0.92, y0], [-0.92, y1], [0.92, y1]] as const).map(([z, y]): V3 => [x, y, mid + z * k]), gate(k).on);
     }
-    g.traverse((o) => { o.castShadow = true; });
+    for (const part of [g, ...Object.values(this.gates).flatMap((q) => [q.up, q.on])]) part.traverse((o) => { o.castShadow = true; });
   }
 
   /** From the driver's seat the glass should all but vanish. */
@@ -541,11 +561,12 @@ export class TruckModel {
     for (let i = 0; i < 11; i++) this.add(new BoxGeometry(0.05, 0.012, len), this.steel, -0.6 + i * 0.12, floor + 0.002, mid);
     this.add(this.rounded(hw * 2 + 0.1, 0.1, len + 0.1, 0.015), this.paint, 0, floor - 0.1, mid);
 
+    for (const q of Object.values(this.gates)) { q.pivot.position.copy(q.hinge); this.group.add(q.pivot); }
     const panel = (w: number, x: number, z: number, ry: number) => {
-      const g = new Group();
-      g.position.set(x, y, z);
+      const g = new Group(), q = this.gates[x > 0 ? 'left' : x < 0 ? 'right' : 'tail'];
+      g.position.set(x, y, z).sub(q.hinge);
       g.rotation.y = ry;
-      this.group.add(g);
+      q.pivot.add(g);
       // Folded sheet: rolled top rail, flat field, two pressed swages, lower lip
       const section = [[-0.15, 0], [-0.15, 0.014], [-0.118, 0.018], [-0.11, 0.008], [-0.05, 0.008], [-0.042, 0.016], [-0.018, 0.016], [-0.01, 0.007], [0.095, 0.007], [0.104, 0.02], [0.142, 0.022], [0.15, 0.014], [0.15, -0.016], [0.128, -0.016], [0.128, -0.008], [-0.15, -0.008]];
       const s = outline(new Shape(), section.map(([v, d]) => [d, v, 0.003]));
@@ -566,6 +587,9 @@ export class TruckModel {
     panel(len, hw + 0.012, mid, Math.PI / 2);
     panel(len, -hw - 0.012, mid, -Math.PI / 2);
     panel(hw * 2 + 0.06, 0, rear - 0.012, Math.PI);
+    this.stays.position.set(0, floor - 0.02, rear); this.stays.visible = false;
+    for (const x of [-0.5, 0.5]) this.add(this.rounded(0.022, 0.012, 0.29, 0.004), this.steel, x, -0.09, -0.115, 0.7, 0, 0, this.stays);
+    this.group.add(this.stays);
     // Side rails under the bed, with the fuel flap ahead and splash guards round the wheel
     const { rearAxle: ra } = TRUCK;
     for (const k of [1, -1]) {

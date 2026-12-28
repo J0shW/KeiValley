@@ -214,6 +214,8 @@ export class Sound {
       setTimeout(() => this.burst(110, 3.5, 0.6), 450);
     }, delay * 1000);
   }
+  /** A gate of the truck's bed: latches, then the drop, or up and home. */
+  gate(open: boolean) { this.burst(2100, 0.04, 0.16, 'bandpass'); setTimeout(() => this.burst(1700, 0.04, 0.14, 'bandpass'), 90); setTimeout(() => { this.thud(open ? 2.6 : 1.8); this.burst(900, 0.14, 0.12, 'bandpass'); }, open ? 560 : 640); }
   door() { this.burst(520, 0.12, 0.3); setTimeout(() => this.thud(2.4), 320); }
 
   /** Somebody else's horn: short, and rather apologetic. */
