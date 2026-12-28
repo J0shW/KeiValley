@@ -118,7 +118,7 @@ export interface GameState {
   mail?: { read: string[]; day: number };
 }
 
-const REV = 3;
+const REV = 4;
 const fresh = (): GameState => ({
   version: 1, rev: REV, day: 1, hour: 7, weather: 'fair', money: 1200, bag: {}, seeds: { tomato: 3, negi: 3 }, store: {}, plots: [], board: [], jobs: [], delivered: 0,
   bonds: {}, quests: {}, deeds: {}, stock: {}, fixes: {}, built: {}, found: [], orders: [], stall: { boxes: [], cash: 0, clock: 0 }, learned: [], festival: 0, upgrades: [], owned: ['paint-white'], worn: ['paint-white'], home: [], rod: 0, caught: {}, picked: [], radio: 0, following: '', cargo: null, truck: null, you: null, met: false, cards: 0,
@@ -140,6 +140,9 @@ export class State {
     try { localStorage.setItem(`${KEY}-test`, '1'); localStorage.removeItem(`${KEY}-test`); } catch { this.canSave = false; }
   }
 
+  /** The shape the save was in when it was loaded, for whatever has to be put right in the world itself. */
+  from = REV;
+
   /** Bring back the last save. Unknown or damaged data is ignored rather than trusted. */
   load(): boolean {
     try {
@@ -149,6 +152,7 @@ export class State {
       if (!raw.quests) this.modernise(raw as unknown as Old);
       if ((raw.rev ?? 1) < 2) this.lengthen();
       if ((raw.rev ?? 1) < 3) this.shorten();
+      this.from = raw.rev ?? 1;
       this.s.rev = REV;
       return true;
     } catch { return false; }

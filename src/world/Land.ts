@@ -396,7 +396,8 @@ export class Land {
       const near = this.nearby(road, apart, each);
       if (!near) continue;
       const flat = road.half + 2.1, falloff = road.def.kind === 'steps' ? 5 : 10;
-      for (const [i, [d2, s]] of near) {
+      for (const [i, hits] of near) for (let h = 0; h < hits.length; h += 2) {
+        const d2 = hits[h], s = hits[h + 1];
         // Refine the 1 m samples to a true distance from the centreline.
         const x = bx + (i % W) * step, z = bz + Math.floor(i / W) * step, p = road.pts[s], dir = road.dir(s);
         const along = (x - p.x) * dir.x + (z - p.z) * dir.z;
@@ -462,9 +463,12 @@ export class Land {
     return p;
   }
 
-  /** The closest sample of a road to every point it could reach, or null if none are close. */
+  /**
+   * The closest sample of a road to every point it could reach, as [distance squared, sample], or null if none are close.
+   * Between two legs of a switchback both count, so the bank runs evenly from one down to the other.
+   */
   private nearby(road: Road, apart: (b: Box) => boolean, each: (b: Box, fn: (i: number, x: number, z: number) => void) => void) {
-    const reach = road.half + 2.1 + (road.def.kind === 'steps' ? 5 : 10), near = new Map<number, [number, number]>();
+    const reach = road.half + 2.1 + (road.def.kind === 'steps' ? 5 : 10), near = new Map<number, number[]>(), LEG = 14, stacked = !!road.def.stacked;
     for (const run of this.runs) {
       if (run.road !== road || apart(run.box)) continue;
       for (let s = run.from; s <= run.to; s++) {
@@ -473,7 +477,10 @@ export class Land {
         const p = road.pts[s];
         each({ x0: p.x - reach, x1: p.x + reach, z0: p.z - reach, z1: p.z + reach }, (i, x, z) => {
           const d2 = (x - p.x) ** 2 + (z - p.z) ** 2, cur = near.get(i);
-          if (!cur) near.set(i, [d2, s]); else if (d2 < cur[0]) { cur[0] = d2; cur[1] = s; }
+          if (!cur) { near.set(i, [d2, s]); return; }
+          // Samples come in order, so anything well past the last one kept is another leg
+          const k = stacked && s - cur[cur.length - 1] > LEG ? cur.length : cur.length - 2;
+          if (k === cur.length) cur.push(d2, s); else if (d2 < cur[k]) { cur[k] = d2; cur[k + 1] = s; }
         });
       }
     }

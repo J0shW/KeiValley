@@ -113,7 +113,7 @@ class Car {
   private plan(ahead: number) {
     for (let guard = 0; this.last - this.at < ahead && !this.ended && guard < 200; guard++) {
       const lane = -this.road.half * 0.5 * this.dir, limit = ROUTES[this.road.def.id].limit, p = this.road.side(this.i, lane, D);
-      this.trail.push(p.x, this.road.at(this.i).y + 0.075, p.z, limit);
+      this.trail.push(p.x, this.net.surface(p.x, p.z, p.y), p.z, limit);
       const next = this.i + this.dir, n = this.road.count, left = this.dir > 0 ? n - 1 - next : next;
       // Somewhere to turn off?
       const turn = this.road.def.closed ? undefined : this.net.exits(this.road, next, this.dir, this.kind);
@@ -124,9 +124,9 @@ class Car {
   }
   /** Nothing further along: turn round where there's room. */
   private about() {
-    const { road, dir, i } = this, r = road.half * 0.84, lane = road.half * 0.5, y = (k: number) => road.at(Math.max(0, Math.min(road.count - 1, Math.round(k)))).y + 0.075, c = road.at(i), d = road.dir(i), fx = d.x * dir, fz = d.z * dir, STEP = 0.9;
+    const { road, dir, i } = this, r = road.half * 0.84, lane = road.half * 0.5, y = (k: number) => road.at(Math.max(0, Math.min(road.count - 1, Math.round(k)))).y, c = road.at(i), d = road.dir(i), fx = d.x * dir, fz = d.z * dir, STEP = 0.9;
     // Along the road, and out from the middle of it to the left
-    const put = (along: number, out: number, limit: number) => this.trail.push(c.x + fx * along + fz * out, y(i + dir * along), c.z + fz * along - fx * out, limit);
+    const put = (along: number, out: number, limit: number) => { const x = c.x + fx * along + fz * out, z = c.z + fz * along - fx * out; this.trail.push(x, this.net.surface(x, z, y(i + dir * along)), z, limit); };
     for (let k = 1; k <= 5; k++) put(k, lane + (r - lane) * smoothstep(0, 5, k), 3.5);
     const n = Math.round((Math.PI * r) / STEP); for (let k = 1; k <= n; k++) { const a = (k / n) * Math.PI; put(5 + Math.sin(a) * r, Math.cos(a) * r, 2); }
     for (let k = 1; k <= 6; k++) put(5 - k, -(r + (lane - r) * smoothstep(0, 6, k)), 3.5);
@@ -134,10 +134,10 @@ class Car {
   }
   /** Round the corner into another road. */
   private bend(to: { road: Road; i: number; dir: number }, must: boolean) {
-    const t = this.trail, e = t.length - 4, ax = t[e], ay = t[e + 1], az = t[e + 2], d0 = this.road.dir(this.i), dx0 = d0.x * this.dir, dz0 = d0.z * this.dir;
-    const p = to.road.side(to.i, -to.road.half * 0.5 * to.dir, new Vector3()), y = to.road.at(to.i).y + 0.075, d1 = to.road.dir(to.i), dx1 = d1.x * to.dir, dz1 = d1.z * to.dir, l = Math.hypot(p.x - ax, p.z - az), k = l * 0.42, n = Math.max(3, Math.round(l * 1.08)), sharp = Math.acos(Math.max(-1, Math.min(1, dx0 * dx1 + dz0 * dz1)));
+    const t = this.trail, e = t.length - 4, ax = t[e], ay = t[e + 1] - 0.075, az = t[e + 2], d0 = this.road.dir(this.i), dx0 = d0.x * this.dir, dz0 = d0.z * this.dir;
+    const p = to.road.side(to.i, -to.road.half * 0.5 * to.dir, new Vector3()), y = p.y, d1 = to.road.dir(to.i), dx1 = d1.x * to.dir, dz1 = d1.z * to.dir, l = Math.hypot(p.x - ax, p.z - az), k = l * 0.42, n = Math.max(3, Math.round(l * 1.08)), sharp = Math.acos(Math.max(-1, Math.min(1, dx0 * dx1 + dz0 * dz1)));
     if (must && sharp > 0.5) this.gates.push({ at: this.last, x: p.x, z: p.z, waited: 0 });
-    for (let q = 1; q <= n; q++) { const s = q / n, r = 1 - s, a = r * r * r, b = 3 * r * r * s, c = 3 * r * s * s, d = s * s * s; t.push(a * ax + b * (ax + dx0 * k) + c * (p.x - dx1 * k) + d * p.x, ay + (y - ay) * s, a * az + b * (az + dz0 * k) + c * (p.z - dz1 * k) + d * p.z, sharp > 0.5 ? 3.4 : 8); }
+    for (let q = 1; q <= n; q++) { const s = q / n, r = 1 - s, a = r * r * r, b = 3 * r * r * s, c = 3 * r * s * s, d = s * s * s, x = a * ax + b * (ax + dx0 * k) + c * (p.x - dx1 * k) + d * p.x, z = a * az + b * (az + dz0 * k) + c * (p.z - dz1 * k) + d * p.z; t.push(x, this.net.surface(x, z, ay + (y - ay) * s), z, sharp > 0.5 ? 3.4 : 8); }
     this.road = to.road; this.dir = to.dir; this.i = to.i + to.dir;
   }
 
@@ -249,7 +249,10 @@ export class Traffic {
   /** Lamps on the move, for the wet road to show. */
   readonly lamps: Lamp[] = [];
 
-  constructor(terrain: Terrain, physics: Physics) {
+  /** Where tyres sit at a spot on a road that should be about `y` high there. Roads meeting on a slope share the ground between them, so it isn't always quite that. */
+  surface(x: number, z: number, y: number) { return this.terrain.groundAt(x, z, y + 0.6) + 0.075; }
+
+  constructor(private terrain: Terrain, physics: Physics) {
     this.roads = terrain.roads.filter((r) => ROUTES[r.def.id]);
     this.cars = Array.from({ length: 12 }, () => new Car(physics, this));
     // Where each road's ends run into another, and so where that one can be turned off

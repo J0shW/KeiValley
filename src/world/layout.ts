@@ -29,7 +29,7 @@ export const HILLS = [
   { x: 140, z: 66, h: 9, r: 18 },     // Shrine hill
   { x: -20, z: -158, h: 9, r: 26 },
   { x: -98, z: 214, h: 4, r: 24 },    // Lighthouse cape
-  { x: 240, z: -192, h: 60, r: 42 },  // Mt. Kasumi
+  { x: 240, z: -192, h: 46, r: 46 },  // Mt. Kasumi, no steeper than its road can climb
   { x: 168, z: -200, h: 16, r: 30 },
   { x: -18, z: -300, h: 17, r: 36 },  // Tea hills
   { x: 204, z: -318, h: 13, r: 30 },
@@ -87,6 +87,8 @@ export interface RoadDef {
   tarmac?: { from: XZ; to: XZ };
   /** Lettering for tunnel mouths. */
   names?: { tunnel?: string };
+  /** Climbs back and forth, close enough above itself that one leg shapes the ground beside another. */
+  stacked?: boolean;
   /** Stretches that leave the ground. */
   spans?: { kind: 'bridge' | 'tunnel'; from: XZ; to: XZ }[];
 }
@@ -129,10 +131,13 @@ export const ROADS: RoadDef[] = [
     points: [[-126, 159], [-130, 178], [-118, 194], [-104, 206]],
   },
   {
-    id: 'summit', kind: 'gravel', width: 3.4,
+    id: 'summit', kind: 'gravel', width: 3.4, stacked: true,
+    // Four hairpins up the side that faces the pass
     points: [
-      [-33, -80], [-18, -103], [6, -126], [36, -139], [68, -136], [95, -116], [103, -85], [91, -58], [64, -45],
-      [36, -53], [21, -78], [30, -103], [53, -112], [74, -100], [72, -84], [62, -77],
+      [-33, -80], [-24.8, -91.2], [-17.6, -101.4], [-11.5, -110.7], [-11.4, -121.8], [-8.9, -124.7], [-5.1, -125.6], [-1.5, -124.3], [0.7, -121.1], [0.8, -117.3], [-1.3, -104.6],
+      [-4.9, -92.3], [-10.1, -80.5], [-10, -76.6], [-7.8, -73.5], [-4.2, -72.1], [-0.5, -73.1], [2.1, -75.9], [6.5, -86.2], [10.9, -96.6], [15.8, -106.7], [20.6, -116.8],
+      [23.1, -119.7], [26.8, -120.6], [30.4, -119.3], [32.7, -116.2], [32.8, -112.4], [27.9, -101.2], [24.6, -89.6], [22.9, -77.6], [23.2, -73.3], [26, -70.1], [30.2, -69.4],
+      [33.9, -71.3], [38.7, -83], [46.7, -91.5], [58, -97], [69, -93], [71, -83], [62, -77],
     ],
   },
   {
@@ -147,8 +152,15 @@ export const ROADS: RoadDef[] = [
     points: [[104, -202], [112, -234], [142, -258], [188, -268], [236, -270], [290, -278]],
   },
   {
-    id: 'star', kind: 'gravel', width: 3.4,
-    points: [[236, -270], [262, -250], [286, -218], [282, -178], [256, -152], [224, -152], [202, -174], [204, -204], [226, -218], [252, -208], [254, -190], [244, -184]],
+    id: 'star', kind: 'gravel', width: 3.4, stacked: true,
+    // Out along the foot of the hill, then back and forth up its east side
+    points: [
+      [236, -270], [246.3, -262.2], [256.9, -256.5], [267.6, -252.9], [278.2, -249.7], [288.4, -245.6], [298.1, -240.5], [307.1, -235.1], [314.8, -230.2], [321.3, -225.9], [323, -221.1],
+      [321.7, -216.1], [317.9, -212.7], [312.9, -211.8], [308.2, -213.9], [305.4, -218.1], [304.4, -221.3], [302.3, -224.4], [298.9, -225.9], [295.3, -225.2], [292.6, -222.7], [291.7, -219.1],
+      [293.6, -209.1], [297, -199.1], [298.9, -189], [297.8, -178.8], [295.3, -168.6], [294.2, -158.4], [293.2, -154.7], [290.4, -152.2], [286.6, -151.7], [283.2, -153.4], [281.3, -156.7],
+      [280.8, -168.5], [281.5, -180.6], [279, -192], [273.1, -202.7], [268.5, -213.6], [265.9, -218.2], [261.2, -220.5], [256, -219.8], [252.1, -216.3], [250.8, -211.2], [251, -206],
+      [251, -194], [249, -187], [244, -184],
+    ],
   },
   {
     // The new road: under Mt. Shiomi and the coast road, then over Kitaura and the corner of its cove
@@ -247,7 +259,7 @@ export const SITES: Site[] = [
   { id: 'easthouse2', kind: 'house', empty: true, x: 170, z: -281, w: 14, d: 12, rot: S - 0.15, style: 4, ground: 'dirt' },
   { kind: 'barn', x: 188, z: -284, w: 13, d: 12, rot: S - 0.1, ground: 'dirt' },
   { id: 'startop', kind: 'startop', end: 'star', x: 240, z: -194, w: 17, d: 16, rot: S, ground: 'gravel' },
-  { kind: 'barn', x: 328, z: -216, w: 14, d: 13, rot: Math.atan2(16, -16), ground: 'dirt' },
+  { kind: 'barn', x: 354.5, z: -231.5, w: 14, d: 13, rot: Math.atan2(-0.765, 0.644), ground: 'dirt' },
   { id: 'school', kind: 'school', x: 330, z: 6, w: 26, d: 15, rot: W, ground: 'dirt' },
   { id: 'playground', kind: 'playground', x: 326, z: 32, w: 22, d: 18, rot: W, ground: 'dirt' },
   { id: 'schoolhouse', kind: 'house', x: 284, z: 14, w: 13, d: 12, rot: E - 0.2, style: 5, ground: 'dirt' },

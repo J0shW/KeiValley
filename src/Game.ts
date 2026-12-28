@@ -13,6 +13,8 @@ import { FINDS } from './game/finds';
 import { PACE, Settings, type Choices } from './game/Settings';
 import { PLACE, type PlaceId } from './game/places';
 import { Counters } from './game/Counters';
+import { Road } from './world/Road';
+import { OLD_TRACKS } from './world/oldTracks';
 import { COUNTERS, type Counter } from './world/counters';
 import { BUYERS, buyerIds, EVERY, lineOf, LINES, Market, nearestSeller, SELLERS, type BuyerId } from './game/market';
 import { SHELF, Shelves } from './game/Shelves';
@@ -570,6 +572,7 @@ export class Game {
   /** A truck that was saved up in the air comes down, with whatever was on it. */
   private bringDown() {
     const s = this.state.s, at = s.truck;
+    if (this.state.from < 4) this.offOldTracks();
     if (!at) return;
     // Shops have put counters out since some saves were made, and it may have been parked just there
     for (const [id, c] of Object.entries(COUNTERS) as [SiteId, Counter][]) {
@@ -588,6 +591,31 @@ export class Game {
   }
 
   /** Make the world match the saved state. Used for loading, and for starting again. */
+  /** The two summit tracks don't go where they did. Whatever was left on the old ones goes to the nearest bit of the new, facing along it. */
+  private offOldTracks() {
+    const s = this.state.s, t = this.island.terrain, turn = new Quaternion(), q = new Quaternion(), v = new Vector3();
+    this.state.from = 4;
+    for (const id of ['summit', 'star'] as const) {
+      const old = new Road({ id, kind: 'gravel', width: 3.4, points: OLD_TRACKS[id] }), road = t.road(id);
+      const lost = (x: number, z: number) => !!old.within(x, z, 7) && t.clearance(x, z) > 0;
+      const put = (x: number, z: number) => { const i = Math.max(6, Math.min(road.count - 16, road.nearest(x, z).i)); return { p: road.at(i), d: road.dir(i) }; };
+      const at = s.truck;
+      if (at && lost(at[0], at[2])) {
+        const { p, d } = put(at[0], at[2]), [x, y, z] = at; q.set(at[3], at[4], at[5], at[6]); v.set(0, 0, 1).applyQuaternion(q);
+        const now = Math.atan2(v.x, v.z), way = v.x * d.x + v.z * d.z < 0 ? Math.PI : 0, h = t.groundAt(p.x, p.z, p.y + 1) + 0.25;
+        turn.setFromAxisAngle(v.set(0, 1, 0), Math.atan2(d.x, d.z) + way - now);
+        const move = (o: number[]) => { v.set(o[0] - x, o[1] - y, o[2] - z).applyQuaternion(turn); o[0] = p.x + v.x; o[1] = h + v.y; o[2] = p.z + v.z; };
+        for (const c of s.cargo ?? []) if (Math.hypot(c.p[0] - x, c.p[2] - z) < 3 && Math.abs(c.p[1] - y) < 3) { move(c.p); q.set(c.q[0], c.q[1], c.q[2], c.q[3]).premultiply(turn); c.q = q.toArray(); }
+        q.set(at[3], at[4], at[5], at[6]).premultiply(turn); move(at); at.splice(3, 4, ...q.toArray());
+      }
+      const you = s.you?.p;
+      if (you && lost(you[0], you[2])) {
+        const near = put(at?.[0] ?? you[0], at?.[2] ?? you[2]), by = at && Math.hypot(at[0] - near.p.x, at[2] - near.p.z) < 3 ? 2 : 0;
+        you[0] = near.p.x - near.d.z * by; you[2] = near.p.z + near.d.x * by; you[1] = t.groundAt(you[0], you[2], near.p.y + 1);
+      }
+      for (const c of s.cargo ?? []) if (lost(c.p[0], c.p[2])) { const { p } = put(c.p[0], c.p[2]); c.p[0] = p.x; c.p[2] = p.z; c.p[1] = t.groundAt(p.x, p.z, p.y + 1) + 0.5; }
+    }
+  }
   private applyState() {
     const s = this.state.s, t = this.island.terrain;
     this.boat.launch(this.works.isDone('coastboat'), s.boat);
