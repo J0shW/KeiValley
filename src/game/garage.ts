@@ -38,6 +38,7 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'bed-lanterns', name: 'Festival lanterns', note: 'Strung across the guard frame', slot: 'extra', from: 'Father Asahi' },
   { id: 'sticker-wave', name: 'Wave stripe', note: 'Leftover boat paint', slot: 'side', from: 'Genzo' },
   { id: 'sticker-sakura', name: 'Cherry blossoms', note: 'Painted by hand', slot: 'side', from: 'Mika' },
+  { id: 'sticker-stamps', name: 'Stamped all over', note: 'Everywhere she has been, down both sides', slot: 'side', from: 'Grandpa\'s stamp book' },
 ];
 
 export const HOME: Upgrade[] = [

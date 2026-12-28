@@ -1,4 +1,4 @@
-export interface CardText { jp: string; title: string; lines: string[]; /** Above the title. */ over?: string; /** A letter is set in a hand, and signed. */ letter?: boolean; button?: string }
+export interface CardText { jp: string; title: string; lines: string[]; /** Above the title. */ over?: string; /** A letter is set in a hand, and signed. */ letter?: boolean; button?: string; /** Something printed on it, brought down with a thump. */ print?: HTMLElement }
 
 /** A sheet of paper held up in front of you: chapter openings and letters. */
 export class Card {
@@ -21,7 +21,7 @@ export class Card {
     words.className = 'words';
     c.lines.forEach((l, i) => words.append(add('p', i === c.lines.length - 1 && c.letter ? 'sign' : '', l, i + 1)));
     body.append(...(c.over ? [add('span', 'over', c.over)] : []), add('h2', '', c.title), words, add('button', '', c.button ?? 'Begin', c.lines.length + 2));
-    sheet.append(add('div', 'jp', c.jp), body);
+    if (c.print) { const page = document.createElement('div'); page.className = 'print'; page.append(c.print); sheet.append(page, body); } else sheet.append(add('div', 'jp', c.jp), body);
     this.root.replaceChildren(sheet);
     this.root.setAttribute('aria-label', c.title);
     this.root.classList.add('on');

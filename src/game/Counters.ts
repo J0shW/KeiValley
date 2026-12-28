@@ -68,6 +68,8 @@ export class Counters {
       spots.add({ x: at.x, z: at.z, r: 1.9, prompt: () => (serving(who) ? null : 'Ring the bell on the counter'), use: () => this.onBell(shop) });
     }
   }
+  /** Who keeps this shop, if that's all they do. */
+  at(shop: PlaceId) { return this.folk.find((f) => f.shop === shop)?.r.who; }
   /** There's a roof, an awning or a wall round every one of them, so the rain is no business of theirs. */
   update(dt: number, eye: Vector3) { for (const { r, shop } of this.folk) r.update(dt, eye, this.hour(), this.open(shop), 0, this.ground); }
 }

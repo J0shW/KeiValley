@@ -180,6 +180,8 @@ export class Sound {
   foghorn() { this.chirp(164, 162, 1.5, 0.2); this.chirp(207, 205, 1.5, 0.15, 0.04); this.chirp(82, 81, 1.4, 0.14); }
   bell() { for (const d of [0, 0.42]) { this.chirp(1244, 1240, 1.1, 0.12, d); this.chirp(2630, 2622, 0.6, 0.05, d); } }
   paper() { this.burst(3800, 0.1, 0.12, 'highpass'); }
+  /** Rubber on paper, leaned on. */
+  stamp() { this.thud(2.2); this.burst(900, 0.07, 0.2); }
   rustle() { this.burst(2400, 0.16, 0.14, 'bandpass'); setTimeout(() => this.burst(3000, 0.12, 0.09, 'bandpass'), 90); }
   /** Hammer on wood. */
   knock() { this.burst(1250, 0.05, 0.3); this.burst(330, 0.09, 0.28); setTimeout(() => { this.burst(1350, 0.05, 0.24); this.burst(350, 0.08, 0.22); }, 210); }

@@ -40,6 +40,8 @@ export interface GameState {
   built: Record<string, number>;
   /** Small things by the road you've stopped to look at. */
   found: string[];
+  /** Grandpa's stamp book, once it's out of the glovebox: which pages you've filled, and the day. */
+  stamps?: Record<string, number>;
   orders: Order[];
   stall: { boxes: CargoKind[]; cash: number; clock: number };
   /** Your shelf at the Okuyama store: as the stall, and what has gone since you last looked, and in all. */

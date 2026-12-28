@@ -2,13 +2,14 @@ import { near } from '../world/layout';
 import type { CargoKind } from '../cargo/CrateModels';
 import type { PlaceId } from '../game/places';
 import type { VillagerId } from '../people/cast';
+import { STAMPS } from '../game/stamps';
 
 /** Things you can be asked to do that aren't carrying or talking. Counted over the whole game. */
-export type Deed = 'accept' | 'deliver' | 'plant' | 'water' | 'sleep' | 'catch' | 'boat' | 'cross' | 'meet' | 'home';
+export type Deed = 'accept' | 'deliver' | 'plant' | 'water' | 'sleep' | 'catch' | 'boat' | 'cross' | 'meet' | 'home' | 'stamp';
 
 export type Step =
   /** Goods appear at `from` when the step begins, and are done once set down at `to` and `who` has been told. */
-  | { kind: 'carry'; need: Partial<Record<CargoKind, number>>; from: PlaceId | [number, number]; to: PlaceId; who: VillagerId; says: string[]; remind: string }
+  | { kind: 'carry'; need: Partial<Record<CargoKind, number>>; from: PlaceId | [number, number]; to: PlaceId; /** Nobody, if setting it down is all there is to it: then `says` is what whoever is there says. */ who?: VillagerId; says: string[]; remind: string }
   | { kind: 'talk'; who: VillagerId; says: string[]; task: string }
   | { kind: 'do'; deed: Deed; n: number; task: string; at?: [number, number] }
   | { kind: 'go'; to: PlaceId; r: number; task: string; whale?: boolean };
@@ -16,6 +17,8 @@ export type Step =
 export interface Quest {
   id: string;
   chapter: number;
+  /** Worth doing, but the story doesn't wait for it. */
+  side?: boolean;
   title: string;
   from: VillagerId;
   /** Quests that must be finished first. */
@@ -37,6 +40,7 @@ export const CHAPTERS: Chapter[] = [
   { jp: '海の道', title: 'The Way by Sea', letter: true, opening: ['Dear you,', 'So you found the ledger. I left it where Daigo would hear it.', 'I could have finished that last page. I had the time. But I thought, if I leave five things undone, somebody from the city will have to go and knock on five doors. That is all the job ever was. The rice was only an excuse.', 'I am nearly out of temples. I do not want the truck back. I want a lift from the harbour, and somebody to complain to about the driving.', 'I know, I know, there is a bridge. I did not walk round Shikoku to come home by bridge. Ask Genzo about the boat.', 'Grandpa Isamu'] },
 ];
 
+const [site, x, z] = STAMPS[0].at, STATION_STAMP: Parameters<typeof near> = [site, x, z];
 export const QUESTS: Quest[] = [
   // ---- 1. The Only Truck ----
   {
@@ -72,6 +76,20 @@ export const QUESTS: Quest[] = [
       { kind: 'talk', who: 'haru', task: 'Say good morning to Haru', says: ['Did you sleep? Good. The house creaks at two in the morning. That is only the stairs, asking where he has got to.', 'Look, they are up already. Everything grows overnight here. Mushrooms, herbs, gossip. You will not have had that in your apartment.', 'Genzo down at the harbour says you ought to learn to fish. He says it like a threat, but he means it kindly.'] },
     ],
     entry: 'Three beds planted. Haru watched from her window and pretended to be dusting.',
+  },
+  {
+    id: 'stamps', chapter: 0, side: true, title: 'The other book', from: 'haru', after: ['garden'],
+    offer: [
+      'Isamu rang last night. They stamp your book at every temple, he says, very big and very red, and he is being insufferable about it.',
+      'It put me in mind of his other book. It lives in the glovebox, under the string. Every place on this coast has a stamp of its own, and you are meant to stop, get out, and collect it.',
+      'He filled the six for the island on his days off. There are twelve more over the water. He drove past every one of them for thirty-one years, and he always had something in the back that could not wait.',
+      'Nogawa is the nearest. Over the bridge, and up the first valley. I have put two crates of mikan by the truck for them, so that you can call it work. He always did.',
+    ],
+    steps: [
+      { kind: 'carry', need: { mikan: 2 }, from: near('home', 4, 2), to: 'station', remind: 'Two crates of mikan, beside your truck. North over the big bridge, then left up the valley to Nogawa.', says: ['Mikan! From the island! Nobody has brought us those since Isamu.', 'He never even switched the engine off, you know. "Cannot stop, Ogawa." Thirty-one years.', 'You have his book? Then go on. The stamp is under the little roof out front. There is no hurry whatsoever.'] },
+      { kind: 'do', deed: 'stamp', n: 1, task: 'Stamp the book at Nogawa roadside station', at: near(...STATION_STAMP) },
+    ],
+    entry: 'Two crates of mikan to Nogawa. Switched the engine off.',
   },
   {
     id: 'line', chapter: 0, title: 'A line in the water', from: 'genzo', after: ['garden'],

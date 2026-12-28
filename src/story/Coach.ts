@@ -44,7 +44,7 @@ export class Coach {
     const step = g.story.step(q);
     if (step.kind === 'carry') {
       const missing = g.story.missing(q, step);
-      return missing.length ? this.carry(q.id, missing.reduce((n, m) => n + m.n, 0), PLACE[step.to].drop, PLACE[step.to].name) : this.tell(step.who);
+      return missing.length ? this.carry(q.id, missing.reduce((n, m) => n + m.n, 0), PLACE[step.to].drop, PLACE[step.to].name) : step.who ? this.tell(step.who) : null;
     }
     if (step.kind === 'talk') return this.tell(step.who);
     if (step.kind === 'go') return g.driving ? ['Follow the arrow, and come to a stop when you get there. [Space] is the handbrake.', 'Follow the arrow, and brake to a stop when you get there.'] : ['Walk up to the cab door and press [E] to drive.', 'Walk up to the cab door and tap Drive.'];

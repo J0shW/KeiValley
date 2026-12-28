@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, type CanvasTexture, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh,
   MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, Path, Quaternion, Shape, SphereGeometry, SpotLight, TorusGeometry, Vector2, Vector3, type Material, type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -7,6 +7,8 @@ import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { mergeByMaterial } from '../core/merge';
+import { STAMPS } from '../game/stamps';
+import { drawStamp, lettered } from '../ui/stampArt';
 import { canvasTexture, JP_FONT, signTexture } from '../world/textures';
 import { earthMaterial } from './earth';
 import { buildOven, OVEN } from './oven';
@@ -372,9 +374,9 @@ export class TruckModel {
         for (const k of [1, -1]) add(new CylinderGeometry(0.026, 0.026, 0.012, 10), this.black, x, y + k * 0.062, bed.front - 0.045);
       }
     }
-    const art = worn.includes('sticker-wave') ? 'wave' : worn.includes('sticker-sakura') ? 'sakura' : null;
+    const art = worn.includes('sticker-wave') ? 'wave' : worn.includes('sticker-sakura') ? 'sakura' : worn.includes('sticker-stamps') ? 'stamps' : null;
     if (art) for (const k of [1, -1]) {
-      const m = new MeshLambertMaterial({ map: sideArt(art), transparent: true, polygonOffset: true, polygonOffsetFactor: -3 }), x = k * (hw + 0.0235), y0 = bed.floor + 0.045, y1 = y0 + 0.2;
+      const m = new MeshLambertMaterial({ map: art === 'stamps' ? stampArt() : sideArt(art), transparent: true, polygonOffset: true, polygonOffsetFactor: -3 }), x = k * (hw + (art === 'stamps' ? 0.036 : 0.0235)), y0 = bed.floor + 0.045, y1 = y0 + 0.2;
       this.quad(m, ([[0.92, y0], [-0.92, y0], [-0.92, y1], [0.92, y1]] as const).map(([z, y]): V3 => [x, y, mid + z * k]), gate(k).on);
     }
     for (const part of [g, ...Object.values(this.gates).flatMap((q) => [q.up, q.on])]) part.traverse((o) => { o.castShadow = true; });
@@ -771,6 +773,17 @@ export class TruckModel {
 }
 
 /** Painted down the side of the bed. */
+/** All twelve, stuck along the side like labels on a suitcase. */
+let printed: CanvasTexture | undefined;
+const stampArt = () => printed ??= (() => {
+  const t = canvasTexture(2048, 224, () => {}), g = (t.image as HTMLCanvasElement).getContext('2d')!;
+  lettered(STAMPS.map((s) => s.jp).join(''), () => {
+    g.clearRect(0, 0, 2048, 224);
+    STAMPS.forEach((s, i) => drawStamp(g, s.id, s.jp, 112 + i * 165.8, 112 + (i % 2 ? 9 : -9), 196, { turn: Math.sin(i * 2.4) * 0.22, paper: '#f7f0df' }));
+    t.needsUpdate = true;
+  });
+  return t;
+})();
 const sideArt = (kind: 'wave' | 'sakura') => canvasTexture(1024, 112, (g) => {
   g.clearRect(0, 0, 1024, 112);
   if (kind === 'wave') {

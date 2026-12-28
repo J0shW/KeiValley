@@ -10,6 +10,9 @@ import { Radio } from './audio/Radio';
 import { Deliveries } from './game/Deliveries';
 import { Fares } from './game/fares';
 import { FINDS } from './game/finds';
+import { StampBook, STAMPS_LABEL } from './game/StampBook';
+import { HIS, PAGES, type Stamp } from './game/stamps';
+import { stampPicture } from './ui/stampArt';
 import { PACE, Settings, type Choices } from './game/Settings';
 import { PLACE, type PlaceId } from './game/places';
 import { Counters } from './game/Counters';
@@ -72,7 +75,7 @@ import { WheelGrip } from './player/WheelGrip';
 import { Coach } from './story/Coach';
 import { Mail, mailed } from './story/letters';
 import { POSTCARDS } from './story/postcards';
-import { CHAPTERS, ENDING, QUESTS } from './story/quests';
+import { CHAPTERS, ENDING } from './story/quests';
 import { Story, type Task } from './story/Story';
 import { Whale } from './story/Whale';
 import { Card } from './ui/Card';
@@ -311,20 +314,21 @@ export class Game {
       // The first chapter shows you round; after that, what to follow is up to you
       if (this.story.chapter === 0 && this.state.s.following === q.title) this.follow(this.story.offers()[0]?.title ?? '');
       this.hud.toast(q.title, '済');
-      if (this.mailbox) { this.yard.post(true); if (POSTCARDS.some((c) => c.done === QUESTS.filter((o) => this.story.isDone(o.id)).length)) setTimeout(() => this.hud.toast('The postman has been. There is a card from Grandpa in the letterbox by the road'), 6000); }
+      if (this.mailbox) { this.yard.post(true); if (!q.side && POSTCARDS.some((c) => c.done === this.story.ticked)) setTimeout(() => this.hud.toast('The postman has been. There is a card from Grandpa in the letterbox by the road'), 6000); }
       this.yard.settle(this.story.chapter);
       this.sound.done();
-      for (const id of new Set([q.from, ...q.steps.flatMap((s) => ('who' in s ? [s.who] : []))])) { this.friends.add(id, id === q.from ? 8 : 12); this.villagers.get(id)!.cheer(); }
+      for (const id of new Set([q.from, ...q.steps.flatMap((s) => ('who' in s && s.who ? [s.who] : []))])) { this.friends.add(id, id === q.from ? 8 : 12); this.villagers.get(id)!.cheer(); }
       this.save();
     };
     this.story.onStep = (q) => {
       if (!this.state.s.quests[q.id] && this.story.chapter === 0) this.follow(q.title);
       this.sound.paper();
       const s = this.story.step(q);
+      if (q.id === 'stamps' && !this.book.found) { this.book.find(); setTimeout(() => this.panel.show(this.menus.stampBook), 350); }
       if (q.id === 'garden' && s.kind === 'do' && s.deed === 'plant' && (['tomato', 'negi', 'cucumber', 'carrot'] as const).reduce((n, c) => n + (this.state.s.seeds[c] ?? 0), 0) < 3) this.state.s.seeds.tomato = (this.state.s.seeds.tomato ?? 0) + 3;
       if (q.id === 'festival' && this.state.s.quests.festival === 1) this.transition(() => this.holdFestival());
     };
-    this.story.onArrive = (_, s) => { if (s.kind === 'go' && s.whale) this.whale.surface(() => this.sound.splash(true)); };
+    this.story.onArrive = (_, s) => { if (s.kind === 'carry') this.dialogue.start(this.counters.at(s.to)?.name ?? '', s.says); if (s.kind === 'go' && s.whale) this.whale.surface(() => this.sound.splash(true)); };
     this.story.onChapter = (n) => { if (n < CHAPTERS.length) this.openChapter(n); else this.finale(); };
     this.dialogue = new Dialogue(() => this.dialogue.next());
     this.scene.add(this.festival);
@@ -394,6 +398,10 @@ export class Game {
     this.earth.onDust = (at, v) => this.dust.emit(at, v, '#8a6d50', 0.55, 0.3, 1.1);
     this.earth.onDone = (title, pay, much, thanks) => { this.hud.toast(`${title}: ${much > 0.93 ? 'a full bed, tipped out' : `${Math.round(much * 100)}% of a bed got here`}. ${yen(pay)}`, '済'); this.hud.toast(thanks); this.sound.done(); if (this.state.s.following === title) this.follow(''); this.save(); };
     this.earth.onTalk = (r) => { r.talking = true; const lines = this.earth.fitted ? IWATA[this.state.s.day % IWATA.length] : ['Earth! Best there is. Black all the way down. And you have come for it in THAT.', 'Get Daigo to put a ram under the bed. Then you only have to stop, and pull a lever, and look pleased with yourself.']; this.dialogue.start('Iwata', lines, () => { r.talking = false; }, [{ label: 'Who wants earth?', act: () => this.panel.show(this.menus.earth) }, { label: 'Goodbye' }]); };
+    this.book = new StampBook(this.state, this.physics, this.scene, this.spots, floor);
+    this.book.onLook = () => this.panel.show(this.menus.stampBook);
+    this.book.onEmptyHanded = () => this.dialogue.start('A stamp on a chain', ['A little roof, an ink pad, and a fat wooden stamp with a picture cut into the bottom of it.', 'It is for a travelling book. You do not have a travelling book. Haru might know somebody who does.']);
+    this.book.onStamp = (s, all) => this.stamped(s, all);
     this.wash = new Wash(this.state, this.truck, this.dust, this.scene, this.spots, floor);
     this.wash.onStart = () => this.sound.hose(3); this.wash.onDone = () => { this.hud.toast(WASHED[this.state.s.day % WASHED.length]); this.sound.done(); this.save(); };
     this.stand = new IceStand(this.state, this.physics, this.scene, this.spots, floor, () => this.weather.hour, () => this.works.isDone('beachhut'), () => this.typhoon.raging);
@@ -794,12 +802,31 @@ export class Game {
   /** Postcards that have come and not been read. */
   mail!: Mail;
   private get mailbox() { return this.post > 0 || !!this.mail.waiting; }
-  private get post() { const done = QUESTS.filter((q) => this.story.isDone(q.id)).length; return POSTCARDS.filter((c) => c.done <= done).length - this.state.s.cards; }
+  private get post() { return POSTCARDS.filter((c) => c.done <= this.story.ticked).length - this.state.s.cards; }
   private readPost() {
     const c = POSTCARDS[this.state.s.cards];
     this.state.s.cards++;
     this.card.show({ jp: c.jp, title: c.from, over: 'A postcard', lines: c.lines, letter: true, button: this.post ? 'And the next one' : 'Keep it' }, () => { if (this.post) this.readPost(); else this.input.lockPointer(); });
     this.sound.paper(); this.yard.post(this.mailbox); this.save();
+  }
+  /** Ink on paper. */
+  private stamped(s: Stamp, all: boolean) {
+    if (this.state.s.following === this.book.titleOf(s)) this.follow('');
+    this.story.deed('stamp'); this.sound.paper(); setTimeout(() => this.sound.stamp(), 620);
+    this.card.show({ jp: s.jp, title: s.name, over: `Page ${this.book.count + HIS.length} of ${PAGES}`, lines: [`In pencil: "${s.note}"`, s.mine], button: all ? 'Turn to the back' : 'Close the book', print: stampPicture(s.id, s.jp, s.name, 230, { turn: -0.06 }) }, () => {
+      if (all) this.lastPage(); else this.input.lockPointer();
+    });
+    this.save();
+  }
+  /** Inside the back cover, where nobody looks until the rest of it is full. */
+  private lastPage() {
+    const { s } = this.state;
+    if (!s.owned.includes(STAMPS_LABEL)) s.owned.push(STAMPS_LABEL);
+    s.worn = [...s.worn.filter((w) => COSMETICS.find((c) => c.id === w)?.slot !== 'side'), STAMPS_LABEL]; this.applyTruck();
+    this.card.show({ jp: '', title: 'The last page', letter: true, button: 'Close the book', lines: ['To whoever got this far,', 'If you are reading this then the book is full, and I did not fill it. I know what I am like.', 'I always thought the point of the truck was getting there. Then I would get there, and turn round.', 'There is an envelope in the back. A label for every page, for the side of the truck. I had them printed in 1989. I was being optimistic.', 'Go round again some time. Take somebody.', 'Isamu'] }, () => {
+      this.hud.toast('Labels from everywhere, down both sides of the truck. Daigo can take them off again', '済'); this.sound.done(); this.input.lockPointer();
+    });
+    this.sound.paper(); this.save();
   }
   /** Not a card this time: somebody wants something, and not the sort of thing that goes on a board. */
   private readLetter() {
@@ -889,7 +916,7 @@ export class Game {
     const story = this.story.tasks();
     const orders: Task[] = this.market.due().map((o) => { const p = PLACE[BUYERS[o.buyer].place]; return { title: `Regular order: ${BUYERS[o.buyer].title}`, detail: `${o.left} ${o.left > 1 ? 'boxes' : 'box'} of ${LINES[o.line]}, whenever it suits`, ready: false, x: p.drop.x, z: p.drop.z }; });
     const box = by('home', LETTERS.x, LETTERS.z), post: Task[] = this.mailbox ? [{ title: 'Something in the letterbox', detail: this.post > 0 ? 'A card from Grandpa, at home' : 'A letter, at home', ready: true, lead: true, x: box.x, z: box.z }] : [];
-    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.earth.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
+    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.book.tasks(this.state.s.following), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.earth.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
   }
   /** The one the marker points to, if you've asked to follow anything. */
   tracked(tasks = this.tasks()): Task | undefined { const { following } = this.state.s; return following ? tasks.find((t) => t.title === following) : undefined; }
@@ -1053,6 +1080,7 @@ export class Game {
   returnIce() { this.ice.putBack(); this.sound.thud(1.2); }
   get iceRun() { return this.ice; }
   private earth!: EarthRun;
+  book!: StampBook;
   private wash!: Wash;
   get earthRun() { return this.earth; }
   takeEarth(i: number) { this.panel.close(); this.earth.take(i); const w = this.earth.current; if (w) { this.follow(w.title); this.hud.toast(w.title, '受'); } this.sound.paper(); this.save(); }
@@ -1283,7 +1311,7 @@ export class Game {
     if (this.weather.raining > 0.25) this.garden.waterAll();
     this.countBeds();
     this.garden.update();
-    this.story.update(this.driving ? this.truck.model.group.position : this.player.position);
+    this.story.update(dt, this.driving ? this.truck.model.group.position : this.player.position);
     this.whale.update(dt);
     this.gathering.update(this.rig.camera.position);
     this.seasonal.update();
@@ -1786,6 +1814,7 @@ export class Game {
   /** Driving through the soft stuff: what it throws, what it sounds like, and what it does to the paint. */
   private squelch(dt: number) {
     const t = this.truck, v = Math.abs(t.speed), s = this.state.s;
+    this.book.update(this.rig.camera.position);
     this.wash.update(dt, this.driving ? this.weather.raining : 0);
     if (!this.driving || t.mire < 0.05) { this.inHole = 0; return; }
     if (t.mire > 0.45 && this.inHole < 0.3) { if (v > 1.5) this.sound.squelch(clamp(v / 9, 0.3, 1)); if (!s.learned.includes('mud')) { s.learned.push('mud'); this.hud.toast(t.lugged ? 'Deep mud. The new tyres just walk through it' : 'Deep mud. Keep her straight and ease through, or steer for the firm side'); if (!t.lugged) this.hud.toast('Daigo has tyres for this, at the garage'); } }

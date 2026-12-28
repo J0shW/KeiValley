@@ -19,6 +19,8 @@ import { COSMETICS, HOME, UPGRADES, type Cosmetic, type Upgrade } from './garage
 import type { Choices } from './Settings';
 import { FIXES } from './fixes';
 import { FINDS } from './finds';
+import { HIS, PAGES, STAMPS } from './stamps';
+import { stampPicture } from '../ui/stampArt';
 import { BUYERS, buyerIds, lineOf, LINES, SELLERS, yours, type BuyerId, type Line, type Ware, STALLS, type StallId } from './market';
 import { LANDINGS, landingIds } from './CoastBoat';
 import { count, cropIds, CROPS, GOODS, goodIds, isGood, yen, type CropId, type GoodId } from './goods';
@@ -387,8 +389,25 @@ export class Menus {
     if (story.finished) rows.push({ title: 'The next page', head: true }, { title: ENDING.title, detail: ENDING.opening.slice(1).join('\n') });
     const moved = this.g.families;
     if (town.count || moved.length) rows.push({ title: 'Minato, since you came', head: true }, ...[...moved].reverse().map((f) => ({ title: `${f.name[0].toUpperCase()}${f.name.slice(1)} moved in`, detail: `${f.news}.`, stamp: '新' })), ...[...town.done].reverse().map((c) => ({ title: c.title, detail: c.note, stamp: '新' })));
-    return { title: 'The delivery ledger', aside: `${QUESTS.filter((q) => story.isDone(q.id)).length} of ${QUESTS.length}`, rows };
+    if (this.g.book.found) rows.unshift({ title: 'In the glovebox', head: true }, { title: 'The other book', detail: `${this.g.book.count + HIS.length} of ${PAGES} pages stamped.`, face: stampPicture('station', STAMPS[0].jp, '', 44), buttons: [{ label: 'Open it', act: () => this.g.panel.show(this.stampBook) }] });
+    return { title: 'The delivery ledger', aside: `${story.ticked} of ${QUESTS.filter((q) => !q.side).length}`, rows };
   }
+  /** Grandpa's travelling book: what's left, and then every page so far. */
+  stampBook = (): View => {
+    const { g } = this, { book } = g, left = STAMPS.filter((s) => !book.has(s)), mine = STAMPS.filter((s) => book.has(s));
+    const blank = () => { const e = document.createElement('div'); e.className = 'unstamped'; return e; };
+    return {
+      title: 'The other book', aside: `${book.count + HIS.length} of ${PAGES}`,
+      rows: [
+        ...(left.length ? [{ title: 'Empty pages, with a note in pencil', head: true }, ...left.map((s): Row => {
+          const title = book.titleOf(s), on = this.s.following === title, flip = () => { g.follow(on ? '' : title); g.sound.paper(); };
+          return { title: s.name, detail: `"${s.note}"`, face: blank(), on, buttons: [{ label: on ? 'Stop following' : 'Follow', act: flip }] };
+        })] : []),
+        ...(mine.length ? [{ title: 'Yours', head: true }, ...mine.map((s): Row => ({ title: s.name, detail: `${s.mine}\nDay ${this.s.stamps![s.id]}.`, face: stampPicture(s.id, s.jp, s.name, 72) }))] : []),
+        { title: 'His', head: true }, ...HIS.map((s): Row => ({ title: s.name, detail: s.mine, face: stampPicture(s.id, s.jp, s.name, 72, { old: true }) })),
+      ],
+    };
+  };
   private people(): View {
     const met = CAST.filter((c) => this.s.bonds[c.id]);
     return {

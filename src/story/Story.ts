@@ -39,8 +39,10 @@ export class Story {
   open(id: string) { return typeof this.log[id] === 'number' || this.offers().some((q) => q.id === id); }
   isDone(id: string) { return this.log[id] === 'done'; }
   /** Which chapter we're in; past the last one once everything is finished. */
-  get chapter() { const next = QUESTS.find((q) => !this.isDone(q.id)); return next ? next.chapter : CHAPTERS.length; }
+  get chapter() { const next = QUESTS.find((q) => !q.side && !this.isDone(q.id)); return next ? next.chapter : CHAPTERS.length; }
   get finished() { return this.chapter === CHAPTERS.length; }
+  /** Lines of the ledger ticked off, not counting anything that was only on the way. */
+  get ticked() { return QUESTS.filter((q) => !q.side && this.isDone(q.id)).length; }
   active() { return QUESTS.filter((q) => typeof this.log[q.id] === 'number'); }
   offers() { return QUESTS.filter((q) => this.log[q.id] === undefined && q.after.every((a) => this.isDone(a))); }
   step(q: Quest): Step { return q.steps[this.log[q.id] as number]; }
@@ -113,11 +115,16 @@ export class Story {
   /** Something worth counting has happened. */
   deed(what: Deed, n = 1) { this.state.s.deeds[what] = (this.state.s.deeds[what] ?? 0) + n; }
 
-  update(player: XZ) {
+  private still = new Map<string, number>();
+  update(dt: number, player: XZ) {
     for (const q of this.active()) {
       const s = this.step(q);
       if (s.kind === 'do' && (this.state.s.deeds[s.deed] ?? 0) >= s.n) this.next(q, s);
-      else if (s.kind === 'go') {
+      else if (s.kind === 'carry' && !s.who) {
+        const t = this.cargo.busy || this.missing(q, s).length ? 0 : (this.still.get(q.id) ?? 0) + dt;
+        this.still.set(q.id, t);
+        if (t > 0.9) { this.still.delete(q.id); this.arrived(q, s).forEach((i) => this.cargo.retire(i)); this.settle(q, s); this.onArrive(q, s); this.next(q, s); }
+      } else if (s.kind === 'go') {
         // Parking means the truck; looking means you
         const drop = PLACE[s.to].drop, t = s.whale ? player : this.truck.model.group.position;
         if (Math.hypot(t.x - drop.x, t.z - drop.z) < s.r && (s.whale || Math.abs(this.truck.speed) < 0.6)) { this.onArrive(q, s); this.next(q, s); }
@@ -133,7 +140,7 @@ export class Story {
       if (s.kind === 'go') return { title, detail: s.task, ready: false, ...PLACE[s.to].drop };
       if (s.kind === 'do') { const have = Math.min(s.n, this.state.s.deeds[s.deed] ?? 0); return { title, detail: s.task + (s.n > 1 ? ` (${have} of ${s.n})` : ''), ready: false, x: s.at?.[0] ?? NaN, z: s.at?.[1] ?? NaN }; }
       const missing = this.missing(q, s);
-      if (!missing.length) return { title, detail: `Tell ${NAMES[s.who]}`, ready: true, ...this.xz(s.who) };
+      if (!missing.length) return s.who ? { title, detail: `Tell ${NAMES[s.who]}`, ready: true, ...this.xz(s.who) } : { title, detail: 'Set down', ready: true, ...PLACE[s.to].drop };
       const left = this.cargo.astray(q.id, PLACE[s.to].drop), list = missing.map((m) => howMany(m.kind, m.n)).join(' and ');
       return left ? { title, detail: `Fetch ${list}`, ready: false, ...left } : { title, detail: `Take ${list} to ${PLACE[s.to].name}`, ready: false, ...PLACE[s.to].drop };
     });
