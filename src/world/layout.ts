@@ -203,11 +203,11 @@ export type SiteKind =
   | 'home' | 'house' | 'shop' | 'coop' | 'farmhouse' | 'barn' | 'greenhouse' | 'field' | 'sunflowers'
   | 'lighthouse' | 'shrine' | 'lookout' | 'shed' | 'hall' | 'cafe' | 'garage' | 'restaurant' | 'garden' | 'pond'
   | 'startop' | 'tea' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale'
-  | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'grocer' | 'foxshrine' | 'passview' | 'beachstop' | 'cape'
+  | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'grocer' | 'foxshrine' | 'passview' | 'beachstop' | 'cape' | 'pit'
   // Plainer buildings, put up by the row
   | 'minka' | 'cottage' | 'machiya' | 'zakkyo' | 'townhouse' | 'pocket' | 'yard' | 'store' | 'flats' | 'warehouse' | 'barnyard';
 
-export type SiteId = 'lanehouse' | 'northhouse2' | 'easthouse2' | 'teahouse2' | 'kubo' | 'startop' | 'grocer' | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'foxshrine' | 'passview' | 'beachstop' | 'home' | 'shop' | 'garden' | 'cafe' | 'hall' | 'garage' | 'restaurant' | 'market' | 'farm' | 'lighthouse' | 'shrine' | 'lookout' | 'pool' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale' | 'cape' | 'haru' | 'northhouse' | 'easthouse' | 'schoolhouse';
+export type SiteId = 'pit' | 'lanehouse' | 'northhouse2' | 'easthouse2' | 'teahouse2' | 'kubo' | 'startop' | 'grocer' | 'station' | 'fishhall' | 'depot' | 'petrol' | 'konbini' | 'upstore' | 'foxshrine' | 'passview' | 'beachstop' | 'home' | 'shop' | 'garden' | 'cafe' | 'hall' | 'garage' | 'restaurant' | 'market' | 'farm' | 'lighthouse' | 'shrine' | 'lookout' | 'pool' | 'teahouse' | 'boatyard' | 'onsen' | 'observatory' | 'sawmill' | 'school' | 'playground' | 'whale' | 'cape' | 'haru' | 'northhouse' | 'easthouse' | 'schoolhouse';
 
 /** A flattened plot. `rot` turns the front (+z) of whatever stands on it. */
 export interface Site {

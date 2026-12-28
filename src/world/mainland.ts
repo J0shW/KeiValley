@@ -133,6 +133,7 @@ function teaTerraces(): Site[] {
 
 /** The places with a name and a reason to stop. Everything else along the roads makes way for them. */
 export const MAINLAND_SITES: Site[] = [
+  { id: 'pit', kind: 'pit', x: 39.8, z: -918.2, w: 25, d: 18, rot: 0.181, ground: 'dirt' },
   { id: 'station', kind: 'station', x: 247.5, z: -1271.8, w: 34, d: 24, rot: -2.112, ground: 'gravel' },
   { id: 'fishhall', kind: 'fishhall', x: 1806, z: -1070, w: 24, d: 12, rot: Math.PI, ground: 'gravel' },
   { id: 'depot', kind: 'depot', x: 1496.5, z: -1231.3, w: 26, d: 18, rot: 0.228, ground: 'gravel' },
@@ -223,6 +224,7 @@ export const MAINLAND_PLACES = [
   { x: 632, z: -2338, r: 18, name: 'Fox Shrine', jp: '稲荷' },
   { x: 735, z: -2473, r: 20, name: 'Okuyama Pass', jp: '奥山峠' },
   { x: 1249, z: -2236, r: 24, name: 'Kanbe Sawmill', jp: '神戸製材所' },
+  { x: 40, z: -918, r: 20, name: 'Iwata Earth Yard', jp: '岩田土場' },
   { x: 2304, z: -576, r: 24, name: 'Hino Beach', jp: '日野浜' },
 ];
 

@@ -8,6 +8,7 @@ import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeomet
 import { clamp, lerp, smoothstep } from '../core/math';
 import { mergeByMaterial } from '../core/merge';
 import { canvasTexture, JP_FONT, signTexture } from '../world/textures';
+import { earthMaterial } from './earth';
 import { buildOven, OVEN } from './oven';
 import { wear } from './wear';
 
@@ -30,6 +31,11 @@ export const TRUCK = {
 };
 /** The folding benches: how far out from the middle, how high above the bed, and how deep. */
 export const BENCH = { x: 0.47, up: 0.42, deep: 0.32 };
+/** What the bed turns on when it's tipped, right at the back of it. */
+export const HINGE = { y: TRUCK.bed.floor - 0.06, z: TRUCK.bed.rear + 0.04 };
+/** Pins at either end of the ram, as [height, along the truck]. */
+const RAM = { foot: [0.4, -0.95], head: [0.52, -0.42] };
+const EARTH = { nx: 12, nz: 18 };
 /** Length of the tailgate chains, pulled tight. */
 const CHAIN = 0.37;
 /** Radius of the steering wheel. */
@@ -85,6 +91,15 @@ export class TruckModel {
     const { floor, halfWidth, rear } = TRUCK.bed, hinge = new Vector3(id === 'tail' ? 0 : (halfWidth + 0.012) * (id === 'left' ? 1 : -1), floor, id === 'tail' ? rear - 0.012 : 0);
     return [id, { hinge, pivot: new Group(), up: new Group(), on: new Group(), k: 0 }];
   })) as Record<'left' | 'right' | 'tail', { hinge: Vector3; pivot: Group; up: Group; on: Group; k: number }>;
+  /** Everything that lifts when the bed is tipped, hinged under the tail. What's inside is placed as if on the truck itself. */
+  private tray = new Group();
+  private onTray = new Group();
+  /** Fitted things that lift with it, and the ram underneath that does the lifting. */
+  private trayExtras = new Group();
+  private ram: { barrel: Group; rod: Group } | null = null;
+  private lift = 0;
+  private boarded = false;
+  private earth = new Mesh(new PlaneGeometry(1, 1, EARTH.nx, EARTH.nz), earthMaterial());
   /** Chains from the backs of the side gates that hold the tailgate level. */
   private chains: Group[] = [];
   private doorOpen = 0;
@@ -116,6 +131,8 @@ export class TruckModel {
 
   constructor() {
     for (const m of [this.paint, this.plastic, this.steel, this.rim]) this.worn.add(m);
+    this.tray.position.set(0, HINGE.y, HINGE.z); this.onTray.position.copy(this.tray.position).negate();
+    this.tray.add(this.onTray); this.group.add(this.tray);
     this.cab();
     this.interior();
     this.bed();
@@ -129,6 +146,9 @@ export class TruckModel {
     this.headlight.position.set(0, 0.78, 1.72);
     this.headlight.target.position.set(0, -0.35, 11);
     this.group.add(this.headlight, this.headlight.target, this.extras);
+    { const uv = this.earth.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.32 * 1.1, uv.getY(i) * 1.96 * 1.1); }
+    this.earth.castShadow = this.earth.receiveShadow = true; this.earth.visible = false;
+    this.onTray.add(this.trayExtras, this.earth);
     for (const [id, q] of Object.entries(this.gates)) { q.pivot.add(q.up, q.on); this.setGate(id as 'left', 0); }
   }
 
@@ -174,6 +194,12 @@ export class TruckModel {
   }
   /** The tailgate: `k` down as far as its chains let it, and `hang` the rest of the way, with the chains off. */
   setHang(k: number, hang: number) {
+    if (k < 0.01 && this.lift > 0) { // shut, but free at the bottom: it swings from its top edge as the bed goes up
+      const { pivot, hinge } = this.gates.tail, h = TRUCK.bed.gate + (this.boarded ? 0.29 : 0), a = this.lift;
+      pivot.position.set(hinge.x, hinge.y + h * (1 - Math.cos(a)), hinge.z - h * Math.sin(a)); pivot.rotation.x = a;
+      for (const c of this.chains) c.visible = false;
+      return;
+    }
     const { pivot, hinge } = this.gates.tail, { gate, halfWidth } = TRUCK.bed, turn = Math.max(0, (k - 0.15) / 0.85) * (Math.PI / 2 + hang * 1.5);
     pivot.position.copy(hinge); pivot.position.z -= Math.max(0, turn - Math.PI / 2) * 0.05;
     pivot.rotation.x = -turn;
@@ -186,6 +212,31 @@ export class TruckModel {
     });
   }
   private chainEnd = new Vector3();
+  /** Tip the bed up by `angle` radians. The tailgate follows with `setHang`. */
+  setLift(angle: number) {
+    this.lift = angle;
+    this.tray.rotation.x = -angle;
+    if (!this.ram) return;
+    // From a pin on the frame to one under the bed, whatever the angle
+    const foot = RAM.foot, dz = RAM.head[1] - HINGE.z, dy = RAM.head[0] - HINGE.y, y = HINGE.y + dy * Math.cos(angle) + dz * Math.sin(angle) - foot[0], z = HINGE.z + dz * Math.cos(angle) - dy * Math.sin(angle) - foot[1], long = Math.hypot(y, z);
+    for (const g of [this.ram.barrel, this.ram.rod]) g.rotation.x = Math.atan2(z, y);
+    this.ram.rod.position.set(0, foot[0], foot[1]); this.ram.rod.scale.y = Math.max(0.1, long);
+  }
+  /** Earth in the bed: `much` from nothing to 1, and how far it has slid to the tail, 0 to 1. */
+  setEarth(much: number, slid: number) {
+    this.earth.visible = much > 0.01;
+    if (!this.earth.visible) return;
+    const { bed } = TRUCK, p = this.earth.geometry.attributes.position, { nx, nz } = EARTH, hw = bed.halfWidth - 0.012, z0 = bed.front - 0.012, len = bed.front - bed.rear - 0.03, full = Math.cbrt(much), cover = 1 - slid * (1 - (0.3 + 0.65 * much)); // as it goes, it leaves bare steel behind it
+    for (let j = 0, i = 0; j <= nz; j++) for (let k = 0; k <= nx; k++, i++) {
+      const u = 1 - (k / nx) * 2, v = j / nz, edge = j === 0 || j === nz || k === 0 || k === nx;
+      const back = slid > 0 ? smoothstep(0, 0.4 * slid, v - (1 - cover) + 0.02 * Math.sin(k * 1.9)) : 1;
+      // Scoops leave three soft humps along it, and the sides hold it in
+      const hump = 0.82 + 0.18 * Math.cos(v * Math.PI * 6 + 0.6) * (1 - u * u), dome = (1 - 0.42 * u * u) * (1 - 0.45 * Math.abs(v * 2 - 1) ** 3 * (1 - slid)), grain = Math.sin(k * 7.3 + j * 3.1) * Math.sin(k * 2.7 - j * 5.9) * 0.018;
+      const h = (much / cover) * 0.45 * hump * dome * back * (1 + slid * (v * 0.7 - 0.35)) + grain * full * back;
+      p.setXYZ(i, u * hw, bed.floor + (back < 0.03 ? -0.03 : edge ? Math.min(Math.max(0, h), 0.29) : Math.max(0.004, h)), z0 - v * len);
+    }
+    p.needsUpdate = true; this.earth.geometry.computeVertexNormals(); this.earth.geometry.computeBoundingSphere();
+  }
   openDoor() { this.doorOpen = 1; }
   update(dt: number) {
     this.doorOpen = Math.max(0, this.doorOpen - dt * 1.6);
@@ -198,8 +249,8 @@ export class TruckModel {
     const key = [...fitted, '|', ...worn, paint].join();
     if (key === this.dressed) return;
     this.dressed = key;
-    for (const part of [this.extras, ...Object.values(this.gates).flatMap((g) => [g.up, g.on])]) { part.traverse((o) => (o as Mesh).geometry?.dispose()); part.clear(); }
-    this.cat = null;
+    for (const part of [this.extras, this.trayExtras, ...Object.values(this.gates).flatMap((g) => [g.up, g.on])]) { part.traverse((o) => (o as Mesh).geometry?.dispose()); part.clear(); }
+    this.cat = null; this.ram = null; this.boarded = fitted.includes('boards');
     this.paint.color.set(paint);
     this.paint.userData.care.value = worn.includes('bodywork') ? 1 : 0;
     this.seat.color.set(worn.includes('covers') ? '#8a4b3a' : '#4c4e52');
@@ -234,13 +285,21 @@ export class TruckModel {
     if (fitted.includes('oven')) { const o = buildOven(); o.position.set(0, bed.floor, bed.front - OVEN.half[2] - 0.02); g.add(o); }
     if (fitted.includes('icebed')) { // a zinc tray over the whole bed, straw quilts rolled at the front, and the flag that says why
       const zinc = new MeshStandardMaterial({ color: '#b9c2c4', roughness: 0.38, metalness: 0.65 }), straw = new MeshStandardMaterial({ color: '#cbb273', roughness: 1 }), cord = new MeshLambertMaterial({ color: '#6b5232' });
-      add(new BoxGeometry(hw * 2 - 0.02, 0.006, len - 0.02), zinc, 0, bed.floor + 0.004, mid);
-      for (let i = 0; i < 9; i++) add(new BoxGeometry(hw * 2 - 0.06, 0.006, 0.02), zinc, 0, bed.floor + 0.007, bed.rear + 0.14 + i * 0.21);
+      this.add(new BoxGeometry(hw * 2 - 0.02, 0.006, len - 0.02), zinc, 0, bed.floor + 0.004, mid, 0, 0, 0, this.trayExtras);
+      for (let i = 0; i < 9; i++) this.add(new BoxGeometry(hw * 2 - 0.06, 0.006, 0.02), zinc, 0, bed.floor + 0.007, bed.rear + 0.14 + i * 0.21, 0, 0, 0, this.trayExtras);
       for (const k of [1, -1]) atop(k)(new BoxGeometry(0.008, 0.15, len - 0.02), zinc, k * (hw - 0.006), bed.floor + 0.08, mid);
       add(new CylinderGeometry(0.09, 0.09, 1.1, 14).rotateZ(Math.PI / 2), straw, 0, 1.22, bed.front - 0.05); add(new CylinderGeometry(0.075, 0.075, 1.02, 14).rotateZ(Math.PI / 2), straw, 0, 1.375, bed.front - 0.045);
       for (const x of [-0.4, 0, 0.4]) add(new TorusGeometry(0.092, 0.007, 6, 16).rotateY(Math.PI / 2), cord, x, 1.22, bed.front - 0.05);
       const flag = new MeshStandardMaterial({ map: iceFlag(), roughness: 0.9, side: DoubleSide });
       add(new CylinderGeometry(0.01, 0.01, 0.62, 8), this.steel, -hw + 0.03, 1.36, bed.front - 0.05); add(new PlaneGeometry(0.26, 0.33), flag, -hw + 0.17, 1.52, bed.front - 0.16, 0, 0.18);
+    }
+    if (fitted.includes('tipper')) { // two rails and a ram, out of sight until the bed goes up
+      const barrel = new Group(), rod = new Group();
+      for (const k of [1, -1]) add(this.rounded(0.05, 0.07, len - 0.06, 0.008), this.black, k * 0.3, bed.floor - 0.2, mid);
+      for (const z of [bed.front - 0.1, RAM.foot[1], bed.rear + 0.1]) add(this.rounded(0.62, 0.05, 0.06, 0.008), this.black, 0, bed.floor - 0.2, z);
+      this.add(new CylinderGeometry(0.05, 0.05, 0.42, 16).translate(0, 0.21, 0), new MeshStandardMaterial({ color: '#c8862b', roughness: 0.5, metalness: 0.3 }), 0, 0, 0, 0, 0, 0, barrel);
+      this.add(new CylinderGeometry(0.028, 0.028, 1, 14).translate(0, 0.5, 0), this.chrome, 0, 0, 0, 0, 0, 0, rod);
+      barrel.position.set(0, RAM.foot[0], RAM.foot[1]); g.add(barrel, rod); this.ram = { barrel, rod };
     }
     if (fitted.includes('benches')) { // two planks on hinges: flat against the sides, or down on their legs with red cushions on
       const wood = new MeshStandardMaterial({ color: '#b98a5b', roughness: 0.8 }), red = new MeshStandardMaterial({ color: '#b5402f', roughness: 0.95 }), open = fitted.includes('riders'), long = len - 0.1;
@@ -572,11 +631,12 @@ export class TruckModel {
     const { floor, halfWidth: hw, front, rear, gate } = TRUCK.bed;
     const len = front - rear, mid = (front + rear) / 2, y = floor + gate / 2;
     // Corrugated steel floor
-    this.add(new BoxGeometry(hw * 2 + 0.06, 0.05, len + 0.06), this.steel, 0, floor - 0.027, mid);
-    for (let i = 0; i < 11; i++) this.add(new BoxGeometry(0.05, 0.012, len), this.steel, -0.6 + i * 0.12, floor + 0.002, mid);
-    this.add(this.rounded(hw * 2 + 0.1, 0.1, len + 0.1, 0.015), this.paint, 0, floor - 0.1, mid);
+    const on = this.onTray;
+    this.add(new BoxGeometry(hw * 2 + 0.06, 0.05, len + 0.06), this.steel, 0, floor - 0.027, mid, 0, 0, 0, on);
+    for (let i = 0; i < 11; i++) this.add(new BoxGeometry(0.05, 0.012, len), this.steel, -0.6 + i * 0.12, floor + 0.002, mid, 0, 0, 0, on);
+    this.add(this.rounded(hw * 2 + 0.1, 0.1, len + 0.1, 0.015), this.paint, 0, floor - 0.1, mid, 0, 0, 0, on);
 
-    for (const q of Object.values(this.gates)) { q.pivot.position.copy(q.hinge); this.group.add(q.pivot); }
+    for (const q of Object.values(this.gates)) { q.pivot.position.copy(q.hinge); on.add(q.pivot); }
     const panel = (w: number, x: number, z: number, ry: number) => {
       const g = new Group(), q = this.gates[x > 0 ? 'left' : x < 0 ? 'right' : 'tail'];
       g.position.set(x, y, z).sub(q.hinge);
@@ -605,12 +665,12 @@ export class TruckModel {
     for (let s = 0; s < 2; s++) {
       const c = new Group(), n = 14, step = CHAIN / n;
       for (let i = 0; i < n; i++) this.add(this.rounded(i % 2 ? 0.005 : 0.015, i % 2 ? 0.015 : 0.005, step * 1.35, 0.002), this.steel, 0, 0, (i + 0.5) * step, 0, 0, 0, c);
-      c.visible = false; this.chains.push(c); this.group.add(c);
+      c.visible = false; this.chains.push(c); on.add(c);
     }
     // Side rails under the bed, with the fuel flap ahead and splash guards round the wheel
     const { rearAxle: ra } = TRUCK;
     for (const k of [1, -1]) {
-      this.add(this.rounded(0.03, 0.075, len, 0.008), this.paint, k * (hw + 0.005), floor - 0.075, mid);
+      this.add(this.rounded(0.03, 0.075, len, 0.008), this.paint, k * (hw + 0.005), floor - 0.075, mid, 0, 0, 0, on);
       const flap = outline(new Shape(), [[front + 0.02, floor - 0.04, 0.005], [front + 0.02, 0.36, 0.01], [front - 0.03, 0.37, 0.05], [front - 0.26, floor - 0.1, 0.05], [front - 0.3, floor - 0.04, 0.005]]);
       this.add(new ExtrudeGeometry(flap, { depth: 0.02, bevelEnabled: false }).rotateY(-Math.PI / 2), this.paint, k * (hw + 0.01) + 0.01, 0, 0);
       this.add(this.rounded(0.012, 0.075, 0.12, 0.005), this.black, k * (hw + 0.018), floor - 0.13, front - 0.1);
@@ -619,7 +679,7 @@ export class TruckModel {
     }
 
     // Guard frame behind the cab ("torii"), its uprights standing proud of the roof
-    this.add(this.rounded(hw * 2 + 0.05, gate + 0.04, 0.03, 0.012), this.paint, 0, y + 0.02, front + 0.018);
+    this.add(this.rounded(hw * 2 + 0.05, gate + 0.04, 0.03, 0.012), this.paint, 0, y + 0.02, front + 0.018, 0, 0, 0, on);
     for (const k of [1, -1]) {
       this.beam([k * (hw - 0.02), floor, front + 0.018], [k * (hw - 0.05), 1.72, front + 0.018], 0.05, 0.036);
       this.beam([k * (hw - 0.05), 1.7, front + 0.018], [k * (hw - 0.05), 1.815, front + 0.022], 0.03, 0.03);

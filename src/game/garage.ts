@@ -11,6 +11,7 @@ export const UPGRADES: Upgrade[] = [
   { id: 'oven', name: 'Sweet potato oven', note: 'For the winter. Put the song on, drive at a walk, and people come out to you', cost: 5600 },
   { id: 'benches', name: 'Folding benches', note: 'For the spring. Take people out to see the blossom, and drive as if they were eggs', cost: 3200 },
   { id: 'removal', name: 'Removal quilts and rails', note: 'For the autumn. Families are waiting to move into the empty houses, wardrobes and all', cost: 4400 },
+  { id: 'tipper', name: 'Tipping bed', note: 'A ram under the bed. Haul earth from Iwata\'s yard over the bridge, stop, and tip it all out at the other end', cost: 5800 },
   { id: 'springs', name: 'New springs', note: 'Soaks up rough roads. The load stays calmer', cost: 2800 },
   { id: 'net', name: 'Cargo net', note: 'Holds the load down through corners and bumps', cost: 1600 },
   { id: 'boards', name: 'Tall side boards', note: 'Doubles the height of the bed, so you can stack', cost: 4200 },

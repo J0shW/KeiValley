@@ -199,6 +199,23 @@ export class Menus {
     });
   }
 
+  /** What Iwata has written on the back of an envelope. */
+  earth = (): View => {
+    const run = this.g.earthRun, on = run.current;
+    return {
+      title: "Iwata's earth yard", aside: 'The earth is free. You are paid for getting it there',
+      rows: [
+        ...(on ? [{ title: on.title, stamp: '土', detail: `A bed of earth to ${PLACE[on.to].name}. Stop beside the digger to fill up, as often as you need.`, buttons: [{ label: 'Give it up', act: () => this.g.dropEarth() }] }] : []),
+        ...run.orders.filter((o) => o.i !== on?.i).map((o): Row => ({
+          title: o.title, quiet: o.done, detail: `${o.note}\nTo ${PLACE[o.to].name}. ${yen(o.pay)} for a full bed.`,
+          buttons: [{ label: o.done ? 'Done' : 'Take it', off: o.done || !!on || !run.open || !run.fitted, act: () => this.g.takeEarth(o.i) }],
+        })),
+        ...(run.fitted ? [] : [{ title: 'Not with that bed', detail: 'It would take you all day with a shovel. Daigo fits a tipping bed at the garage in Minato.' }]),
+        ...(run.open ? [] : [{ title: 'Finished for the day', detail: 'The digger starts up again at seven in the morning.' }]),
+      ],
+    };
+  };
+
   /** The slate by the ice house door. */
   ice = (): View => {
     const run = this.g.iceRun, on = run.current;

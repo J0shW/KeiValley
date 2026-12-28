@@ -372,7 +372,10 @@ export class Cargo {
       if (Math.abs(s - last) > 0.9) this.knock = Math.max(this.knock, Math.abs(s - last));
       this.speeds.set(item, s);
 
-      if (up.y > 0.7 && this.truck.inBed(this.truck.toLocal(c, l), 0.02)) {
+      const riding = up.y > 0.7 && this.truck.inBed(this.truck.toLocal(c, l), 0.02);
+      // With the bed going up, everything is left to slide
+      if (riding && this.truck.lift > 0.02) { this.truck.payload += b.mass(); this.seats.delete(item); this.lashed.delete(item); }
+      else if (riding) {
         // Cargo rides the bed by friction alone; this soft damping stands in for a rope over
         // the load, so it shuffles and settles rather than skating around.
         const carrier = tw.clone().cross(c.clone().sub(com)).add(tv);

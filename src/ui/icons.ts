@@ -20,6 +20,7 @@ export const BUTTON_ICONS = {
   park: draw('<circle cx="12" cy="12" r="6.500"/><path d="M12 8.600v4M12 15.200v.2M3.600 6.500a10 10 0 0 0 0 11M20.400 6.500a10 10 0 0 1 0 11"/>'),
   cruise: draw('<path d="M5 17a8.500 8.500 0 1 1 14 0M12 13l4-4.500"/><circle cx="12" cy="13" r="1.200"/>'),
   song: draw('<path d="M9 17.500V6l9-2v11.500"/><circle cx="6.600" cy="17.500" r="2.400"/><circle cx="15.600" cy="15.500" r="2.400"/>'),
+  tip: draw('<path d="M3 18.500h18M6 15 19 6.500l1.500 3.500L8.500 18"/><circle cx="6" cy="17" r="1.200"/><path d="M4 11.500V5.500M1.800 7.700 4 5.500l2.200 2.200"/>'),
   turn: draw('<path d="M19 12a7 7 0 1 1-2.200-5.100M19 3.500v4h-4"/>'),
 };
 export type Icon = keyof typeof ICONS;

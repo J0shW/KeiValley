@@ -5,6 +5,7 @@ const like = (body: string, look: Partial<Look>): { look: Look } => ({ look: { .
 /** Whoever stands behind the counters. Built like people you might pass, and dressed for work. */
 export const KEEPERS: Record<string, { look: Look }> = {
   's-depot': like('p-builder', { layerColor: '#a2402c', layerTrim: '#e9e4d0', top: '#d8d2c2', hat: 'cap', hatColor: '#a2402c', towel: null }),
+  's-pit': like('p-builder', { layerColor: '#4f6a4a', layerTrim: '#3c5238', top: '#d9c9a4', hat: 'cap', hatColor: '#4f6a4a' }),
   's-station': like('p-mother', { outfit: 'trousers', longSkirt: false, top: '#efe9da', layer: 'vest', layerColor: '#3f6b46', layerTrim: '#2f5236', hairStyle: 'bun', wears: [] }),
   's-fishhall': like('p-fisher', { hat: 'band', hatColor: '#f0ede2', beard: undefined, hair: '#1f1b19', age: 0.4, accent: '#245a78', bottoms: '#2f6b8c' }),
   's-upstore': like('p-gramps', { hat: 'none', top: '#8a7f9a', layerColor: '#4a4238', layerTrim: '#3a332b', bottoms: '#5a5348', beard: '#d8d4cc' }),

@@ -11,7 +11,7 @@ import { SNOW_GLSL, year } from './Season';
  * Kit supplies `aBase`, the ground level each part stands on, and bevelled edges, whose blended
  * normals shorten between faces. That shortening is what marks an edge as worn.
  */
-export type Surface = 'plain' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'block' | 'stone' | 'metal' | 'thatch' | 'turf' | 'sign';
+export type Surface = 'plain' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'block' | 'stone' | 'metal' | 'thatch' | 'turf' | 'soil' | 'sign';
 
 let noise: DataTexture | null = null;
 /** R broad clouds, G medium grain, B thin meandering cracks, A fine speckle. All tile. */
@@ -122,13 +122,14 @@ const HOW: Record<Surface, string> = {
     col *= 0.66 + c.g * 0.42 + a.r * 0.22;
     col = mix(col, ${MOSS}, smoothstep(0.52, 0.74, a.r * 0.62 + b.g * 0.42) * 0.6); lift = c.g * 0.006;`,
   turf: `col *= 0.78 + b.g * 0.42; lift = c.g * 0.004;`,
+  soil: `col *= 0.8 + b.g * 0.3 + a.r * 0.1; lift = c.g * 0.006;`,
   sign: `
     col *= 0.90 + b.r * 0.10; col = mix(col, col * vec3(0.7, 0.62, 0.5), run * 0.4 + smoothstep(0.62, 0.8, b.g) * 0.25);
     float peel = smoothstep(0.80, 0.82, b.r * 0.5 + c.g * 0.3 + a.g * 0.3); col = mix(col, vec3(0.36, 0.30, 0.23), peel * 0.8);`,
 };
 
 /** How thickly snow settles on each. What stands under a roof is left alone, since a shader can't tell. */
-const HOLDS: Partial<Record<Surface, number>> = { tiles: 1, corrugated: 1, thatch: 1, turf: 1, concrete: 0.55, stone: 0.8, block: 0.8 };
+const HOLDS: Partial<Record<Surface, number>> = { tiles: 1, corrugated: 1, thatch: 1, turf: 1, soil: 1, concrete: 0.55, stone: 0.8, block: 0.8 };
 
 export function aged(m: MeshStandardMaterial, kind: Surface, under?: Under): MeshStandardMaterial;
 export function aged<T extends Material>(m: T, kind: Surface, under: Under = 'open'): T {

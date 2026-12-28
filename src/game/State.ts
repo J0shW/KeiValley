@@ -73,6 +73,10 @@ export interface GameState {
   ploughed?: { day: number; done: string[] };
   /** Today's ice: which orders are done, and which one is out. */
   ice?: { day: number; done: number[]; on: number | null; /** The stand at Hino Beach was open when the slate was written. */ stand?: boolean };
+  /** Today's earth: which orders are done, which one is out, and what has been tipped where: [x, z, how much, its shape]. */
+  earth?: { day: number; done: number[]; on: number | null; heaps: [number, number, number, number][] };
+  /** How much earth is in the back of the truck, 0 to 1. */
+  soil?: number;
   /** Shaved ice: flavours finished, the colour of your tongue and the day it was, and the last day you brought the ice. */
   shaved?: { tried: string[]; day: number; tongue: string; treat: number };
   /** Places to sit: what's been said about them today, and whether Sachiko has stood you that coffee. */

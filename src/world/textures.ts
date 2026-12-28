@@ -44,6 +44,21 @@ function mottle(g: CanvasRenderingContext2D, w: number, h: number, scale: number
   g.putImageData(img, 0, 0);
 }
 
+/** Good dark garden earth: clods, crumbs, a few pale stones. */
+export const soil = () => canvasTexture(256, 256, (g, w, h) => {
+  const r = seeded(63);
+  g.fillStyle = '#5b412c'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1500; i++) {
+    const x = r() * w, y = r() * h, s = 1 + r() * r() * 9, l = 17 + r() * 15;
+    // Drawn again across each edge, so it repeats without a seam
+    for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) {
+      if (x + dx < -s || x + dx > w + s || y + dy < -s || y + dy > h + s) continue;
+      g.fillStyle = `hsl(${24 + (i % 9)} ${30 + (i % 12)}% ${l * 0.6}%)`; g.beginPath(); g.ellipse(x + dx + s * 0.15, y + dy + s * 0.2, s, s * 0.88, i, 0, 7); g.fill();
+      g.fillStyle = i % 97 ? `hsl(${25 + (i % 9)} ${32 + (i % 10)}% ${l}%)` : '#a3957f'; g.beginPath(); g.ellipse(x + dx, y + dy, s * 0.9, s * 0.8, i, 0, 7); g.fill();
+    }
+  }
+});
+
 /** Short turf with clover and bare flecks. */
 export const grassDetail = () => canvasTexture(1024, 1024, (g, w, h) => {
   const r = seeded(3);

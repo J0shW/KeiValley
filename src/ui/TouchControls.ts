@@ -18,7 +18,7 @@ const BUTTONS: Record<Mode, [string, string, string, (keyof typeof BUTTON_ICONS)
   walk: [['Space', 'Jump', 'a tool', 'jump'], ['KeyR', 'Switch seed', 'b tool swap'], ['Escape', 'Menu', 'top1', 'menu'], ['KeyB', 'Bag', 'top2', 'bag']],
   carry: [['Space', 'Jump', 'a tool', 'jump'], ['KeyR', 'Turn box', 'b tool', 'turn'], ['Escape', 'Menu', 'top1', 'menu']],
   row: [['Escape', 'Menu', 'top1', 'menu'], ['KeyB', 'Bag', 'top2', 'bag']],
-  drive: [['KeyW', 'Go', 'gas'], ['KeyS', 'Brake', 'brake'], ['Escape', 'Menu', 'top1', 'menu'], ['KeyV', 'View', 'tool view', 'view'], ['KeyH', 'Horn', 'tool horn', 'horn'], ['Space', 'Park', 'tool park', 'park'], ['KeyC', 'Cruise', 'tool cruise', 'cruise'], ['KeyT', 'Song', 'tool song', 'song']],
+  drive: [['KeyW', 'Go', 'gas'], ['KeyS', 'Brake', 'brake'], ['Escape', 'Menu', 'top1', 'menu'], ['KeyV', 'View', 'tool view', 'view'], ['KeyH', 'Horn', 'tool horn', 'horn'], ['Space', 'Park', 'tool park', 'park'], ['KeyC', 'Cruise', 'tool cruise', 'cruise'], ['KeyT', 'Song', 'tool song', 'song'], ['KeyT', 'Tip', 'tool tip', 'tip']],
 };
 
 /**

@@ -309,8 +309,9 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #touch .horn { right: calc(var(--r) + var(--w) * 2 + 12px); }
 #touch .view { right: calc(var(--r) + var(--w) * 3 + 18px); }
 #touch .song { visibility: hidden; right: var(--r); bottom: calc(var(--b) + 156px); }
-.oven #touch .song { visibility: visible; }
-.singing #touch .song, .cruising #touch .cruise { background-color: #d9562f; color: #fff; }
+#touch .tip { visibility: hidden; right: var(--r); bottom: calc(var(--b) + 156px); }
+.oven #touch .song, .tipready #touch .tip { visibility: visible; }
+.singing #touch .song, .tipped #touch .tip, .cruising #touch .cruise { background-color: #d9562f; color: #fff; }
 #touch .a, #touch .b { right: var(--r); bottom: var(--b); width: 62px; height: 62px; }
 #touch .b { right: calc(var(--r) + 70px); }
 #touch .top1, #touch .top2 { right: var(--r); top: var(--t); width: 50px; height: 50px; border-radius: 50%; }
@@ -375,7 +376,7 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
 .touch.playing #hold.on { transform: none; pointer-events: auto; }
 .touch #prompt.bad { background: #6d6257; box-shadow: none; }
 .touch.wheel #prompt { bottom: calc(var(--b) + 160px); }
-.touch.wheel.oven #prompt { bottom: calc(var(--b) + 218px); }
+.touch.wheel.oven #prompt, .touch.wheel.tipready #prompt { bottom: calc(var(--b) + 218px); }
 .touch #coach { bottom: auto; top: calc(var(--t) + var(--notes, 50px) + 14px); max-width: min(430px, calc(100vw - 28px)); padding: 7px 15px 8px; font-size: 14.5px; line-height: 1.4; }
 .touch:not(.wheel) #coach { max-width: min(430px, calc(100vw - 156px)); }
 
@@ -399,13 +400,13 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
 .quiet #touch .park { transition-delay: 0.14s; }
 .quiet #touch .cruise { transition-delay: 0.21s; }
 /* Except whatever is switched on */
-.wheel.quiet.cruising #touch .cruise, .wheel.quiet.singing #touch .song { opacity: 1; transform: none; pointer-events: auto; }
+.wheel.quiet.cruising #touch .cruise, .wheel.quiet.singing #touch .song, .wheel.quiet.tipready #touch .tip { opacity: 1; transform: none; pointer-events: auto; }
 
 /* The keys go too, bar the one that brings them back */
 .quiet #guide div { opacity: 0; transform: translateY(12px); transition-duration: 0.8s; }
 .quiet #guide div[data-key='Tab'] { opacity: 0.55; transform: none; border-color: transparent; background: none; }
 .quiet #guide div[data-key='Tab'] span { visibility: hidden; }
-.cruising #guide div[data-key='C'], .singing #guide div[data-key='T'] { opacity: 1; transform: none; background: #d9562f; }
+.cruising #guide div[data-key='C'], .singing #guide div[data-key='T'], .tipped #guide div[data-key='T'] { opacity: 1; transform: none; background: #d9562f; }
 
 /* With room to spare: the map in the far corner, and bigger */
 body:not(.touch) { --bar: 400px; }

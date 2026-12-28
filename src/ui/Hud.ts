@@ -86,12 +86,12 @@ export class Hud {
     title.classList.add('ready');
   }
 
-  private oven = false;
-  /** `oven` when there's a song to put on. */
-  setMode(mode: Mode, oven = false) {
-    if (mode === this.mode && oven === this.oven) return;
-    this.mode = mode; this.oven = oven;
-    const keys = [...GUIDE[mode]]; if (oven && mode === 'drive') keys.splice(4, 0, ['T', 'Song']);
+  private extra: string | null = null;
+  /** `extra` is whatever the T key does in the truck just now: a song, or tipping the bed. */
+  setMode(mode: Mode, extra: string | null = null) {
+    if (mode === this.mode && extra === this.extra) return;
+    this.mode = mode; this.extra = extra;
+    const keys = [...GUIDE[mode]]; if (extra && mode === 'drive') keys.splice(4, 0, ['T', extra]);
     this.guide.innerHTML = '<div data-key="Tab"><kbd>Tab</kbd><span>Hide</span></div>' + keys.map(([k, v]) => `<div data-key="${k}"><kbd>${k}</kbd><span>${v}</span></div>`).join('');
     this.speed.classList.toggle('on', mode === 'drive');
     document.body.classList.toggle('wheel', mode === 'drive');

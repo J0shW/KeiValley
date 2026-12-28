@@ -130,7 +130,7 @@ export const terrainMaterial = () => once('terrain', () => {
   });
 });
 
-type SurfaceName = 'plain' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'lining' | 'block' | 'stone' | 'glass' | 'glow' | 'lit' | 'metal' | 'thatch' | 'turf';
+type SurfaceName = 'plain' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'lining' | 'block' | 'stone' | 'glass' | 'glow' | 'lit' | 'metal' | 'thatch' | 'turf' | 'soil';
 export type BuildMaterial = SurfaceName | `sign:${string}`;
 
 const signs = new Map<string, Texture>();
@@ -152,6 +152,7 @@ export const buildMaterial = (name: BuildMaterial): Material => once(`build:${na
   switch (name) {
     case 'plaster': return rough('plaster', tex.plaster(), 0.8);
     case 'turf': { const m = tex.grassDetail(); m.repeat.set(0.4, 0.4); return rough('turf', m, 5, 1); }
+    case 'soil': return rough('soil', tex.soil(), 5, 1);
     case 'thatch': return rough('thatch', tex.thatch(), 5, 1);
     case 'planks': return rough('planks', tex.planks(), 3);
     case 'tiles': return aged(new MeshStandardMaterial({ vertexColors: true, map: tex.roofTiles(), bumpMap: tex.roofBump(), bumpScale: 3.4, roughness: 0.55, envMapIntensity: 0.6 }), 'tiles');

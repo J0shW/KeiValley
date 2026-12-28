@@ -275,6 +275,24 @@ export class Sound {
     return t;
   }
 
+  /** A piece of the load letting go and sliding down the steel. */
+  slump(near: number) { if (near <= 0) return; this.burst(900, 0.75, 0.2 * near, 'bandpass'); this.burst(300, 0.95, 0.26 * near); }
+
+  private ram: { out: GainNode; pump: OscillatorNode; whine: OscillatorNode } | null = null;
+  /** The pump that lifts the bed: a groan that climbs as it takes the weight. `hard` is 0 for off. */
+  setRam(hard: number, up: number) {
+    if (!this.ctx || (!hard && !this.ram)) return;
+    const c = this.ctx, now = c.currentTime;
+    if (!hard) { const r = this.ram!; this.ram = null; r.out.gain.setTargetAtTime(0, now, 0.05); for (const o of [r.pump, r.whine]) o.stop(now + 0.4); setTimeout(() => r.out.disconnect(), 600); return; }
+    if (!this.ram) {
+      const out = c.createGain(), pump = c.createOscillator(), whine = c.createOscillator(), low = c.createBiquadFilter(), thin = c.createGain();
+      out.gain.value = 0; out.connect(this.master); low.type = 'lowpass'; low.frequency.value = 620; low.connect(out); thin.gain.value = 0.16; thin.connect(low);
+      pump.type = 'sawtooth'; whine.type = 'triangle'; pump.connect(low); whine.connect(thin); pump.start(); whine.start();
+      this.ram = { out, pump, whine };
+    }
+    this.ram.out.gain.setTargetAtTime(0.075 * hard, now, 0.08); this.ram.pump.frequency.setTargetAtTime(62 + up * 16, now, 0.1); this.ram.whine.frequency.setTargetAtTime(410 + up * 130, now, 0.1);
+  }
+
   setHorn(on: boolean) {
     if (!this.ctx || on === !!this.horn) return;
     if (!on) {

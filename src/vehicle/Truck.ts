@@ -5,7 +5,7 @@ import type { Surface, Terrain } from '../world/Terrain';
 import { Engine } from './Engine';
 import { tracks } from '../world/Tracks';
 import { OVEN } from './oven';
-import { TRUCK, TruckModel } from './TruckModel';
+import { HINGE, TRUCK, TruckModel } from './TruckModel';
 
 /** Everything you'd want to tweak about how it drives. */
 export const HANDLING = {
@@ -34,12 +34,17 @@ export const HANDLING = {
 
 export const GATES = ['left', 'right', 'tail'] as const;
 export type GateId = (typeof GATES)[number];
+/** The tipping bed: how far it goes up, in radians, and how long that takes. */
+const TIP = { most: 0.87, seconds: 3.6 };
+/** What a full bed of earth weighs. More than this and she'd be on her bump stops. */
+const EARTH = 260;
 /** How far a load may hang out past a lowered side, and past the end of a lowered tailgate. */
 const OVERHANG = { side: 0.45, tail: 0.55 };
 
 export interface DriveInput { throttle: number; steer: number; handbrake: boolean }
 const IDLE: DriveInput = { throttle: 0, steer: 0, handbrake: true };
 
+const ACROSS = new Vector3(1, 0, 0);
 const ease = (k: number) => k * k * (3 - 2 * k);
 
 interface Wheel {
@@ -93,7 +98,22 @@ export class Truck {
   /** The tailgate while its chains hold it level with the floor. */
   private shelf!: RAPIER.Collider;
   /** What those weigh. */
-  ballast = 0;
+  private fitted = 0;
+  /** Everything riding along that isn't a load of its own. */
+  get ballast() { return this.fitted + this.earth * EARTH; }
+  /** Fitted with the ram that tips the bed. */
+  tipper = false;
+  /** Asked to go up. It comes down again by itself if she's driven off. */
+  raised = false;
+  /** How far up the bed is, 0 to 1. */
+  lift = 0;
+  /** Solid parts that go up with the bed, and where each sits when it's down. */
+  private tray = new Map<RAPIER.Collider, Vector3>();
+  /** Keeps what has slid off from ending up underneath. */
+  private skirt!: RAPIER.Collider;
+  private earth = 0;
+  private slid = 0;
+  private slab: RAPIER.Collider | null = null;
 
   // Scratch
   private q = new Quaternion();
@@ -141,11 +161,50 @@ export class Truck {
     const hull = RAPIER.ColliderDesc.convexHull(new Float32Array([-1, 1].flatMap((k) => profile.flatMap(([y, z]) => [k * (y > 1.2 ? 0.62 : 0.67), y, z]))))!;
     this.physics.world.createCollider(hull.setDensity(0).setFriction(0.15).setRestitution(0.05).setCollisionGroups(groups(Layer.Truck, ALL)).setSolverGroups(groups(Layer.Truck, ALL)), this.body);
     add(0.66, 0.07, 0.98, 0, bed.floor - 0.1, mid, 0.2);       // under-bed frame
-    add(bed.halfWidth + 0.04, 0.03, len + 0.03, 0, bed.floor - 0.03, mid, 1); // bed floor
+    this.lifts(add(bed.halfWidth + 0.04, 0.03, len + 0.03, 0, bed.floor - 0.03, mid, 1)); // bed floor
     for (const k of [1, -1]) this.walls[k > 0 ? 'left' : 'right'] = add(wall, gate, len, k * (bed.halfWidth + wall), bed.floor + gate, mid, 0.35);
     this.walls.tail = add(bed.halfWidth, gate, wall, 0, bed.floor + gate, bed.rear - wall, 0.35);
     this.shelf = add(bed.halfWidth, 0.02, gate, 0, bed.floor - 0.02, bed.rear - gate, 1);
     this.shelf.setEnabled(false);
+    for (const id of GATES) this.lifts(this.walls[id]);
+    this.skirt = add(0.5, 0.2, 0.42, 0, 0.36, bed.rear + 0.46, 0.2); this.skirt.setEnabled(false);
+  }
+
+  // ---- tipping the bed ----
+
+  private lifts(c: RAPIER.Collider) { const t = c.translationWrtParent()!; this.tray.set(c, new Vector3(t.x, t.y, t.z)); return c; }
+  get angle() { return TIP.most * ease(this.lift); }
+  /** How much earth is in the bed, 0 to 1. */
+  get soil() { return this.earth; }
+  /** `slid` is how much of it has gone to the tail, just for looks. */
+  setSoil(much: number, slid = 0) {
+    much = much < 0.012 ? 0 : Math.min(1, much);
+    if (much === this.earth && slid === this.slid) return;
+    const same = much === this.earth;
+    this.earth = much; this.slid = slid;
+    this.model.setEarth(much, slid);
+    if (same) return;
+    if (this.slab) { this.tray.delete(this.slab); this.physics.world.removeCollider(this.slab, true); this.slab = null; }
+    if (!much) return;
+    const { bed } = TRUCK, h = 0.03 + much * 0.12, len = (bed.front - bed.rear) / 2 - 0.03;
+    this.slab = this.lifts(this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(bed.halfWidth - 0.03, h, len).setTranslation(0, bed.floor + h, (bed.front + bed.rear) / 2)
+      .setMass(much * EARTH).setFriction(0.9).setCollisionGroups(groups(Layer.Truck, ALL)).setSolverGroups(groups(Layer.Truck, ALL)), this.body));
+    if (this.lift) this.poseTray();
+  }
+  /** Why the bed can't go up just now. */
+  get stuckDown() { return this.bolted.has('oven') ? 'Not with the oven on. It is bolted to the bed, and it is hot' : this.bolted.has('riders') ? 'Not with the benches out' : this.upright < 0.93 ? 'Not on a slope like this' : Math.abs(this.speed) > 0.6 ? 'Come to a stop first' : null; }
+  private poseTray() {
+    const a = this.angle, q = new Quaternion().setFromAxisAngle(ACROSS, -a), at = new Vector3();
+    for (const [c, rest] of this.tray) { at.copy(rest); at.y -= HINGE.y; at.z -= HINGE.z; at.applyQuaternion(q); at.y += HINGE.y; at.z += HINGE.z; c.setTranslationWrtParent(at); c.setRotationWrtParent(q); }
+    this.skirt.setEnabled(this.lift > 0.04);
+    this.shutter();
+  }
+  private stepTray(dt: number) {
+    if (this.raised && (!this.tipper || Math.abs(this.speed) > 2.4 || this.bolted.has('oven') || this.bolted.has('riders'))) this.raised = false;
+    const to = this.raised ? 1 : 0;
+    if (this.lift === to) return;
+    this.lift = clamp(this.lift + Math.sign(to - this.lift) * dt / TIP.seconds, 0, 1);
+    this.poseTray();
   }
 
   /** Fit whatever has been bought: looks go on the model, side boards also need to be solid. */
@@ -160,12 +219,16 @@ export class Truck {
     };
     for (const [id, boxes] of Object.entries(SOLID)) {
       if (upgrades.includes(id) === this.bolted.has(id)) continue;
+      for (const c of this.bolted.get(id) ?? []) this.tray.delete(c);
       for (const c of this.bolted.get(id) ?? []) this.physics.world.removeCollider(c, true);
       this.bolted.delete(id);
       if (upgrades.includes(id)) this.bolted.set(id, boxes.map(([hx, hy, hz, x, y, z]) => this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setDensity(0).setFriction(0.35).setCollisionGroups(groups(Layer.Truck, ALL)).setSolverGroups(groups(Layer.Truck, ALL)), this.body)));
     }
-    this.shutter();
-    this.ballast = (upgrades.includes('oven') ? 85 : 0) + (upgrades.includes('riders') ? 170 : 0);
+    for (const id of ['boards', 'removal']) for (const c of this.bolted.get(id) ?? []) if (!this.tray.has(c)) this.lifts(c);
+    this.tipper = upgrades.includes('tipper');
+    if (this.lift) this.poseTray();
+    this.poseModel(); this.shutter();
+    this.fitted = (upgrades.includes('oven') ? 85 : 0) + (upgrades.includes('riders') ? 170 : 0);
   }
 
   // ---- the gates of the bed ----
@@ -176,14 +239,16 @@ export class Truck {
     if (now) { this.swing[id] = open ? 1 : 0; this.hang = this.slack ? 1 : 0; }
     this.pose(id);
   }
-  private get slack() { return this.gates.left || this.gates.right; }
-  private pose(id: GateId) { this.model.setGate(id, ease(this.swing[id])); this.model.setHang(ease(this.swing.tail), ease(this.hang)); this.shutter(); }
+  private get slack() { return this.gates.left || this.gates.right || this.lift > 0.02; }
+  private pose(id: GateId) { this.model.setGate(id, ease(this.swing[id])); this.poseModel(); this.shutter(); }
+  private poseModel() { this.model.setLift(this.angle); this.model.setHang(ease(this.swing.tail), ease(this.hang)); }
   /** Only a gate that's up holds anything in, and only one right down holds anything up. */
   private shutter() {
     const shut = (id: GateId) => this.swing[id] < 0.3;
-    for (const id of GATES) this.walls[id].setEnabled(shut(id));
+    // Once the bed is on its way up the tailgate swings free, and holds nothing in
+    for (const id of GATES) this.walls[id].setEnabled(shut(id) && (id !== 'tail' || this.lift < 0.04));
     this.shelf.setEnabled(this.swing.tail > 0.9 && this.hang < 0.1);
-    for (const [part, cs] of this.bolted) if (part === 'boards' || part === 'removal') cs.forEach((c, i) => c.setEnabled(shut(GATES[i])));
+    for (const [part, cs] of this.bolted) if (part === 'boards' || part === 'removal') cs.forEach((c, i) => c.setEnabled(shut(GATES[i]) && (i < 2 || this.lift < 0.04)));
   }
   private swingGates(dt: number) {
     for (const id of GATES) {
@@ -196,12 +261,13 @@ export class Truck {
     if (this.hang !== to) { this.hang = clamp(this.hang + Math.sign(to - this.hang) * dt / 0.45, 0, 1); this.pose('tail'); }
   }
   /** Why a gate can't be let down just now. */
-  fixed(id: GateId) { return this.bolted.has('riders') && id !== 'tail' ? 'The benches are out. That side has to stay up' : null; }
+  fixed(id: GateId) { return this.earth ? 'Not with a bed full of earth' : this.bolted.has('riders') && id !== 'tail' ? 'The benches are out. That side has to stay up' : null; }
   /**
    * Where on the bed the middle of a load can go, given its half sizes; the floor by itself for anything that fits on it.
    * With a gate down, something too big can hang out over it. Null if it won't go on.
    */
   bounds(hx: number, hz: number) {
+    if (this.earth || this.lift > 0.02) return null;
     const b = TRUCK.bed, { left, right, tail } = this.gates, wide = hx > b.halfWidth, long = hz * 2 > this.bedFront - b.rear;
     const x0 = -b.halfWidth - (wide && right ? OVERHANG.side : 0) + hx, x1 = b.halfWidth + (wide && left ? OVERHANG.side : 0) - hx;
     const z0 = b.rear - (tail ? (this.level ? b.gate : 0) + (long ? OVERHANG.tail + (this.level ? 0 : b.gate) : 0) : 0) + hz, z1 = this.bedFront - hz;
@@ -244,6 +310,7 @@ export class Truck {
   // ---- simulation --------------------------------------------------------------
 
   step(dt: number) {
+    this.stepTray(dt);
     const H = HANDLING, S = H.suspension, b = this.body;
     const q = this.q.copy(b.rotation()).clone(), pos = this.pos.copy(b.translation()).clone();
     this.vel.copy(b.linvel()); this.ang.copy(b.angvel()); this.com.copy(b.worldCom());
@@ -369,7 +436,7 @@ export class Truck {
     const g = new Vector3(0, -9.81, 0), slide = g.addScaledVector(up, 9.81 * up.y).multiplyScalar(dt);
     const lv = b.linvel();
     const want = new Vector3(pull.x - lv.x - slide.x, 0, pull.z - lv.z - slide.z).clampLength(0, 0.25);
-    b.applyImpulse(want.multiplyScalar(HANDLING.mass), true);
+    b.applyImpulse(want.multiplyScalar(HANDLING.mass + this.earth * EARTH), true);
     const av = b.angvel();
     b.setAngvel({ x: av.x, y: av.y * 0.7, z: av.z }, true);
   }
@@ -429,6 +496,7 @@ export class Truck {
   /** How far forward a load can go, with an oven or anything else bolted in. */
   get bedFront() { return TRUCK.bed.front - (this.bolted.has('oven') ? OVEN.half[2] * 2 + 0.04 : 0); }
 
+  private shown = 0;
   /** Per-frame visuals. */
   update(dt: number) {
     this.wheels.forEach((w, i) => this.model.setWheel(i, w.hard.y - w.length, w.front ? this.steer : 0, w.spin));
@@ -436,6 +504,7 @@ export class Truck {
     this.model.setLights(this.occupied && this.braking, this.occupied && this.speed < -0.2 && this.input.throttle < 0, this.occupied && this.conditions.dark > 0.24);
     this.model.setWipers(dt, this.occupied && this.conditions.rain > 0.06 ? 0.7 + this.conditions.rain : 0);
     this.swingGates(dt);
+    if (this.lift !== this.shown) { this.shown = this.lift; this.poseModel(); }
     this.model.update(dt);
   }
 }

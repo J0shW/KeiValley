@@ -3,6 +3,7 @@ import { SphereGeometry } from 'three';
 import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, vendingMachine, WOOD } from './Buildings';
 import { bicycle, downpipe, gasBottles, weeds, woodpile } from './Details';
 import type { Kit } from './Kit';
+import { heapShape, heapSize } from '../vehicle/earth';
 import { registerSign } from './materials';
 import { signTexture } from './textures';
 import { lantern, noren } from './VillageBuildings';
@@ -112,6 +113,26 @@ export function depot(kit: Kit) {
     kit.solid(4.8, 3.3, 2.5, 0, 1.6, 0); kit.box('corrugated', '#8b9a94', 5.4, 0.08, 3.4, 0, 3.5, 0, { rx: 0.08 });
   });
   for (const [x, c] of [[-10.6, TILE.grey], [-9, TILE.blue], [-7.4, TILE.brown]] as const) { kit.box('timber', '#a58a63', 1.2, 0.14, 1.2, x, 0.12, 1.6); for (let i = 0; i < 6; i++) kit.box('tiles', c, 1, 0.09, 1, x, 0.24 + i * 0.1, 1.6); kit.solid(1.2, 0.8, 1.2, x, 0.4, 1.6); }
+}
+
+/** Somewhere to dig: a cut in the hill behind, a heap of good earth, and a hut to keep the kettle in. */
+export function earthYard(kit: Kit) {
+  // Banks of earth round the back, where the digging has been going on for years
+  const mound = (x: number, z: number, r: number, h: number) => { const g = heapShape(1, Math.round(r * 90), () => 0), k = heapSize(1); g.scale(r / k.r, h / k.h, (r * 0.86) / k.r); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r / k.r, uv.getY(i) * r / k.r); kit.geo('soil', '#efe4d6', g, x, -0.02, z); };
+  mound(-6.4, -4.7, 2.9, 1.8); mound(-8.7, -6.2, 2.6, 1.4); mound(-4, -7, 2.4, 1.05);
+  kit.solid(3.4, 1.6, 2.8, -6.6, 0.5, -5); kit.solid(3, 1.2, 2.4, -8.7, 0.3, -6.3); kit.solid(2.6, 0.9, 2, -4, 0.2, -7.1);
+  kit.geo('stone', '#b9b0a0', new SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.9, 0.8, 1.65), 9, -0.06, -6.2); kit.solid(2.2, 0.9, 1.8, 9, 0.2, -6.2);
+  // Old sleepers along the sides
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) kit.box('timber', i % 2 ? '#5a4636' : '#665040', 0.24, 0.24, 2.4, s * 11.8, 0.1, -7 + i * 2.6, { solid: true, ry: 0.03 * (i % 3 - 1) });
+  kit.at(7.4, 0, -4, -0.22, () => {
+    kit.box('corrugated', '#7d8f86', 3, 2.3, 2.3, 0, 1.2, 0, { solid: true }); kit.box('corrugated', '#6f5a48', 3.5, 0.07, 2.9, 0, 2.46, 0.1, { rx: 0.09 });
+    kit.box('planks', '#6b4f38', 0.85, 1.85, 0.06, -0.75, 0.98, 1.17); sash(kit, 1.05, 0.8, 0.62, 1.1, 1.17, { panes: 2, frame: STEEL }); kit.lamp(0, 2.1, 1.6, 0.8);
+    board(kit, 'pit', '岩田土場', 0, 2.72, 1.32, 2.6, '#4f6a4a');
+    kit.box('planks', '#8a6544', 1.3, 0.05, 0.34, 0.6, 0.43, 1.6); for (const x of [0.1, 1.1]) kit.box('planks', '#7a573a', 0.06, 0.4, 0.3, x, 0.2, 1.6); kit.seat(0.6, 0.46, 1.6, 0, 0.5);
+    for (let i = 0; i < 3; i++) kit.cyl('timber', '#a58a63', 0.017, 0.017, 1.45, -1.2 - i * 0.1, 0.74, 1.24, { rx: -0.09 }); for (let i = 0; i < 3; i++) kit.box('metal', '#6e7476', 0.2, 0.26, 0.03, -1.2 - i * 0.1, 0.14, 1.3, { rx: -0.2 });
+  });
+  // Two cones and a rope of flags, so people know which way in
+  for (const x of [-4.6, 6]) { kit.cyl('plain', '#d9562f', 0.03, 0.16, 0.55, x, 0.29, 7.4, { seg: 14 }); kit.box('plain', '#c94c28', 0.38, 0.04, 0.38, x, 0.03, 7.4); kit.cyl('plain', '#f3efe4', 0.085, 0.108, 0.11, x, 0.34, 7.4, { seg: 14 }); }
 }
 
 /** A small petrol station with its canopy lit after dark. */

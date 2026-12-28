@@ -28,6 +28,7 @@ import { Friendship } from './game/Friendship';
 import { COSMETICS, tune } from './game/garage';
 import { Garden } from './game/Garden';
 import { Gates } from './game/Gates';
+import { EarthRun } from './game/EarthRun';
 import { IceRun } from './game/IceRun';
 import { ISAMU, IceStand, PRICE, type Flavour } from './game/IceStand';
 import { Boar } from './game/Boar';
@@ -114,6 +115,13 @@ const QUALITY = [
   { pixelRatio: 0.75, grass: 0.25, shadow: 512, every: 3, light: true },
 ];
 
+/** What Iwata says over the engine. */
+const IWATA = [
+  ['Thirty years I have been moving this hill. Do not tell the hill.', 'Pull up alongside and stop. I will do the rest.'],
+  ['You wave when you go past. I like that. Most people wave at the digger.'],
+  ['Take the corners easy with a full bed. Every bump you hit, that is somebody\'s cabbages gone over the side.'],
+  ['My wife asked what I wanted for my birthday. I said a bigger bucket. I got a cake. It was a good cake.'],
+];
 const LANDSLIP = { x: 541.4, z: -1364.9, r: 7 };
 const TRUCK_SPAWN = by('home', 6.4, 2.5);
 const PLAYER_SPAWN = by('home', 3.2, 6.6, 0.9);
@@ -376,6 +384,13 @@ export class Game {
     this.plough = new Plough(this.state, t, this.truck);
     this.plough.onDone = (title, pay) => { this.hud.toast(`${title}: ${yen(pay)}`, '済'); this.sound.done(); this.friends.add('riku', 2); };
     this.ice = new IceRun(this.state, this.physics, t, this.truck, this.cargo, this.weather, this.scene, this.island.lamps, this.spots, floor, fares, () => this.iceHouse(), () => this.stand.trading);
+    this.earth = new EarthRun(this.state, this.physics, this.truck, this.cargo, this.scene, this.spots, floor, fares);
+    this.earth.onSay = (what) => this.hud.toast(what);
+    this.earth.onScoop = (part, near) => { if (part === 'dig') this.sound.dig(); else { this.sound.pour(); this.sound.thud(2.2 * near); } };
+    this.earth.onSlump = (near) => this.sound.slump(near); this.earth.onLand = (near) => this.sound.thud(3 * near);
+    this.earth.onDust = (at, v) => this.dust.emit(at, v, '#8a6d50', 0.55, 0.3, 1.1);
+    this.earth.onDone = (title, pay, much, thanks) => { this.hud.toast(`${title}: ${much > 0.93 ? 'a full bed, tipped out' : `${Math.round(much * 100)}% of a bed got here`}. ${yen(pay)}`, '済'); this.hud.toast(thanks); this.sound.done(); if (this.state.s.following === title) this.follow(''); this.save(); };
+    this.earth.onTalk = (r) => { r.talking = true; const lines = this.earth.fitted ? IWATA[this.state.s.day % IWATA.length] : ['Earth! Best there is. Black all the way down. And you have come for it in THAT.', 'Get Daigo to put a ram under the bed. Then you only have to stop, and pull a lever, and look pleased with yourself.']; this.dialogue.start('Iwata', lines, () => { r.talking = false; }, [{ label: 'Who wants earth?', act: () => this.panel.show(this.menus.earth) }, { label: 'Goodbye' }]); };
     this.stand = new IceStand(this.state, this.physics, this.scene, this.spots, floor, () => this.weather.hour, () => this.works.isDone('beachhut'), () => this.typhoon.raging);
     this.stand.onTalk = this.town.onTalk;
     this.counters = new Counters(this.physics, this.scene, this.spots, floor, () => this.weather.hour, () => this.state.s.day, (shop) => shop !== 'grocer' || this.market.open('grocer'), (who) => { const v = this.villagers.get(who)!; return !v.indoors && (v.atWork || v.position.distanceTo(this.player.position) < 3); });
@@ -658,6 +673,7 @@ export class Game {
     this.deliveries.restore();
     this.works.restore();
     this.ice.restore();
+    this.earth.restore();
     this.typhoon.restore();
     this.ride.settle();
     this.benches.restore();
@@ -684,7 +700,7 @@ export class Game {
     tune(s.upgrades);
     this.cargo.netted = s.upgrades.includes('net');
     this.truck.studded = s.upgrades.includes('winter');
-    const winter = season.is('winter'), on: Record<string, boolean> = { plough: (this.plough.fitted = s.upgrades.includes('plough') && winter), oven: this.potato.fit(winter), icebed: (this.ice.fitted = s.upgrades.includes('icebed') && season.is('summer')), benches: (this.benches.fitted = s.upgrades.includes('benches') && season.is('spring')) || !this.benches.clear, removal: this.moves.fitted };
+    const winter = season.is('winter'), on: Record<string, boolean> = { tipper: (this.earth.fitted = s.upgrades.includes('tipper')), plough: (this.plough.fitted = s.upgrades.includes('plough') && winter), oven: this.potato.fit(winter), icebed: (this.ice.fitted = s.upgrades.includes('icebed') && season.is('summer')), benches: (this.benches.fitted = s.upgrades.includes('benches') && season.is('spring')) || !this.benches.clear, removal: this.moves.fitted };
     this.truck.fit([...s.upgrades.filter((u) => on[u] ?? true), ...(this.benches.aboard || !this.benches.clear ? ['riders'] : [])], s.worn, COSMETICS.find((c) => c.slot === 'paint' && s.worn.includes(c.id))?.color ?? '#eceae2');
   }
   /** Is the bay road still blocked? */
@@ -847,7 +863,7 @@ export class Game {
     const story = this.story.tasks();
     const orders: Task[] = this.market.due().map((o) => { const p = PLACE[BUYERS[o.buyer].place]; return { title: `Regular order: ${BUYERS[o.buyer].title}`, detail: `${o.left} ${o.left > 1 ? 'boxes' : 'box'} of ${LINES[o.line]}, whenever it suits`, ready: false, x: p.drop.x, z: p.drop.z }; });
     const box = by('home', LETTERS.x, LETTERS.z), post: Task[] = this.mailbox ? [{ title: 'Something in the letterbox', detail: this.post > 0 ? 'A card from Grandpa, at home' : 'A letter, at home', ready: true, lead: true, x: box.x, z: box.z }] : [];
-    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
+    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.earth.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
   }
   /** The one the marker points to, if you've asked to follow anything. */
   tracked(tasks = this.tasks()): Task | undefined { const { following } = this.state.s; return following ? tasks.find((t) => t.title === following) : undefined; }
@@ -1010,6 +1026,21 @@ export class Game {
   takeIce(i: number) { this.panel.close(); this.ice.take(i); const w = this.ice.current; if (w) this.follow(w.title); this.sound.thud(1.6); this.save(); }
   returnIce() { this.ice.putBack(); this.sound.thud(1.2); }
   get iceRun() { return this.ice; }
+  private earth!: EarthRun;
+  get earthRun() { return this.earth; }
+  takeEarth(i: number) { this.panel.close(); this.earth.take(i); const w = this.earth.current; if (w) { this.follow(w.title); this.hud.toast(w.title, '受'); } this.sound.paper(); this.save(); }
+  dropEarth() { this.earth.drop(); this.sound.paper(); }
+  /** From the driver's seat, with the digger idling alongside. */
+  private yardSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => 'See who wants earth', use: () => this.panel.show(this.menus.earth) };
+  /** Is there any point in a lever for the bed just now? */
+  private get tipReady() { const t = this.truck; return this.driving && t.tipper && !this.potato.aboard && Math.abs(t.speed) < 2.5 && (t.raised || t.lift > 0 || t.soil > 0 || this.cargo.loaded().length > 0); }
+  /** Up, or down again. */
+  private tip() {
+    const t = this.truck;
+    if (t.raised) { t.raised = false; this.sound.paper(); return; }
+    if (t.stuckDown) { this.hud.toast(t.stuckDown); return; }
+    t.raised = true; this.cruise = null; this.sound.gate(true);
+  }
   private song() {
     const why = this.potato.toggle(this.weather.hour);
     if (why) { this.hud.toast(why); return; }
@@ -1188,7 +1219,7 @@ export class Game {
     this.festival.userData.glow.emissiveIntensity = 0.25 + this.weather.dark * 0.4;
     this.announcePlaces(focus);
     const mode = this.driving ? 'drive' : this.skiff.aboard ? 'row' : this.cargo.held ? 'carry' : 'walk';
-    this.hud.setMode(mode, this.potato.aboard && this.potato.left > 0);
+    this.hud.setMode(mode, this.potato.aboard && this.potato.left > 0 ? 'Song' : this.tipReady ? 'Tip bed' : null);
     this.touch.setMode(mode);
     if (this.driving) this.hud.setSpeed(this.truck.speed);
     this.calm.update(dt, this.settings.now.calm, {
@@ -1230,6 +1261,8 @@ export class Game {
     this.seasonal.update();
     this.plough.update(this.driving, this.weather.snow > 0.2);
     this.ice.update(dt, this.rig.camera.position);
+    this.earth.update(dt, this.rig.camera.position, this.weather.hour);
+    { const t = this.truck, moving = t.raised ? t.lift < 1 : t.lift > 0; this.sound.setRam(moving ? (t.raised ? 1 : 0.6) : 0, t.lift); document.body.classList.toggle('tipready', this.tipReady); document.body.classList.toggle('tipped', t.raised); }
     this.benches.update(dt, { driving: this.driving, hour: this.weather.hour, eye: this.rig.camera.position, away: !!this.boat.voyage || this.typhoon.raging });
     this.counters.update(dt, this.rig.camera.position);
     this.moves.update(dt, this.rig.camera.position, this.clock, this.weather.raining);
@@ -1297,7 +1330,7 @@ export class Game {
       return;
     }
     if (i.hit('KeyB') || i.hit('KeyI')) { this.fishing.stop(); this.menus.open('bag'); return; }
-    if (this.driving && i.hit('KeyT') && this.potato.aboard) this.song();
+    if (this.driving && i.hit('KeyT')) { if (this.potato.aboard) this.song(); else if (this.tipReady) this.tip(); }
     if (this.driving && i.hit('KeyC')) { const slow = this.potato.singing; this.cruise = this.cruise === null && this.truck.speed > (slow ? 0.5 : 4) ? (slow ? 2.8 : this.truck.speed) : null; this.sound.paper(); }
     if (i.hit('KeyO')) { this.fishing.stop(); this.menus.open('options'); return; }
     if (i.hit('KeyG')) this.settings.set('corner', !this.settings.now.corner);
@@ -1450,6 +1483,7 @@ export class Game {
       this.action = !prompt || this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : { type: 'use', spot, prompt: this.rests.on && !this.input.touch ? `${prompt}, or R to let an hour go by` : prompt };
     }
     else if (this.action?.type === 'exit' && Math.abs(this.truck.speed) < 0.6 && boat.loaded) this.action = { type: 'use', spot: this.boatSpot, prompt: this.boatSpot.prompt()! };
+    else if (this.action?.type === 'exit' && this.earth.asking) this.action = { type: 'use', spot: this.yardSpot, prompt: this.yardSpot.prompt()! };
     if (this.action?.type === 'use' && this.action.spot.seat && this.rests.price && !this.input.touch) this.action.prompt += ', or R just to sit';
     const wait = !this.action ? '' : this.rests.on ? 'Wait an hour' : this.action.type === 'use' && this.action.spot.seat && this.rests.price ? 'Just sit' : '';
     document.body.classList.toggle('alt', !!wait || (this.action?.type === 'use' && this.action.prompt.startsWith('Plant') && this.garden.canSwitch()));
