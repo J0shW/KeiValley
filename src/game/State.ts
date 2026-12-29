@@ -139,6 +139,8 @@ export interface GameState {
   showers?: { best: Partial<Record<SeasonId, number>>; day: number };
   /** What you wished for, until the end of the next day. */
   wish?: { day: number; luck: Luck };
+  /** Okuyama's snow lanterns: how well each of yours was packed (-1 for one that has been driven over), and who the last was for. */
+  snow?: { day: number; made: Record<number, number>; candles?: boolean; lit?: boolean; /** And the last one too. */ last?: boolean; years?: number; who?: 'grandpa' | 'folks' | 'next' };
   /** How many of Grandpa's postcards have been read. */
   cards: number;
   /** Letters opened, and the day of the last one. */

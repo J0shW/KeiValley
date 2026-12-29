@@ -8,6 +8,7 @@ import { chalkRing, setDown } from './drops';
 import { boxValue, isGood } from './goods';
 import { season, type SeasonId } from '../world/Season';
 import { about } from './seasonal';
+import { falls } from './events';
 import { tidy, type Fares } from './fares';
 import { PLACE, type PlaceId } from './places';
 import { GROWTH, type ChangeId } from './growth';
@@ -155,6 +156,9 @@ const TENTH = GROWTH.findIndex((c) => c.id === 'kubo');
 const ten = (note: string) => note.replace(/\bnine (children|yellow)/, 'ten $1').replace(/\bNine (children|yellow)/, 'Ten $1').replace('Eight of them', 'Nine of them');
 
 const FIRST: Draft = { kind: 'parcel', title: 'Out past the paddies', note: 'A parcel for Tomoe\'s farm. West along the coast, then up between the rice. The farm road brings you home round the back.', need: { parcel: 1 }, from: 'hall', to: 'farm' };
+/** For the snow lanterns. */
+export const CANDLES = 'Candles for Okuyama';
+const LIGHTS: Draft = { kind: 'parcel', title: CANDLES, note: 'Every candle in the shop, for the snow lanterns. The more there are, the more of the street gets lit. Before dark on the night, or it is only wax.', need: { parcelSmall: 2 }, from: 'shop', to: 'upstore' };
 const MAX_JOBS = 4;
 
 /**
@@ -192,6 +196,7 @@ export class Deliveries {
     };
     const some = (from: Template[], n: number) => { for (let tries = 0; n > 0 && tries < 20; tries++) if (push(pick(r, from)(r))) n--; };
     if (day === 1) push(FIRST); // somewhere new, and a different way home
+    if ((falls('snow', this.state) || falls('snow', this.state, 1)) && !s.snow?.candles) push(LIGHTS);
     if (day > 1) some(SEASONAL[season.id], 1);
     some(PARCELS, 1);
     if (day >= 2 && Math.floor(day) % 2 === 0) some(OUTSIZE, 1);

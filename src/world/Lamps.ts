@@ -73,18 +73,24 @@ export class Lamps {
 
   /** New lamps in the lighthouse, or old ones. */
   setBeacon(k: number) { if (k === this.brightness) return; this.brightness = k; this.beacon.power = 0.6 + 4.4 * k; this.stale = true; }
+  /** Somewhere the street lamps have been put out on purpose. The small ones with a flame in them stay on. */
+  get hush() { return this.quiet; }
+  set hush(h: { x: number; z: number; r: number } | null) { if (h !== this.quiet) { this.quiet = h; this.stale = true; } }
+  private quiet: { x: number; z: number; r: number } | null = null;
+  private live: Lamp[] = [];
   add(more: Lamp[]) { this.lamps.push(...more); this.stale = true; }
   remove(some: Lamp[]) { const gone = new Set(some); this.lamps = this.lamps.filter((l) => !gone.has(l)); this.stale = true; }
   private stale = false;
   private gather() {
     this.stale = false;
-    const all = [...this.lamps, this.beacon], g = new BufferGeometry();
+    const q = this.quiet; this.live = q ? this.lamps.filter((l) => l.always || Math.hypot(l.at.x - q.x, l.at.z - q.z) > q.r) : this.lamps;
+    const all = [...this.live, this.beacon], g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(all.flatMap((l) => l.at.toArray())), 3));
     g.setAttribute('power', new BufferAttribute(new Float32Array(all.map((l) => l.power)), 1));
     g.setAttribute('always', new BufferAttribute(new Float32Array(all.map((l) => (l.always ? 0.7 : 0))), 1));
     this.points.geometry.dispose();
     this.points.geometry = g;
-    this.pools.gather(this.lamps);
+    this.pools.gather(this.live);
   }
 
   /** Lamps that are going somewhere. */
@@ -104,7 +110,7 @@ export class Lamps {
     this.beam.visible = on > 0;
     this.beamMaterial.uniforms.uOn.value = on * this.brightness * (1 + 9 * (1 - smoothstep(14, 70, player.distanceTo(this.beacon.at)))) * (0.1 + shared.uMist.value * 0.16 + shared.uRain.value * 0.06);
 
-    const all = this.moving.length && on > 0 ? [...this.lamps, ...this.moving] : this.lamps;
+    const all = this.moving.length && on > 0 ? [...this.live, ...this.moving] : this.live;
     const n = this.lights.length, want = Math.max(n, LAMPS), near: { d: number; i: number }[] = [];
     all.forEach((l, i) => {
       const d = l.at.distanceToSquared(focus);

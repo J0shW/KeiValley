@@ -25,10 +25,14 @@ const MAKE: Record<string, (put: Put) => void> = {
     const g = new SphereGeometry(0.023, 11, 8).toNonIndexed(), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const [x, y, z] = [q.getX(i), q.getY(i), q.getZ(i)], k = 1 + 0.16 * Math.sin(x * 190 + 1) * Math.cos(y * 160) + 0.1 * Math.sin(z * 260); q.setXYZ(i, x * k * 1.2, y * k * 0.86, z * k); }
     g.computeVertexNormals(); p(g, new MeshStandardMaterial({ color: '#2b2826', roughness: 0.38, metalness: 0.45, flatShading: true }), 0, 0.027, 0);
   },
+  'snow-light': (p) => {
+    p(new CylinderGeometry(0.018, 0.0235, 0.046, 22), new MeshStandardMaterial({ color: '#e6eef6', roughness: 0.25, emissive: '#ff9a4a', emissiveIntensity: 0.22 }), 0, 0.026, 0); p(new CylinderGeometry(0.027, 0.029, 0.006, 24), mat('#5b4433', 0.6), 0, 0.003, 0);
+    const hot = new MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ff9d3f', emissiveIntensity: 1.5 }); p(new BoxGeometry(0.014, 0.014, 0.004), hot, 0, 0.014, 0.0215); p(new CylinderGeometry(0.007, 0.007, 0.004, 14).rotateX(Math.PI / 2), hot, 0, 0.021, 0.021);
+  },
   'toy-duck': (p) => { const yellow = mat('#f2c230', 0.35); p(new SphereGeometry(0.025, 16, 12).scale(0.9, 0.72, 1.15), yellow, 0, 0.018, -0.004); p(new SphereGeometry(0.0165, 14, 12), yellow, 0, 0.044, 0.01); p(new ConeGeometry(0.0095, 0.016, 8), yellow, 0, 0.028, -0.031, -0.9); p(new SphereGeometry(0.0075, 10, 8).scale(1.25, 0.45, 1.2), mat('#e2762a'), 0, 0.041, 0.0265); eyes(p, 0.0085, 0.049, 0.0228, 0.0026); },
 };
 /** Where each has settled along the dashboard, on the passenger's side of the dials. */
-const PLACE: Record<string, [number, number]> = { 'toy-duck': [0.01, 1.35], 'toy-squid': [0.1, 1.42], 'toy-daruma': [0.29, 1.36], 'toy-frog': [0.37, 1.35], 'toy-truck': [0.455, 1.355], 'toy-onigiri': [0.54, 1.35], 'star-stone': [0.195, 1.33] };
+const PLACE: Record<string, [number, number]> = { 'toy-duck': [0.01, 1.35], 'toy-squid': [0.1, 1.42], 'toy-daruma': [0.29, 1.36], 'toy-frog': [0.37, 1.35], 'toy-truck': [0.455, 1.355], 'toy-onigiri': [0.54, 1.35], 'star-stone': [0.195, 1.33], 'snow-light': [0.105, 1.335] };
 
 export function buildToys(worn: string[]) {
   const all = new Group();

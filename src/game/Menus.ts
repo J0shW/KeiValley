@@ -70,7 +70,7 @@ export class Menus {
     });
     return {
       title: 'Delivery board', aside: `${this.s.jobs.length} of 4 in hand`,
-      rows: [{ title: 'Coming up', head: true }, ...this.g.coming.map((e): Row => ({ title: e.title, stamp: e.id === 'auction' ? '魚' : '星', right: e.days === 0 ? 'today' : e.days === 1 ? 'tomorrow' : `in ${e.days} days`, detail: `${e.place.replace(/^./, (c) => c.toUpperCase())}, ${e.when}. ${e.about}` })), ...(offers.length ? [{ title: 'Pinned up today', head: true }, ...offers] : []), ...this.wanted(), ...this.inHand()],
+      rows: [{ title: 'Coming up', head: true }, ...this.g.coming.map((e): Row => ({ title: e.title, stamp: e.id === 'auction' ? '魚' : e.id === 'snow' ? '灯' : '星', right: e.days === 0 ? 'today' : e.days === 1 ? 'tomorrow' : `in ${e.days} days`, detail: `${e.place.replace(/^./, (c) => c.toUpperCase())}, ${e.when}. ${e.about}` })), ...(offers.length ? [{ title: 'Pinned up today', head: true }, ...offers] : []), ...this.wanted(), ...this.inHand()],
       empty: 'All done for today. New notes go up every morning.',
     };
   };

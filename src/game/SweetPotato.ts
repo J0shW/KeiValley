@@ -82,6 +82,8 @@ export class SweetPotato {
   }
 
   get owned() { return this.state.s.upgrades.includes('oven') && this.winter; }
+  /** A whole street of people standing about in the cold. */
+  crowd: () => boolean = () => false;
   /** Set from outside: is it cold enough for any of this? */
   winter = false;
   private get home() { const t = this.truck.model.group.position; return Math.hypot(t.x - this.rack.x, t.z - this.rack.z) < 18; }
@@ -129,7 +131,7 @@ export class SweetPotato {
   }
 
   /** How many doors in ten open. Better as it gets colder and nearer supper. */
-  private hunger(hour: number, cold: number) { return Math.min(0.8, 0.36 + (hour > 14.5 ? 0.16 : 0) + (hour > 16.5 ? 0.12 : 0) + cold * 0.1); }
+  private hunger(hour: number, cold: number) { return this.crowd() ? 0.97 : Math.min(0.8, 0.36 + (hour > 14.5 ? 0.16 : 0) + (hour > 16.5 ? 0.12 : 0) + cold * 0.1); }
 
   update(dt: number, s: { driving: boolean; hour: number; cold: number; villagers: Iterable<Villager>; near: boolean }) {
     if (!this.aboard) { if (this.queue.length) this.reset(); return; }
@@ -174,7 +176,7 @@ export class SweetPotato {
     if (this.queue.filter((c) => c.stage !== 'home').length >= (this.walkers.light ? 4 : 6)) return;
     const at = this.truck.model.group.position, served = this.log.served, want = () => (this.r() < 0.68 ? 1 : this.r() < 0.8 ? 2 : 3);
     if (Math.hypot(at.x - this.spot.x, at.z - this.spot.z) > ON) this.spot = { x: at.x, z: at.z, n: 0 };
-    if (this.spot.n >= PATCH) return;
+    if (this.spot.n >= (this.crowd() ? PATCH * 3 : PATCH)) return;
     const stroller = this.walkers.out.find((p) => !p.errand && !this.asked.has(p.id) && p.position.distanceTo(at) < reach * 0.8);
     if (stroller) {
       this.asked.add(stroller.id);
