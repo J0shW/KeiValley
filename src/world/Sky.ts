@@ -10,7 +10,7 @@ const SHADOW_RANGE = 58;
 
 const skyFragment = /* glsl */ `
   varying vec3 vDir;
-  uniform float uTowers, uTime, uDrift, uCover, uMist, uNight, uDusk, uFlash;
+  uniform float uTowers, uTime, uDrift, uCover, uMist, uNight, uDusk, uFlash, uStars;
   uniform vec3 uSunDir, uMoonDir, uHorizon, uMid, uZenith, uAir;
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float vnoise(vec2 p) {
@@ -49,6 +49,12 @@ const skyFragment = /* glsl */ `
       float star = smoothstep(0.42, 0.05, length(fract(s) - 0.5)) * step(0.988, pick) * (0.35 + 0.65 * hash(id.yz + 3.1));
       star *= 0.75 + 0.25 * sin(uTime * 2.0 + pick * 900.0);
       col += vec3(0.85, 0.92, 1.0) * star * uNight * clear * smoothstep(0.02, 0.25, y) * 1.3;
+      if (uStars > 0.0) { // far more of them, thickest along one band, on the nights people go up a mountain for
+        vec3 n = normalize(vec3(0.62, 0.42, -0.66)), f = d * 330.0, fi = floor(f);
+        float band = exp(-pow(dot(d, n) * 3.6, 2.0)), dust = fbm(d.xz * 3.1 + d.y * 2.3), few = hash(fi.xy + fi.z * 3.71);
+        col += vec3(0.8, 0.88, 1.0) * smoothstep(0.45, 0.05, length(fract(f) - 0.5)) * step(0.986 - band * 0.03, few) * (0.12 + 0.38 * hash(fi.yz)) * uStars * uNight * clear * smoothstep(0.04, 0.3, y);
+        col += mix(vec3(0.09, 0.11, 0.17), vec3(0.19, 0.17, 0.2), dust) * band * smoothstep(0.22, 0.72, dust) * uStars * uNight * clear * smoothstep(0.03, 0.4, y) * 0.75;
+      }
       float m = dot(d, uMoonDir);
       vec3 side = normalize(cross(uMoonDir, vec3(0.0, 1.0, 0.0)));
       vec2 face = vec2(dot(d, side), dot(d, cross(side, uMoonDir))) * 60.0;

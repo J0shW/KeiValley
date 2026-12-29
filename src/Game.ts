@@ -40,6 +40,12 @@ import { IceRun } from './game/IceRun';
 import { ISAMU, IceStand, PRICE, type Flavour } from './game/IceStand';
 import { Boar } from './game/Boar';
 import { FilmNight } from './game/FilmNight';
+import { Auction } from './game/Auction';
+import { MeteorNight } from './game/MeteorNight';
+import { daysTo, EVENTS, falls, HAMMER, SHOWERS, titleOf, type EventId } from './game/events';
+import { Lots } from './ui/Lots';
+import { Meteors } from './world/Meteors';
+import type { Luck } from './game/Fortunes';
 import { Fox } from './game/Fox';
 import { Penalties } from './game/Penalties';
 import { FORTUNE, Fortunes } from './game/Fortunes';
@@ -103,7 +109,7 @@ import { pullIn } from './world/Verge';
 import { by, onIsland, PADDIES, PLACES, SITES, type SiteId } from './world/layout';
 import { BOARD_AT } from './world/VillageBuildings';
 import { shared } from './world/materials';
-import { season, year, SEASON_NAMES, type SeasonId } from './world/Season';
+import { season, SEASON_DAYS, year, SEASON_NAMES, type SeasonId } from './world/Season';
 import { PICNICS, Seasonal } from './world/Seasonal';
 import { Sky } from './world/Sky';
 import { tracks } from './world/Tracks';
@@ -470,7 +476,7 @@ export class Game {
     this.deliveries.bonus = () => (this.fortunes.has('road') ? 1.1 : 1);
     this.friends.warm = () => this.fortunes.has('people');
     this.squid = new Squid(this.scene);
-    this.wildAndFilms();
+    this.wildAndFilms(); this.gatherings();
     this.waterside();
     this.rests.onBath = () => { this.sound.splash(true); if (this.bathed !== this.state.s.day) { this.bathed = this.state.s.day; this.friends.add('setsu', 3); } };
     this.rests.onThought = (line, stamp, id) => {
@@ -538,7 +544,7 @@ export class Game {
     this.fishing.onSplash = (big) => this.sound.splash(big);
     this.panel.onClose = () => { this.input.lockPointer(); };
     // Escape belongs to the browser while it holds the mouse; letting go of the mouse is how we hear about it
-    document.addEventListener('pointerlockchange', () => { if (!this.input.locked && !this.input.touch && this.free) this.menus.open(); });
+    document.addEventListener('pointerlockchange', () => { if (!this.input.locked && !this.input.touch && this.free && !this.auction.on) this.menus.open(); });
     this.dialogue.onAnswered = () => { if (!this.panel.open && !this.dialogue.open) this.input.lockPointer(); };
     this.placeSpots();
 
@@ -585,7 +591,7 @@ export class Game {
   /** Doors, boards and shelves around the village. */
   private placeSpots() {
     const T = this.island.terrain, home = SITES.find((s) => s.kind === 'home')!, hall = SITES.find((s) => s.kind === 'hall')!, y = T.siteHeight(home);
-    this.spots.add({ ...by('home', -0.5, 1.2), y, r: 1.9, prompt: () => 'Sleep until morning', use: () => this.sleep() });
+    this.spots.add({ ...by('home', -0.5, 1.2), y, r: 1.9, prompt: () => 'Sleep until morning', use: () => this.bedtime() });
     this.spots.add({ ...by('home', LETTERS.x, LETTERS.z), y, r: 1.7, prompt: () => (this.post > 0 ? 'Read the postcard' : this.mail.waiting ? 'Read the letter' : null), use: () => (this.post > 0 ? this.readPost() : this.readLetter()) });
     this.spots.add({ ...by('home', 3.4, -2), y, r: 1.7, prompt: () => 'Open the storage', use: () => this.panel.show(this.menus.store) });
     this.spots.add({ ...by('home', WARDROBE_AT.x, WARDROBE_AT.z + 1.3), y, r: 1.7, prompt: () => (this.cargo.held ? null : 'Open the wardrobe'), use: () => this.panel.show(this.menus.wardrobe) });
@@ -660,7 +666,7 @@ export class Game {
     this.calendar(); this.weather.settle();
     this.island.mist.settle(...this.air);
     if (this.staying || this.skiff.aboard) this.player.setActive(true);
-    this.stand.forget(this.player.model); this.rests.forget(); this.penalties.forget(); this.films.forget(); this.fox.forget(); this.boar.forget();
+    this.stand.forget(this.player.model); this.rests.forget(); this.penalties.forget(); this.films.forget(); this.fox.forget(); this.boar.forget(); this.auction.forget(); this.stars.forget();
     if (this.driving) { this.driving = this.truck.occupied = false; this.player.setActive(true); }
     this.truck.model.group.updateMatrixWorld();
     // The ground has been reshaped here and there, so nothing is left buried in it
@@ -721,9 +727,12 @@ export class Game {
     tune(s.upgrades);
     this.cargo.netted = s.upgrades.includes('net');
     this.truck.studded = s.upgrades.includes('winter'); this.truck.lugged = s.upgrades.includes('tyres');
-    const winter = season.is('winter'), on: Record<string, boolean> = { tipper: (this.earth.fitted = s.upgrades.includes('tipper')), plough: (this.plough.fitted = s.upgrades.includes('plough') && winter), oven: this.potato.fit(winter), icebed: (this.ice.fitted = s.upgrades.includes('icebed') && season.is('summer')), benches: (this.benches.fitted = s.upgrades.includes('benches') && season.is('spring')) || !this.benches.clear, removal: this.moves.fitted };
+    const lift = this.lifts && s.upgrades.includes('benches'), winter = season.is('winter'), on: Record<string, boolean> = { tipper: (this.earth.fitted = s.upgrades.includes('tipper')), plough: (this.plough.fitted = s.upgrades.includes('plough') && winter), oven: this.potato.fit(winter && !lift), icebed: (this.ice.fitted = s.upgrades.includes('icebed') && season.is('summer')) && !lift, benches: (this.benches.fitted = s.upgrades.includes('benches') && (season.is('spring') || lift)) || !this.benches.clear, removal: this.moves.fitted && !lift };
     this.truck.fit([...s.upgrades.filter((u) => on[u] ?? true), ...(this.benches.aboard || !this.benches.clear ? ['riders'] : [])], s.worn, COSMETICS.find((c) => c.slot === 'paint' && s.worn.includes(c.id))?.color ?? '#eceae2');
   }
+  /** From five o'clock on the night of a shower, the benches go on, whatever else was there. */
+  private get lifts() { return falls('stars', this.state) && (this.dusk === this.state.s.day || intoDay(this.weather.hour) >= EVENING); }
+  private dusk = 0;
   /** Is the bay road still blocked? */
   private landslid = true;
   /** Things that change elsewhere because of what's been put right. */
@@ -896,6 +905,13 @@ export class Game {
   /** Where the year has got to. */
   private calendar() { const { season: held } = this.settings.now; season.set(this.state.s.day + (this.state.s.shift ?? 0), intoDay(this.weather.hour), held === 'auto' ? null : held); }
   private sleep() { this.transition(() => { this.pass(MORNING, true); this.story.deed('sleep'); }); }
+  /** If there's something on at dawn, there's an alarm clock. */
+  private bedtime() {
+    const h = this.weather.hour, early = this.settings.now.day === 'short' ? 3 : 4, away = h < 5 ? h < early : h >= HAMMER;
+    if (!falls('auction', this.state, 1) || !away) { this.sleep(); return; }
+    this.dialogue.start('The alarm clock', ['It is the fish auction in Hamasaki tomorrow, at five in the morning. That is a real time, apparently.'], undefined, [
+      { label: `Up at ${early === 3 ? 'three' : 'four'}`, act: () => this.transition(() => { this.pass(early); this.story.deed('sleep'); this.follow(titleOf('auction')); this.hud.toast(`${early === 3 ? 'Three' : 'Four'} in the morning. Even the birds are asleep`, '朝'); }) }, { label: 'Sleep in', act: () => this.sleep() }]);
+  }
   /** Shut your eyes until a certain hour, wherever you are. */
   rest(until: number) { this.panel.close(); this.transition(() => this.pass(until)); }
 
@@ -918,8 +934,24 @@ export class Game {
   /** Five o'clock: things have grown back, and there may be new notes up. */
   private evening() {
     this.state.s.picked = [];
+    if (falls('stars', this.state)) { this.dusk = this.state.s.day; this.applyTruck(); }
     if (this.deliveries.topUp(this.state.s.day)) this.hud.toast('A few new notes on the board');
+    for (const id of ['auction', 'stars'] as const) if (falls(id, this.state, 1)) this.notice(id);
     if (this.films.tonight) this.hud.toast(`Film night at the hall, from seven: ${this.films.film.title}`, '映');
+  }
+
+  /** On the local news, the evening before. */
+  private notice(id: EventId) {
+    const what = id === 'auction' ? 'Fish auction in Hamasaki at dawn tomorrow' : `${SHOWERS[season.id].name} tomorrow night, best from the observatory`;
+    this.hud.toast(what, id === 'auction' ? '魚' : '星');
+    if (this.driving && this.settings.now.songs) this.ticker.say('Local news', `${what}. ${id === 'auction' ? 'Bring fish, or bring money' : 'Bring something warm to wear'}`);
+  }
+  /** Both of them, soonest first, for the board. */
+  get coming() {
+    return (Object.keys(EVENTS) as EventId[]).map((id) => {
+      const over = id === 'auction' ? this.weather.hour >= HAMMER : false, first = daysTo(id, this.state), days = first === 0 && over ? 1 + [1, 2, 3, 4, 5].findIndex((n) => falls(id, this.state, n)) : first;
+      return { id, days, title: id === 'auction' ? 'Fish auction' : days <= SEASON_DAYS - season.day ? SHOWERS[season.id].name : 'Meteor shower', place: PLACE[EVENTS[id].place].name, when: EVENTS[id].when, about: id === 'auction' ? 'Sell what you have caught, or bid for what they have. There is always one very large tuna.' : 'Chairs provided. People there without a car would be glad of a lift, if you have benches.' };
+    }).sort((a, b) => a.days - b.days);
   }
 
   /** The things that happen overnight, whether or not you were in bed for them. */
@@ -930,7 +962,8 @@ export class Game {
     s.picked = [];
     this.deliveries.post(s.day);
     this.festival.visible = false;
-    this.called.clear(); this.refused.clear();
+    this.called.clear(); this.refused.clear(); this.applyTruck();
+    if (falls('stars', this.state)) this.hud.toast(`${SHOWERS[season.id].name} are tonight. Everybody will be up at the observatory`, '星');
     if (this.told !== season.id) this.turnOver(slept); else this.hud.announce(`${s.day}日目`, `Day ${s.day}`);
     const fresh = this.town.dawn();
     if (fresh) { this.hud.toast(`${fresh.news}.`, '新'); if (!s.following) this.follow(NEWS); }
@@ -963,7 +996,7 @@ export class Game {
     const story = this.story.tasks();
     const orders: Task[] = this.market.due().map((o) => { const p = PLACE[BUYERS[o.buyer].place]; return { title: `Regular order: ${BUYERS[o.buyer].title}`, detail: `${o.left} ${o.left > 1 ? 'boxes' : 'box'} of ${LINES[o.line]}, whenever it suits`, ready: false, x: p.drop.x, z: p.drop.z }; });
     const box = by('home', LETTERS.x, LETTERS.z), post: Task[] = this.mailbox ? [{ title: 'Something in the letterbox', detail: this.post > 0 ? 'A card from Grandpa, at home' : 'A letter, at home', ready: true, lead: true, x: box.x, z: box.z }] : [];
-    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.book.tasks(this.state.s.following), ...this.only.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.earth.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
+    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.book.tasks(this.state.s.following), ...this.only.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.auction.tasks(), ...this.stars.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.earth.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
   }
   /** The one the marker points to, if you've asked to follow anything. */
   tracked(tasks = this.tasks()): Task | undefined { const { following } = this.state.s; return following ? tasks.find((t) => t.title === following) : undefined; }
@@ -1010,7 +1043,7 @@ export class Game {
   private films!: FilmNight; private fox!: Fox; private boar!: Boar;
   private bathed = 0;
   /** Sat down, or otherwise staying put on purpose. */
-  private get staying() { return this.stand.eating || this.rests.on || this.penalties.on || this.films.watching; }
+  private get staying() { return this.stand.eating || this.rests.on || this.penalties.on || this.films.watching || this.auction.on || this.stars.watching; }
   /** Stay put, looking about you, until it's time to get up. */
   private stay({ x, y, z, yaw }: { x: number; y: number; z: number; yaw: number }, side: number, pitch: number) {
     this.player.setActive(false);
@@ -1019,7 +1052,44 @@ export class Game {
     this.rig.cut(yaw + side, false); this.rig.pitch = pitch;
   }
   private getUp(to: Vector3, yaw: number) { this.player.setActive(true); this.player.teleport(to, yaw); }
-  private riseUp() { if (this.stand.eating) this.stand.rise(this.player.model); this.rests.rise(); this.penalties.stop(); if (this.films.watching) this.transition(() => this.films.leave()); }
+  private riseUp() { this.stars.rise(); if (this.stand.eating) this.stand.rise(this.player.model); this.rests.rise(); this.penalties.stop(); if (this.films.watching) this.transition(() => this.films.leave()); }
+  // ---- set days, in far places --------------------------------------------------------
+  private auction!: Auction; private stars!: MeteorNight; private meteors!: Meteors; private tally = document.createElement('div');
+  private gatherings() {
+    const { state } = this, t = this.island.terrain, ground = (x: number, z: number) => this.floor(x, z), hour = () => this.weather.hour;
+    const up = (to: { x: number; z: number; yaw: number }) => { this.getUp(new Vector3(to.x, ground(to.x, to.z), to.z), to.yaw); this.rig.cut(to.yaw, false); };
+    const a = (this.auction = new Auction(state, this.cargo, this.market, this.physics, this.scene, this.spots, this.player.model, new Lots(), ground, hour, () => this.typhoon.raging));
+    a.onTalk = (who, lines, choices) => this.dialogue.start(who, lines, undefined, choices);
+    a.onEnter = (go) => this.transition(() => { this.hour0 = this.weather.hour; document.exitPointerLock?.(); go(); });
+    a.onStand = (at) => this.stay(at, 0, 0.1);
+    a.onLeave = (to) => this.transition(() => { up({ ...to, yaw: to.yaw + Math.PI }); this.input.lockPointer(); this.pass((this.weather.hour + 0.4) % 24); });
+    a.onSay = (who, text) => this.bubbles.say(who, text);
+    a.onNote = (text, stamp) => this.hud.toast(text, stamp);
+    a.onSound = (what) => { if (what === 'tick') this.sound.key(392, 0.7); else if (what === 'hand') this.sound.rustle(); else if (what === 'hammer') { this.sound.knock(); } else if (what === 'coin') this.sound.coin(); else this.sound.done(); };
+    a.onWon = (kind, n) => { for (let i = 0; i < n; i++) this.setOut(kind, 'fishhall'); this.hud.toast(kind === 'tuna' ? 'One whole tuna, set down outside. It will need the length of the bed' : 'Set down outside for you', '魚'); };
+    this.meteors = new Meteors(this.scene);
+    const m = (this.stars = new MeteorNight(state, this.scene, this.physics, this.spots, this.meteors, this.weather, this.player.model, (x, z) => t.heightAt(x, z), () => this.typhoon.raging || this.festival.visible));
+    this.tally.id = 'tally'; document.body.append(this.tally);
+    m.company = () => this.benches.brought;
+    m.onSit = (go) => { if (!this.fading && !this.cargo.held) this.transition(() => { go(); this.tally.textContent = ''; if (!state.s.learned.includes('stars')) { state.s.learned.push('stars'); this.hud.toast(this.input.touch ? 'When you see one, tap There. Drag to look about' : 'When you see one, press E. Move the mouse to look about', '星'); } }); };
+    m.onSeat = (at) => this.stay(at, 0, 0);
+    m.onUp = up;
+    m.onLook = () => this.dialogue.start('An empty chair', ['There is a note on it, held down with a stone.', '"Reserved: whoever has the little truck. From half past seven. H."']);
+    m.onSay = (who, text) => this.bubbles.say(who, text);
+    m.onSee = (n, great) => { this.tally.textContent = n === 1 ? 'One' : `${n} so far`; this.tally.classList.remove('up'); void this.tally.offsetWidth; this.tally.classList.add('up'); this.sound.key([523, 587, 659, 784, 880][n % 5], great ? 1.6 : 1); if (great) this.sound.done(); };
+    m.onMiss = () => this.sound.key(196, 0.5);
+    m.onWish = (seen, best, first) => this.wish(seen, best, first);
+  }
+  private wish(seen: number, best: boolean, first: boolean) {
+    const s = this.state.s, say = seen === 0 ? 'None at all? You were resting your eyes. It is allowed.' : seen < 8 ? `${seen}. The first ones are the hardest.` : seen < 17 ? `${seen}! That is a proper night's counting.` : `${seen}! I must check that. I shall not check that. ${seen}!`;
+    const make = (luck: Luck, says: string) => ({ label: luck === 'sea' ? 'Good fishing' : luck === 'road' ? 'A good road' : 'Good company', act: () => {
+      s.wish = { day: s.day, luck }; this.friends.add('hoshino', first ? 12 : 5); this.sound.done(); this.hud.toast(says, '願');
+      if (Object.keys(s.showers!.best).length === 4 && !s.owned.includes('star-stone')) { s.owned.push('star-stone'); s.worn.push('star-stone'); this.applyTruck(); this.later2(() => { this.dialogue.start('Dr. Hoshino', ['That is all four. The whole year of them. I have only ever known one other person who did that, and he had a truck like yours.', 'Hold out your hand. It is heavy, is it not? It is a piece of one. It should be with somebody who gets about.']); }); }
+      this.save();
+    } });
+    this.dialogue.start('Dr. Hoshino', [`${say}${best ? ' And that is your best yet.' : ''}`, `${SHOWERS[season.id].about}.`, 'You are supposed to wish. I am a scientist, so I did not say so.'], undefined, [make('sea', 'Fish will bite sooner, until tomorrow night'), make('road', 'Deliveries will pay a tenth more, until tomorrow night'), make('people', 'People will warm to you quicker, until tomorrow night')]);
+  }
+  private later2(go: () => void) { setTimeout(go, 900); }
   /** The hall on film nights, and the two animals who come and see what you've mended. */
   private wildAndFilms() {
     const { state, scene, spots } = this, t = this.island.terrain, hour = () => this.weather.hour, ground = (x: number, z: number) => t.heightAt(x, z);
@@ -1103,12 +1173,14 @@ export class Game {
     this.islets.update(dt, eye, this.driving || skiff.aboard ? null : this.player.position, bow, skiff.yaw);
   }
   private animals(dt: number) {
-    document.body.classList.toggle('film', this.films.watching);
-    if (this.films.watching) { this.weather.hour = this.lastHour = this.hour0; return; }
+    document.body.classList.toggle('film', this.films.watching || this.auction.on || this.stars.watching);
+    document.body.classList.toggle('bidding', this.auction.on); document.body.classList.toggle('counting', this.stars.watching);
+    if (this.films.watching || this.auction.on) { this.weather.hour = this.lastHour = this.hour0; return; }
     const v = { dt, hour: this.weather.hour, you: this.player.position, pace: this.player.speed, truck: this.truck.model.group.position, truckSpeed: this.truck.speed, horn: this.driving && this.input.held('KeyH'), driving: this.driving, calm: !this.typhoon.raging && this.weather.now.rain < 0.5 && !this.boat.voyage };
     this.fox.update(v); this.boar.update(v);
   }
   private kickSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.penalties.prompt, use: () => this.penalties.kick() };
+  private skySpot: Spot = { x: 0, z: 0, r: 0, prompt: () => 'There!', use: () => this.stars.point(this.rig.camera), alt: () => this.riseUp() };
   private upSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => (this.films.watching ? 'Slip out quietly' : this.rests.leave), use: () => this.riseUp(), alt: () => { if (this.rests.on) this.transition(() => this.later(1)); } };
   haveIce(f: Flavour) {
     this.panel.close();
@@ -1274,8 +1346,9 @@ export class Game {
     this.wrapUp(dt);
     this.player.update(dt, this.physics.alpha);
     if (this.stand.natsue.talking && !this.panel.open) this.stand.natsue.talking = false;
-    if (this.staying && !busy && !this.fading && Math.hypot(this.input.moveX, this.input.moveY) > 0.5) this.riseUp();
+    if (this.staying && !this.auction.on && !busy && !this.fading && Math.hypot(this.input.moveX, this.input.moveY) > 0.5) this.riseUp();
     this.rests.update(dt); this.penalties.update(dt); this.films.update(dt);
+    this.auction.update(dt, this.rig.camera.position); this.stars.update(dt, this.rig.camera.position, busy);
     this.stand.update(dt, this.rig.camera.position, this.weather.now.rain, this.player.model);
     this.truck.update(dt);
     this.poseDriver(dt);
@@ -1287,7 +1360,8 @@ export class Game {
       walker: this.driving ? truckAt : this.player.position,
       truck: truckAt, truckYaw: this.truck.yaw, truckSpeed: this.truck.speed, body: this.truck.model.group, from: voyage ? 8.4 : this.skiff.aboard ? 6.6 : undefined, trail: this.skiff.aboard && !this.fishing.busy ? { yaw: this.skiff.yaw, pace: this.skiff.speed } : undefined,
     }, look, this.input.takeWheel());
-    this.films.frame(this.rig.camera, look, dt);
+    this.films.frame(this.rig.camera, look, dt); this.auction.frame(this.rig.camera, dt); this.stars.frame(this.rig.camera, look, dt);
+    this.meteors.update(dt, this.rig.camera, !this.stars.watching);
 
     const inCab = this.driving && this.rig.inCab;
     this.player.model.hideHead(inCab);
@@ -1446,6 +1520,7 @@ export class Game {
     if (i.hit('KeyQ') && this.driving) {
       this.nextStation();
     }
+    if (this.auction.on) { if (i.hit('KeyE') || i.hit('Space')) this.auction.raise(); if (i.hit('KeyR')) this.auction.speak(); if (i.hit('KeyQ')) this.auction.leave(); return; }
     if (this.fishing.busy) { if (i.hit('KeyE') || i.hit('Space')) this.castLine(); return; }
     if (i.hit('Space') && !this.driving && !this.staying && !this.skiff.aboard) this.player.requestJump();
     if (i.hit('KeyR')) {
@@ -1583,13 +1658,13 @@ export class Game {
       this.action = closed ? null : this.skiff.landing && !this.fishing.busy ? { type: 'use', spot: this.ashoreSpot, prompt: 'Step ashore' } : cast ? { type: 'fish', prompt: cast } : null;
     }
     else if (this.staying) {
-      const spot = this.penalties.on ? this.kickSpot : this.upSpot, prompt = spot.prompt();
-      this.action = !prompt || this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : { type: 'use', spot, prompt: this.rests.on && !this.input.touch ? `${prompt}, or R to let an hour go by` : prompt };
+      const spot = this.stars.watching ? this.skySpot : this.penalties.on ? this.kickSpot : this.upSpot, prompt = this.auction.on ? null : spot.prompt();
+      this.action = !prompt || this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : { type: 'use', spot, prompt: this.input.touch ? prompt : this.rests.on ? `${prompt}, or R to let an hour go by` : this.stars.watching ? `${prompt}  R to get up` : prompt };
     }
     else if (this.action?.type === 'exit' && Math.abs(this.truck.speed) < 0.6 && boat.loaded) this.action = { type: 'use', spot: this.boatSpot, prompt: this.boatSpot.prompt()! };
     else if (this.action?.type === 'exit' && this.earth.asking) this.action = { type: 'use', spot: this.yardSpot, prompt: this.yardSpot.prompt()! };
     if (this.action?.type === 'use' && this.action.spot.seat && this.rests.price && !this.input.touch) this.action.prompt += ', or R just to sit';
-    const wait = !this.action ? '' : this.rests.on ? 'Wait an hour' : this.action.type === 'use' && this.action.spot.seat && this.rests.price ? 'Just sit' : '';
+    const wait = !this.action ? '' : this.stars.watching ? 'Get up' : this.rests.on ? 'Wait an hour' : this.action.type === 'use' && this.action.spot.seat && this.rests.price ? 'Just sit' : '';
     document.body.classList.toggle('alt', !!wait || (this.action?.type === 'use' && this.action.prompt.startsWith('Plant') && this.garden.canSwitch()));
     if (wait !== this.waiting) { this.waiting = wait; const b = document.querySelector('#touch .swap'); if (b) b.textContent = wait || 'Switch seed'; }
     this.cargo.highlight(this.action?.type === 'pickUp' ? this.action.item : null);

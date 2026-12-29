@@ -36,7 +36,7 @@ export class Fortunes {
   private get dark() { const h = this.hour(); return h >= 18 || h < 5; }
   private get drawn() { return this.state.s.fortune?.day === this.state.s.day; }
   /** Is this kind of luck with you? */
-  has(luck: Luck) { const f = this.state.s.fortune; return !!f && f.luck === luck && this.state.s.day <= f.day + 1; }
+  has(luck: Luck) { const { fortune, wish, day } = this.state.s; return [fortune, wish].some((f) => !!f && f.luck === luck && day <= f.day + 1); }
 
   private draw() {
     if (this.drawn) { this.onDraw('Paper fortunes', ['Rows of folded paper, tied to the strings. All the bad luck on the island, left out in the rain where it can do no harm.', 'One a night. It is no good asking twice.']); return; }

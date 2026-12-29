@@ -1,4 +1,5 @@
-import { SEASON_DAYS } from '../world/Season';
+import { SEASON_DAYS, type SeasonId } from '../world/Season';
+import type { Luck } from './Fortunes';
 import type { CargoKind } from '../cargo/CrateModels';
 import type { VillagerId } from '../people/cast';
 import type { WeatherKind } from '../world/Weather';
@@ -132,6 +133,12 @@ export interface GameState {
   rang?: number;
   /** How many times today the gulls have moved on. */
   gulls?: { day: number; moves: number; left: number };
+  /** The fish auction: how many of today's lots have gone, and how many boxes of yours. */
+  auction?: { day: number; lots: number; sold: number };
+  /** The most you've counted in each season's meteor shower, and the last night you were there. */
+  showers?: { best: Partial<Record<SeasonId, number>>; day: number };
+  /** What you wished for, until the end of the next day. */
+  wish?: { day: number; luck: Luck };
   /** How many of Grandpa's postcards have been read. */
   cards: number;
   /** Letters opened, and the day of the last one. */

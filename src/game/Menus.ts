@@ -35,8 +35,8 @@ const RECEPTION: Record<Reception, string> = { off: 'Starts when you drive', tun
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** One of each, for quoting a price. */
 const SAMPLE: Record<Line, CargoKind> = { veg: 'tomato', fish: 'mackerel', wild: 'mushroom', rice: 'rice', tea: 'tea', lumber: 'lumber', net: 'net' };
-const WARE_COLOR: Record<Ware, string> = { rice: '#e8dcbc', tea: '#3f6b46', lumber: '#d9b27c', net: '#4f7d72', tiles: '#636e76', paint: '#c7392c', bulbs: '#f2d48a', diesel: '#4f7a5c' };
-const WARE_NOTE: Record<Ware, string> = { rice: 'New rice. Hamasaki and the mountains pay well for it.', tea: 'Second flush, straight off the hill.', lumber: 'For building with. Lay it along the bed.', net: 'For fishing, or for goals.', tiles: 'For roofs. Heavy.', paint: 'Six colours to a tray.', bulbs: 'For anything that ought to shine. Drive gently.', diesel: 'Three cylinders, second-hand, and heavier than you are. Goes in a boat.' };
+const WARE_COLOR: Record<Ware, string> = { rice: '#e8dcbc', tea: '#3f6b46', lumber: '#d9b27c', net: '#4f7d72', tiles: '#636e76', paint: '#c7392c', bulbs: '#f2d48a', diesel: '#4f7a5c', tuna: '#22374f' };
+const WARE_NOTE: Record<Ware, string> = { rice: 'New rice. Hamasaki and the mountains pay well for it.', tea: 'Second flush, straight off the hill.', lumber: 'For building with. Lay it along the bed.', net: 'For fishing, or for goals.', tiles: 'For roofs. Heavy.', tuna: 'All of it.', paint: 'Six colours to a tray.', bulbs: 'For anything that ought to shine. Drive gently.', diesel: 'Three cylinders, second-hand, and heavier than you are. Goes in a boat.' };
 const SOLD_FROM = 16; // metres: near enough to carry in
 
 /** What's written on every counter, board and notebook page. Pure descriptions; Panel draws them. */
@@ -70,7 +70,7 @@ export class Menus {
     });
     return {
       title: 'Delivery board', aside: `${this.s.jobs.length} of 4 in hand`,
-      rows: [...(offers.length ? [{ title: 'Pinned up today', head: true }, ...offers] : []), ...this.wanted(), ...this.inHand()],
+      rows: [{ title: 'Coming up', head: true }, ...this.g.coming.map((e): Row => ({ title: e.title, stamp: e.id === 'auction' ? '魚' : '星', right: e.days === 0 ? 'today' : e.days === 1 ? 'tomorrow' : `in ${e.days} days`, detail: `${e.place.replace(/^./, (c) => c.toUpperCase())}, ${e.when}. ${e.about}` })), ...(offers.length ? [{ title: 'Pinned up today', head: true }, ...offers] : []), ...this.wanted(), ...this.inHand()],
       empty: 'All done for today. New notes go up every morning.',
     };
   };

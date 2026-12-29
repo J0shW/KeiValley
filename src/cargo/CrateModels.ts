@@ -7,7 +7,7 @@ import { mergeByMaterial } from '../core/merge';
 import { canvasTexture, crateWood, JP_FONT } from '../world/textures';
 
 export type CargoKind = 'beam' | 'tank' | 'dinghy' | 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice' | 'ice'
-  | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'yellowtail' | 'mushroom' | 'loquat' | 'flower' | 'herb' | 'shoot' | 'chestnut' | 'persimmon' | 'yuzu'
+  | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'yellowtail' | 'tuna' | 'mushroom' | 'loquat' | 'flower' | 'herb' | 'shoot' | 'chestnut' | 'persimmon' | 'yuzu'
   | 'lumber' | 'tiles' | 'paint' | 'bulbs' | 'net' | 'tea' | 'diesel' | 'sandbag'
   | 'tansu' | 'fridge' | 'futon' | 'table' | 'clock' | 'plantpot';
 
@@ -35,6 +35,7 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   squid: { size: [0.66, 0.26, 0.42], mass: 11, label: 'box of squid' },
   trout: { size: [0.66, 0.26, 0.42], mass: 11, label: 'box of trout' },
   yellowtail: { size: [0.66, 0.26, 0.42], mass: 14, label: 'box of yellowtail' },
+  tuna: { size: [1.34, 0.36, 0.52], mass: 42, label: 'whole tuna' },
   mushroom: { size: [0.5, 0.26, 0.38], mass: 6, label: 'basket of mushrooms' },
   loquat: { size: [0.5, 0.26, 0.38], mass: 8, label: 'basket of loquats' },
   flower: { size: [0.46, 0.4, 0.38], mass: 5, label: 'basket of flowers' },
@@ -168,6 +169,7 @@ function veg(kind: CargoKind, size: number[]) {
 
 const FISH: Record<string, { back: string; belly: string; n: [number, number]; l: number; tall: number }> = {
   mackerel: { back: '#3f6a7c', belly: '#d5dcda', n: [1, 5], l: 0.42, tall: 1.25 }, seabream: { back: '#d97a70', belly: '#f2d5cc', n: [1, 3], l: 0.42, tall: 2 },
+  tuna: { back: '#22374f', belly: '#c9d2d6', n: [1, 1], l: 1.22, tall: 1.15 },
   sardine: { back: '#5f7f90', belly: '#dfe5e4', n: [2, 6], l: 0.21, tall: 1.2 }, trout: { back: '#7a6a48', belly: '#e2d3b0', n: [1, 5], l: 0.38, tall: 1.3 }, yellowtail: { back: '#3d6672', belly: '#e3dfc4', n: [1, 3], l: 0.56, tall: 1.35 }, squid: { back: '#e5c3b6', belly: '#f3e2da', n: [2, 4], l: 0.24, tall: 0.9 },
 };
 /** One fish lying on its side along x; also used for the one you hold up after a catch. */
@@ -286,13 +288,13 @@ export function createCargoModel(kind: CargoKind) {
     case 'mushroom': case 'loquat': case 'flower': case 'herb': case 'shoot': case 'chestnut': case 'persimmon': case 'yuzu':
       group.add(new Mesh(slattedCrate(kind === 'flower' ? [w, h * 0.72, d] : size, '#c9a468', true).translate(0, kind === 'flower' ? -h * 0.14 : 0, 0), wood()), new Mesh(veg(kind, size), plain));
       break;
-    case 'mackerel': case 'seabream': case 'sardine': case 'squid': case 'trout': case 'yellowtail': {
+    case 'mackerel': case 'seabream': case 'sardine': case 'squid': case 'trout': case 'yellowtail': case 'tuna': {
       const t = 0.03, y = -0.01, side = '#f3f6f4', [nx, nz] = FISH[kind].n;
       const parts = [box(w, 0.03, d, 0, -h / 2 + 0.015, 0, side), box(w - 0.04, 0.02, d - 0.04, 0, h / 2 - 0.095, 0, '#dcebf0')];
       for (const s of [-1, 1]) parts.push(box(w, h - 0.02, t, 0, y, s * (d / 2 - t / 2), side), box(t, h - 0.02, d, s * (w / 2 - t / 2), y, 0, side));
       const ice = [...Array(26)].map((_, i) => box(0.035, 0.03, 0.03, ((i * 37) % 100 / 100 - 0.5) * (w - 0.1), h / 2 - 0.082, ((i * 61) % 100 / 100 - 0.5) * (d - 0.1), '#eef7fa').rotateY(0));
       group.add(new Mesh(mergeGeometries([...parts, ...ice])!, plain), new Mesh(heap([w, h - 0.01, d], nx, nz, '#dcebf0', () => fishParts(kind)), plain));
-      bothSides(() => label(kind, [{ mackerel: 'サバ', seabream: 'タイ', sardine: 'イワシ', squid: 'イカ', trout: 'マス', yellowtail: 'ブリ' }[kind]], '#2a6a9c', null, 0.26, 0.16));
+      bothSides(() => label(kind, [{ mackerel: 'サバ', seabream: 'タイ', sardine: 'イワシ', squid: 'イカ', trout: 'マス', yellowtail: 'ブリ', tuna: 'マグロ' }[kind]], '#2a6a9c', null, 0.26, 0.16));
       break;
     }
     case 'ice': {

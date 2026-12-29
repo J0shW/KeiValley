@@ -150,6 +150,7 @@ export class FilmNight {
     const a = yaw + FACING + lerp(0.02, 0.055, wide) - this.pan;
     camera.lookAt(AT.set(at.x + Math.sin(a) * 9, camera.position.y + 0.02 - Math.sin(this.tilt) * 9, at.z + Math.cos(a) * 9));
     const fov = lerp(60, 34, wide); if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    camera.updateMatrixWorld(); // so that whatever people say comes out over the right heads
   }
 }
 const AT = new Vector3(), WARM = new Color('#fff3d6'), ASIDES: VillagerId[] = ['sachiko', 'kenta', 'ono', 'haru'];

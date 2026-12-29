@@ -20,10 +20,15 @@ const MAKE: Record<string, (put: Put) => void> = {
   },
   'toy-onigiri': (p) => { p(new CylinderGeometry(0.031, 0.031, 0.021, 3, 1).rotateX(Math.PI / 2).rotateZ(Math.PI), mat('#f7f4ea', 0.85), 0, 0.0185, 0); p(new BoxGeometry(0.021, 0.02, 0.0225), mat('#27332a', 0.7), 0, 0.011, 0); eyes(p, 0.007, 0.027, 0.0112, 0.0024); for (const k of [-1, 1]) p(new CircleGeometry(0.0026, 10), mat('#e79a8c'), k * 0.0115, 0.0235, 0.0114); },
   'toy-squid': (p) => { const pink = mat('#e8b7ad'); p(new ConeGeometry(0.0185, 0.05, 16), pink, 0, 0.054, 0); p(new SphereGeometry(0.0185, 14, 10), pink, 0, 0.029, 0); p(new ConeGeometry(0.026, 0.018, 4).scale(1, 1, 0.3), pink, 0, 0.07, 0); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.4; p(new CylinderGeometry(0.0035, 0.0028, 0.024, 7), pink, Math.sin(a) * 0.013, 0.0115, Math.cos(a) * 0.013, Math.cos(a) * -0.3, Math.sin(a) * 0.3); } eyes(p, 0.0075, 0.031, 0.0165, 0.0038); },
+  'star-stone': (p) => {
+    p(new CylinderGeometry(0.03, 0.033, 0.009, 24), mat('#7a5236', 0.6), 0, 0.0045, 0);
+    const g = new SphereGeometry(0.023, 11, 8).toNonIndexed(), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const [x, y, z] = [q.getX(i), q.getY(i), q.getZ(i)], k = 1 + 0.16 * Math.sin(x * 190 + 1) * Math.cos(y * 160) + 0.1 * Math.sin(z * 260); q.setXYZ(i, x * k * 1.2, y * k * 0.86, z * k); }
+    g.computeVertexNormals(); p(g, new MeshStandardMaterial({ color: '#2b2826', roughness: 0.38, metalness: 0.45, flatShading: true }), 0, 0.027, 0);
+  },
   'toy-duck': (p) => { const yellow = mat('#f2c230', 0.35); p(new SphereGeometry(0.025, 16, 12).scale(0.9, 0.72, 1.15), yellow, 0, 0.018, -0.004); p(new SphereGeometry(0.0165, 14, 12), yellow, 0, 0.044, 0.01); p(new ConeGeometry(0.0095, 0.016, 8), yellow, 0, 0.028, -0.031, -0.9); p(new SphereGeometry(0.0075, 10, 8).scale(1.25, 0.45, 1.2), mat('#e2762a'), 0, 0.041, 0.0265); eyes(p, 0.0085, 0.049, 0.0228, 0.0026); },
 };
 /** Where each has settled along the dashboard, on the passenger's side of the dials. */
-const PLACE: Record<string, [number, number]> = { 'toy-duck': [0.01, 1.35], 'toy-squid': [0.1, 1.42], 'toy-daruma': [0.29, 1.36], 'toy-frog': [0.37, 1.35], 'toy-truck': [0.455, 1.355], 'toy-onigiri': [0.54, 1.35] };
+const PLACE: Record<string, [number, number]> = { 'toy-duck': [0.01, 1.35], 'toy-squid': [0.1, 1.42], 'toy-daruma': [0.29, 1.36], 'toy-frog': [0.37, 1.35], 'toy-truck': [0.455, 1.355], 'toy-onigiri': [0.54, 1.35], 'star-stone': [0.195, 1.33] };
 
 export function buildToys(worn: string[]) {
   const all = new Group();

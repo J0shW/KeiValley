@@ -8,6 +8,7 @@ export const KEEPERS: Record<string, { look: Look }> = {
   's-pit': like('p-builder', { layerColor: '#4f6a4a', layerTrim: '#3c5238', top: '#d9c9a4', hat: 'cap', hatColor: '#4f6a4a' }),
   's-station': like('p-mother', { outfit: 'trousers', longSkirt: false, top: '#efe9da', layer: 'vest', layerColor: '#3f6b46', layerTrim: '#2f5236', hairStyle: 'bun', wears: [] }),
   's-fishhall': like('p-fisher', { hat: 'band', hatColor: '#f0ede2', beard: undefined, hair: '#1f1b19', age: 0.4, accent: '#245a78', bottoms: '#2f6b8c' }),
+  's-auction': like('p-gramps', { hat: 'cap', hatColor: '#e9e4d0', hair: '#8d877d', beard: undefined, age: 0.7, top: '#e4ddca', layer: 'vest', layerColor: '#a83a2e', layerTrim: '#f0e6cf', bottoms: '#33434f' }),
   's-upstore': like('p-gramps', { hat: 'none', top: '#8a7f9a', layerColor: '#4a4238', layerTrim: '#3a332b', bottoms: '#5a5348', beard: '#d8d4cc' }),
   's-grocer': like('p-grocer', { top: '#c9d2bd', accent: '#7a3b2c', hatColor: '#3f6b46', age: 0.35 }),
   's-konbini': like('p-beanie', { hat: 'none', hairStyle: 'short', hair: '#241d1b', skin: '#ecc6a6', top: '#f1ece0', layer: 'vest', layerColor: '#2f7d5c', layerTrim: '#d9782f', bottoms: '#3a3f47' }),

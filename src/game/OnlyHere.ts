@@ -12,7 +12,7 @@ import type { State } from './State';
 
 /** Near enough to a counter to carry a box over to it. */
 const REACH = 16;
-const is = (w: Want) => (k: CargoKind) => (w === 'paint' || w === 'bulbs' ? k === w : lineOf(k) === w);
+const is = (w: Want) => (k: CargoKind) => (w === 'paint' || w === 'bulbs' ? k === w : k !== 'tuna' && lineOf(k) === w);
 
 /** The things that are only made in one place each, what's been brought for them, and what they do once you have them. */
 export class OnlyHere {

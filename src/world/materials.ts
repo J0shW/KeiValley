@@ -30,7 +30,7 @@ export const shared = {
   /** Wind: accumulated phase, strength, and accumulated cloud drift. */
   uBreeze: { value: 0 }, uGust: { value: 1 }, uDrift: { value: 0 },
   uWet: { value: 0 }, uRain: { value: 0 }, uMist: { value: 0 }, uFog: { value: 0.0016 }, uCover: { value: 0 }, uFlash: { value: 0 },
-  uNight: { value: 0 }, uDusk: { value: 0 },
+  uNight: { value: 0 }, uDusk: { value: 0 }, /** The night of a meteor shower. */ uStars: { value: 0 },
   /** The nearest few lamps, for shining in wet roads and flooded fields: where, and how brightly. */
   uLamps: { value: Array.from({ length: LAMPS }, () => new Vector4()) },
   uSunDir: { value: new Vector3(0, 1, 0) }, uMoonDir: { value: new Vector3(0, -1, 0) },

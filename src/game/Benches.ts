@@ -11,8 +11,12 @@ import { BENCH, TRUCK } from '../vehicle/TruckModel';
 import { type Fares, tidy } from './fares';
 import { PLACE, type PlaceId } from './places';
 import type { State } from './State';
+import { season } from '../world/Season';
+import { falls } from './events';
+import { CHAIRS } from './chairs';
 
-interface Outing { from: PlaceId; to: PlaceId; who: string[]; title: string; note: string; hello: string; talk: string[]; thanks: string }
+/** `star`: only on the night of a meteor shower, after dark, and they stay to watch. */
+interface Outing { star?: number; from: PlaceId; to: PlaceId; who: string[]; title: string; note: string; hello: string; talk: string[]; thanks: string }
 /** People who would like to go somewhere, and haven't got a truck. The last three want to go a long way. */
 const OUTINGS: Outing[] = [
   { from: 'cafe', to: 'lookout', who: ['p-gran', 'p-gramps'], title: 'Up to see the blossom', note: 'From the café, two of them, up the mountain', hello: 'We last went up in 1978. He drove. Never again.', talk: ['There! That is the tree. No. That one.', 'You can smell it from here.', 'He is not asleep. He is listening.'], thanks: 'Exactly as I left it.' },
@@ -26,7 +30,14 @@ const OUTINGS: Outing[] = [
   { from: 'upstore', to: 'observatory', who: ['p-beanie', 'p-clerk', 'p-gramps'], title: 'To see the comet', note: 'At the Okuyama store, wrapped up warm', hello: 'It comes once in seventy-one years, so do not hurry. But also do hurry.', talk: ['I saw it last time. I was four. I was told it was a biscuit.', 'Look at that valley.', 'Slowly, slowly. The telescope is on my knee.'], thanks: 'Come back in seventy-one years!' },
 ];
 const LOCAL = OUTINGS.length - 3;
-const FROM = 7, UNTIL = 17.5;
+/** Up the mountain in the dark, the one night of the season. `star` is the first of the chairs kept for them. */
+const STARS: Outing[] = [
+  { star: 0, from: 'station', to: 'observatory', who: ['p-student', 'p-sailor'], title: 'The astronomy club', note: 'Both of them, at Nogawa station', hello: 'This is the whole club. She is the treasurer.', talk: ['Lights off! ...No. Sorry. Leave the lights on.', 'I have brought a chart. It is too dark to read the chart.', 'Did you see that? That was one! ...That was a lamp.'], thanks: 'We are going to be SO tired in maths.' },
+  { star: 2, from: 'grocer', to: 'observatory', who: ['p-mother', 'p-child'], title: 'Well past bedtime', note: 'Two of them, by the greengrocer in Hamasaki', hello: 'She has slept since four o\'clock so that she can stay up. She has not slept at all.', talk: ['How many will there be? Will there be a hundred?', 'Hold on. No, with both hands.', 'What if I blink?'], thanks: 'I am not tired. I am not even a bit tired.' },
+  { star: 4, from: 'upstore', to: 'observatory', who: ['p-gran', 'p-gramps'], title: 'The same seats as last time', note: 'At the Okuyama store, with a blanket each', hello: 'We were up there in 1966. It fell like rain. Nobody believes us.', talk: ['He proposed that night. I thought he was pointing at something.', 'Warm enough? He is never warm enough.', 'Mind the bend. There is a bend. There it was.'], thanks: 'There. The same two seats. He will say they have moved.' },
+];
+const FROM = 7, UNTIL = 17.5, DUSK = 17, TOO_LATE = 22;
+const waiting = (o: Outing, h: number) => (o.star === undefined ? h >= FROM && h < UNTIL : h >= DUSK && h < TOO_LATE);
 /** How near you have to pull up, how slowly, and for how long. */
 const NEAR = 12, STILL = 0.35, WAIT = 0.6;
 /** What a body puts up with, in m/s², and what it costs above that every second. */
@@ -37,6 +48,8 @@ const SEAT = 0.875 - 0.36;
 
 type Way = 'stand' | 'walk' | 'ride' | 'off';
 class Passenger implements Speaker {
+  /** Where they're going to sit, if they're staying. */
+  chair: { x: number; z: number; yaw: number } | null = null; seated = false;
   readonly model: CharacterModel;
   readonly position = new Vector3();
   readonly tall: number;
@@ -66,6 +79,8 @@ class Passenger implements Speaker {
     g.rotation.set(clamp(sway.x * -0.028 * k, -0.2, 0.2), -k * Math.PI / 2, clamp(sway.z * 0.028 * k, -0.2, 0.2));
     g.getWorldPosition(this.position); this.position.y += 0.2;
   }
+  /** Into the chair, or as good as. */
+  settle(ground: (x: number, z: number, near?: number) => number) { const c = this.chair!; this.seated = true; this.way = 'off'; this.t = 0; this.yaw = c.yaw; this.doing = 'sit'; this.position.set(c.x, ground(c.x, c.z) + 0.46 + 0.09 - SEAT * this.size, c.z); this.goal.copy(this.position); }
   stand(scene: Scene) { const g = this.model.group; if (g.parent !== scene) scene.add(g); g.position.copy(this.position); g.rotation.set(0, this.yaw, 0); }
 }
 /** Along the bed, so that nobody's knees are in anybody else's. */
@@ -93,9 +108,11 @@ export class Benches {
     const r = seeded(this.state.s.day * 6151 + 5), near = OUTINGS.slice(0, LOCAL), out: Outing[] = [];
     while (out.length < 2) out.push(near.splice(Math.floor(r() * near.length), 1)[0]);
     out.push(OUTINGS[LOCAL + Math.floor(r() * 3)]);
-    return out;
+    return [...(season.is('spring') ? out : []), ...(falls('stars', this.state) ? STARS : [])];
   }
   pay(o: Outing) { return tidy(240 + this.fares.effort(o.from, o.to) * 0.4 + o.who.length * 130); }
+  /** Chairs at the observatory that have somebody in them because you drove them there. */
+  get brought() { return this.parties.filter((p) => p.outing.star !== undefined && p.stage === 'gone').flatMap((p) => p.people.filter((w) => w.seated)); }
   /** Somebody's sitting there. */
   get riding() { return this.parties.find((p) => p.stage === 'riding' || p.stage === 'boarding'); }
   get aboard() { return !!this.riding; }
@@ -149,9 +166,9 @@ export class Benches {
       const { drop } = PLACE[p.outing.to], e = this.ease, how = e >= 0.9 ? 'all smiles' : e >= 0.7 ? 'holding on' : e >= 0.45 ? 'gone quiet' : 'regretting it';
       return [{ title: p.outing.title, detail: `To ${PLACE[p.outing.to].name}. ${Math.round(e * 100)}%, ${how}`, ready: false, x: drop.x, z: drop.z }];
     }
-    if (hour < FROM || hour >= UNTIL) return [];
+    if (hour < FROM || hour >= TOO_LATE) return [];
     const me = this.truck.model.group.position, far = (o: Outing) => Math.hypot(PLACE[o.from].drop.x - me.x, PLACE[o.from].drop.z - me.z);
-    const left = this.parties.filter((q) => q.stage === 'waiting').sort((a, b) => far(a.outing) - far(b.outing)), next = left[0];
+    const left = this.parties.filter((q) => q.stage === 'waiting' && waiting(q.outing, hour)).sort((a, b) => far(a.outing) - far(b.outing)), next = left[0];
     return next ? [{ title: WAITING, detail: `${next.outing.note}. ${left.length > 1 ? `${left.length} parties today` : 'The last today'}`, ready: false, x: PLACE[next.outing.from].drop.x, z: PLACE[next.outing.from].drop.z }] : [];
   }
 
@@ -161,11 +178,11 @@ export class Benches {
     const T = this.truck, at = T.model.group.position;
     this.still = s.driving && !s.away && Math.abs(T.speed) < STILL ? this.still + dt : 0;
     if (this.still === 0) this.told = false;
-    const local = this.ride.pull.clone().applyQuaternion(new Quaternion().copy(T.model.group.quaternion).invert()), open = this.fitted && s.hour >= FROM && s.hour < UNTIL;
+    const local = this.ride.pull.clone().applyQuaternion(new Quaternion().copy(T.model.group.quaternion).invert()), late = s.hour >= DUSK || s.hour < 3;
     for (const p of this.parties) {
       const o = p.outing, from = PLACE[o.from].drop, to = PLACE[o.to].drop;
       if (p.stage === 'waiting') {
-        const seen = open && Math.hypot(from.x - s.eye.x, from.z - s.eye.z) < 90;
+        const seen = this.fitted && waiting(o, s.hour) && Math.hypot(from.x - s.eye.x, from.z - s.eye.z) < 90;
         if (seen) this.gather(p); else if (p.people.length) { this.dismiss(p); p.people = []; }
         if (seen && this.still > WAIT && !this.riding && Math.hypot(from.x - at.x, from.z - at.z) < NEAR) {
           if (this.cargo.loaded().length) { if (!this.told) { this.told = true; this.onSay(p.people[0], 'Is there room? You are rather full.'); this.onNote('Clear the back of the truck first, so they can sit down'); } } else this.board(p);
@@ -179,6 +196,11 @@ export class Benches {
         } else if (p.people.every((w) => w.way === 'ride')) { p.stage = 'riding'; this.log.ease = 1; this.smooth = 4; this.hush = 2; this.onSay(p.people[0], o.hello); }
       } else if (p.stage === 'riding') {
         if (this.still > WAIT && Math.hypot(to.x - at.x, to.z - at.z) < NEAR + 2) this.alight(p);
+      } else if (o.star !== undefined && (p.people.length ? p.t > 20 || p.people.every((w) => w.seated) : late)) {
+        // They're here for the night. Anybody who came earlier is still in their chair
+        const near = Math.hypot(to.x - s.eye.x, to.z - s.eye.z) < 90;
+        if (near && late && !p.people.length) { this.gather(p); for (const w of p.people) { w.chair = CHAIRS[1 + o.star + w.seat]; w.settle(this.ground); } }
+        else if (!(near && late) && p.people.length) { this.dismiss(p); p.people = []; }
       } else if (p.people.length) {
         p.t += dt;
         if (p.t > 14 && (Math.hypot(p.people[0].position.x - s.eye.x, p.people[0].position.z - s.eye.z) > 26 || p.t > 50)) { this.dismiss(p); p.people = []; }
@@ -191,7 +213,7 @@ export class Benches {
     if (w.way === 'ride') w.sit(this.truck.model.group, pull);
     else {
       if (w.way === 'walk') { this.truck.toWorld(new Vector3((w.seat % 2 ? 1 : -1) * 0.3, 0, -2.15), w.goal); if (w.t > 0) w.t -= dt; else { speed = 2.1; if (w.walk(dt, this.ground)) w.way = 'ride'; } }
-      if (w.way === 'off') { if (w.t > 0 && (w.t -= dt) > 0) { /* waiting their turn */ } else { if (w.model.group.parent === this.truck.model.group) { this.truck.toWorld(new Vector3((w.seat % 2 ? 1 : -1) * 0.35, 0, -2.2), w.position); w.position.y = this.ground(w.position.x, w.position.z, w.position.y); } if (!w.walk(dt, this.ground)) speed = 2.1; else { const at = this.truck.model.group.position; w.yaw = Math.atan2(at.x - w.position.x, at.z - w.position.z); w.doing = p.t < 9 ? 'wave' : 'lookOut'; } } }
+      if (w.way === 'off' && !w.seated) { if (w.t > 0 && (w.t -= dt) > 0) { /* waiting their turn */ } else { if (w.model.group.parent === this.truck.model.group) { this.truck.toWorld(new Vector3((w.seat % 2 ? 1 : -1) * 0.35, 0, -2.2), w.position); w.position.y = this.ground(w.position.x, w.position.z, w.position.y); } if (!w.walk(dt, this.ground)) speed = 2.1; else if (w.chair) w.settle(this.ground); else { const at = this.truck.model.group.position; w.yaw = Math.atan2(at.x - w.position.x, at.z - w.position.z); w.doing = p.t < 9 ? 'wave' : 'lookOut'; } } }
       if (w.way === 'off' && w.t > 0) w.sit(this.truck.model.group, pull); else if (w.way === 'ride') w.sit(this.truck.model.group, pull); else w.stand(this.scene);
     }
     const sits = w.model.group.parent === this.truck.model.group, far = w.position.distanceTo(eye);
@@ -212,6 +234,7 @@ export class Benches {
       const back = T.toWorld(new Vector3((w.seat % 2 ? 1 : -1) * 0.35, 0, -2.2)), a = Math.atan2(drop.x - back.x, drop.z - back.z), far = Math.min(3.6, Math.hypot(drop.x - back.x, drop.z - back.z));
       w.way = 'off'; w.t = 0.4 + k * 0.6; w.goal.set(back.x + Math.sin(a) * far + (k % 2 ? 0.55 : -0.55) * Math.cos(a), 0, back.z + Math.cos(a) * far + (k - 1.5) * 0.3);
     });
+    if (o.star !== undefined) p.people.forEach((w, k) => { w.chair = CHAIRS[1 + o.star! + k]; w.goal.set(w.chair.x, 0, w.chair.z); });
     this.log.done.push(p.i); this.log.on = null; this.state.s.money += pay;
     this.onSay(p.people[0], ease >= 0.45 ? o.thanks : 'We will walk back. Thank you. We will walk.');
     this.onDone({ title: o.title, pay, ease, to: o.to });

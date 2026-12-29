@@ -535,3 +535,45 @@ body:not(.touch).quiet #tasks > p { opacity: 0; }
 @media (max-width: 560px) {
   .touch #rear { width: min(330px, calc(100vw - 48px)); height: 98px; }
 }
+
+/* ---- the fish auction ---- */
+#lots { position: fixed; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 4px); z-index: 3; width: min(560px, calc(100vw - 24px)); padding: 12px 16px 14px; border-radius: 12px; background: var(--grain), var(--paper); box-shadow: 0 4px 0 #b9a677, 0 12px 30px #14222c55; opacity: 0; visibility: hidden; transform: translate(-50%, 24px); transition: opacity 0.3s, transform 0.3s, visibility 0s 0.3s; }
+#lots.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+#lots .top { display: flex; justify-content: space-between; gap: 14px; }
+#lots .over { font-size: 12.5px; font-weight: 700; color: var(--soft); }
+#lots h3 { margin: 0; font-size: 20px; font-weight: 900; line-height: 1.25; }
+#lots p { margin: 1px 0 0; font-size: 13.5px; line-height: 1.35; color: var(--soft); }
+#lots .sum { flex: none; text-align: right; }
+#lots .price { font-size: 31px; font-weight: 900; line-height: 1.1; color: var(--indigo); font-variant-numeric: tabular-nums; }
+#lots .price.up { animation: lot-up 0.3s; }
+#lots .purse { font-size: 12.5px; color: var(--soft); font-variant-numeric: tabular-nums; }
+#lots .who { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 0; }
+#lots .who span { padding: 4px 4px 5px; border-radius: 99px; font-size: 13px; font-weight: 700; line-height: 1.3; text-align: center; white-space: nowrap; background: var(--indigo); color: var(--paper); transition: background 0.2s, color 0.2s; }
+#lots .who .unsure { background: var(--gold); color: #2b1d05; }
+#lots .who .out { background: none; color: #6b6a5e; box-shadow: inset 0 0 0 1.5px var(--line); text-decoration: line-through; }
+#lots .call { min-height: 21px; margin: 7px 0 8px; font-size: 14.5px; font-weight: 700; text-align: center; color: var(--ink); }
+#lots.now .call { color: #875608; }
+#lots.done .call { color: var(--red); }
+#lots .keys { display: flex; gap: 8px; }
+#lots button { flex: 1; min-height: 46px; padding: 8px 10px; border: 0; border-radius: 9px; background: var(--kraft); font-size: 15px; box-shadow: 0 2px 0 #b9a677; }
+#lots .out { flex: 0 0 74px; background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
+#lots .hand { flex: 1.3; background: var(--red); color: #fff6e2; box-shadow: 0 2px 0 #7f2418; }
+#lots .hand.up { background: var(--indigo); box-shadow: 0 2px 0 #16283a; }
+#lots.now .word:not(:disabled) { background: var(--gold); box-shadow: 0 2px 0 #94640f; }
+#lots button:disabled { opacity: 0.42; cursor: default; }
+body:not(.touch) #lots button[data-key]::before { content: attr(data-key); display: inline-block; min-width: 1.7em; margin-right: 7px; padding: 0 0.35em; border-radius: 5px; font-size: 0.8em; line-height: 1.6; color: var(--ink); background: #fbf5e4; box-shadow: 0 1.5px 0 #0003; }
+body:not(.touch) #lots .out { flex-basis: 98px; }
+@keyframes lot-up { from { transform: translateY(5px); opacity: 0.35; } }
+.bidding #toast { z-index: 4; }
+.bidding #touch { visibility: hidden; }
+@media (max-height: 460px) { #lots { left: auto; right: var(--r); width: min(380px, 46vw); padding: 8px 12px 10px; transform: translate(0, 24px); } #lots.on { transform: none; } #lots .who { margin-top: 6px; grid-template-columns: repeat(2, 1fr); gap: 4px; } #lots .call { margin: 3px 0 4px; font-size: 13px; } #lots h3 { font-size: 16px; } #lots .price { font-size: 23px; } #lots button { min-height: 40px; font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { #lots .price.up { animation: none; } }
+
+/* ---- counting meteors ---- */
+#tally { position: fixed; left: 50%; top: calc(var(--t) + 58px); transform: translateX(-50%); min-height: 34px; padding: 4px 18px 5px; border-radius: 99px; background: #0d1726b0; color: #f3ead2; font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; opacity: 0; pointer-events: none; transition: opacity 0.4s; }
+.counting:not(.talking, .reading) #tally:not(:empty) { opacity: 1; }
+#tally.up { animation: tally-up 0.35s; }
+@keyframes tally-up { from { transform: translateX(-50%) scale(1.22); background: #d79a2bcc; } }
+@media (prefers-reduced-motion: reduce) { #tally.up { animation: none; } }
+.counting #touch .a { visibility: hidden; pointer-events: none; }
+.counting.alt #touch .swap { opacity: 1; visibility: visible; pointer-events: auto; }

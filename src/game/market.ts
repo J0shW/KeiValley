@@ -13,11 +13,11 @@ import { dearness } from './seasonal';
 export type Line = 'veg' | 'fish' | 'wild' | 'rice' | 'tea' | 'lumber' | 'net';
 export const LINES: Record<Line, string> = { veg: 'vegetables', fish: 'fish', wild: 'wild things', rice: 'rice', tea: 'tea', lumber: 'timber', net: 'nets' };
 /** Boxes that are bought by the box, for selling on or for building with. What one is usually worth. */
-export const WARES = { rice: 640, tea: 560, lumber: 420, net: 520, tiles: 400, paint: 300, bulbs: 640, diesel: 3800 } satisfies Partial<Record<CargoKind, number>>;
+export const WARES = { rice: 640, tea: 560, lumber: 420, net: 520, tiles: 400, paint: 300, bulbs: 640, diesel: 3800, tuna: 3600 } satisfies Partial<Record<CargoKind, number>>;
 export type Ware = keyof typeof WARES;
 const isWare = (k: CargoKind): k is Ware => k in WARES;
 
-export const lineOf = (kind: CargoKind): Line | null => (isGood(kind) ? GOODS[kind].group : isWare(kind) && kind in LINES ? (kind as Line) : null);
+export const lineOf = (kind: CargoKind): Line | null => (isGood(kind) ? GOODS[kind].group : kind === 'tuna' ? 'fish' : isWare(kind) && kind in LINES ? (kind as Line) : null);
 export const worth = (kind: CargoKind) => (isGood(kind) ? boxValue(kind) * dearness(kind, season.id) : isWare(kind) ? WARES[kind] : 0);
 
 export type BuyerId = 'shop' | 'cafe' | 'restaurant' | 'market' | 'station' | 'fishhall' | 'upstore' | 'onsen' | 'boatyard' | 'depot' | 'grocer' | 'morning' | 'sawmill' | 'observatory' | 'teahouse' | 'konbini' | 'petrol';
@@ -82,6 +82,7 @@ export type StallId = 'station' | 'upstore';
 export const STALLS: Record<StallId, { title: string; room: number; pace: number }> = { station: { title: 'Your stall', room: 6, pace: 2.2 }, upstore: { title: 'Your shelf in Okuyama', room: 9, pace: 2.8 } };
 /** Fish is worth most where there is no sea. */
 const UPHILL: Partial<Record<Line, number>> = { fish: 1.3, veg: 1.1, wild: 1.12, rice: 1, tea: 1 };
+const FEASTS: BuyerId[] = ['onsen', 'upstore', 'sawmill', 'restaurant'];
 const ASKED: Line[] = ['fish', 'veg', 'wild', 'fish', 'veg'];
 
 /** Who wants what, and what they'll give for it. Filling a shelf brings the price down; time brings it back. */
@@ -104,12 +105,14 @@ export class Market {
     return buyerIds.filter((b) => this.open(b)).flatMap((b) => this.lines(b).map((line) => ({ buyer: b, line, level: this.level(b, line) }))).filter((q) => q.level < 0.16).sort((a, b) => a.level - b.level || (BUYERS[b.buyer].takes[b.line]! - BUYERS[a.buyer].takes[a.line]!));
   }
 
+  /** Who is having a big dinner, and has asked at the auction for a whole tuna. The same place until the next auction. */
+  get feast(): BuyerId { const d = this.state.s.day; return FEASTS[Math.floor(luck('fishhall', 'fish', Math.floor((d - 1) / 5) * 2 + ((d - 1) % 5 >= 3 ? 1 : 0)) * FEASTS.length)]; }
   /** Price against the usual, averaged over what's being added to the shelf. */
   private rate(b: BuyerId, l: Line, boxes: number) {
     const from = this.level(b, l), mid = Math.min(1, from + boxes / BUYERS[b].shelf / 2), who = BUYERS[b].who;
     return (EMPTY + (FULL - EMPTY) * mid) * BUYERS[b].takes[l]! * (who ? 1 + 0.03 * this.friendly(who) : 1);
   }
-  box(b: BuyerId, kind: CargoKind) { const l = lineOf(kind); return l && BUYERS[b].takes[l] ? Math.round((worth(kind) * this.rate(b, l, 1) * (this.order(b, l) ? 1 + BONUS : 1)) / 10) * 10 : 0; }
+  box(b: BuyerId, kind: CargoKind) { const l = lineOf(kind); if (kind === 'tuna' && b === 'fishhall') return 0; return l && BUYERS[b].takes[l] ? Math.round((worth(kind) * (kind === 'tuna' && b === this.feast ? 1.2 : 1) * this.rate(b, l, 1) * (this.order(b, l) ? 1 + BONUS : 1)) / 10) * 10 : 0; }
   loose(b: BuyerId, id: GoodId, n: number) { const g = GOODS[id]; return BUYERS[b].takes[g.group] ? Math.round((g.value * n * dearness(id, season.id) * this.rate(b, g.group, n / (g.box ?? 6))) / 10) * 10 : 0; }
   sold(b: BuyerId, l: Line, boxes: number) {
     this.state.s.stock[key(b, l)] = Math.min(BUYERS[b].shelf * 1.05, this.level(b, l) * BUYERS[b].shelf + boxes);

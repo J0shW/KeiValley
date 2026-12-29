@@ -36,6 +36,8 @@ export class Resident {
     this.model = new CharacterModel(who.body, look); this.model.lead = true; this.tall = 1.72 * (look.height ?? 1) * (look.child ? 0.72 : 1);
     this.body = physics.world.createCollider(yielding(RAPIER.ColliderDesc.capsule(0.5, 0.24))); this.body.setEnabled(false);
   }
+  /** Something particular, straight away. */
+  act(doing: Doing) { if (this.who.doing[0] === doing) return; this.who.doing = [doing]; this.doing = doing; }
   get sits() { return this.who.doing[0] === 'sit'; }
   update(dt: number, eye: Vector3, hour: number, here: boolean, rain: number, ground: (x: number, z: number) => number) {
     const { at, hours } = this.who, away = Math.hypot(at.x - eye.x, at.z - eye.z), out = here && hours.some(([a, b]) => hour >= a && hour < b) && away < NEAR;
