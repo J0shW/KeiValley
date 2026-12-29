@@ -8,7 +8,7 @@ import { canvasTexture, crateWood, JP_FONT } from '../world/textures';
 
 export type CargoKind = 'log' | 'trunk' | 'basket' | 'beam' | 'tank' | 'dinghy' | 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice' | 'ice'
   | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'yellowtail' | 'tuna' | 'mushroom' | 'loquat' | 'flower' | 'herb' | 'shoot' | 'chestnut' | 'persimmon' | 'yuzu'
-  | 'lumber' | 'tiles' | 'paint' | 'bulbs' | 'net' | 'tea' | 'diesel' | 'sandbag'
+  | 'lumber' | 'tiles' | 'paint' | 'bulbs' | 'net' | 'tea' | 'diesel' | 'sandbag' | 'bamboo' | 'rope'
   | 'tansu' | 'fridge' | 'futon' | 'table' | 'clock' | 'plantpot';
 
 export interface CargoSpec { size: [number, number, number]; mass: number; label: string; /** Carried over the head. */ aloft?: boolean; /** Nobody can lift it. */ fixed?: boolean }
@@ -47,6 +47,8 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   ice: { size: [0.54, 0.3, 0.34], mass: 20, label: 'block of ice' },
   // Bought by the bundle, for building with or selling on
   lumber: { size: [0.42, 0.24, 1.7], mass: 24, label: 'bundle of timber' },
+  bamboo: { size: [0.36, 0.24, 1.7], mass: 11, label: 'bundle of bamboo' },
+  rope: { size: [0.5, 0.26, 0.5], mass: 9, label: 'coil of rope' },
   tiles: { size: [0.46, 0.3, 0.46], mass: 26, label: 'stack of tiles' },
   paint: { size: [0.5, 0.26, 0.34], mass: 11, label: 'tray of paint' },
   bulbs: { size: [0.44, 0.34, 0.44], mass: 6, label: 'box of lamps' },
@@ -373,6 +375,25 @@ export function createCargoModel(kind: CargoKind) {
       for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) parts.push(box(w / 3 - 0.008, h / 4 - 0.006, d - ((r * 5 + c * 3) % 4) * 0.02, (c - 1) * (w / 3), (r - 1.5) * (h / 4), 0, ['#d9b27c', '#cda268', '#e2bf8c'][(r + c) % 3]));
       for (const z of [-0.5, 0.5]) parts.push(box(w + 0.006, h + 0.006, 0.03, 0, 0, z, '#3f6f8a'));
       group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, wood()));
+      break;
+    }
+    case 'bamboo': { // green poles, each with its rings, tied in two places
+      const parts: BufferGeometry[] = [], R = 0.034;
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 5 - (r % 2); c++) {
+        const x = (c - (4 - (r % 2)) / 2) * 0.072, y = -h / 2 + R + r * 0.0575, long = d - ((r * 3 + c * 5) % 4) * 0.03, green = ['#9fb05a', '#b3b766', '#8ea04e', '#c2bd74'][(r * 2 + c) % 4];
+        parts.push(tint(new CylinderGeometry(R, R, long, 9).rotateX(Math.PI / 2).translate(x, y, 0), green));
+        for (let k = 0; k < 5; k++) parts.push(tint(new CylinderGeometry(R + 0.003, R + 0.003, 0.012, 9).rotateX(Math.PI / 2).translate(x, y, -0.62 + k * 0.3 + ((r + c) % 3) * 0.05), '#d9d3a0'));
+        for (const s of [-1, 1]) parts.push(tint(new CylinderGeometry(R * 0.62, R * 0.62, 0.004, 9).rotateX(Math.PI / 2).translate(x, y, (s * long) / 2), '#5d5a34'));
+      }
+      for (const z of [-0.52, 0.52]) parts.push(box(w + 0.004, h + 0.004, 0.035, 0, 0, z, '#c9b98e'));
+      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
+      break;
+    }
+    case 'rope': {
+      const parts: BufferGeometry[] = [], R = 0.032;
+      for (let i = 0; i < 4; i++) for (const r of [w / 2 - R, w / 2 - R * 2.9]) parts.push(tint(new TorusGeometry(r, R, 7, 26).rotateX(Math.PI / 2).rotateY(i).translate(0, -h / 2 + R + i * 0.064, 0), ['#d8c79c', '#cdb98a'][(i + (r > 0.2 ? 1 : 0)) % 2]));
+      for (let k = 0; k < 3; k++) { const a = k * 2.09; parts.push(box(0.12, h + 0.002, 0.035, Math.cos(a) * (w / 2 - 0.064), 0, -Math.sin(a) * (w / 2 - 0.064), '#a5522f')); }
+      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
       break;
     }
     case 'tiles': {

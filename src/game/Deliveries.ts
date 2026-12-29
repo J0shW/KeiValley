@@ -166,6 +166,31 @@ const LUNCH: Draft = { kind: 'parcel', title: LUNCHES, note: 'Rice balls, pickle
 export const CHARCOAL = 'Charcoal for the tea';
 const COAL: Draft = { kind: 'parcel', title: CHARCOAL, note: 'From Kanbe\'s kiln, for Kiyo to dry the new leaf over. It makes all the difference, she says, and he says "...Hm", which is the same thing.', need: { crate: 2 }, from: 'sawmill', to: 'teahouse' };
 const MAX_JOBS = 4;
+/** Somewhere you're going anyway, for something of your own. Nobody should have to drive there with an empty bed. */
+const ERRANDS: Partial<Record<PlaceId, Omit<Draft, 'kind' | 'to'>[]>> = {
+  depot: [
+    { title: 'Broken shutters', note: 'A crate of hinges and one very old shutter. Mr. Hamada will know what they are. He always knows.', need: { crate: 1, parcel: 1 }, from: 'hall' },
+    { title: 'Lunch for Mr. Hamada', note: 'Two parcels from Sachiko. He built her counter in 1994 and has eaten free ever since.', need: { parcel: 2 }, from: 'cafe' },
+  ],
+  boatyard: [
+    { title: 'Genzo\'s spare anchor', note: 'In a crate, for the boatyard. He says Nagi may have it. He says it as if it were nothing. He polished it.', need: { crate: 1 }, from: 'market' },
+    { title: 'Paper for Nagi', note: 'Drawing paper, and pencils, and a bag of sweets not on the list. For the boatyard.', need: { parcel: 1, parcelSmall: 1 }, from: 'shop' },
+  ],
+  teahouse: [
+    { title: 'Cups for the tea hills', note: 'Two small boxes, and all of it rattles already. Kiyo asked for twelve cups. There are fourteen, to be realistic.', need: { parcelSmall: 2 }, from: 'shop' },
+    { title: 'Kiyo\'s kettle', note: 'Daigo has had it since spring. It whistles again. It whistles rather a lot.', need: { crate: 1 }, from: 'garage' },
+  ],
+  sawmill: [
+    { title: 'Kanbe\'s saw blades', note: 'Sharpened, wrapped, and wrapped again. All the way up to the mill, flat on the bed.', need: { longCrate: 1 }, from: 'garage' },
+    { title: 'Dried fish for the mill', note: 'Kanbe never asks. Genzo never says why he sends it. Two boxes, every few months.', need: { parcel: 2 }, from: 'market' },
+  ],
+  pit: [
+    { title: 'Tea for the earth yard', note: 'Mrs. Iwata bakes tiles and Iwata digs, and neither of them ever remembers to buy tea.', need: { parcelSmall: 2 }, from: 'shop' },
+    { title: 'Broken pots', note: 'A crate of them. Mrs. Iwata grinds them up and puts them back in the clay. Nothing is wasted but the crate.', need: { crate: 1 }, from: 'cafe' },
+  ],
+};
+/** Close enough to be the same trip. */
+export const sameTrip = (a: PlaceId, b: PlaceId) => a === b || Math.hypot(PLACE[a].drop.x - PLACE[b].drop.x, PLACE[a].drop.z - PLACE[b].drop.z) < 450;
 
 /**
  * The delivery board. Jobs are offered each morning and finished by physically setting the right
@@ -219,6 +244,20 @@ export class Deliveries {
       if (push({ kind: 'personal', title, note: a.note, need: { [a.need]: 1 }, to: a.to, who: a.who, thanks: a.thanks })) n--;
     }
     s.board = out;
+  }
+
+  /** Something going each of these ways, unless there already is. Once a day each. Returns where to. */
+  errands(places: PlaceId[]) {
+    const s = this.state.s, day = Math.floor(s.day), out: PlaceId[] = [];
+    if (s.sent?.day !== day) s.sent = { day, to: [] };
+    for (const to of places) {
+      const list = ERRANDS[to];
+      if (!list || s.sent!.to.includes(to) || [...s.board, ...s.jobs].some((j) => j.from && !sameTrip(j.from, to) && sameTrip(j.to, to))) continue;
+      const draft = list[day % list.length], n = (Object.values(draft.need) as number[]).reduce((a, b) => a + b, 0);
+      s.board.unshift({ ...draft, kind: 'parcel', to, id: `${day}-to-${to}`, reward: tidy(this.fares.haul(draft.from!, to, n)) });
+      s.sent!.to.push(to); out.push(to);
+    }
+    return out;
   }
 
   /** A few more go up in the evening, for anyone who has worked through the morning's. */

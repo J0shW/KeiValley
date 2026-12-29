@@ -17,7 +17,8 @@ import type { Row, View, Page } from '../ui/Panel';
 import { POSTCARDS } from '../story/postcards';
 import { CHAPTERS, ENDING, QUESTS } from '../story/quests';
 import type { Task } from '../story/Story';
-import { Deliveries, NAMES } from './Deliveries';
+import { Deliveries, NAMES, sameTrip } from './Deliveries';
+import { Works } from './Works';
 import { COSMETICS, HOME, REMOVABLE, UPGRADES, WHEN, type Cosmetic, type Upgrade } from './garage';
 import type { Choices } from './Settings';
 import { FIXES } from './fixes';
@@ -36,8 +37,8 @@ const RECEPTION: Record<Reception, string> = { off: 'Starts when you drive', tun
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** One of each, for quoting a price. */
 const SAMPLE: Record<Line, CargoKind> = { veg: 'tomato', fish: 'mackerel', wild: 'mushroom', rice: 'rice', tea: 'tea', lumber: 'lumber', net: 'net' };
-const WARE_COLOR: Record<Ware, string> = { rice: '#e8dcbc', tea: '#3f6b46', lumber: '#d9b27c', net: '#4f7d72', tiles: '#636e76', paint: '#c7392c', bulbs: '#f2d48a', diesel: '#4f7a5c', tuna: '#22374f' };
-const WARE_NOTE: Record<Ware, string> = { rice: 'New rice. Hamasaki and the mountains pay well for it.', tea: 'Second flush, straight off the hill.', lumber: 'For building with. Lay it along the bed.', net: 'For fishing, or for goals.', tiles: 'For roofs. Heavy.', tuna: 'All of it.', paint: 'Six colours to a tray.', bulbs: 'For anything that ought to shine. Drive gently.', diesel: 'Three cylinders, second-hand, and heavier than you are. Goes in a boat.' };
+const WARE_COLOR: Record<Ware, string> = { rice: '#e8dcbc', tea: '#3f6b46', lumber: '#d9b27c', beam: '#b5714a', bamboo: '#a8ad5c', rope: '#d8c79c', net: '#4f7d72', tiles: '#636e76', paint: '#c7392c', bulbs: '#f2d48a', diesel: '#4f7a5c', tuna: '#22374f' };
+const WARE_NOTE: Record<Ware, string> = { rice: 'New rice. Hamasaki and the mountains pay well for it.', tea: 'Second flush, straight off the hill.', lumber: 'For building with. Lay it along the bed.', beam: 'The good stuff, and long with it. Let the tailgate down before you load.', bamboo: 'For fences, frames and posts. Light, and it bends before it breaks.', rope: 'For lashing things to other things.', net: 'For fishing, or for goals.', tiles: 'For roofs. Heavy.', tuna: 'All of it.', paint: 'Six colours to a tray.', bulbs: 'For anything that ought to shine. Drive gently.', diesel: 'Three cylinders, second-hand, and heavier than you are. Goes in a boat.' };
 const SOLD_FROM = 16; // metres: near enough to carry in
 
 /** What's written on every counter, board and notebook page. Pure descriptions; Panel draws them. */
@@ -61,11 +62,13 @@ export class Menus {
   /** What nobody has asked you about in person. Anything personal, people keep for when they see you. */
   board = (): View => {
     const d = this.g.deliveries, kinds = { standing: 'Wanted', parcel: 'Parcel', personal: 'Request' };
-    const offers: Row[] = this.s.board.filter((j) => j.kind !== 'personal').map((j) => {
+    // Anything going where you have to go yourself is worth seeing first
+    const seeking = this.g.works.seeking(), way = (j: { from?: PlaceId; to: PlaceId }) => { const q = j.from && !seeking.some((k) => sameTrip(k.place, j.from!)) ? seeking.filter((k) => sameTrip(k.place, j.to)).flatMap((k) => k.need) : []; return q.length ? `\nOn your way to buy ${Works.list(q)}.` : ''; };
+    const offers: Row[] = this.s.board.filter((j) => j.kind !== 'personal').sort((a, b) => +!!way(b) - +!!way(a)).map((j) => {
       const tip = j.tip ? j.tip.by <= this.s.day ? `, plus ${yen(j.tip.yen)} if it's there today` : `, plus ${yen(j.tip.yen)} within ${j.tip.by - this.s.day} days` : '';
       const from = j.from ? ` from ${PLACE[j.from].name}` : ' that you\'ve grown, caught or picked, and boxed up'
       return {
-        title: j.title, stamp: j.kind === 'personal' ? '願' : j.kind === 'parcel' ? '荷' : '商', detail: `${j.note}\n${cap(Deliveries.needs(j))}${from}, to ${PLACE[j.to].name}.\n${kinds[j.kind]}: ${yen(j.reward)}${tip}.`,
+        title: j.title, stamp: j.kind === 'personal' ? '願' : j.kind === 'parcel' ? '荷' : '商', detail: `${j.note}\n${cap(Deliveries.needs(j))}${from}, to ${PLACE[j.to].name}.\n${kinds[j.kind]}: ${yen(j.reward)}${tip}.${way(j)}`,
         buttons: [{ label: 'Take it', off: d.full, act: () => { d.accept(j.id); this.g.follow(j.title); this.g.sound.paper(); } }],
       };
     });
@@ -82,7 +85,7 @@ export class Menus {
     const some = [...new Set([open[day % open.length], open[(day * 3 + 1) % open.length]])];
     return [{ title: 'Handy with a hammer?', head: true }, ...some.map((f) => ({
       title: f.title, stamp: '直', detail: `${cap(f.where)} could use somebody with a truck. ${works.terms(f)}`,
-      buttons: [{ label: 'Take it on', act: () => { works.agree(f); this.g.follow(f.title); this.g.sound.paper(); } }],
+      buttons: [{ label: 'Take it on', act: () => { this.g.takeOn(f); this.g.follow(f.title); } }],
     }))];
   }
   private inHand(): Row[] {
@@ -114,10 +117,11 @@ export class Menus {
     const wants = market.lines(b).map((l) => { const due = market.order(b, l); return { title: cap(LINES[l]), quiet: market.level(b, l) > 0.75, right: `about ${yen(market.box(b, SAMPLE[l]))} a box`, detail: `On their shelves: ${market.mood(b, l)}.${due ? ` Your regular order: ${due.left} ${due.left > 1 ? 'boxes' : 'box'}, a little extra for each.` : ''}` }; });
     return [{ title: 'Yours to sell', head: true }, ...(rows.length ? rows : [{ title: 'Nothing with you that they would take', quiet: true, detail: 'Bring boxes on the truck, or carry it loose in your bag.' }]), { title: 'What they buy', head: true }, ...wants];
   }
+  private cost(s: (typeof SELLERS)[number]) { const at = (s.ware === 'lumber' && s.place === 'sawmill' && this.g.timberHalf) || (s.ware === 'tea' && this.g.teaHalf) ? s.price / 2 : s.price; return s.who ? this.off(s.who, at) : at; }
   /** One press for the lot. */
   private lot(place: PlaceId): Row[] {
-    const list = place === 'depot' ? this.g.works.shopping(place) : [], boxes = list.reduce((n, q) => n + q.n, 0); if (boxes < 2) return [];
-    const sum = list.reduce((n, q) => n + q.n * SELLERS.find((s) => s.place === place && s.ware === q.ware)!.price, 0);
+    const list = this.g.works.shopping(place), boxes = list.reduce((n, q) => n + q.n, 0); if (boxes < 2) return [];
+    const sum = list.reduce((n, q) => n + q.n * this.cost(SELLERS.find((s) => s.place === place && s.ware === q.ware)!), 0);
     return [{ title: 'Everything on your list', detail: `${cap(list.map((q) => howMany(q.ware, q.n)).join(', '))}, for every job you have said you will do.`, buttons: [{ label: `Buy ${yen(sum)}`, off: this.s.money < sum, act: () => this.buy(sum, () => { for (const q of list) for (let i = 0; i < q.n; i++) this.g.setOut(q.ware, place); }) }] }];
   }
   /** Boxes to buy, for building with or selling on. */
@@ -125,8 +129,8 @@ export class Menus {
     const list = SELLERS.filter((s) => s.place === place);
     if (!list.length) return [];
     return [{ title: 'By the box, set down outside for you', head: true }, ...this.lot(place), ...list.map((s) => {
-      const at = (s.place === 'sawmill' && this.g.timberHalf) || (s.place === 'teahouse' && this.g.teaHalf) ? s.price / 2 : s.price, price = s.who ? this.off(s.who, at) : at, needed = this.g.works.agreed.filter((f) => s.ware in this.g.works.stage(f).need).map((f) => f.title);
-      return { title: s.place === 'teahouse' && this.g.teaName ? `“${this.g.teaName}”, this year's tea` : cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed.length ? ` Wanted for: ${needed.join(', ')}.` : ''}`, buttons: [{ label: `Buy ${yen(price)}`, off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
+      const price = this.cost(s), needed = this.g.works.agreed.filter((f) => s.ware in this.g.works.need(f)).map((f) => f.title);
+      return { title: s.ware === 'tea' && this.g.teaName ? `“${this.g.teaName}”, this year's tea` : cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed.length ? ` Wanted for: ${needed.join(', ')}.` : ''}`, buttons: [{ label: `Buy ${yen(price)}`, off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
     })];
   }
   /** The bell on the coast boat. */

@@ -62,6 +62,10 @@ export interface GameState {
   /** The day the harbour festival was held, or 0. */
   festival: number;
   upgrades: string[];
+  /** Jobs agreed to before their materials changed, and which round each was on. */
+  old?: Record<string, number>;
+  /** Where the board has already sent you today, for the sake of a trip you were making anyway. */
+  sent?: { day: number; to: string[] };
   /** Parts of those that have been left at the garage. */
   off?: string[];
   /** Which gates of the truck's bed are down. */
@@ -153,7 +157,7 @@ export interface GameState {
   mail?: { read: string[]; day: number };
 }
 
-const REV = 4;
+const REV = 5;
 const fresh = (): GameState => ({
   version: 1, rev: REV, day: 1, hour: 7, weather: 'fair', money: 1200, bag: {}, seeds: { tomato: 3, negi: 3 }, store: {}, plots: [], board: [], jobs: [], delivered: 0,
   bonds: {}, quests: {}, deeds: {}, stock: {}, fixes: {}, built: {}, found: [], orders: [], stall: { boxes: [], cash: 0, clock: 0 }, learned: [], festival: 0, upgrades: [], owned: ['paint-white'], worn: ['paint-white'], home: [], rod: 0, caught: {}, picked: [], radio: 0, following: '', cargo: null, truck: null, you: null, met: false, cards: 0,
@@ -187,6 +191,7 @@ export class State {
       if (!raw.quests) this.modernise(raw as unknown as Old);
       if ((raw.rev ?? 1) < 2) this.lengthen();
       if ((raw.rev ?? 1) < 3) this.shorten();
+      if ((raw.rev ?? 1) < 5) this.s.old = Object.fromEntries(Object.entries(this.s.fixes).filter(([, v]) => v === 'on').map(([id]) => [id, this.s.built[id] ?? 0]));
       this.from = raw.rev ?? 1;
       this.s.rev = REV;
       return true;

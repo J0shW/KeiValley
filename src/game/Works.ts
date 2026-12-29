@@ -56,8 +56,14 @@ export class Works {
   /** Is it something this person would bring up, now they know you this well? */
   askFrom(id: VillagerId, tier: number) { return FIXES.find((f) => f.who === id && (!f.since || this.state.s.quests[f.since] === 'done') && (f.tier ?? 0) <= tier && (this.status(f) === undefined || this.status(f) === 'seen')); }
 
+  /** What this round takes. If you'd bought what it used to take, that will still do. */
+  need(f: Fix): Need {
+    const st = this.stage(f);
+    if (st.was && this.state.s.old?.[f.id] === this.built(f) && (Object.entries(st.was) as [CargoKind, number][]).every(([k, n]) => yours(this.cargo.items, null, null, 0, (q) => q === k).length >= n)) return st.was;
+    return st.need;
+  }
   here(f: Fix) {
-    const { need } = this.stage(f), all = setDown(this.cargo, this.truck, { ...f.at, r: REACH }, (k) => k in need).filter((i) => !i.job), use: CargoItem[] = [], missing: { kind: CargoKind; n: number }[] = [];
+    const need = this.need(f), all = setDown(this.cargo, this.truck, { ...f.at, r: REACH }, (k) => k in need).filter((i) => !i.job), use: CargoItem[] = [], missing: { kind: CargoKind; n: number }[] = [];
     for (const [kind, n] of Object.entries(need) as [CargoKind, number][]) {
       const got = all.filter((i) => i.kind === kind).slice(0, n);
       use.push(...got);
@@ -68,8 +74,20 @@ export class Works {
   /** What every job taken on still wants from one seller for this round of it, less whatever's already bought. */
   shopping(place: PlaceId): { ware: Ware; n: number }[] {
     const need = new Map<Ware, number>();
-    for (const f of this.agreed) for (const [k, n] of Object.entries(this.stage(f).need) as [Ware, number][]) need.set(k, (need.get(k) ?? 0) + n);
+    for (const f of this.agreed) for (const [k, n] of Object.entries(this.need(f)) as [Ware, number][]) need.set(k, (need.get(k) ?? 0) + n);
     return [...need].filter(([ware]) => SELLERS.some((q) => q.place === place && q.ware === ware)).map(([ware, n]) => ({ ware, n: n - yours(this.cargo.items, null, null, 0, (k) => k === ware).length })).filter((q) => q.n > 0);
+  }
+  /** Everywhere that sells something you still need, nearest the job first asked, with what it is. */
+  seeking(): { place: PlaceId; need: { kind: CargoKind; n: number }[] }[] {
+    const have = new Map<CargoKind, number>(), out = new Map<PlaceId, Map<CargoKind, number>>();
+    for (const f of this.agreed) if (!this.short(f)) for (const [k, n] of Object.entries(this.need(f)) as [CargoKind, number][]) {
+      const got = have.get(k) ?? yours(this.cargo.items, null, null, 0, (q) => q === k).length, left = Math.max(0, n - got);
+      have.set(k, Math.max(0, got - n));
+      if (!left) continue;
+      const { place } = nearestSeller(k, [f.at.x, f.at.z], (p) => PLACE[p].drop), at = out.get(place) ?? new Map<CargoKind, number>();
+      at.set(k, (at.get(k) ?? 0) + left); out.set(place, at);
+    }
+    return [...out].map(([place, need]) => ({ place, need: [...need].map(([kind, n]) => ({ kind, n })) }));
   }
   static list(need: Need | { kind: CargoKind; n: number }[]) {
     const parts = (Array.isArray(need) ? need : (Object.entries(need) as [CargoKind, number][]).map(([kind, n]) => ({ kind, n }))).map((m) => howMany(m.kind, m.n));
@@ -78,9 +96,10 @@ export class Works {
   /** Materials at cost, and the trip, and something for your trouble. */
   pay(f: Fix, stage = this.stage(f)) {
     if (stage.cost) return 0;
-    const list = Object.entries(stage.need) as [Ware, number][], from = nearestSeller(list[0][0], [f.at.x, f.at.z], (p) => PLACE[p].drop);
-    const cost = list.reduce((sum, [ware, n]) => sum + n * Math.min(...SELLERS.filter((s) => s.ware === ware).map((s) => s.price)), 0), n = list.reduce((sum, [, k]) => sum + k, 0);
-    return tidy(cost * 1.05 + this.fares.haul(from.place, [f.at.x, f.at.z], n) + (f.kind === 'project' ? 0 : 260));
+    const list = Object.entries(stage.need) as [Ware, number][], trips = new Map<PlaceId, number>();
+    for (const [ware, n] of list) { const { place } = nearestSeller(ware, [f.at.x, f.at.z], (p) => PLACE[p].drop); trips.set(place, (trips.get(place) ?? 0) + n); }
+    const cost = list.reduce((sum, [ware, n]) => sum + n * Math.min(...SELLERS.filter((s) => s.ware === ware).map((s) => s.price)), 0), haul = [...trips].reduce((sum, [place, n]) => sum + this.fares.haul(place, [f.at.x, f.at.z], n), 0);
+    return tidy(cost * 1.05 + haul + (f.kind === 'project' ? 0 : 260));
   }
 
   /** What you're letting yourself in for, in a sentence or two. */

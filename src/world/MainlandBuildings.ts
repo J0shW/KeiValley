@@ -112,7 +112,7 @@ export function depot(kit: Kit) {
     for (let r = 0; r < 3; r++) { for (const x of [-2.2, 0, 2.2]) kit.box('metal', '#4f6f7c', 0.1, 0.1, 2.4, x, 0.4 + r * 1.05, 0); for (let i = 0; i < 6; i++) kit.box('timber', ['#d3ac78', '#c79c66', '#dbb888'][(i + r) % 3], 4.9, 0.12, 0.34, 0, 0.52 + r * 1.05 + (i % 2) * 0.13, -0.8 + Math.floor(i / 2) * 0.7); }
     kit.solid(4.8, 3.3, 2.5, 0, 1.6, 0); kit.box('corrugated', '#8b9a94', 5.4, 0.08, 3.4, 0, 3.5, 0, { rx: 0.08 });
   });
-  for (const [x, c] of [[-10.6, TILE.grey], [-9, TILE.blue], [-7.4, TILE.brown]] as const) { kit.box('timber', '#a58a63', 1.2, 0.14, 1.2, x, 0.12, 1.6); for (let i = 0; i < 6; i++) kit.box('tiles', c, 1, 0.09, 1, x, 0.24 + i * 0.1, 1.6); kit.solid(1.2, 0.8, 1.2, x, 0.4, 1.6); }
+  for (const [x, c] of [[-10.6, '#d3ac78'], [-9, '#c79c66'], [-7.4, '#dbb888']] as const) { kit.box('timber', '#a58a63', 1.2, 0.14, 1.2, x, 0.12, 1.6); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) kit.box('timber', c, i % 2 ? 1.05 : 0.23, 0.09, i % 2 ? 0.23 : 1.05, x + (i % 2 ? 0 : (j - 1.5) * 0.26), 0.24 + i * 0.1, 1.6 + (i % 2 ? (j - 1.5) * 0.26 : 0)); kit.solid(1.2, 0.8, 1.2, x, 0.4, 1.6); }
 }
 
 /** Somewhere to dig: a cut in the hill behind, a heap of good earth, and a hut to keep the kettle in. */
@@ -131,6 +131,19 @@ export function earthYard(kit: Kit) {
     kit.box('planks', '#8a6544', 1.3, 0.05, 0.34, 0.6, 0.43, 1.6); for (const x of [0.1, 1.1]) kit.box('planks', '#7a573a', 0.06, 0.4, 0.3, x, 0.2, 1.6); kit.seat(0.6, 0.46, 1.6, 0, 0.5);
     for (let i = 0; i < 3; i++) kit.cyl('timber', '#a58a63', 0.017, 0.017, 1.45, -1.2 - i * 0.1, 0.74, 1.24, { rx: -0.09 }); for (let i = 0; i < 3; i++) kit.box('metal', '#6e7476', 0.2, 0.26, 0.03, -1.2 - i * 0.1, 0.14, 1.3, { rx: -0.2 });
   });
+  // The other half of the business: a little shop with a window, and the kiln beside it
+  kit.at(-7.4, 0, 0.6, 0, () => {
+    around(kit, COUNTERS.pit!, -7.4, { w: 3.7, h: 2.9, d: 2.8, y: 1.45 }, 'corrugated', '#a9a08a', '#7d4632'); kit.box('corrugated', '#7d4632', 4.2, 0.07, 3.5, 0, 2.98, 0.1, { rx: 0.07 });
+    board(kit, 'kiln', '岩田瓦', 0, 2.76, 1.55, 1.9, '#7d4632'); kit.lamp(0, 2.3, 2, 0.8);
+  });
+  kit.at(-10.55, 0, 0.7, 0, () => {
+    kit.cyl('concrete', '#a5674a', 1.02, 1.1, 1.1, 0, 0.5, 0, { seg: 20 }); kit.geo('concrete', '#ad6f50', new SphereGeometry(1.03, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.72, 1), 0, 1.04, 0); kit.solid(1.9, 1.8, 1.9, 0, 0.9, 0);
+    for (let r = 0; r < 5; r++) kit.cyl('plain', '#8a5540', 1.075 - r * 0.014, 1.078 - r * 0.014, 0.018, 0, 0.14 + r * 0.21, 0, { seg: 20 });
+    for (const y of [0.32, 0.95]) kit.cyl('metal', '#5b5650', 1.09, 1.1, 0.06, 0, y, 0, { seg: 20 });
+    kit.cyl('concrete', '#8f5a42', 0.17, 0.21, 1.5, 0, 2.3, -0.35, { seg: 12 }); kit.box('concrete', '#7b4c38', 0.86, 0.95, 0.2, 0, 0.46, 1.02); kit.box('plain', '#241a17', 0.56, 0.62, 0.05, 0, 0.42, 1.12); kit.box('glow', '#ff9a4a', 0.44, 0.13, 0.03, 0, 0.2, 1.14);
+  });
+  // Tiles on a pallet, cooling, clear of whoever pulls in off the road
+  kit.box('timber', '#a58a63', 1.5, 0.14, 1.1, -10.5, 0.08, 3); for (const [x, c, n] of [[-10.86, TILE.grey, 5], [-10.14, TILE.brown, 4]] as const) for (let i = 0; i < n; i++) kit.box('tiles', c, 0.68, 0.09, 0.95, x, 0.2 + i * 0.1, 3); kit.solid(1.5, 0.7, 1.1, -10.5, 0.35, 3);
   // Two cones and a rope of flags, so people know which way in
   for (const x of [-4.6, 6]) { kit.cyl('plain', '#d9562f', 0.03, 0.16, 0.55, x, 0.29, 7.4, { seg: 14 }); kit.box('plain', '#c94c28', 0.38, 0.04, 0.38, x, 0.03, 7.4); kit.cyl('plain', '#f3efe4', 0.085, 0.108, 0.11, x, 0.34, 7.4, { seg: 14 }); }
 }

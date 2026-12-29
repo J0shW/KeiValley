@@ -3,7 +3,7 @@ import { Sound } from './audio/Sound';
 import { RearView } from './camera/RearView';
 import { CameraRig, VIEWS, type DrivingView } from './camera/CameraRig';
 import { Cargo, type CargoItem } from './cargo/Cargo';
-import type { CargoKind } from './cargo/CrateModels';
+import { CARGO, type CargoKind } from './cargo/CrateModels';
 import { Input } from './core/Input';
 import { STATIONS } from './audio/Music';
 import { Radio } from './audio/Radio';
@@ -399,6 +399,7 @@ export class Game {
       const says = done ? f.thanks : stage.says ? [stage.says] : [];
       if (says.length) setTimeout(() => { if (near && v) { this.speaker = v; v.talking = true; this.speak(v, says); } else this.dialogue.start(f.title, says); }, 900);
       this.applyWorks();
+      this.sendAlong(true);
       this.save();
     };
     this.rear = new RearView(this.truck, [this.island.lamps.scale, this.dust.scale], () => [...this.island.small, this.player.model.group]);
@@ -429,7 +430,7 @@ export class Game {
     this.stand = new IceStand(this.state, this.physics, this.scene, this.spots, floor, () => this.weather.hour, () => this.works.isDone('beachhut'), () => this.typhoon.raging);
     this.stand.onTalk = this.town.onTalk;
     this.counters = new Counters(this.physics, this.scene, this.spots, floor, () => this.weather.hour, () => this.state.s.day, (shop) => shop !== 'grocer' || this.market.open('grocer'), (who) => { const v = this.villagers.get(who)!; return !v.indoors && (v.atWork || v.position.distanceTo(this.player.position) < 3); });
-    this.counters.onTalk = (r, lines, shop) => { r.talking = true; this.dialogue.start(r.who.name, lines, () => { r.talking = false; }, [{ label: SELLERS.some((s) => s.place === shop) ? 'Buy and sell' : 'Sell something', act: () => this.serve(shop) }, { label: 'Goodbye' }]); };
+    this.counters.onTalk = (r, lines, shop) => { r.talking = true; this.dialogue.start(r.who.name, lines, () => { r.talking = false; }, [{ label: !buyerIds.some((b) => BUYERS[b].place === shop) ? 'Buy something' : SELLERS.some((s) => s.place === shop) ? 'Buy and sell' : 'Sell something', act: () => this.serve(shop) }, { label: 'Goodbye' }]); };
     this.counters.onBell = (shop) => { this.sound.bell(); this.serve(shop); };
     this.stand.onLook = () => { this.stand.natsue.talking = true; this.panel.show(this.menus.shavedIce); };
     this.stand.onSign = () => this.dialogue.start('The ice stand', season.is('summer') ? ['"Half past nine until half past five. If it is raining sideways, I have gone home."'] : ['"Closed until the summer. The bottles are wrapped in newspaper, and so am I. Natsue."']);
@@ -709,6 +710,7 @@ export class Game {
     this.gates.restore();
     this.deliveries.restore();
     this.works.restore();
+    if (this.works.agreed.length) this.sendAlong();
     this.ice.restore();
     this.earth.restore(); this.wash.restore();
     this.typhoon.restore();
@@ -755,18 +757,25 @@ export class Game {
     this.deliveries.reckon();
     if (this.works.isDone('coastboat') !== this.boat.afloat) this.boat.launch(this.works.isDone('coastboat'), this.state.s.boat);
   }
+  /** Say you'll do it. */
+  takeOn(f: Fix) { this.works.agree(f); this.sound.paper(); this.sendAlong(true); }
+  /** Whatever has to be fetched, the board has something going the same way. */
+  private sendAlong(tell = false) {
+    const to = this.deliveries.errands(this.works.seeking().map((q) => q.place));
+    if (tell && to.length) this.hud.toast(`On the board: something going to ${PLACE[to[0]].name}, if you are going that way`, '荷');
+  }
   /** Stand and look at something that wants doing. */
   private lookAt(f: Fix) {
     const { missing } = this.works.here(f);
     if (this.works.status(f) === 'on') {
       const { cost } = this.works.stage(f), short = this.works.short(f);
       if (short && !missing.length) { this.dialogue.start(f.title, [`This round takes ${yen(cost!)}, and you have ${yen(this.state.s.money)}. There is no hurry. She has waited this long.`]); return; }
-      const from = nearestSeller(missing[0].kind, [f.at.x, f.at.z], (p) => PLACE[p].drop);
-      this.dialogue.start(f.title, [`Still wants ${Works.list(missing)}. Set ${missing.reduce((n, m) => n + m.n, 0) > 1 ? 'them' : 'it'} down inside the chalk, and then get to work.${cost ? ` You will need ${yen(cost)} as well.` : ''}`, `The nearest place to buy that is ${PLACE[from.place].name}.`]);
+      const where = missing.map((m) => `${CARGO[m.kind].label.replace(/^\w+ of /, '')} from ${PLACE[nearestSeller(m.kind, [f.at.x, f.at.z], (p) => PLACE[p].drop).place].name}`);
+      this.dialogue.start(f.title, [`Still wants ${Works.list(missing)}. Set ${missing.reduce((n, m) => n + m.n, 0) > 1 ? 'them' : 'it'} down inside the chalk, and then get to work.${cost ? ` You will need ${yen(cost)} as well.` : ''}`, `${where.join(', ').replace(/^./, (c) => c.toUpperCase())}.`]);
       return;
     }
     this.dialogue.start(f.title, [...f.notice, this.works.terms(f)], undefined, [
-      { label: 'I can put that right', act: () => { this.works.agree(f); this.sound.paper(); this.hud.toast(f.title, '受'); } }, { label: 'Another day' },
+      { label: 'I can put that right', act: () => { this.takeOn(f); this.hud.toast(f.title, '受'); } }, { label: 'Another day' },
     ]);
   }
   /** Something bought over a counter, put out by the door. */
@@ -949,6 +958,7 @@ export class Game {
     this.state.s.picked = [];
     if (falls('stars', this.state)) { this.dusk = this.state.s.day; this.applyTruck(); }
     if (this.deliveries.topUp(this.state.s.day)) this.hud.toast('A few new notes on the board');
+    this.sendAlong();
     for (const id of eventIds) if (falls(id, this.state, 1)) this.notice(id);
     if (this.films.tonight) this.hud.toast(`Film night at the hall, from seven: ${this.films.film.title}`, '映');
   }
@@ -973,7 +983,7 @@ export class Game {
     if (this.weather.raining > 0.1 || this.friends.tier('tomoe') >= 3) this.garden.waterAll();
     s.day++; this.calendar();
     s.picked = [];
-    this.deliveries.post(s.day);
+    this.deliveries.post(s.day); this.sendAlong();
     this.festival.visible = false;
     this.called.clear(); this.refused.clear(); this.applyTruck();
     for (const id of eventIds) { const says = falls(id, this.state) && morningOf(id); if (says) this.hud.toast(says, EVENTS[id].stamp); }
@@ -1788,7 +1798,7 @@ export class Game {
     if (fix) {
       this.works.notice(fix);
       this.speak(v, [...fix.ask!, this.works.stage(fix).cost ? this.works.terms(fix) : `It takes ${Works.list(this.works.stage(fix).need)}, and I would pay you ${yen(this.works.pay(fix))} for the lot.`], undefined, [
-        { label: 'Leave it with me', act: () => { this.works.agree(fix); this.sound.paper(); this.hud.toast(fix.title, '受'); this.refused.add(id); } },
+        { label: 'Leave it with me', act: () => { this.takeOn(fix); this.hud.toast(fix.title, '受'); this.refused.add(id); } },
         { label: 'Another time', act: () => { this.refused.add(id); } },
       ]);
       return;

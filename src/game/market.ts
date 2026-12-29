@@ -13,7 +13,7 @@ import { dearness } from './seasonal';
 export type Line = 'veg' | 'fish' | 'wild' | 'rice' | 'tea' | 'lumber' | 'net';
 export const LINES: Record<Line, string> = { veg: 'vegetables', fish: 'fish', wild: 'wild things', rice: 'rice', tea: 'tea', lumber: 'timber', net: 'nets' };
 /** Boxes that are bought by the box, for selling on or for building with. What one is usually worth. */
-export const WARES = { rice: 640, tea: 560, lumber: 420, net: 520, tiles: 400, paint: 300, bulbs: 640, diesel: 3800, tuna: 3600 } satisfies Partial<Record<CargoKind, number>>;
+export const WARES = { rice: 640, tea: 560, lumber: 420, beam: 640, bamboo: 320, rope: 320, net: 520, tiles: 400, paint: 300, bulbs: 640, diesel: 3800, tuna: 3600 } satisfies Partial<Record<CargoKind, number>>;
 export type Ware = keyof typeof WARES;
 const isWare = (k: CargoKind): k is Ware => k in WARES;
 
@@ -62,9 +62,11 @@ export const buyerIds = Object.keys(BUYERS) as BuyerId[];
 
 /** Where boxes can be bought, and for how much. Always cheapest where they're made. */
 export const SELLERS: { place: PlaceId; ware: Ware; price: number; who?: VillagerId }[] = [
-  { place: 'depot', ware: 'lumber', price: 400 }, { place: 'depot', ware: 'tiles', price: 380 }, { place: 'depot', ware: 'paint', price: 280 }, { place: 'depot', ware: 'bulbs', price: 600 }, { place: 'depot', ware: 'diesel', price: 3800 },
+  { place: 'depot', ware: 'lumber', price: 400 }, { place: 'depot', ware: 'paint', price: 280 }, { place: 'depot', ware: 'diesel', price: 3800 },
+  { place: 'pit', ware: 'tiles', price: 380 }, { place: 'sawmill', ware: 'beam', price: 520, who: 'kanbe' }, { place: 'teahouse', ware: 'bamboo', price: 240, who: 'kiyo' },
+  { place: 'boatyard', ware: 'bulbs', price: 600, who: 'nagi' }, { place: 'boatyard', ware: 'rope', price: 260, who: 'nagi' },
   { place: 'sawmill', ware: 'lumber', price: 270, who: 'kanbe' }, { place: 'farm', ware: 'rice', price: 420, who: 'tomoe' }, { place: 'station', ware: 'rice', price: 400 },
-  { place: 'teahouse', ware: 'tea', price: 360, who: 'kiyo' }, { place: 'boatyard', ware: 'net', price: 360, who: 'nagi' }, { place: 'fishhall', ware: 'net', price: 440 },
+  { place: 'teahouse', ware: 'tea', price: 360, who: 'kiyo' }, { place: 'boatyard', ware: 'net', price: 360, who: 'nagi' },
 ];
 
 /** A regular order. Missing one costs nothing; they buy elsewhere until the next. */

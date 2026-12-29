@@ -72,7 +72,7 @@ class Car {
   private gates: { at: number; x: number; z: number; waited: number; stop: boolean }[] = [];
   /** Where to stand for a while, and how much longer. */
   private stops: { at: number; left: number }[] = [];
-  private yard: { yard: Yard; until: number } | null = null;
+  yard: { yard: Yard; until: number } | null = null;
   /** The last junction or yard dealt with. */
   private past: Mark | null = null;
   private again = 0;
@@ -337,6 +337,9 @@ export class Traffic {
   /** Room to use a yard: nobody else is in it, and your truck isn't in the way. When there's a choice about it, they leave you the whole place. */
   private free(y: Yard, who: Car, dir: number, must: boolean) {
     if (y.by && y.by !== who) return false;
+    // Nor past anyone nearer and heading the same way: they may be waiting for it themselves, and then nobody would move
+    const w = who.position, mine = Math.hypot(y.x - w.x, y.z - w.z);
+    if (this.cars.some((c) => { if (!c.on || c === who || c.yard) return false; const g = c.position, dx = y.x - g.x, dz = y.z - g.z, d = Math.hypot(dx, dz); return d < 60 && d < mine && Math.cos(c.yaw - who.yaw) > 0.3 && dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw) > 0; })) return false;
     const { x, z } = this.truck; if (!must) return Math.hypot(y.x - x, y.z - z) > 26;
     const p = y.back[dir as 1 | -1], way = [y.road.at(y.i), ...p, y.road.at(y.i - dir * y.rejoin)];
     return way.every((b, i) => { const a = way[Math.max(0, i - 1)], ex = b.x - a.x, ez = b.z - a.z, k = Math.max(0, Math.min(1, ((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(a.x + ex * k - x, a.z + ez * k - z) > 4.2; });

@@ -81,7 +81,7 @@ export const atPlace = (p: PlaceId) => SPECIALS.find((q) => q.place === p);
 export const WANTS: Record<Want, { box: string; from: string }> = {
   veg: { box: 'A box of vegetables', from: 'Out of your own garden, any kind' }, fish: { box: 'A box of fish', from: 'Off any quay or shore, any kind' }, wild: { box: 'A box of wild things', from: 'From the lanes and woods, any kind' },
   rice: { box: 'A sack of rice', from: 'From Tomoe, or the station in Nogawa' }, tea: { box: 'A chest of tea', from: 'From Kiyo, in the tea hills' }, lumber: { box: 'A bundle of timber', from: 'From Kanbe at the sawmill, or the building yard' },
-  net: { box: 'A net', from: 'From Nagi in Kitaura, or the market in Hamasaki' }, paint: { box: 'A tin of paint', from: 'From the building yard in Hamasaki' }, bulbs: { box: 'A box of lamps', from: 'From the building yard in Hamasaki' },
+  net: { box: 'A net', from: 'From Nagi in Kitaura' }, paint: { box: 'A tin of paint', from: 'From the building yard in Hamasaki' }, bulbs: { box: 'A box of lamps', from: 'From Nagi in Kitaura' },
 };
 
 export interface Toy { id: string; name: string; note: string }

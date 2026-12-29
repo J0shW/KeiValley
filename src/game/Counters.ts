@@ -14,10 +14,16 @@ interface Staff extends Omit<Neighbour, 'at'> { shop: Shop }
 /** Shopkeepers who are only ever that: everyone else with a counter has a whole life besides. */
 const STAFF: Staff[] = [
   { shop: 'depot', name: 'Mr. Hamada', body: 's-depot', hours: [[6.5, 19]], doing: ['sit'], up: 0.2, says: [
-    ['Timber, tiles, paint, lamps. If it holds a house up, I have it.', 'Tell me what you want and I will set it down outside.'],
+    ['Timber and paint. If it holds a house up, or cheers it up, I have it.', 'Tell me what you want and I will set it down outside.'],
     ['That is a small truck. No offence. I have seen what you fit on it.'],
     ['Lay the timber along the bed. I say it to everybody. One in three listens.'],
     ['Somebody is mending things all over the coast. My shelves have noticed.'],
+  ] },
+  { shop: 'pit', name: 'Mrs. Iwata', body: 's-kiln', hours: [[6.5, 18.5]], doing: ['idle', 'write', 'drink'], says: [
+    ['He digs it and I bake it. Thirty-one years. He has never once asked what I do with it.', 'Roof tiles, mostly. Tell me how many.'],
+    ['Mind the kiln. It is hotter than it looks, and it looks hot.'],
+    ['Half the roofs on the island came out of that kiln. The straight ones.'],
+    ['Lay them flat and drive like there is an egg on the seat. I put one there once, for a boy who did not listen.'],
   ] },
   { shop: 'station', name: 'Mrs. Ogawa', body: 's-station', hours: [[7, 19]], doing: ['idle', 'write', 'lookOut'], says: [
     ['Welcome to Nogawa. Buying, selling, or only stretching your legs?'],

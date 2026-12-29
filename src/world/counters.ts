@@ -3,7 +3,7 @@ import type { Kit } from './Kit';
 import type { SiteId } from './layout';
 
 /** What's laid out on it. */
-type Laid = 'fish' | 'greens' | 'timber' | 'paint' | 'tea' | 'nets' | 'seeds' | 'sundries';
+type Laid = 'tiles' | 'fish' | 'greens' | 'timber' | 'paint' | 'tea' | 'nets' | 'seeds' | 'sundries';
 export interface Counter {
   /** Where it stands on its plot, its front towards +z before turning. */
   x: number; z: number; yaw: number; w: number;
@@ -31,6 +31,7 @@ export const COUNTERS: Partial<Record<SiteId, Counter>> = {
   fishhall: { x: 0, z: 4.7, yaw: 0, w: 2.6, laid: 'fish' },
   depot: { x: -2, z: 0.1, yaw: 0, w: 2.2, laid: 'paint', window: true },
   upstore: { x: -2.15, z: 1.85, yaw: 0, w: 1.9, laid: 'sundries' },
+  pit: { x: -7.4, z: 2, yaw: 0, w: 1.9, laid: 'tiles', window: true },
   konbini: { x: 3.9, z: -0.15, yaw: 0, w: 2.4, laid: 'sundries', window: true },
   petrol: { x: 2.4, z: -3.4, yaw: 0, w: 2.3, laid: 'paint', window: true },
   grocer: { x: -0.1, z: 3.3, yaw: 0, w: 1.5, laid: 'greens' },
@@ -46,6 +47,7 @@ function dress(kit: Kit, c: Counter) {
 }
 const LAY: Record<Laid, (kit: Kit, w: number) => void> = {
   fish: (kit, w) => { for (let i = 0; i < 2; i++) { const x = -w / 2 + 0.42 + i * 0.66; kit.box('plain', '#f1efe8', 0.6, 0.1, 0.4, x, 0.05, 0); for (let k = 0; k < 3; k++) kit.geo('plain', ['#7f98a6', '#d98b80', '#5d7f92'][(i + k) % 3], new SphereGeometry(0.05, 8, 5).scale(1, 0.6, 3), x - 0.17 + k * 0.17, 0.12, 0); } },
+  tiles: (kit, w) => { for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) kit.box('plain', ['#56616a', '#a2563c', '#4f7f7a'][i], 0.2, 0.03, 0.26, -w / 2 + 0.24 + i * 0.27, 0.02 + k * 0.034, 0, { ry: (k - 1) * 0.07 }); },
   greens: (kit, w) => { for (let i = 0; i < 2; i++) { const x = -w / 2 + 0.3 + i * 0.44; kit.cyl('planks', '#c8a878', 0.19, 0.15, 0.1, x, 0.05, 0, { seg: 12 }); for (let k = 0; k < 5; k++) kit.geo('plain', i ? '#d5472f' : '#6b9a45', new SphereGeometry(0.065, 7, 5), x + Math.cos(k * 1.26) * 0.09, 0.13, Math.sin(k * 1.26) * 0.09); } },
   timber: (kit, w) => { for (let i = 0; i < 4; i++) kit.box('timber', ['#d3ac78', '#8f5f3c', '#dbb888', '#a8744a'][i], 0.09, 0.035, 0.36, -w / 2 + 0.25 + i * 0.15, 0.02, 0.02, { ry: 0.1 * (i - 1.5) }); kit.cyl('plain', '#d9a23a', 0.06, 0.06, 0.05, -w / 2 + 0.95, 0.025, 0, { seg: 12 }); },
   paint: (kit, w) => { for (let i = 0; i < 4; i++) kit.cyl('plain', ['#c7392c', '#3f7fa0', '#efc23a', '#5d8f3c'][i], 0.075, 0.075, 0.17, -w / 2 + 0.22 + i * 0.2, 0.085, i % 2 ? 0.06 : -0.05, { seg: 14 }); kit.box('timber', '#d3ac78', 0.34, 0.035, 0.12, -w / 2 + 1.1, 0.02, 0.05, { ry: 0.3 }); },

@@ -38,11 +38,12 @@ function roofPatch(kit: Kit, o: { d: number; y: number; rise: number; over: numb
     for (const s of [-1, 1]) for (const e of [-0.42, 0.42]) kit.geo('plain', '#c9bd98', new SphereGeometry(0.17, 9, 6).scale(1.2, 0.6, 0.9), s * w * 0.42, 0.12 - Math.sin(a) * e * len, Math.cos(a) * e * len);
   });
 }
-function planter(kit: Kit, x: number, z: number, w: number, full: boolean, seed = 0, ry = 0) {
+function planter(kit: Kit, x: number, z: number, w: number, full: boolean, seed = 0, ry = 0, reeds = false) {
   kit.at(x, 0, z, ry, () => {
     kit.box('planks', full ? '#b98d60' : '#7d6a55', w, 0.42, 0.5, 0, 0.21, 0, { solid: true }); kit.box('plain', '#5a4330', w - 0.08, 0.04, 0.42, 0, 0.42, 0);
     if (!full) { for (let i = 0; i < 3; i++) kit.box('timber', '#8f7a5c', 0.02, 0.2, 0.02, (i - 1) * w * 0.3, 0.5, 0, { rz: (i - 1) * 0.4 }); return; }
     const n = Math.round(w / 0.16);
+    if (reeds) { for (let i = 0; i < n * 2 + 1; i++) kit.cyl('plain', ['#a8ad5c', '#bdb870', '#98a052'][i % 3], w / n / 4.2, w / n / 4.2, 0.46, -w / 2 + (i * w) / (n * 2), 0.22, 0.27, { seg: 7 }); for (const y of [0.12, 0.35]) kit.cyl('plain', '#d8c79c', 0.02, 0.02, w + 0.08, 0, y, 0.31, { rz: Math.PI / 2, seg: 6 }); }
     for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
       const k = i * 2 + (s > 0 ? 1 : 0) + seed, u = ((i + 0.5) / n - 0.5) * (w - 0.1), h = 0.2 + ((k * 7) % 5) * 0.03;
       kit.geo('plain', k % 3 ? '#5e8f45' : '#4e7d3a', new SphereGeometry(0.1, 7, 5).scale(1, 0.9, 1), u, 0.48, s * 0.1);
@@ -67,8 +68,14 @@ function table(kit: Kit, x: number, z: number, cloth: string, shade?: string) {
   });
 }
 const fenceRun = (kit: Kit, x0: number, x1: number, z: number, whole: boolean) => {
-  const n = Math.round((x1 - x0) / 1.6);
+  const n = Math.round((x1 - x0) / 1.6), each = (x1 - x0) / n;
+  if (whole) { // Bamboo: posts, three rails, and uprights lashed close enough to disappoint a boar
+    for (let i = 0; i <= n; i++) { const x = x0 + each * i; kit.cyl('plain', '#9c9a52', 0.055, 0.06, 1.2, x, 0.56, z, { seg: 9, thin: true }); for (const y of [0.3, 0.62, 0.94]) kit.cyl('plain', '#5a4632', 0.066, 0.066, 0.05, x, y, z + 0.02, { seg: 9 }); }
+    for (const y of [0.3, 0.62, 0.94]) kit.cyl('plain', '#b5b265', 0.036, 0.036, x1 - x0 + 0.3, (x0 + x1) / 2, y, z + 0.07, { rz: Math.PI / 2, seg: 8 });
+    for (let i = 0; i < n * 5; i++) if (i % 5) kit.cyl('plain', ['#a8ad5c', '#bdb870', '#98a052'][i % 3], 0.024, 0.024, 1 + (i % 3) * 0.05, x0 + (each * i) / 5, 0.54, z + 0.12, { seg: 7 });
+  }
   for (let i = 0; i <= n; i++) {
+    if (whole) break;
     const x = x0 + ((x1 - x0) * i) / n, down = !whole && i > 1 && i < n - 1;
     if (!down || i % 2) kit.box('timber', whole ? '#b98d60' : '#7d6a55', 0.12, 1.1, 0.12, x, 0.5, z, { rz: down ? 0.5 * (i % 3 ? 1 : -1) : 0, thin: whole });
     if (i < n && (!down && !(!whole && i === 1))) for (const y of [0.42, 0.86]) kit.box('planks', whole ? '#c69a6a' : '#8a745c', (x1 - x0) / n, 0.13, 0.05, x + (x1 - x0) / n / 2, y, z + 0.07);
@@ -86,8 +93,8 @@ function lampPost(kit: Kit, x: number, z: number, y: number, on: boolean, i: num
 }
 function goal(kit: Kit, x: number, z: number, ry: number) {
   kit.at(x, 0, z, ry, () => {
-    for (const s of [-1.5, 1.5]) { kit.cyl('timber', '#f4f1e6', 0.05, 0.05, 1.9, s, 0.95, 0, { seg: 8, solid: true }); kit.box('timber', '#f4f1e6', 0.05, 0.05, 1, s, 0.05, -0.5); }
-    kit.cyl('timber', '#f4f1e6', 0.05, 0.05, 3.1, 0, 1.9, 0, { seg: 8, rz: Math.PI / 2 });
+    for (const s of [-1.5, 1.5]) { kit.cyl('plain', '#b5b265', 0.05, 0.05, 1.9, s, 0.95, 0, { seg: 8, solid: true }); for (const y of [0.4, 0.85, 1.3, 1.75]) kit.cyl('plain', '#d9d3a0', 0.054, 0.054, 0.02, s, y, 0, { seg: 8 }); kit.box('timber', '#f4f1e6', 0.05, 0.05, 1, s, 0.05, -0.5); }
+    kit.cyl('plain', '#b5b265', 0.05, 0.05, 3.1, 0, 1.9, 0, { seg: 8, rz: Math.PI / 2 });
     for (let i = 0; i <= 14; i++) kit.box('plain', '#dfe5e0', 0.012, 2.12, 0.012, -1.5 + (i * 3) / 14, 0.95, -0.5, { rx: 0.49 });
     for (let i = 0; i <= 9; i++) kit.box('plain', '#dfe5e0', 3, 0.012, 0.012, 0, 1.88 - i * 0.205, -0.02 - i * 0.108);
   });
@@ -157,7 +164,7 @@ kit.at(u, 0.34, v, k, () => plant(kit, k + i * 11, full, built > 2 ? 1.25 : 1));
   },
   paddylights: (kit, built, done, g) => { if (done) kit.at(PADDY_BENCH.x, g(PADDY_BENCH.x, PADDY_BENCH.z), PADDY_BENCH.z, PADDY_BENCH.yaw, () => bench(kit, 0, 0, 0)); PADDY_ROAD.forEach(([x, z], i) => kit.at(x, g(x, z), z, i * 0.4, () => {
     if (!built) { kit.box('timber', '#7d6a55', 0.1, 0.35, 0.1, 0, 0.12, 0, { rz: (i % 3) * 0.12 }); if (i === 15) note(kit, 0.5, 0.2); return; }
-    kit.cyl('timber', '#8a6a4c', 0.05, 0.065, 2.3, 0, 1.1, 0, { seg: 8, thin: true }); kit.box('timber', '#8a6a4c', 0.62, 0.06, 0.06, 0.22, 2.12, 0);
+    kit.cyl('plain', '#a3a557', 0.045, 0.055, 2.3, 0, 1.1, 0, { seg: 8, thin: true }); kit.cyl('plain', '#b5b265', 0.028, 0.028, 0.66, 0.22, 2.12, 0, { rz: Math.PI / 2, seg: 7 }); kit.cyl('plain', '#5a4632', 0.06, 0.06, 0.1, 0, 2.12, 0, { seg: 8 });
     if (built < 2) return;
     if (done) { lantern(kit, 0.44, 1.74, 0, 0.25, ['#ffd08a', '#ffb98a', '#ffe2ae'][i % 3], 1.15); return; }
     kit.geo('plain', '#e9dfc8', new SphereGeometry(0.25, 12, 9).scale(1, 1.2, 1), 0.44, 1.74, 0); for (const s of [-1, 1]) kit.cyl('plain', '#2b2624', 0.1, 0.1, 0.04, 0.44, 1.74 + s * 0.3, 0, { seg: 10 });
@@ -166,7 +173,7 @@ kit.at(u, 0.34, v, k, () => plant(kit, k + i * 11, full, built > 2 ? 1.25 : 1));
   hallroof: (kit, _b, done, g) => on(kit, 'hall', g, () => kit.at(0, 0, -1.6, 0, () => roofPatch(kit, { d: 6.6, y: 3.3, rise: 2.1, over: 1 }, 2.9, 3.4, done ? '#4f7f7a' : null))),
   quaylight: (kit, _b, done, g) => { for (let i = 0; i < 5; i++) { const x = 46 + i * 9; lampPost(kit, x, 134.4, g(x, 134.4), done, i); } },
   farmfence: (kit, _b, done, g) => on(kit, 'farm', g, () => { fenceRun(kit, -8.6, 3.8, 14.6, done); }),
-  busstop: (kit, _b, done, g) => { for (const s of [-1, 1]) { const x = -204.5 - Math.cos(2.02) * s * 2.9, z = 18.2 + Math.sin(2.02) * s * 2.9; kit.at(x, g(x, z), z, 2.02, () => planter(kit, 0, 0.3, 1.7, done, s + 2)); } },
+  busstop: (kit, _b, done, g) => { for (const s of [-1, 1]) { const x = -204.5 - Math.cos(2.02) * s * 2.9, z = 18.2 + Math.sin(2.02) * s * 2.9; kit.at(x, g(x, z), z, 2.02, () => planter(kit, 0, 0.3, 1.7, done, s + 2, 0, done)); } },
   goals: (kit, _b, done, g) => on(kit, 'playground', g, () => {
     if (done) { goal(kit, 0.5, 12.6, Math.PI); goal(kit, 0.5, -0.4, 0); return; }
     for (const [x, z] of [[-0.8, 7], [1.8, 7]]) for (const s of [-0.09, 0.09]) kit.geo('plain', x > 0 ? '#c9523f' : '#3f6f9a', new SphereGeometry(0.1, 9, 6).scale(0.55, 0.5, 1.35), x + s, 0.08, z);
@@ -175,7 +182,7 @@ kit.at(u, 0.34, v, k, () => plant(kit, k + i * 11, full, built > 2 ? 1.25 : 1));
     for (let i = 0; i < 4; i++) for (const s of [-1, 1]) kit.at(s * 2.5, 0, 8.6 - i * 2.3, 0, () => {
       kit.box('timber', done ? '#7a4a34' : '#74675a', 0.09, 2.1, 0.09, 0, 1.05, 0, { thin: true });
       if (!done) return;
-      kit.box('timber', '#7a4a34', 0.5, 0.06, 0.06, -s * 0.18, 2.05, 0); lantern(kit, -s * 0.36, 1.72, 0, 0.17, '#ffd7a0');
+      kit.cyl('plain', '#b5b265', 0.028, 0.028, 0.56, -s * 0.18, 2.05, 0, { rz: Math.PI / 2, seg: 7 }); lantern(kit, -s * 0.36, 1.72, 0, 0.17, '#ffd7a0');
     });
     if (done) kit.at(5.5, 0, 2.6, -Math.PI / 2, () => { // paper fortunes: a box to draw from, and strings to leave the bad ones on
       for (const x of [-1.25, 1.25]) kit.box('timber', '#7a4a34', 0.09, 1.7, 0.09, x, 0.85, -0.25, { thin: true });
