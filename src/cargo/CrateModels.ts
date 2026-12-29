@@ -1,12 +1,12 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Group, Mesh, MeshLambertMaterial, MeshStandardMaterial, SphereGeometry, TubeGeometry, Vector3, type Material, type Texture,
+  BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Group, Mesh, MeshLambertMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type Material, type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeByMaterial } from '../core/merge';
 import { canvasTexture, crateWood, JP_FONT } from '../world/textures';
 
-export type CargoKind = 'log' | 'trunk' | 'beam' | 'tank' | 'dinghy' | 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice' | 'ice'
+export type CargoKind = 'log' | 'trunk' | 'basket' | 'beam' | 'tank' | 'dinghy' | 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice' | 'ice'
   | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'yellowtail' | 'tuna' | 'mushroom' | 'loquat' | 'flower' | 'herb' | 'shoot' | 'chestnut' | 'persimmon' | 'yuzu'
   | 'lumber' | 'tiles' | 'paint' | 'bulbs' | 'net' | 'tea' | 'diesel' | 'sandbag'
   | 'tansu' | 'fridge' | 'futon' | 'table' | 'clock' | 'plantpot';
@@ -66,6 +66,7 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   // The collider is a little less than round, so that the second row sits down into the first
   log: { size: [0.3, 0.26, 2.6], mass: 44, label: 'cedar log', aloft: true },
   trunk: { size: [0.62, 0.58, 2.6], mass: 210, label: 'big cedar', aloft: true, fixed: true },
+  basket: { size: [0.54, 0.46, 0.54], mass: 9, label: 'basket of fresh tea' },
   tank: { size: [1.5, 0.86, 1.5], mass: 30, label: 'water tank', aloft: true },
   dinghy: { size: [1.46, 0.5, 2.5], mass: 46, label: 'rowing boat', aloft: true },
 };
@@ -90,6 +91,22 @@ function tint(g: BufferGeometry, color: string) {
   for (let i = 0; i < n; i++) c.toArray(a, i * 3);
   g.setAttribute('color', new BufferAttribute(a, 3));
   return g;
+}
+const leafy = new MeshStandardMaterial({ color: '#86b83c', roughness: 0.85, flatShading: true });
+/** The leaf in a basket, which changes colour as it warms. */
+export const leafOf = (model: Group) => model.getObjectByName('leaf') as Mesh | undefined;
+/** A deep round picking basket, woven, with a rim. */
+function wicker(w: number, h: number) {
+  let g = woods.get('wicker'); if (g) return g; const r = w / 2, parts: BufferGeometry[] = [], rows = 8, n = 22;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const k = (j + 0.5) / rows, a = ((i + 0.5) / n) * Math.PI * 2, at = r * (0.78 + 0.19 * k), over = (i + j) % 2; parts.push(tint(new BoxGeometry((at * 6.283) / n + 0.006, (h - 0.03) / rows - 0.004, 0.012).translate(0, -h / 2 + (h - 0.03) * k, at + (over ? 0.005 : -0.004)).rotateY(a), over ? '#c9a468' : '#ae8648')); }
+  for (const [y, t] of [[h / 2 - 0.02, 0.018], [-h / 2 + 0.018, 0.016]]) parts.push(tint(new TorusGeometry(y > 0 ? r - 0.012 : r * 0.78, t, 6, 26).rotateX(Math.PI / 2).translate(0, y, 0), '#8f6b38'));
+  parts.push(tint(new CylinderGeometry(r * 0.78, r * 0.78, 0.015, 20).translate(0, -h / 2 + 0.02, 0), '#8f6b38')); g = mergeGeometries(parts.map((p) => p.toNonIndexed()))!; woods.set('wicker', g); return g;
+}
+function heapOfLeaf(w: number, h: number) {
+  let g = woods.get('leaf'); if (g) return g; const r = w / 2 - 0.02, dome = new SphereGeometry(r, 18, 6, 0, 6.2832, 0, Math.PI / 2).scale(1, 0.36, 1).translate(0, h / 2 - 0.07, 0), p = dome.attributes.position, parts: BufferGeometry[] = [];
+  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sin(p.getX(i) * 60) * Math.cos(p.getZ(i) * 53) * 0.008);
+  for (let i = 0; i < 70; i++) { const a = i * 2.4, d = r * Math.sqrt((i + 0.5) / 70) * 0.96, y = h / 2 - 0.066 + 0.36 * Math.sqrt(Math.max(0, r * r - d * d)); parts.push(new SphereGeometry(0.036, 5, 3).scale(1, 0.16, 0.42).rotateZ(Math.sin(i * 3.1) * 0.8).rotateY(i * 1.9).translate(Math.cos(a) * d, y + 0.006, Math.sin(a) * d)); }
+  g = mergeGeometries([dome, ...parts].map((q) => q.toNonIndexed()))!; woods.set('leaf', g); return g;
 }
 const woods = new Map<string, BufferGeometry>();
 /** A length of cedar with the bark on. It stands a little proud of its box, which is flatter than it is. */
@@ -333,6 +350,7 @@ export function createCargoModel(kind: CargoKind) {
       group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
       break;
     }
+    case 'basket': { const leaf = new Mesh(heapOfLeaf(w, h), leafy); leaf.name = 'leaf'; group.add(new Mesh(wicker(w, h), plain), leaf); break; }
     case 'log': case 'trunk': group.add(new Mesh(roundwood(kind, w, h, d), plain)); break;
     case 'beam': {
       const parts = [box(w, h, d, 0, 0, 0, '#c99a66')];

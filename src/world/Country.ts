@@ -1,3 +1,4 @@
+import { LANE } from './TeaLane';
 import {
   BufferAttribute, BufferGeometry, Color, ConeGeometry, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3, type Material,
 } from 'three';
@@ -319,6 +320,7 @@ export class Country {
       const k = 0.8 + r() * 0.8;
       at.compose(p.setY(terrain.heightAt(p.x, p.z) - 0.05), q.setFromAxisAngle(up, r() * 6.28), s.setScalar(k));
       const tint = greens[Math.floor(r() * 3)];
+      if (road.def.id === 'teahill' && i >= LANE.from - 6) continue; // tea there instead
       if (!terrain.inBore(p.x, p.y, p.z, k * 0.6)) { bush.push(at.clone()); leaf.push(tint); }
     }
     for (let i = 0; i < 260; i++) {

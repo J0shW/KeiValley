@@ -5,8 +5,8 @@ import type { State } from './State';
  * Things that happen in one far-off place, on set days, whether or not you turn up.
  * Announced the evening before, so there's time to plan a trip.
  */
-export type EventId = 'auction' | 'stars' | 'snow' | 'logs';
-interface Happening { on: number[]; /** Only at this time of year. */ in?: SeasonId; place: 'fishhall' | 'observatory' | 'upstore' | 'sawmill'; /** What follows it in the notebook. */ when: string;
+export type EventId = 'auction' | 'stars' | 'snow' | 'logs' | 'tea';
+interface Happening { on: number[]; /** Only at this time of year. */ in?: SeasonId; place: 'fishhall' | 'observatory' | 'upstore' | 'sawmill' | 'teahouse'; /** What follows it in the notebook. */ when: string;
   /** Its stamp, what it's called there and on the day, and what it's about. */
   stamp: string; name: string; title: string; about: string;
   /** Said the evening before, on the radio as well with a word of advice, and again in the morning if there's something to do by day. */
@@ -20,6 +20,8 @@ export const EVENTS: Record<EventId, Happening> = {
     eve: 'Okuyama puts its street lamps out tomorrow, and lights the snow instead', hint: 'They want hands by day, and candles', morning: 'The snow lanterns are tonight, up in Okuyama. They could use a hand making them' },
   logs: { on: [3], in: 'autumn', place: 'sawmill', when: 'from seven in the morning until six', stamp: '杉', name: 'Log hauling day', title: 'The log haul', about: 'The cedars are coming down off the hill, and Kanbe has no truck. Bring yours, with nothing in the bed. The crew would not say no to lunch.',
     eve: 'Kanbe is bringing the cedars down tomorrow, and he needs a truck', hint: 'Go up with an empty bed, and take the bends slowly', morning: 'The cedars are coming down today, above Kanbe\'s sawmill. Twelve logs, one small truck' },
+  tea: { on: [1, 2], in: 'summer', place: 'teahouse', when: 'from six in the morning until noon', stamp: '茶', name: 'Tea picking', title: 'The tea harvest', about: 'The whole hill comes ready in two mornings. Collect the baskets along the lane, and get them up to Kiyo before the leaf cooks. Come with an empty bed.',
+    eve: 'They are picking the tea hills tomorrow, and the baskets want fetching', hint: 'Before noon, with an empty bed', morning: 'They are picking the tea hills this morning. Seven baskets to bring in, before noon' },
 };
 /** When each is going on. The stars go past midnight. */
 export const BELL = 5, HAMMER = 8, DARK = 19.5, LATE = 2.5, DUSK = 18.5;

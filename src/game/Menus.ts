@@ -119,8 +119,8 @@ export class Menus {
     const list = SELLERS.filter((s) => s.place === place);
     if (!list.length) return [];
     return [{ title: 'By the box, set down outside for you', head: true }, ...list.map((s) => {
-      const at = s.place === 'sawmill' && this.g.timberHalf ? s.price / 2 : s.price, price = s.who ? this.off(s.who, at) : at, needed = this.g.works.agreed.filter((f) => s.ware in this.g.works.stage(f).need).map((f) => f.title);
-      return { title: cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed.length ? ` Wanted for: ${needed.join(', ')}.` : ''}`, buttons: [{ label: `Buy ${yen(price)}`, off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
+      const at = (s.place === 'sawmill' && this.g.timberHalf) || (s.place === 'teahouse' && this.g.teaHalf) ? s.price / 2 : s.price, price = s.who ? this.off(s.who, at) : at, needed = this.g.works.agreed.filter((f) => s.ware in this.g.works.stage(f).need).map((f) => f.title);
+      return { title: s.place === 'teahouse' && this.g.teaName ? `“${this.g.teaName}”, this year's tea` : cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed.length ? ` Wanted for: ${needed.join(', ')}.` : ''}`, buttons: [{ label: `Buy ${yen(price)}`, off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
     })];
   }
   /** The bell on the coast boat. */

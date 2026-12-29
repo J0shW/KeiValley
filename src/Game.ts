@@ -7,8 +7,11 @@ import type { CargoKind } from './cargo/CrateModels';
 import { Input } from './core/Input';
 import { STATIONS } from './audio/Music';
 import { Radio } from './audio/Radio';
-import { CANDLES, Deliveries, LUNCHES } from './game/Deliveries';
+import { CANDLES, CHARCOAL, Deliveries, LUNCHES } from './game/Deliveries';
+import { FLASK } from './game/specials';
 import { LogDay } from './game/LogDay';
+import { NAMES, TeaDays } from './game/TeaDays';
+import { TeaLane } from './world/TeaLane';
 import { Fares } from './game/fares';
 import { FINDS } from './game/finds';
 import { StampBook, STAMPS_LABEL } from './game/StampBook';
@@ -353,7 +356,7 @@ export class Game {
     this.deliveries.onBack = (job) => { if (!mailed(job.id)) return false; this.mail.refold(job.id); return true; };
     this.deliveries.onAccept = () => { this.story.deed('accept'); };
     this.deliveries.onDone = (job, earned) => {
-      if (job.title === CANDLES) this.snow.candles(); if (job.title === LUNCHES) this.logs.fed();
+      if (job.title === CANDLES) this.snow.candles(); if (job.title === LUNCHES) this.logs.fed(); if (job.title === CHARCOAL) this.tea.coal();
       this.hud.toast(`${job.title}: ${yen(earned)}`, '済');
       this.story.deed('deliver');
       const buyer = buyerIds.find((b) => BUYERS[b].place === job.to);
@@ -670,7 +673,7 @@ export class Game {
     this.calendar(); this.weather.settle();
     this.island.mist.settle(...this.air);
     if (this.staying || this.skiff.aboard) this.player.setActive(true);
-    this.stand.forget(this.player.model); this.rests.forget(); this.penalties.forget(); this.films.forget(); this.fox.forget(); this.boar.forget(); this.auction.forget(); this.stars.forget(); this.snow.forget(); this.logs.forget();
+    this.stand.forget(this.player.model); this.rests.forget(); this.penalties.forget(); this.films.forget(); this.fox.forget(); this.boar.forget(); this.auction.forget(); this.stars.forget(); this.snow.forget(); this.logs.forget(); this.tea.forget();
     if (this.driving) { this.driving = this.truck.occupied = false; this.player.setActive(true); }
     this.truck.model.group.updateMatrixWorld();
     // The ground has been reshaped here and there, so nothing is left buried in it
@@ -1000,7 +1003,7 @@ export class Game {
     const story = this.story.tasks();
     const orders: Task[] = this.market.due().map((o) => { const p = PLACE[BUYERS[o.buyer].place]; return { title: `Regular order: ${BUYERS[o.buyer].title}`, detail: `${o.left} ${o.left > 1 ? 'boxes' : 'box'} of ${LINES[o.line]}, whenever it suits`, ready: false, x: p.drop.x, z: p.drop.z }; });
     const box = by('home', LETTERS.x, LETTERS.z), post: Task[] = this.mailbox ? [{ title: 'Something in the letterbox', detail: this.post > 0 ? 'A card from Grandpa, at home' : 'A letter, at home', ready: true, lead: true, x: box.x, z: box.z }] : [];
-    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.book.tasks(this.state.s.following), ...this.only.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.auction.tasks(), ...this.stars.tasks(), ...this.snow.tasks(), ...this.logs.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.earth.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
+    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.book.tasks(this.state.s.following), ...this.only.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.auction.tasks(), ...this.stars.tasks(), ...this.snow.tasks(), ...this.logs.tasks(), ...this.tea.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.earth.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
   }
   /** The one the marker points to, if you've asked to follow anything. */
   tracked(tasks = this.tasks()): Task | undefined { const { following } = this.state.s; return following ? tasks.find((t) => t.title === following) : undefined; }
@@ -1058,7 +1061,7 @@ export class Game {
   private getUp(to: Vector3, yaw: number) { this.player.setActive(true); this.player.teleport(to, yaw); }
   private riseUp() { this.stars.rise(); this.snow.stop(); if (this.stand.eating) this.stand.rise(this.player.model); this.rests.rise(); this.penalties.stop(); if (this.films.watching) this.transition(() => this.films.leave()); }
   // ---- set days, in far places --------------------------------------------------------
-  private auction!: Auction; private stars!: MeteorNight; private snow!: SnowNight; private logs!: LogDay; private meteors!: Meteors; private tally = document.createElement('div');
+  private auction!: Auction; private stars!: MeteorNight; private snow!: SnowNight; private logs!: LogDay; private tea!: TeaDays; private meteors!: Meteors; private tally = document.createElement('div');
   private gatherings() {
     const { state } = this, t = this.island.terrain, ground = (x: number, z: number) => this.floor(x, z), hour = () => this.weather.hour;
     const up = (to: { x: number; z: number; yaw: number }) => { this.getUp(new Vector3(to.x, ground(to.x, to.z), to.z), to.yaw); this.rig.cut(to.yaw, false); };
@@ -1098,6 +1101,25 @@ export class Game {
     l.onStay = (at) => { this.exitForGood(at); this.stay(at, -0.5, 0.2); }; l.onUp = up; l.onCut = (go) => this.transition(go); l.onChange = () => this.save();
     l.onSound = (what, k) => { const { sound } = this; if (what === 'slide') sound.logSlide(); else if (what === 'land') { sound.thud(2.6 * k); this.rig.kick(0.16 * k); } else if (what === 'roll') sound.logRoll(); else if (what === 'creak') sound.creak(); else if (what === 'wedge') sound.knock(); else if (what === 'saw') sound.saw(k); else if (what === 'split') { sound.thud(2.8); sound.knock(); } else sound.done(); };
     l.onEnd = () => this.logsIn();
+    const h = (this.tea = new TeaDays(state, this.scene, this.physics, new TeaLane(t, this.physics, this.scene), this.cargo, this.truck, this.spots, t, this.weather, (i) => this.physics.snap(i.body), () => this.villagers.get('kiyo')!, (x, z, near) => this.floor(x, z, near), () => this.typhoon.raging || this.festival.visible));
+    h.onNote = (text) => this.hud.toast(text, '茶'); h.onSay = (who, text) => this.bubbles.say(who, text); h.onChange = () => this.save(); h.onEnd = () => this.teaIn();
+    h.onTalk = (who, lines, choices) => this.dialogue.start(who, lines, undefined, choices, this.portraits.of('kiyo'));
+    h.onSound = (what) => { if (what === 'take') this.sound.rustle(); else if (what === 'down') this.sound.thud(0.7); else this.sound.done(); };
+    h.onPluck = (note) => { this.sound.rustle(); this.sound.key(note, 1.3); };
+    h.onAir = (what, at) => { if (what === 'leaf') this.dust.emit(at, new Vector3((Math.random() - 0.5) * 1.6, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 1.6), '#a4cc4c', 0.07, 0.95, 1.3, 1.6); else this.dust.emit(at.clone(), new Vector3((Math.random() - 0.5) * 0.2, 0.6, (Math.random() - 0.5) * 0.2), '#eef0ea', 0.5, 0.22, 2.6); };
+  }
+  get teaHalf() { return this.tea.cheap; }
+  get teaName() { return this.tea.name; }
+  /** Kiyo has tasted it. */
+  private teaIn() {
+    const s = this.state.s, t = this.tea, g = t.grade, named = !!t.name, face = this.portraits.of('kiyo'), first = !s.owned.includes('tea-tin');
+    this.sound.coin(); this.friends.add('kiyo', first ? 14 : 8); if (s.flask) s.flask.cups = FLASK.cups;
+    const taste = g === 3 ? 'Oh. Oh, that is the one. That is what it is supposed to be. I had forgotten.' : g === 2 ? 'That is good. That is honest tea. Nobody will leave any in the cup.' : 'Well. It is brown. Some people like it brown. We shall tell them it is roasted.';
+    const paid = () => { this.sound.done(); this.hud.toast(`${yen(t.earned)} for the leaf${t.coaled ? ', and a bit over for the charcoal' : ''}`, '済'); this.save(); };
+    if (named) { this.dialogue.start('Kiyo', ['Steamed, rolled, and dried. Try that.', taste, `More ${t.name}. There is never enough of the first morning's.`], paid, [], face); return; }
+    const pick = (n: string) => ({ label: n, act: () => { t.christen(n); if (first) { s.owned.push('tea-tin'); s.worn.push('tea-tin'); this.applyTruck(); }
+      this.later2(() => this.dialogue.start('Kiyo', [n === 'Slow Road' ? 'Slow Road. Yes. That is just how it came up here.' : n === 'Morning Truck' ? 'Morning Truck. I will hear you every time I open the tin.' : 'He would pretend not to be pleased. He would have three cups.', `So that is what it says on the box, until next summer. Half price to whoever named it.${first ? ' And the first tin is yours. For the dashboard. He kept one there.' : ''}`], paid, [], face)); } });
+    this.dialogue.start('Kiyo', ['Steamed, rolled, and dried. Try that.', taste, 'It wants a name. Every year has one. Go on, you brought it up the hill.'], undefined, NAMES.map(pick), face);
   }
   get timberHalf() { return this.logs.cheap; }
   /** Whatever he has to say, he says it all at once. */
@@ -1223,6 +1245,7 @@ export class Game {
     this.fox.update(v); this.boar.update(v);
   }
   private kickSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.penalties.prompt, use: () => this.penalties.kick() };
+  private teaSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.tea.asking, use: () => this.tea.answer() };
   private logSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.logs.asking, use: () => this.logs.answer() };
   private leverSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.logs.prompt, use: () => this.logs.pull() };
   private patSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.snow.prompt, use: () => this.snow.pat(), alt: () => this.riseUp() };
@@ -1419,6 +1442,7 @@ export class Game {
     this.life.update(dt, this.driving ? truckAt : this.player.position);
     this.island.lamps.moving = this.boat.afloat ? [...this.life.traffic.lamps, ...this.boat.lamps] : this.life.traffic.lamps;
     if (this.skiff.lamps.length && this.skiff.afloat) this.island.lamps.moving = [...this.island.lamps.moving, ...this.skiff.lamps];
+    this.tea.update(dt, { eye: this.rig.camera.position, driving: this.driving, busy });
     this.logs.update(dt, { eye: this.rig.camera.position, driving: this.driving, busy });
     if (this.snow.carrying && !this.driving) this.island.lamps.moving = [...this.island.lamps.moving, this.snow.carried];
     if (this.potato.aboard) this.island.lamps.moving = [...this.island.lamps.moving, ...this.potato.lamps];
@@ -1712,6 +1736,7 @@ export class Game {
     }
     else if (this.action?.type === 'exit' && Math.abs(this.truck.speed) < 0.6 && boat.loaded) this.action = { type: 'use', spot: this.boatSpot, prompt: this.boatSpot.prompt()! };
     else if (this.action?.type === 'exit' && this.earth.asking) this.action = { type: 'use', spot: this.yardSpot, prompt: this.yardSpot.prompt()! };
+    else if (this.action?.type === 'exit' && this.tea.asking) this.action = { type: 'use', spot: this.teaSpot, prompt: this.tea.asking };
     else if (this.action?.type === 'exit' && this.logs.asking) this.action = { type: 'use', spot: this.logSpot, prompt: this.logs.asking };
     if (this.action?.type === 'use' && this.action.spot.seat && this.rests.price && !this.input.touch) this.action.prompt += ', or R just to sit';
     const wait = !this.action ? '' : this.stars.watching ? 'Get up' : this.rests.on ? 'Wait an hour' : this.action.type === 'use' && this.action.spot.seat && this.rests.price ? 'Just sit' : '';

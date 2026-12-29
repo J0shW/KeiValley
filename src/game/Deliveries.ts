@@ -162,6 +162,9 @@ const LIGHTS: Draft = { kind: 'parcel', title: CANDLES, note: 'Every candle in t
 /** For the crew above the sawmill. */
 export const LUNCHES = 'Lunch for the woodcutters';
 const LUNCH: Draft = { kind: 'parcel', title: LUNCHES, note: 'Rice balls, pickles, and something fried, for the men bringing the cedars down. They work a good deal faster with it than without.', need: { parcelSmall: 2 }, from: 'shop', to: 'sawmill' };
+/** For firing the tea. */
+export const CHARCOAL = 'Charcoal for the tea';
+const COAL: Draft = { kind: 'parcel', title: CHARCOAL, note: 'From Kanbe\'s kiln, for Kiyo to dry the new leaf over. It makes all the difference, she says, and he says "...Hm", which is the same thing.', need: { crate: 2 }, from: 'sawmill', to: 'teahouse' };
 const MAX_JOBS = 4;
 
 /**
@@ -201,6 +204,7 @@ export class Deliveries {
     if (day === 1) push(FIRST); // somewhere new, and a different way home
     if ((falls('snow', this.state) || falls('snow', this.state, 1)) && !s.snow?.candles) push(LIGHTS);
     if ((falls('logs', this.state) || falls('logs', this.state, 1)) && !(s.logs?.fed && s.logs.day === dayOf('logs', this.state))) push(LUNCH);
+    if (falls('tea', this.state, 1) && !falls('tea', this.state)) push(COAL);
     if (day > 1) some(SEASONAL[season.id], 1);
     some(PARCELS, 1);
     if (day >= 2 && Math.floor(day) % 2 === 0) some(OUTSIZE, 1);
