@@ -18,9 +18,17 @@ function chorus(ctx: AudioContext) {
   return out;
 }
 
+/** What can be turned up and down on its own. */
+export const PARTS = ['music', 'truck', 'effects', 'nature'] as const;
+export type Part = (typeof PARTS)[number];
+/** Halfway along a slider ought to sound like half. */
+export const loud = (k: number) => k * k;
+
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
+  private to!: Record<Part, GainNode>;
+  private levels: Record<Part, number> = { music: 1, truck: 1, effects: 1, nature: 1 };
   private noise!: AudioBuffer;
   private engine!: { gain: GainNode; oscs: OscillatorNode[]; filter: BiquadFilterNode; pulse: OscillatorNode };
   private road!: { gain: GainNode; filter: BiquadFilterNode };
@@ -51,6 +59,7 @@ export class Sound {
     this.master = ctx.createGain();
     this.master.gain.value = this.loudness;
     this.master.connect(ctx.destination);
+    this.to = Object.fromEntries(PARTS.map((k) => { const g = ctx.createGain(); g.gain.value = loud(this.levels[k]); g.connect(this.master); return [k, g]; })) as Record<Part, GainNode>;
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -66,49 +75,61 @@ export class Sound {
       o.connect(g).connect(filter); o.start();
       return o;
     });
-    filter.connect(chop).connect(gain).connect(this.master);
+    filter.connect(chop).connect(gain).connect(this.to.truck);
     this.engine = { gain, oscs, filter, pulse };
 
-    const loop = (type: BiquadFilterType, freq: number, q: number) => {
+    const loop = (type: BiquadFilterType, freq: number, q: number, part: Part = 'nature') => {
       const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
       src.buffer = this.noise; src.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
-      src.connect(f).connect(g).connect(this.master); src.start();
+      src.connect(f).connect(g).connect(this.to[part]); src.start();
       return { gain: g, filter: f };
     };
-    this.road = loop('lowpass', 420, 0.6);
+    this.road = loop('lowpass', 420, 0.6, 'truck');
     const sea = loop('lowpass', 620, 0.4);
     const swell = ctx.createOscillator(), sd = ctx.createGain();
     const seaOut = ctx.createGain(); // slow breathing of the waves
     swell.frequency.value = 0.12; sd.gain.value = 0.35; seaOut.gain.value = 0.65;
-    sea.gain.disconnect(); sea.gain.connect(seaOut).connect(this.master); swell.connect(sd).connect(seaOut.gain); swell.start();
+    sea.gain.disconnect(); sea.gain.connect(seaOut).connect(this.to.nature); swell.connect(sd).connect(seaOut.gain); swell.start();
     this.sea = sea.gain;
     const cic = loop('bandpass', 5200, 9), trem = ctx.createOscillator(), td = ctx.createGain(), cOut = ctx.createGain();
     trem.type = 'triangle'; trem.frequency.value = 23; td.gain.value = 0.5; cOut.gain.value = 0.5;
-    cic.gain.disconnect(); cic.gain.connect(cOut).connect(this.master); trem.connect(td).connect(cOut.gain); trem.start();
+    cic.gain.disconnect(); cic.gain.connect(cOut).connect(this.to.nature); trem.connect(td).connect(cOut.gain); trem.start();
     this.cicada = cic.gain;
     this.insects = { filter: cic.filter, trem };
     const pond = ctx.createBufferSource(); pond.buffer = chorus(ctx); pond.loop = true; this.frogs = ctx.createGain(); this.frogs.gain.value = 0;
-    pond.connect(this.frogs).connect(this.master); pond.start();
+    pond.connect(this.frogs).connect(this.to.nature); pond.start();
     this.rain = loop('lowpass', 5000, 0.2);
     this.wind = loop('bandpass', 380, 0.9);
-    this.tyres = loop('bandpass', 1050, 5);
-    this.spray = loop('highpass', 2600, 0.3);
-    this.others = loop('lowpass', 500, 0.8);
+    this.tyres = loop('bandpass', 1050, 5, 'truck');
+    this.spray = loop('highpass', 2600, 0.3, 'truck');
+    this.others = loop('lowpass', 500, 0.8, 'truck');
     this.echo = ctx.createGain(); this.echo.gain.value = 0;
     const late = ctx.createDelay(0.5), again = ctx.createGain(), dull = ctx.createBiquadFilter();
     late.delayTime.value = 0.13; again.gain.value = 0.52; dull.type = 'lowpass'; dull.frequency.value = 1500;
     this.engine.gain.connect(this.echo); this.road.gain.connect(this.echo); this.spray.gain.connect(this.echo);
-    this.echo.connect(late).connect(dull).connect(this.master); dull.connect(again).connect(late);
-    this.music = new Music(ctx, this.master);
+    this.echo.connect(late).connect(dull).connect(this.to.truck); dull.connect(again).connect(late);
+    this.music = new Music(ctx, this.to.music);
   }
 
-  private get loudness() { return this.muted ? 0 : 0.55 * this.level * (this.hushed ? 0.25 : 1); }
+  private get loudness() { return this.muted ? 0 : 0.55 * loud(this.level) * (this.hushed && !this.trying ? 0.25 : 1); }
   private adjust() { if (this.ctx) this.master.gain.setTargetAtTime(this.loudness, this.ctx.currentTime, 0.05); }
   toggleMute() { this.muted = !this.muted; this.adjust(); }
   /** As it is now, 0 to 1, for whatever plays outside the mixer. */
-  get volume() { return this.muted ? 0 : this.level; }
+  get volume() { return this.muted ? 0 : loud(this.level) * loud(this.levels.music); }
   /** 0 to 1, as chosen in the menu. */
   setLevel(k: number) { if (k === this.level) return; this.level = k; this.muted = false; this.adjust(); }
+  setPart(part: Part, k: number) {
+    if (k === this.levels[part]) return;
+    this.levels[part] = k; this.muted = false; this.adjust();
+    if (this.ctx) this.to[part].gain.setTargetAtTime(loud(k), this.ctx.currentTime, 0.04);
+  }
+  private trying = 0;
+  /** A little of whatever has just been turned up or down, at the loudness it will really be. */
+  sample(part: Part | 'all') {
+    if (!this.ctx) return;
+    clearTimeout(this.trying); this.trying = window.setTimeout(() => { this.trying = 0; this.adjust(); }, 1500); this.adjust();
+    if (part === 'music') this.music?.sample(); else if (part === 'truck') { this.setHorn(true); setTimeout(() => this.setHorn(false), 260); } else if (part === 'nature') { this.birds(); this.gull(1); } else this.coin();
+  }
   /** Quieter while the game waits. */
   hush(on: boolean) { if (on !== this.hushed) { this.hushed = on; this.adjust(); } }
 
@@ -131,7 +152,7 @@ export class Sound {
     // Somebody going the other way
     this.others.gain.gain.setTargetAtTime(s.passing.near * (0.16 + s.passing.big * 0.03), t, 0.07);
     this.others.filter.frequency.setTargetAtTime(240 + s.passing.speed * (46 - s.passing.big * 7) + s.wet * 700, t, 0.1);
-    if (s.driving && s.gear !== this.gear) this.burst(170, 0.07, 0.11);
+    if (s.driving && s.gear !== this.gear) this.burst(170, 0.07, 0.11, 'lowpass', 'truck');
     this.gear = s.gear;
     this.sea.gain.setTargetAtTime(0.2 * clamp(1 - s.coast / 85, 0.04, 1), t, 0.6);
     // Drumming on the cab roof is duller than rain in the open
@@ -150,23 +171,23 @@ export class Sound {
     this.frogs.gain.setTargetAtTime(croak * s.rice ** 1.4 * Math.max(clamp(s.night * 1.6, 0, 1), clamp(s.rain * 1.2 + s.wet * 0.5, 0, 0.7)) * (s.driving ? 0.2 : 0.3), t, 0.7);
   }
 
-  private burst(freq: number, length: number, volume: number, type: BiquadFilterType = 'lowpass') {
+  private burst(freq: number, length: number, volume: number, type: BiquadFilterType = 'lowpass', part: Part = 'effects') {
     if (!this.ctx) return;
     const c = this.ctx, src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
     src.buffer = this.noise; src.loop = true; f.type = type; f.frequency.value = freq;
     g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.0008, t + length);
-    src.connect(f).connect(g).connect(this.master);
+    src.connect(f).connect(g).connect(this.to[part]);
     src.start(t, Math.random() * 2, length + 0.05);
   }
-  private chirp(from: number, to: number, length: number, volume: number, delay = 0) {
+  private chirp(from: number, to: number, length: number, volume: number, delay = 0, part: Part = 'effects') {
     if (!this.ctx) return;
     const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = this.ctx.currentTime + delay;
     o.type = 'triangle'; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length);
     g.gain.setValueAtTime(0.0008, t); g.gain.exponentialRampToValueAtTime(volume, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0008, t + length);
-    o.connect(g).connect(this.master); o.start(t); o.stop(t + length + 0.05);
+    o.connect(g).connect(this.to[part]); o.start(t); o.stop(t + length + 0.05);
   }
   /** Both axles over a gap in the road. */
-  joint(speed: number) { const k = clamp(speed / 16, 0.2, 1); this.burst(190, 0.09, 0.2 * k); setTimeout(() => this.burst(170, 0.09, 0.17 * k), 1900 / speed); }
+  joint(speed: number) { const k = clamp(speed / 16, 0.2, 1); this.burst(190, 0.09, 0.2 * k, 'lowpass', 'truck'); setTimeout(() => this.burst(170, 0.09, 0.17 * k, 'lowpass', 'truck'), 1900 / speed); }
   /** A projector, a tooth at a time. */
   reel() { this.burst(2600, 0.03, 0.022, 'bandpass'); }
   /** An upright piano that has been in the hall a long time. */
@@ -194,23 +215,23 @@ export class Sound {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime, g = c.createGain(), f = c.createBiquadFilter();
     f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.8; g.gain.setValueAtTime(0.0008, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.6); g.gain.setValueAtTime(0.05, t + 0.75); g.gain.linearRampToValueAtTime(0.1, t + 1); g.gain.setValueAtTime(0.1, t + seconds); g.gain.exponentialRampToValueAtTime(0.0008, t + seconds + 2.2);
     for (const [type, k] of [['sawtooth', 1], ['square', 1.505]] as const) { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(80 * k, t); o.frequency.exponentialRampToValueAtTime(330 * k, t + 0.7); o.frequency.linearRampToValueAtTime(265 * k, t + 1.1); o.frequency.setValueAtTime(265 * k, t + seconds - 0.2); o.frequency.linearRampToValueAtTime(330 * k, t + seconds + 0.1); o.frequency.exponentialRampToValueAtTime(60 * k, t + seconds + 2.2); o.connect(f); o.start(t); o.stop(t + seconds + 2.3); }
-    f.connect(g).connect(this.master); for (let i = 0; i < seconds * 5; i++) setTimeout(() => this.burst(2600, 0.2, 0.05, 'highpass'), 700 + i * 200);
+    f.connect(g).connect(this.to.effects); for (let i = 0; i < seconds * 5; i++) setTimeout(() => this.burst(2600, 0.2, 0.05, 'highpass'), 700 + i * 200);
   }
   dig() { this.burst(520, 0.16, 0.2); setTimeout(() => this.burst(700, 0.1, 0.12), 150); }
   pour() { this.burst(1700, 0.7, 0.13, 'bandpass'); }
   splash(big: boolean) { this.burst(big ? 1300 : 2100, big ? 0.5 : 0.22, big ? 0.24 : 0.12, 'bandpass'); }
   /** One sweep of a wooden oar: a creak, and then water. */
   oar(hard: boolean) { this.chirp(196 + Math.random() * 24, 150, 0.09, 0.022); this.burst(hard ? 1100 : 850, 0.34, hard ? 0.075 : 0.05, 'bandpass'); }
-  gull(near: number) { const f = 1150 + Math.random() * 260, v = 0.035 * near; for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) this.chirp(f * (1.18 - i * 0.03), f * 0.76, 0.2, v, i * 0.27); }
-  mew() { const f = 640 + Math.random() * 160; this.chirp(f, f * 1.35, 0.13, 0.03); this.chirp(f * 1.35, f * 0.86, 0.24, 0.026, 0.12); }
+  gull(near: number) { const f = 1150 + Math.random() * 260, v = 0.035 * near; for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) this.chirp(f * (1.18 - i * 0.03), f * 0.76, 0.2, v, i * 0.27, 'nature'); }
+  mew() { const f = 640 + Math.random() * 160; this.chirp(f, f * 1.35, 0.13, 0.03, 0, 'nature'); this.chirp(f * 1.35, f * 0.86, 0.24, 0.026, 0.12, 'nature'); }
   /** A big old bell, and a long way for it to go. */
   gong() { for (const [k, v, l] of [[1, 0.17, 5], [2.02, 0.08, 3.6], [2.76, 0.05, 2.4], [5.4, 0.025, 1]]) this.chirp(118 * k, 117.4 * k, l, v); this.burst(300, 0.12, 0.2); }
   /** The evening cicada: a long falling run, like somebody winding down a very small clock. */
-  higurashi() { const f = 4000 + Math.random() * 500, far = 0.3 + Math.random() * 0.7; for (let i = 0; i < 17; i++) this.chirp(f * (1 - i * 0.006), f * (0.94 - i * 0.006), 0.1, 0.02 * far * Math.min(1, (i + 2) / 5) * (1 - i / 22), i * (0.115 + i * 0.0035)); }
+  higurashi() { const f = 4000 + Math.random() * 500, far = 0.3 + Math.random() * 0.7; for (let i = 0; i < 17; i++) this.chirp(f * (1 - i * 0.006), f * (0.94 - i * 0.006), 0.1, 0.02 * far * Math.min(1, (i + 2) / 5) * (1 - i / 22), i * (0.115 + i * 0.0035), 'nature'); }
   /** The bush warbler, who means it is spring: one long note, and then a flourish. */
-  warbler() { const f = 1850 + Math.random() * 250; this.chirp(f, f * 1.01, 0.85, 0.02); this.chirp(f * 1.35, f * 1.9, 0.11, 0.03, 0.92); this.chirp(f * 1.9, f * 1.3, 0.13, 0.03, 1.04); this.chirp(f * 1.5, f * 1.45, 0.24, 0.026, 1.18); }
+  warbler() { const f = 1850 + Math.random() * 250; this.chirp(f, f * 1.01, 0.85, 0.02, 0, 'nature'); this.chirp(f * 1.35, f * 1.9, 0.11, 0.03, 0.92, 'nature'); this.chirp(f * 1.9, f * 1.3, 0.13, 0.03, 1.04, 'nature'); this.chirp(f * 1.5, f * 1.45, 0.24, 0.026, 1.18, 'nature'); }
   /** Two small birds, heard now and then. */
-  birds() { const f = 2300 + Math.random() * 900; for (let i = 0; i < 3 + Math.random() * 3; i++) this.chirp(f * (1 + Math.random() * 0.2), f * (0.8 + Math.random() * 0.5), 0.09, 0.022, i * 0.13); }
+  birds() { const f = 2300 + Math.random() * 900; for (let i = 0; i < 3 + Math.random() * 3; i++) this.chirp(f * (1 + Math.random() * 0.2), f * (0.8 + Math.random() * 0.5), 0.09, 0.022, i * 0.13, 'nature'); }
   step(soft: boolean) { this.burst(soft ? 420 : 900, 0.09, soft ? 0.13 : 0.1); }
   thud(strength: number) {
     this.burst(260, 0.16, clamp(strength * 0.14, 0.05, 0.5));
@@ -218,13 +239,13 @@ export class Sound {
     const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = this.ctx.currentTime;
     o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.12);
     g.gain.setValueAtTime(clamp(strength * 0.09, 0.03, 0.3), t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.16);
-    o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.18);
+    o.connect(g).connect(this.to.effects); o.start(t); o.stop(t + 0.18);
   }
   thunder(delay: number, near: number) {
     setTimeout(() => {
-      if (near > 0.6) this.burst(1500, 0.5, 0.16 * near);
-      this.burst(170, 2.6 + (1 - near) * 2, 0.55 + near * 0.5);
-      setTimeout(() => this.burst(110, 3.5, 0.6), 450);
+      if (near > 0.6) this.burst(1500, 0.5, 0.16 * near, 'lowpass', 'nature');
+      this.burst(170, 2.6 + (1 - near) * 2, 0.55 + near * 0.5, 'lowpass', 'nature');
+      setTimeout(() => this.burst(110, 3.5, 0.6, 'lowpass', 'nature'), 450);
     }, delay * 1000);
   }
   /** A gate of the truck's bed: latches, then the drop, or up and home. */
@@ -235,7 +256,7 @@ export class Sound {
   toot(near: number) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    for (const f of [392, 494]) { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.05 * near, t); g.gain.setTargetAtTime(0, t + 0.16, 0.03); o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.4); }
+    for (const f of [392, 494]) { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.05 * near, t); g.gain.setTargetAtTime(0, t + 0.16, 0.03); o.connect(g).connect(this.to.truck); o.start(t); o.stop(t + 0.4); }
   }
 
   private stall: { out: GainNode; until: number; steam: GainNode } | null = null;
@@ -253,7 +274,7 @@ export class Sound {
     if (!this.stall) {
       // The boiler's little whistle never quite stops
       const out = c.createGain(), steam = c.createGain(), src = c.createBufferSource(), f = c.createBiquadFilter();
-      out.gain.value = 0; out.connect(this.master); steam.gain.value = 0; steam.connect(this.master);
+      out.gain.value = 0; out.connect(this.to.music); steam.gain.value = 0; steam.connect(this.to.music);
       src.buffer = this.noise; src.loop = true; f.type = 'bandpass'; f.frequency.value = 2350; f.Q.value = 38; src.connect(f).connect(steam); src.start(); src.stop(now + 3600);
       this.stall = { out, steam, until: now + 0.25 };
     }
@@ -303,7 +324,7 @@ export class Sound {
     if (!hard) { const r = this.ram!; this.ram = null; r.out.gain.setTargetAtTime(0, now, 0.05); for (const o of [r.pump, r.whine]) o.stop(now + 0.4); setTimeout(() => r.out.disconnect(), 600); return; }
     if (!this.ram) {
       const out = c.createGain(), pump = c.createOscillator(), whine = c.createOscillator(), low = c.createBiquadFilter(), thin = c.createGain();
-      out.gain.value = 0; out.connect(this.master); low.type = 'lowpass'; low.frequency.value = 620; low.connect(out); thin.gain.value = 0.16; thin.connect(low);
+      out.gain.value = 0; out.connect(this.to.truck); low.type = 'lowpass'; low.frequency.value = 620; low.connect(out); thin.gain.value = 0.16; thin.connect(low);
       pump.type = 'sawtooth'; whine.type = 'triangle'; pump.connect(low); whine.connect(thin); pump.start(); whine.start();
       this.ram = { out, pump, whine };
     }
@@ -321,7 +342,7 @@ export class Sound {
     }
     const g = (this.horn = this.ctx.createGain());
     g.gain.value = 0.1;
-    g.connect(this.master);
+    g.connect(this.to.truck);
     for (const f of [430, 518]) { const o = this.ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; o.connect(g); o.start(); o.stop(this.ctx.currentTime + 6); }
   }
 }

@@ -7,8 +7,8 @@ export interface Choices {
   view: DrivingView;
   /** Quest notes on screen: the one being followed, all of them, or none. */
   notes: 'one' | 'all' | 'none';
-  /** 0 to 1. */
-  sound: number;
+  /** Along each slider, 0 to 1: all of it, and then the parts it's made of. */
+  sound: number; music: number; truck: number; effects: number; nature: number;
   /** How far the view turns for a given swipe. */
   look: number;
   /** How long a day lasts. */
@@ -29,10 +29,10 @@ export interface Choices {
 
 /** How much faster the clock runs for each length of day: about 88, 44 and 22 minutes. */
 export const PACE = { long: 1, medium: 2, short: 4 };
-const KEY = 'kei-truck-island-settings', REV = 2;
+const KEY = 'kei-truck-island-settings', REV = 3;
 
 export class Settings {
-  readonly now: Choices = { view: 'close', notes: 'one', sound: 1, look: 1, day: 'medium', season: 'auto', guide: true, songs: true, corner: true, rear: true, calm: 'auto' };
+  readonly now: Choices = { view: 'close', notes: 'one', sound: 1, music: 1, truck: 1, effects: 1, nature: 1, look: 1, day: 'medium', season: 'auto', guide: true, songs: true, corner: true, rear: true, calm: 'auto' };
   onChange: () => void = () => {};
 
   constructor() {
@@ -41,7 +41,10 @@ export class Settings {
       for (const k of Object.keys(this.now) as (keyof Choices)[]) if (typeof saved[k] === typeof this.now[k]) Object.assign(this.now, { [k]: saved[k] });
       // Long used to be how days came, so nobody had picked it
       if (saved.rev === undefined && this.now.day === 'long') this.now.day = 'medium';
+      // It used to be loud, quiet or off, and quiet was this far along
+      if (this.now.sound === 0.45 && Number(saved.rev ?? 0) < 3) this.now.sound = 0.7;
     } catch { /* the usual will do */ }
+    for (const k of ['sound', 'music', 'truck', 'effects', 'nature'] as const) this.now[k] = Math.max(0, Math.min(1, this.now[k]));
     if (!(this.now.day in PACE)) this.now.day = 'medium';
     if (this.now.season !== 'auto' && !SEASONS.includes(this.now.season)) this.now.season = 'auto';
     if (!['auto', 'show', 'quiet'].includes(this.now.calm)) this.now.calm = 'auto';

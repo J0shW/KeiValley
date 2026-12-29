@@ -64,7 +64,7 @@ export class Music {
   private rest = 25;
   private phrase = 0;
 
-  constructor(private ctx: AudioContext, to: AudioNode) {
+  constructor(private ctx: AudioContext, private to: AudioNode) {
     this.out = ctx.createGain();
     this.out.gain.value = 0;
     // A dashboard speaker: no bass, no sparkle, all charm
@@ -95,6 +95,10 @@ export class Music {
     s.start(at);
   }
 
+  /** Three strings, whether or not anything is playing. */
+  sample() {
+    [57, 64, 69].forEach((pitch, i) => { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.note(pitch); g.gain.value = 0.34; s.connect(g).connect(this.to); s.start(this.ctx.currentTime + 0.03 + i * 0.16); });
+  }
   /** A line made up on the spot: small steps along the scale, landing on the chord as each bar turns. */
   private solo(t: Tune, bars: number[][], seed: number): Line {
     const r = seeded(seed), per = PER[t.style], minor = t.a.bars[0].includes(15), scale = minor ? MINOR : PENTATONIC, near = (v: number) => { let best = v, d = 9; for (let k = v - 3; k <= v + 3; k++) if (scale.includes(((k % 12) + 12) % 12) && Math.abs(k - v) < d) { best = k; d = Math.abs(k - v); } return best; };

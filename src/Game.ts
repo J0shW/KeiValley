@@ -1,5 +1,5 @@
 import { ACESFilmicToneMapping, PCFShadowMap, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
-import { Sound } from './audio/Sound';
+import { PARTS, Sound } from './audio/Sound';
 import { RearView } from './camera/RearView';
 import { CameraRig, VIEWS, type DrivingView } from './camera/CameraRig';
 import { Cargo, type CargoItem } from './cargo/Cargo';
@@ -563,6 +563,8 @@ export class Game {
     this.placeSpots();
 
     this.rig = new CameraRig(this.physics, t);
+    // The radio's own knob is the same one as everybody else's now
+    if (this.radio.kept.volume !== 1) { this.settings.set('music', Math.round(Math.sqrt(this.radio.kept.volume) * 10) / 10); this.radio.set({ volume: 1 }); }
     this.settings.onChange = () => this.applySettings();
     this.rig.view = this.settings.now.view; // before you're put back in your seat
     const saved = this.state.load();
@@ -1336,7 +1338,7 @@ export class Game {
     this.weather.pace = PACE[s.day];
     if (s.season !== this.heldSeason) { const first = !this.heldSeason; this.heldSeason = s.season; this.calendar(); this.weather.settle(); if (!first && this.told !== season.id) this.turnOver(false); }
     this.rig.sensitivity = s.look;
-    this.sound.setLevel(s.sound);
+    this.sound.setLevel(s.sound); for (const k of PARTS) this.sound.setPart(k, s[k]);
     this.hud.showGuide(s.guide);
     this.corner.show(s.corner);
     if (!s.songs) this.ticker.hush();

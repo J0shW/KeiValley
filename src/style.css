@@ -606,3 +606,15 @@ body:not(.touch) #lots .out { flex-basis: 98px; }
 .touch #update kbd { display: none; }
 #update .shut { width: 44px; font-size: 22px; line-height: 1; color: var(--soft); }
 @media (prefers-reduced-motion: reduce) { #update { transition: none; } }
+
+/* Something to slide. The knob is as big as a thumb needs, and dragging down the page still scrolls it */
+#panel .slide { display: flex; align-items: center; gap: 12px; flex: 1 1 210px; max-width: 330px; }
+#panel .slide output { flex: none; width: 46px; font-size: 14.5px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+#panel .slide input { flex: 1; min-width: 0; height: 40px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; touch-action: pan-y; }
+#panel .slide input:focus { outline: none; }
+#panel .slide input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--indigo) var(--k), #cbb98d90 var(--k)); }
+#panel .slide input::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--indigo) var(--k), #cbb98d90 var(--k)); }
+#panel .slide input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; border: 3px solid var(--indigo); background: #fffaf0; box-shadow: 0 2px 5px #14222c50; }
+#panel .slide input::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--indigo); background: #fffaf0; box-shadow: 0 2px 5px #14222c50; }
+:not(.touch) > #panel .slide input.focus::-webkit-slider-thumb { outline: 2.5px solid var(--gold); outline-offset: 2px; }
+:not(.touch) > #panel .slide input.focus::-moz-range-thumb { outline: 2.5px solid var(--gold); outline-offset: 2px; }

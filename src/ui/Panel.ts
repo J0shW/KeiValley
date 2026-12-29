@@ -2,7 +2,9 @@ import type { Input } from '../core/Input';
 import { ICONS, type Icon } from './icons';
 
 export interface Button { label: string; act: () => void; off?: boolean; /** The one in force, out of a set. */ on?: boolean }
-export interface Row { title: string; detail?: string; /** A swatch beside the title. */ color?: string; /** A likeness beside the title. */ face?: HTMLElement; /** Something to type into. */ field?: { value: string; hint: string; go: string; input: (v: string) => void; submit: () => void }; /** Stamped on the right. */ stamp?: string; /** Written on the right: what it fetches. */ right?: string; /** Out of five. */ hearts?: number; quiet?: boolean; buttons?: Button[]; /** A set of buttons to choose one from. */ pick?: Button[]; /** Touching anywhere on the row does this. */ go?: () => void; /** Marked out from the rest. */ on?: boolean; /** Section heading. */ head?: boolean }
+/** Something to slide along. `done` is when it's let go of. */
+export interface Slide { value: number; set: (v: number) => void; done?: () => void }
+export interface Row { title: string; slide?: Slide; detail?: string; /** A swatch beside the title. */ color?: string; /** A likeness beside the title. */ face?: HTMLElement; /** Something to type into. */ field?: { value: string; hint: string; go: string; input: (v: string) => void; submit: () => void }; /** Stamped on the right. */ stamp?: string; /** Written on the right: what it fetches. */ right?: string; /** Out of five. */ hearts?: number; quiet?: boolean; buttons?: Button[]; /** A set of buttons to choose one from. */ pick?: Button[]; /** Touching anywhere on the row does this. */ go?: () => void; /** Marked out from the rest. */ on?: boolean; /** Section heading. */ head?: boolean }
 /** One side of a card that has several, picked along the top. */
 export interface Page { label: string; /** How many things there are to do on it. */ count?: number; tone?: 'buy' | 'sell'; rows: Row[]; /** Drawn when the page is turned to, and stays put above the rows. */ picture?: () => HTMLElement }
 export interface View {
@@ -66,12 +68,12 @@ export class Panel {
     this.onClose();
   }
 
-  private buttons() { return [...this.root.querySelectorAll<HTMLButtonElement>('.rows button:not(:disabled)')]; }
+  private buttons() { return [...this.root.querySelectorAll<HTMLButtonElement | HTMLInputElement>('.rows button:not(:disabled), .rows input[type=range]')]; }
 
   private draw() {
     const v = this.view?.();
     if (!v) return;
-    const scroll = this.root.querySelector('.rows')?.scrollTop ?? 0, typing = document.activeElement instanceof HTMLInputElement && this.root.contains(document.activeElement);
+    const scroll = this.root.querySelector('.rows')?.scrollTop ?? 0, typing = document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'text' && this.root.contains(document.activeElement);
     const head = make('header'), title = make('h2', '', v.title), shut = make('button', 'shut', 'Close');
     this.root.setAttribute('aria-label', v.title);
     shut.onclick = () => this.close();
@@ -122,6 +124,7 @@ export class Panel {
       if (r.detail) text.append(make('span', '', r.detail));
       row.append(text);
       if (r.field) row.append(this.field(r.field));
+      if (r.slide) { row.classList.add('choice'); row.append(this.slide(r.title, r.slide)); }
       if (r.right) row.append(make('span', 'right', r.right));
       if (r.stamp) row.append(make('em', 'stamp', r.stamp));
       const labels = (r.buttons ?? []).map((b) => b.label), set = make('div', r.pick ? 'pick' : labels.length > 2 || labels.join('').length > 21 ? 'do many' : 'do');
@@ -146,10 +149,20 @@ export class Panel {
     if (pages.length > 1) this.root.style.minHeight = `${(this.tall = Math.max(this.tall, this.root.offsetHeight))}px`;
     rows.scrollTop = scroll;
     this.mark();
-    if (typing) { const box = rows.querySelector('input'); box?.focus({ preventScroll: true }); box?.setSelectionRange(box.value.length, box.value.length); }
+    if (typing) { const box = rows.querySelector<HTMLInputElement>('.field input'); box?.focus({ preventScroll: true }); box?.setSelectionRange(box.value.length, box.value.length); }
   }
   /** Something has changed that nobody pressed. */
-  refresh() { if (this.view) this.draw(); }
+  refresh() { if (this.view && !this.sliding) this.draw(); }
+  private sliding = false;
+  private slide(title: string, s: Slide) {
+    const set = make('label', 'slide'), bar = make('input'), says = make('output');
+    const show = () => { const n = Number(bar.value); says.textContent = n ? `${n * 10}%` : 'Off'; bar.setAttribute('aria-valuetext', says.textContent); bar.style.setProperty('--k', `${n * 10}%`); };
+    bar.type = 'range'; bar.min = '0'; bar.max = '10'; bar.step = '1'; bar.value = String(Math.round(s.value * 10)); bar.setAttribute('aria-label', title); show();
+    bar.oninput = () => { this.sliding = true; show(); s.set(Number(bar.value) / 10); };
+    bar.onchange = () => { this.sliding = false; bar.blur(); s.done?.(); };
+    set.append(bar, says);
+    return set;
+  }
   private field(f: NonNullable<Row['field']>) {
     const form = make('form', 'field'), box = make('input'), go = make('button', '', f.go);
     box.type = 'text'; box.value = f.value; box.placeholder = f.hint; box.setAttribute('aria-label', f.hint); box.enterKeyHint = 'search'; box.autocapitalize = 'off'; box.autocomplete = 'off'; box.spellcheck = false;
@@ -174,7 +187,11 @@ export class Panel {
     const down = i.hit('KeyS') || i.hit('ArrowDown'), up = i.hit('KeyW') || i.hit('ArrowUp');
     if (down || up) { this.focus += down ? 1 : -1; this.mark(true); if (!this.buttons().length) this.root.querySelector('.rows')?.scrollBy(0, down ? 70 : -70); }
     const step = (i.hit('KeyD') || i.hit('ArrowRight') || i.hit('Tab') ? 1 : 0) - (i.hit('KeyA') || i.hit('ArrowLeft') ? 1 : 0);
-    if (step) {
+    const on = this.buttons()[this.focus];
+    if (step && on instanceof HTMLInputElement && !i.hit('Tab')) {
+      const was = on.value; if (step > 0) on.stepUp(); else on.stepDown();
+      if (on.value !== was) { on.dispatchEvent(new Event('input')); on.dispatchEvent(new Event('change')); }
+    } else if (step) {
       const tabs = [...this.root.querySelectorAll<HTMLButtonElement>('nav button, .pages button')], at = tabs.findIndex((t) => t.classList.contains('on'));
       if (tabs.length) tabs[(at + step + tabs.length) % tabs.length].click();
     }

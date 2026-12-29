@@ -39,6 +39,8 @@ export const VIEWS: Record<DrivingView, Chase | Mounted> = {
 };
 /** Where the pitch settles at the wheel. */
 const LEVEL = 0.2;
+/** How much of a hill the view leans with. More going down, or the truck hides the road; less going up, where you want to see over the top. */
+const DOWN = 1.7, UP = 0.6;
 
 /**
  * One orbit camera for everything. On foot the mouse owns the heading; at the wheel it trails
@@ -63,6 +65,9 @@ export class CameraRig {
   private calm = 0;
   /** How far the view has turned into the bend. */
   private bend = 0;
+  /** How steeply the road falls away in front of the view, in radians. */
+  private fall = 0;
+  private up = new Vector3();
   private lastYaw = 0;
   private trailing = 10;
   private ready = false;
@@ -145,6 +150,9 @@ export class CameraRig {
     goal.x -= Math.cos(this.yaw) * this.shoulder * 0.62;
     goal.z += Math.sin(this.yaw) * this.shoulder * 0.62;
     goal.y += this.shoulder * 0.28;
+    // Off the tilt of the truck, whichever way the view happens to be facing. On its side, it says nothing about the road
+    const n = this.up.set(0, 1, 0).applyQuaternion(s.body.quaternion), falls = m > 0 && n.y > 0.8 ? clamp(Math.atan2(n.x * Math.sin(this.yaw) + n.z * Math.cos(this.yaw), n.y), -0.3, 0.3) : 0;
+    this.fall = this.ready ? lerp(this.fall, falls, damp(2, dt)) : falls;
     if (!this.ready) { this.focus.copy(goal); this.ready = true; }
     // Horizontal follow is tight; vertical is soft so kerbs and suspension don't jiggle the view.
     this.focus.x = lerp(this.focus.x, goal.x, damp(lerp(22, 30, m), dt));
@@ -152,7 +160,7 @@ export class CameraRig {
     this.focus.y = lerp(this.focus.y, goal.y, damp(lerp(12, 9, m), dt));
 
     const want = lerp(s.from ?? WALK.dist, this.chase.dist + speedK * 0.5 + smoothstep(0, 1, this.calm) * 1.5, m) * this.zoom;
-    const cp = Math.cos(this.pitch), back = new Vector3(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
+    const lean = clamp(this.pitch + this.fall * (this.fall > 0 ? DOWN : UP) * m, -0.35, 1.25), cp = Math.cos(lean), back = new Vector3(-Math.sin(this.yaw) * cp, Math.sin(lean), -Math.cos(this.yaw) * cp);
     const clear = this.clearDistance(back, want);
     // Snap in when something blocks the view, drift back out afterwards.
     this.dist = clear < this.dist ? lerp(this.dist, clear, damp(26, dt)) : lerp(this.dist, clear, damp(3.2, dt));

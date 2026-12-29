@@ -18,6 +18,7 @@ import { POSTCARDS } from '../story/postcards';
 import { CHAPTERS, ENDING, QUESTS } from '../story/quests';
 import type { Task } from '../story/Story';
 import { Deliveries, NAMES, sameTrip } from './Deliveries';
+import type { Part } from '../audio/Sound';
 import { listed, total } from './ShoppingList';
 import { COSMETICS, HOME, REMOVABLE, UPGRADES, WHEN, type Cosmetic, type Upgrade } from './garage';
 import type { Choices } from './Settings';
@@ -416,6 +417,11 @@ export class Menus {
     const { settings } = this.g;
     return { title, detail, pick: from.map(([value, label]) => ({ label, on: settings.now[key] === value, act: () => settings.set(key, value) })) };
   }
+  private volume(key: 'sound' | Part, title: string, detail?: string): Row {
+    const { settings, sound, radio } = this.g;
+    // A station that's playing speaks for itself
+    return { title, detail, slide: { value: settings.now[key], set: (v) => settings.set(key, v), done: () => { if (!(key === 'music' && radio.reception === 'on')) sound.sample(key === 'sound' ? 'all' : key); } } };
+  }
   /** What you've agreed to and what you've noticed. The arrow only follows something if you ask it to. */
   private quests(): View {
     const { g } = this, all = g.tasks(), { works, market } = g;
@@ -520,7 +526,7 @@ export class Menus {
         ...(state ? [{ title: state, quiet: true }] : []),
         ...radio.found.filter((s) => !radio.has(s)).map(row),
         { title: 'Listening', head: true },
-        ...(radio.adjustable ? [{ title: 'Loudness', detail: 'Against the engine.', pick: ([['Soft', 0.3], ['Middling', 0.6], ['Loud', 1]] as const).map(([label, volume]) => ({ label, on: kept.volume === volume, act: () => radio.set({ volume }) })) }] : []),
+        ...(radio.adjustable ? [this.volume('music', 'Loudness', 'For the island\'s own music too. The rest is in Options.')] : []),
         this.choose('songs', 'Song titles', [[true, 'Show'], [false, 'Hide']], 'Along the bottom of the screen when the song changes. Some stations do not say.'),
         { title: 'When you get out', pick: ([['It stays in the truck', false], ['It comes with you', true]] as const).map(([label, keep]) => ({ label, on: kept.keep === keep, act: () => radio.set({ keep }) })) },
       ],
@@ -535,7 +541,7 @@ export class Menus {
         { title: 'On the road', head: true },
         this.choose('view', 'Driving view', (Object.keys(VIEWS) as DrivingView[]).map((v) => [v, VIEWS[v].name]), touch ? 'The View button steps through these.' : 'V steps through these.'),
         { title: 'The truck', detail: 'Stuck somewhere? The load comes too.', buttons: [{ label: 'Back to the road', act: () => g.toRoad() }] },
-        { title: 'Screen and sound', head: true },
+        { title: 'Screen', head: true },
         this.choose('calm', touch ? 'Buttons and notes' : 'Keys, map and notes', [['auto', 'Settle'], ['show', 'Always show'], ['quiet', 'Hide']], `Settle fades them once you are moving. ${touch ? 'Tap the view' : 'Tab'} brings them back.`),
         this.choose('notes', 'Notes on screen', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]),
         this.choose('corner', 'Small map', [[true, 'Show'], [false, 'Hide']], touch ? 'Tap it to open the big one.' : 'G shows and hides it.'),
@@ -543,7 +549,12 @@ export class Menus {
         this.choose('songs', 'Song titles', [[true, 'Show'], [false, 'Hide']]),
         ...(touch ? [] : [this.choose('guide', 'Row of keys', [[true, 'Show'], [false, 'Hide']])]),
         this.choose('look', 'Looking around', [[0.6, 'Slow'], [1, 'Normal'], [1.6, 'Fast']]),
-        this.choose('sound', 'Sound', [[1, 'Full'], [0.45, 'Quiet'], [0, 'Off']]),
+        { title: 'Volume', head: true },
+        this.volume('sound', 'Everything'),
+        this.volume('music', 'Music and radio', g.radio.adjustable ? undefined : 'Radio stations keep to the buttons on the side of your phone, but Off still turns them off. To hear them better, turn the others down.'),
+        this.volume('truck', 'Truck and traffic', 'Engines, tyres and horns.'),
+        this.volume('effects', 'Effects', 'Footsteps, doors, boxes and coins.'),
+        this.volume('nature', 'Outdoors', 'Sea, birds, insects, wind and rain.'),
         { title: 'The game', head: true },
         { title: 'How to play', detail: 'Boxes, the garden, fishing and friends.', go: () => { this.reading = true; }, buttons: [{ label: 'Read', act: () => { this.reading = true; } }] },
         { title: 'Rest your eyes', detail: `${SEASON_NAMES[season.id].name} ${season.day}, ${g.weather.sort.toLowerCase()}. Until when? Crops keep growing.`, pick: ([['Morning', 6], ['Noon', 12], ['Evening', 17], ['Night', 21]] as const).map(([label, h]) => ({ label, act: () => g.rest(h) })) },
