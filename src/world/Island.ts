@@ -174,22 +174,23 @@ export class Island {
     }
   }
 
+  /** Every one of them solid, so that feet land on the treads. */
   private buildSteps(kit: Kit) {
-    const road = this.terrain.road('shrineSteps');
-    const rise = 0.17, total = road.at(road.count - 1).y - road.at(0).y, n = Math.max(1, Math.round(total / rise));
+    const road = this.terrain.road('shrineSteps'), { foot } = road, last = road.count - 1;
+    const rise = 0.17, total = road.at(last).y - road.at(foot).y, n = Math.max(1, Math.round(total / rise)), run = (road.length * (last - foot)) / last / n;
     const p = new Vector3(), q = new Vector3();
     for (let i = 0; i < n; i++) {
-      const s = (i / n) * (road.count - 1), k = Math.floor(s);
+      const s = foot + (i / n) * (last - foot), k = Math.floor(s);
       p.lerpVectors(road.at(k), road.at(k + 1), s - k);
       q.copy(road.dir(k));
       p.y = Math.max(p.y, this.terrain.heightAt(p.x, p.z)) + 0.07;
-      const run = road.length / n;
       kit.at(p.x, p.y, p.z, Math.atan2(q.x, q.z), () => {
-        kit.box('concrete', i % 2 ? '#bcb6a8' : '#c8c2b3', road.def.width, 0.5, run + 0.12, 0, -0.18, run / 2);
+        kit.box('concrete', i % 2 ? '#bcb6a8' : '#c8c2b3', road.def.width, 0.5, run + 0.12, 0, -0.18, run / 2, { solid: true });
         if (i % 3 === 0) for (const side of [-1, 1]) kit.box('stone', '#a29d90', 0.3, 0.55, run * 3 + 0.1, side * 1.35, -0.02, run * 1.5);
       });
     }
-    kit.at(road.at(3).x, road.at(3).y, road.at(3).z, Math.atan2(road.dir(3).x, road.dir(3).z), () => build.torii(kit, 1.15));
+    const gate = foot + 1;
+    kit.at(road.at(gate).x, this.terrain.heightAt(road.at(gate).x, road.at(gate).z), road.at(gate).z, Math.atan2(road.dir(gate).x, road.dir(gate).z), () => build.torii(kit, 1.15));
   }
 
   private roadsideShelters(kit: Kit) {

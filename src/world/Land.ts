@@ -315,7 +315,10 @@ export class Land {
     if (road.def.kind === 'steps') {
       // Straight flight from the lane up to the shrine terrace.
       const top = this.before(138, 62) + 0.4, start = y[0];
-      road.pts.forEach((p, i) => (p.y = lerp(start, top, i / (n - 1))));
+      // The first step is where the lane ends, with both its corners clear of the traffic
+      const lane = this.roads.filter((o) => o !== road && o.within(road.pts[0].x, road.pts[0].z, o.half)), side = new Vector3();
+      let foot = 0; while (foot < n - 2 && lane.some((o) => [-1, 0, 1].some((k) => { road.side(foot, k * (road.half + 0.3), side); return o.within(side.x, side.z, o.half + 0.35); }))) foot++;
+      road.foot = foot; road.pts.forEach((p, i) => (p.y = lerp(start, top, Math.max(0, i - foot) / (n - 1 - foot))));
       return;
     }
     if (road.def.profile) { this.setProfile(road, y, pinned); return; }

@@ -10,6 +10,8 @@ export class Road {
   readonly step: number;
   readonly length: number;
   readonly half: number;
+  /** For a flight of steps: the sample where the first one is, at the edge of whatever they climb from. */
+  foot = 0;
   /** A circle round each block of samples: x, z, radius. */
   private blocks: Float64Array;
 
