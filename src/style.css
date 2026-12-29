@@ -594,18 +594,18 @@ body:not(.touch) #lots .out { flex-basis: 98px; }
 .truck-picture:active { cursor: grabbing; }
 
 /* A newer version than the one running. Only at a quiet moment, and never over anything */
-#update { position: fixed; z-index: 2; right: var(--r); top: calc(var(--under, 70px) + 12px); display: flex; border-radius: 14px; background: var(--grain), var(--paper); box-shadow: 0 2px 0 #b9a677, 0 5px 14px #14222c40; opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity 0.35s, transform 0.35s, visibility 0.35s; }
-.playing #update.on { opacity: 1; visibility: visible; transform: none; }
-.touch #update { right: calc(var(--r) + 60px); }
-:is(.quiet, .talking, .paneled, .reading, .film, .sailing, .bidding, .counting, .rearing, :has(#coach.on)) #update.on { opacity: 0; visibility: hidden; transform: translateY(-6px); }
-#update button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
-#update .go { min-height: 48px; padding: 6px 4px 7px 16px; text-align: left; }
-#update b { display: block; font-size: 14.5px; line-height: 18px; }
-#update span { display: block; font-size: 12.5px; line-height: 16px; color: var(--red); font-weight: 700; }
-#update kbd { margin-left: 7px; }
-.touch #update kbd { display: none; }
-#update .shut { width: 44px; font-size: 22px; line-height: 1; color: var(--soft); }
-@media (prefers-reduced-motion: reduce) { #update { transition: none; } }
+.slipnote { position: fixed; z-index: 2; right: var(--r); top: calc(var(--under, 70px) + 12px); display: flex; border-radius: 14px; background: var(--grain), var(--paper); box-shadow: 0 2px 0 #b9a677, 0 5px 14px #14222c40; opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity 0.35s, transform 0.35s, visibility 0.35s; }
+.playing .slipnote.on { opacity: 1; visibility: visible; transform: none; }
+.touch .slipnote { right: calc(var(--r) + 60px); }
+:is(.quiet, .talking, .paneled, .reading, .film, .sailing, .bidding, .counting, .rearing, :has(#coach.on)) .slipnote.on { opacity: 0; visibility: hidden; transform: translateY(-6px); }
+.slipnote button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+.slipnote .go { min-height: 48px; padding: 6px 4px 7px 16px; text-align: left; }
+.slipnote b { display: block; font-size: 14.5px; line-height: 18px; }
+.slipnote span { display: block; font-size: 12.5px; line-height: 16px; color: var(--red); font-weight: 700; }
+.slipnote kbd { margin-left: 7px; }
+.touch .slipnote kbd { display: none; }
+.slipnote .shut { width: 44px; font-size: 22px; line-height: 1; color: var(--soft); }
+@media (prefers-reduced-motion: reduce) { .slipnote { transition: none; } }
 
 /* Something to slide. The knob is as big as a thumb needs, and dragging down the page still scrolls it */
 #panel .slide { display: flex; align-items: center; gap: 12px; flex: 1 1 210px; max-width: 330px; }
@@ -618,3 +618,19 @@ body:not(.touch) #lots .out { flex-basis: 98px; }
 #panel .slide input::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--indigo); background: #fffaf0; box-shadow: 0 2px 5px #14222c50; }
 :not(.touch) > #panel .slide input.focus::-webkit-slider-thumb { outline: 2.5px solid var(--gold); outline-offset: 2px; }
 :not(.touch) > #panel .slide input.focus::-moz-range-thumb { outline: 2.5px solid var(--gold); outline-offset: 2px; }
+
+#unsaved b { color: var(--red); }
+#unsaved span { color: var(--ink); }
+#unsaved.on ~ #update { display: none; }
+
+/* When the game can't go on by itself */
+#crash { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: #18293acc; overflow: auto; }
+#crash .sheet { width: min(460px, 100%); padding: 26px 26px 22px; border-radius: 16px; color: var(--ink); box-shadow: 0 3px 0 #b9a677, 0 14px 40px #0008; }
+#crash h2 { margin: 0 0 8px; font-size: 23px; line-height: 1.2; }
+#crash p { margin: 0 0 18px; font-size: 16px; line-height: 1.5; color: var(--soft); }
+#crash .choices { display: flex; flex-wrap: wrap; gap: 10px; }
+#crash button { min-height: 46px; padding: 9px 20px 10px; border: 0; border-radius: 10px; background: var(--kraft); box-shadow: 0 3px 0 #b9a677; color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+#crash button.main { color: #fff6e6; background: var(--red); box-shadow: 0 3px 0 #842114; }
+#crash details { margin-top: 18px; font-size: 13px; color: var(--soft); }
+#crash summary { padding: 6px 0; cursor: pointer; }
+#crash pre { margin: 4px 0 0; padding: 10px; border-radius: 8px; background: #2b3a4a12; font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }

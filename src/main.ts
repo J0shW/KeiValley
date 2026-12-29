@@ -2,6 +2,7 @@ import { Game } from './Game';
 import { FIXES } from './game/fixes';
 import { PLACE } from './game/places';
 import { RAPIER } from './core/Physics';
+import { crash } from './ui/Crash';
 import './style.css';
 
 async function boot() {
@@ -17,5 +18,5 @@ async function boot() {
 
 boot().catch((e) => {
   console.error(e);
-  document.getElementById('loading')!.textContent = 'Could not start: this game needs WebGL 2.';
+  crash(document.createElement('canvas').getContext('webgl2') ? 'start' : 'webgl', e);
 });

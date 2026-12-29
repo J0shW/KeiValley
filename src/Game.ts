@@ -1,5 +1,8 @@
 import { ACESFilmicToneMapping, PCFShadowMap, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import { PARTS, Sound } from './audio/Sound';
+import { saves, type Copy } from './game/Saves';
+import { crash, steady, tripped } from './ui/Crash';
+import { SaveNote } from './ui/SaveNote';
 import { RearView } from './camera/RearView';
 import { CameraRig, VIEWS, type DrivingView } from './camera/CameraRig';
 import { Cargo, type CargoItem } from './cargo/Cargo';
@@ -567,14 +570,19 @@ export class Game {
     if (this.radio.kept.volume !== 1) { this.settings.set('music', Math.round(Math.sqrt(this.radio.kept.volume) * 10) / 10); this.radio.set({ volume: 1 }); }
     this.settings.onChange = () => this.applySettings();
     this.rig.view = this.settings.now.view; // before you're put back in your seat
-    const saved = this.state.load();
+    const saved = this.state.load(), found = saves.now;
     if (saved && this.debug) this.state.clear();
     this.applyState();
     this.hud = new Hud(saved && !this.debug ? `day ${this.state.s.day}` : null, (fresh) => {
+      // Played somewhere else since this page was opened
+      if (!fresh && !this.debug && saves.now !== found) { location.reload(); return; }
       if (fresh) this.startAgain();
+      saves.claim(); this.unsaved.show(this.state.trouble);
+      if (this.state.rescued) this.hud.toast(`Your last save wouldn't open, so this is the spare copy, from day ${this.state.rescued}`);
       this.input.lockPointer();
       this.sound.start(); this.radio.begin();
       this.playing = true;
+      if (this.state.rescued) this.save();
       if (this.debug) return;
       if (!this.state.s.met) setTimeout(() => this.openChapter(0), 700);
       // Finished before there was any more of it: his last letter has come since
@@ -590,7 +598,8 @@ export class Game {
     this.applySettings();
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
     addEventListener('pagehide', () => this.save());
-    new Update(() => (this.boat.voyage ? 'Once the boat has tied up' : this.save() ? true : 'This browser can\'t save, so not now'));
+    canvas.addEventListener('webglcontextlost', () => this.blackout());
+    new Update(() => (this.boat.voyage ? 'Once the boat has tied up' : this.save() ? true : 'Not while it can\'t save'));
     addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); this.rig.resize(); });
     this.physics.world.step(); // prime the query structures before the first frame
   }
@@ -825,9 +834,21 @@ export class Game {
       const held = i === this.cargo.held, a = held ? f : i.body.translation(), r = held ? { x: 0, y: 0, z: 0, w: 1 } : i.body.rotation();
       return { kind: i.kind, p: [a.x, a.y + (held ? 0.6 : 0), a.z], q: [r.x, r.y, r.z, r.w], ...(i.job ? { job: i.job } : {}), ...(i.left !== undefined ? { left: +i.left.toFixed(3) } : {}), ...(held ? { held } : {}), ...(this.cargo.owns(i) ? { off: true } : {}) };
     });
-    return this.state.save();
+    const ok = this.state.save();
+    this.unsaved.show(this.state.trouble);
+    return ok;
+  }
+  private unsaved = new SaveNote((t) => { if (t === 'elsewhere') location.reload(); else if (this.free) this.menus.openSave(); });
+  /** The game as it is this moment, to keep somewhere. */
+  copy() { this.save(); return saves.pack(this.state.text); }
+  /** Change this game for another. It starts afresh from there, or carries straight on if there's nowhere to put it down. */
+  goBackTo(c: { text: string; along?: Copy['along'] }) {
+    if (saves.swap(c.text, c.along)) { location.reload(); return; }
+    if (!this.state.open(c.text)) return;
+    this.panel.close(); this.boat.abandon(); this.applyState(); this.called.clear(); this.refused.clear();
   }
   startAgain() {
+    this.save(); // so what's put aside is how it was just now
     this.panel.close();
     this.boat.abandon();
     this.state.clear();
@@ -1354,11 +1375,21 @@ export class Game {
     this.renderer.setAnimationLoop((now) => {
       const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
       this.last = now;
-      this.update(dt);
-      this.draw();
-      this.adaptQuality(dt);
+      try {
+        this.update(dt);
+        this.draw();
+        this.adaptQuality(dt);
+        steady();
+      } catch (e) {
+        this.input.endFrame();
+        if (tripped(e)) this.stop();
+      }
     });
   }
+
+  private stop() { this.renderer.setAnimationLoop(null); this.sound.hush(true); this.radio.update(0, false, 0); }
+  /** The device took the picture away. It can sometimes be had back, but not everything that was painted on it. */
+  private blackout() { this.save(); this.stop(); crash('picture'); }
 
   draw() {
     if (this.panel.open) this.rear.hide();
@@ -1976,7 +2007,7 @@ export class Game {
   private transition(fn: () => void) {
     if (this.fading) return;
     this.fading = true;
-    this.hud.fade(() => { fn(); this.fading = false; });
+    this.hud.fade(() => { try { fn(); } catch (e) { tripped(e); } this.fading = false; });
   }
   /** Seconds of pedal without getting anywhere, and where that began. */
   private spinning = 0;

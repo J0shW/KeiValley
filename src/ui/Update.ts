@@ -15,7 +15,7 @@ export class Update {
 
   /** `save` says whether the game is safe to leave. A string is why it can't be left just now. */
   constructor(private save: () => true | string) {
-    this.note.id = 'update'; this.note.setAttribute('role', 'status');
+    this.note.id = 'update'; this.note.className = 'slipnote'; this.note.setAttribute('role', 'status');
     document.body.append(this.note);
     if (!this.mine) return;
     setInterval(() => void this.ask(), EVERY);

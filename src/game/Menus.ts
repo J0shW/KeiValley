@@ -18,6 +18,7 @@ import { POSTCARDS } from '../story/postcards';
 import { CHAPTERS, ENDING, QUESTS } from '../story/quests';
 import type { Task } from '../story/Story';
 import { Deliveries, NAMES, sameTrip } from './Deliveries';
+import { giveFile, glance, pickFile, saves, type Copy } from './Saves';
 import type { Part } from '../audio/Sound';
 import { listed, total } from './ShoppingList';
 import { COSMETICS, HOME, REMOVABLE, UPGRADES, WHEN, type Cosmetic, type Upgrade } from './garage';
@@ -30,7 +31,7 @@ import { BUYERS, buyerIds, lineOf, LINES, SELLERS, yours, type BuyerId, type Lin
 import { LANDINGS, landingIds } from './CoastBoat';
 import { count, cropIds, CROPS, GOODS, goodIds, isGood, yen, type CropId, type GoodId } from './goods';
 import { PLACE, type PlaceId } from './places';
-import { State } from './State';
+import { REV, State } from './State';
 
 type Tab = 'quests' | 'map' | 'bag' | 'people' | 'ledger' | 'radio' | 'options';
 /** How it's coming in, for beside the title. */
@@ -46,7 +47,11 @@ const SOLD_FROM = 16; // metres: near enough to carry in
 export class Menus {
   private tab: Tab = 'quests';
   /** Options has a second page. */
-  private reading = false;
+  private reading: '' | 'help' | 'save' = '';
+  /** A copy that's been brought in, waiting for a yes. */
+  private brought: (Copy & { from: string }) | null = null;
+  private pasted = '';
+  private saveSays = '';
   constructor(private g: Game) {}
 
   private get s() { return this.g.state.s; }
@@ -395,11 +400,11 @@ export class Menus {
 
   // ---- the notebook ----
 
-  open(tab: Tab = 'quests') { this.tab = tab; this.reading = this.sure = false; if (tab === 'map') this.g.mapView.home(); this.g.panel.show(this.notebook, true); }
+  open(tab: Tab = 'quests') { this.tab = tab; this.reading = ''; this.sure = false; this.brought = null; this.pasted = this.saveSays = ''; if (tab === 'map') this.g.mapView.home(); this.g.panel.show(this.notebook, true); }
 
   private notebook = (): View => {
-    const tabs = ([['quests', 'Notes'], ['map', 'Map'], ['bag', 'Bag'], ['people', 'People'], ['ledger', 'Ledger'], ['radio', 'Radio'], ['options', 'Options']] as [Tab, string][]).map(([id, label]) => ({ label, icon: id, on: this.tab === id, go: () => { this.tab = id; this.reading = this.sure = false; if (id === 'map') this.g.mapView.home(); } }));
-    return { tabs, ...(this.reading ? this.help() : this[this.tab]()) };
+    const tabs = ([['quests', 'Notes'], ['map', 'Map'], ['bag', 'Bag'], ['people', 'People'], ['ledger', 'Ledger'], ['radio', 'Radio'], ['options', 'Options']] as [Tab, string][]).map(([id, label]) => ({ label, icon: id, on: this.tab === id, go: () => { this.tab = id; this.reading = ''; this.sure = false; if (id === 'map') this.g.mapView.home(); } }));
+    return { tabs, ...(this.reading === 'help' ? this.help() : this.reading === 'save' ? this.saving() : this[this.tab]()) };
   };
 
   private bag(): View {
@@ -556,19 +561,48 @@ export class Menus {
         this.volume('effects', 'Effects', 'Footsteps, doors, boxes and coins.'),
         this.volume('nature', 'Outdoors', 'Sea, birds, insects, wind and rain.'),
         { title: 'The game', head: true },
-        { title: 'How to play', detail: 'Boxes, the garden, fishing and friends.', go: () => { this.reading = true; }, buttons: [{ label: 'Read', act: () => { this.reading = true; } }] },
+        { title: 'How to play', detail: 'Boxes, the garden, fishing and friends.', go: () => { this.reading = 'help'; }, buttons: [{ label: 'Read', act: () => { this.reading = 'help'; } }] },
+        { title: 'Your save', detail: g.state.trouble ? 'It isn\'t saving just now. Keep a copy.' : 'Keep a copy, take it to another device, or go back to yesterday.', go: () => { this.reading = 'save'; }, buttons: [{ label: 'Open', act: () => { this.reading = 'save'; } }] },
         { title: 'Rest your eyes', detail: `${SEASON_NAMES[season.id].name} ${season.day}, ${g.weather.sort.toLowerCase()}. Until when? Crops keep growing.`, pick: ([['Morning', 6], ['Noon', 12], ['Evening', 17], ['Night', 21]] as const).map(([label, h]) => ({ label, act: () => g.rest(h) })) },
         this.choose('day', 'Length of a day', [['long', 'Long'], ['medium', 'Medium'], ['short', 'Short']], 'About 90, 45 or 20 minutes from one morning to the next.'),
         this.choose('season', 'Season', [['auto', 'Goes by'], ['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']], 'Five days of each. Or stay in the one you like best.'),
-        { title: 'Start again', detail: 'Puts everything back to the first morning.', buttons: [{ label: this.sure ? 'Really?' : 'New game', act: () => { if (this.sure) g.startAgain(); this.sure = !this.sure; } }] },
+        { title: 'Start again', detail: 'Puts everything back to the first morning. This game is put aside, under Your save.', buttons: [{ label: this.sure ? 'Really?' : 'New game', act: () => { if (this.sure) g.startAgain(); this.sure = !this.sure; } }] },
       ],
     };
+  }
+  openSave() { this.open('options'); this.reading = 'save'; this.g.panel.refresh(); }
+  private bring(text: string, from: string) {
+    const c = saves.unpack(text, REV);
+    if (typeof c === 'string') { this.saveSays = c; this.brought = null; } else { this.saveSays = ''; this.brought = { ...c, from }; }
+  }
+  private saving(): View {
+    const g = this.g, { state } = g, touch = g.input.touch, c = this.brought, about = (t: string | null) => { const q = glance(t); return q && `Day ${q.day}, with ${yen(q.money)}.`; };
+    const name = `kei-truck-island-day-${state.s.day}.json`, back = { title: 'Back to options', go: () => { this.reading = ''; this.brought = null; }, buttons: [{ label: 'Back', act: () => { this.reading = ''; this.brought = null; } }] };
+    const say = (t: string) => { this.saveSays = t; g.panel.refresh(); };
+    if (c) return { title: 'Your save', rows: [back, { title: 'Use this one?', head: true },
+      { title: `Day ${c.day}, with ${yen(c.money)}`, detail: `${c.from}${c.made ? `, made ${c.made.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}` : ''}. It takes the place of the game you're in, day ${state.s.day} with ${yen(state.s.money)}, which is put aside in case you want it back.`,
+        buttons: [{ label: 'Yes, use it', act: () => g.goBackTo(c) }, { label: 'No', act: () => { this.brought = null; } }] }] };
+    const old: Row[] = ([[saves.spare, 'The end of the day before', 'A spare from the day before'], [saves.before, 'The game before this one', 'The game put aside']] as const).flatMap(([t, title, from]) => {
+      const detail = about(t);
+      return t && detail ? [{ title, detail, buttons: [{ label: 'Go back', act: () => this.bring(t, from) }] }] : [];
+    });
+    return { title: 'Your save', aside: `Day ${state.s.day}`, rows: [
+      back,
+      { title: state.trouble ? 'This browser isn\'t keeping your game' : 'It saves by itself', detail: this.saveSays || (state.trouble ? 'It may be a private window, or out of room. Keep a copy before you close the page.' : `But only in this browser, on this ${touch ? 'device' : 'computer'}. Some browsers clear out games that haven't been opened for a while, so keep a copy now and then.`) },
+      { title: 'Keep a copy', head: true },
+      { title: 'As a file', detail: touch ? 'Save it to your files, or send it to yourself.' : 'Put it somewhere safe.', buttons: [{ label: 'Save a file', act: () => void giveFile(name, g.copy(), touch).then((ok) => { if (ok) say(touch ? 'Handed over.' : `Look for ${name} with your downloads.`); }) }] },
+      { title: 'As text', detail: 'To paste into a note or a message.', buttons: [{ label: 'Copy', act: () => { const t = g.copy(); void (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => say('Copied. Paste it somewhere safe.'), () => say('This browser won\'t copy text. Try a file.')); } }] },
+      { title: 'Bring a copy back', head: true },
+      { title: 'From a file', detail: 'One you kept from here, or from another device.', buttons: [{ label: 'Choose a file', act: () => void pickFile().then((t) => { if (t === null) return; this.bring(t, 'From your file'); g.panel.refresh(); }) }] },
+      { title: 'From text', detail: 'Paste it all in, however long it looks.', field: { value: this.pasted, hint: 'Paste it here', go: 'Look', input: (v) => { this.pasted = v; }, submit: () => { this.bring(this.pasted, 'From your text'); this.pasted = ''; } } },
+      ...(old.length ? [{ title: 'Go back', head: true }, ...old] : []),
+    ] };
   }
   private help(): View {
     const touch = this.g.input.touch;
     return {
       title: 'How to play', rows: [
-        { title: 'Back to options', go: () => { this.reading = false; }, buttons: [{ label: 'Back', act: () => { this.reading = false; } }] },
+        { title: 'Back to options', go: () => { this.reading = ''; }, buttons: [{ label: 'Back', act: () => { this.reading = ''; } }] },
         { title: 'You have the only truck', detail: 'The bridge has just opened, the ferry has stopped, and yours is the only truck in the village. So people ask. A red mark over someone\'s head is part of the story, and a white one is a favour. Nothing has to be done first, or by any particular day. Set the goods down inside the chalk ring and it\'s done. Goods are put out for you when you say yes.' },
         { title: 'Putting things right', detail: 'A dark lamp, a tarpaulin on a roof, a note on a door: walk up and look. Buy what it takes, mostly at the building yard in Hamasaki or the sawmill, set it down in the chalk ring, and get to work. It stays mended.' },
         { title: 'Buying and selling', detail: 'Every shop has its own shelves. The emptier they are, the more a box fetches, and it fetches least where everybody already has some. Fish is worth most up in the mountains. Your stall at the Nogawa roadside station sells while you are away, and so does your shelf in Okuyama, once the roof there is mended.' },
