@@ -16,6 +16,7 @@ import { yen } from './goods';
 import { tidy, type Fares } from './fares';
 import { nearestSeller, SELLERS, yours, type Ware } from './market';
 import { PLACE, type PlaceId } from './places';
+import { listed, total, type Demand, type Lack, type ShoppingList, type Wanted } from './ShoppingList';
 import type { State } from './State';
 import { seating } from '../world/seats';
 
@@ -25,6 +26,8 @@ const REACH = 3.4;
 const SWINGS = 4;
 /** Beyond this nobody can see whether it's been mended. */
 const SEEN = 260;
+
+const lacks = (need: Need): Lack[] => (Object.entries(need) as [Wanted, number][]).map(([of, n]) => ({ of, n }));
 
 interface Shown { group: Group; kit: Kit; key: string }
 
@@ -71,24 +74,11 @@ export class Works {
     }
     return { use, missing };
   }
-  /** What every job taken on still wants from one seller for this round of it, less whatever's already bought. */
-  shopping(place: PlaceId): { ware: Ware; n: number }[] {
-    const need = new Map<Ware, number>();
-    for (const f of this.agreed) for (const [k, n] of Object.entries(this.need(f)) as [Ware, number][]) need.set(k, (need.get(k) ?? 0) + n);
-    return [...need].filter(([ware]) => SELLERS.some((q) => q.place === place && q.ware === ware)).map(([ware, n]) => ({ ware, n: n - yours(this.cargo.items, null, null, 0, (k) => k === ware).length })).filter((q) => q.n > 0);
-  }
-  /** Everywhere that sells something you still need, nearest the job first asked, with what it is. */
-  seeking(): { place: PlaceId; need: { kind: CargoKind; n: number }[] }[] {
-    const have = new Map<CargoKind, number>(), out = new Map<PlaceId, Map<CargoKind, number>>();
-    for (const f of this.agreed) if (!this.short(f)) for (const [k, n] of Object.entries(this.need(f)) as [CargoKind, number][]) {
-      const got = have.get(k) ?? yours(this.cargo.items, null, null, 0, (q) => q === k).length, left = Math.max(0, n - got);
-      have.set(k, Math.max(0, got - n));
-      if (!left) continue;
-      const { place } = nearestSeller(k, [f.at.x, f.at.z], (p) => PLACE[p].drop), at = out.get(place) ?? new Map<CargoKind, number>();
-      at.set(k, (at.get(k) ?? 0) + left); out.set(place, at);
-    }
-    return [...out].map(([place, need]) => ({ place, need: [...need].map(([kind, n]) => ({ kind, n })) }));
-  }
+  /** Every round still to come after this one, all together. */
+  after(f: Fix) { return total(f.stages.slice(this.built(f) + 1).map((st) => lacks(st.need))); }
+  /** What each job taken on asks for, for the shopping list. */
+  get demands(): Demand[] { return this.agreed.map((f) => ({ title: f.title, at: f.at, r: REACH, now: lacks(this.need(f)), later: this.after(f), waits: !!this.short(f) })); }
+  list!: ShoppingList;
   static list(need: Need | { kind: CargoKind; n: number }[]) {
     const parts = (Array.isArray(need) ? need : (Object.entries(need) as [CargoKind, number][]).map(([kind, n]) => ({ kind, n }))).map((m) => howMany(m.kind, m.n));
     return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? '';
@@ -104,8 +94,11 @@ export class Works {
 
   /** What you're letting yourself in for, in a sentence or two. */
   terms(f: Fix) {
-    const s = this.stage(f), takes = Works.list(s.need);
-    return s.cost ? `${f.stages.length > 1 ? `Stage ${this.built(f) + 1} of ${f.stages.length} takes` : 'It takes'} ${takes}, and ${yen(s.cost)}.` : `It takes ${takes}. Pays ${yen(this.pay(f))}, materials included.`;
+    const s = this.stage(f), takes = Works.list(s.need), left = f.stages.length - this.built(f), pays = `Pays ${yen(this.pay(f))}, materials included.`;
+    if (left < 2) return s.cost ? `It takes ${takes}, and ${yen(s.cost)}.` : `It takes ${takes}. ${pays}`;
+    // All of it, before anybody sets off for the first of it
+    const money = f.stages.slice(this.built(f)).reduce((n, q) => n + (q.cost ?? 0), 0);
+    return `There are ${['', '', 'two', 'three', 'four', 'five'][left] ?? left} rounds to it. Altogether they take ${listed(total([lacks(s.need), this.after(f)]))}${money ? `, and ${yen(money)}` : ''}. Bring it all at once, or a round at a time. First, ${takes}${s.cost ? ` and ${yen(s.cost)}.` : `. ${pays}`}`;
   }
   /** Still to be saved up for this round. */
   short(f: Fix) { return Math.max(0, (this.stage(f).cost ?? 0) - this.state.s.money); }
@@ -184,11 +177,10 @@ export class Works {
       const { missing } = this.here(f), title = f.title, short = this.short(f), round = f.stages.length > 1 ? ` (${this.built(f) + 1} of ${f.stages.length})` : '';
       if (short) return { title, detail: `Save up ${yen(this.stage(f).cost!)} (${yen(this.state.s.money)} so far)${round}`, ready: false, ...f.at };
       if (!missing.length) return { title, detail: this.stage(f).verb + round, ready: true, ...f.at };
-      // Bought already, and somewhere about? Then it's a matter of getting it there
-      const have = (m: { kind: CargoKind; n: number }) => yours(this.cargo.items, null, null, 0, (k) => k === m.kind).length >= m.n, buy = missing.find((m) => !have(m));
-      if (!buy) return { title, detail: `Take ${Works.list(missing)} to ${f.where}${round}`, ready: false, ...f.at };
-      const from = nearestSeller(buy.kind, [f.at.x, f.at.z], (p) => PLACE[p].drop), at = PLACE[from.place].drop;
-      return { title, detail: `Buy ${Works.list([buy])} at ${PLACE[from.place].name}`, ready: false, x: at.x, z: at.z };
+      // Got it all already, and somewhere about? Then it's a matter of getting it there
+      const s = this.list.of(title);
+      if (!s?.missing.length) return { title, detail: `Take ${Works.list(missing)} to ${f.where}${round}`, ready: false, ...f.at };
+      return { title, ready: false, ...this.list.plan(s) };
     });
   }
   /** Metres by road, for anyone deciding whether it's worth it. */

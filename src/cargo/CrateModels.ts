@@ -78,7 +78,7 @@ export function howMany(kind: CargoKind, n: number) {
   const { label } = CARGO[kind];
   if (n === 1) return `${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}`;
   const [head, ...rest] = label.split(' of '), more = /x$/.test(head) ? `${head}es` : `${head}s`;
-  return `${['', '', 'two', 'three', 'four'][n] ?? n} ${[more, ...rest].join(' of ')}`;
+  return `${['', '', 'two', 'three', 'four', 'five', 'six'][n] ?? n} ${[more, ...rest].join(' of ')}`;
 }
 
 const mats = new Map<string, Material>();

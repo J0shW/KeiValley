@@ -31,6 +31,7 @@ import { SHELF, Shelves } from './game/Shelves';
 import { Gulls } from './game/Gulls';
 import { Islets } from './game/Islets';
 import { Skiff } from './game/Skiff';
+import { listed, ShoppingList } from './game/ShoppingList';
 import { Works } from './game/Works';
 import type { Fix } from './game/fixes';
 import { Fishing } from './game/Fishing';
@@ -422,6 +423,7 @@ export class Game {
     this.book.onLook = () => this.panel.show(this.menus.stampBook);
     this.book.onEmptyHanded = () => this.dialogue.start('A stamp on a chain', ['A little roof, an ink pad, and a fat wooden stamp with a picture cut into the bottom of it.', 'It is for a travelling book. You do not have a travelling book. Haru might know somebody who does.']);
     this.only = new OnlyHere(this.state, this.cargo);
+    this.list = this.works.list = this.only.list = new ShoppingList(this.cargo, () => [...this.works.demands, ...this.only.demands], () => this.state.s.following);
     this.only.hour = () => intoDay(this.weather.hour); this.only.onMade = (q) => this.made(q);
     this.spots.add({ ...by('observatory', 1.2, 5.3), r: 1.6, prompt: () => (!this.only.has('glass') ? 'Look at the telescope' : this.clearNight ? 'Look through the telescope' : null), use: () => this.stargaze() });
     this.spots.add({ ...by('konbini', 1.5, 0.95), r: 1.7, prompt: () => (this.only.turns ? `Turn the handle (${yen(TURN)})` : 'Look at the toy machine'), use: () => this.capsule() });
@@ -554,7 +556,7 @@ export class Game {
     this.fishing.onCatch = () => { this.story.deed('catch'); if (this.skiff.aboard && this.fishing.amongBirds) this.gulls.took(); };
     this.gathering.onPick = () => this.sound.rustle();
     this.fishing.onSplash = (big) => this.sound.splash(big);
-    this.panel.onClose = () => { this.input.lockPointer(); };
+    this.panel.onClose = () => { this.input.lockPointer(); this.menus.leaving(); };
     // Escape belongs to the browser while it holds the mouse; letting go of the mouse is how we hear about it
     document.addEventListener('pointerlockchange', () => { if (!this.input.locked && !this.input.touch && this.free && !this.auction.on) this.menus.open(); });
     this.dialogue.onAnswered = () => { if (!this.panel.open && !this.dialogue.open) this.input.lockPointer(); };
@@ -712,7 +714,7 @@ export class Game {
     this.gates.restore();
     this.deliveries.restore();
     this.works.restore();
-    if (this.works.agreed.length) this.sendAlong();
+    if (this.list.seeking.length) this.sendAlong();
     this.ice.restore();
     this.earth.restore(); this.wash.restore();
     this.typhoon.restore();
@@ -759,21 +761,22 @@ export class Game {
     this.deliveries.reckon();
     if (this.works.isDone('coastboat') !== this.boat.afloat) this.boat.launch(this.works.isDone('coastboat'), this.state.s.boat);
   }
+  list!: ShoppingList;
   /** Say you'll do it. */
   takeOn(f: Fix) { this.works.agree(f); this.sound.paper(); this.sendAlong(true); }
   /** Whatever has to be fetched, the board has something going the same way. */
-  private sendAlong(tell = false) {
-    const to = this.deliveries.errands(this.works.seeking().map((q) => q.place));
+  sendAlong(tell = false) {
+    const to = this.deliveries.errands(this.list.seeking.map((q) => q.place));
     if (tell && to.length) this.hud.toast(`On the board: something going to ${PLACE[to[0]].name}, if you are going that way`, '荷');
   }
   /** Stand and look at something that wants doing. */
   private lookAt(f: Fix) {
     const { missing } = this.works.here(f);
     if (this.works.status(f) === 'on') {
-      const { cost } = this.works.stage(f), short = this.works.short(f);
+      const { cost } = this.works.stage(f), short = this.works.short(f), later = this.list.of(f.title)?.later ?? [];
       if (short && !missing.length) { this.dialogue.start(f.title, [`This round takes ${yen(cost!)}, and you have ${yen(this.state.s.money)}. There is no hurry. She has waited this long.`]); return; }
       const where = missing.map((m) => `${CARGO[m.kind].label.replace(/^\w+ of /, '')} from ${PLACE[nearestSeller(m.kind, [f.at.x, f.at.z], (p) => PLACE[p].drop).place].name}`);
-      this.dialogue.start(f.title, [`Still wants ${Works.list(missing)}. Set ${missing.reduce((n, m) => n + m.n, 0) > 1 ? 'them' : 'it'} down inside the chalk, and then get to work.${cost ? ` You will need ${yen(cost)} as well.` : ''}`, `${where.join(', ').replace(/^./, (c) => c.toUpperCase())}.`]);
+      this.dialogue.start(f.title, [`Still wants ${Works.list(missing)}. Set ${missing.reduce((n, m) => n + m.n, 0) > 1 ? 'them' : 'it'} down inside the chalk, and then get to work.${cost ? ` You will need ${yen(cost)} as well.` : ''}`, `${where.join(', ').replace(/^./, (c) => c.toUpperCase())}.`, ...(later.length ? [`After that it will want ${listed(later)}. You can bring that at the same time, if there is room.`] : [])]);
       return;
     }
     this.dialogue.start(f.title, [...f.notice, this.works.terms(f)], undefined, [
@@ -1799,7 +1802,7 @@ export class Game {
     const fix = this.refused.has(id) ? undefined : this.works.askFrom(id, this.friends.tier(id));
     if (fix) {
       this.works.notice(fix);
-      this.speak(v, [...fix.ask!, this.works.stage(fix).cost ? this.works.terms(fix) : `It takes ${Works.list(this.works.stage(fix).need)}, and I would pay you ${yen(this.works.pay(fix))} for the lot.`], undefined, [
+      this.speak(v, [...fix.ask!, this.works.stage(fix).cost || fix.stages.length > 1 ? this.works.terms(fix) : `It takes ${Works.list(this.works.stage(fix).need)}, and I would pay you ${yen(this.works.pay(fix))} for the lot.`], undefined, [
         { label: 'Leave it with me', act: () => { this.takeOn(fix); this.hud.toast(fix.title, '受'); this.refused.add(id); } },
         { label: 'Another time', act: () => { this.refused.add(id); } },
       ]);

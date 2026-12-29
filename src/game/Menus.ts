@@ -18,7 +18,7 @@ import { POSTCARDS } from '../story/postcards';
 import { CHAPTERS, ENDING, QUESTS } from '../story/quests';
 import type { Task } from '../story/Story';
 import { Deliveries, NAMES, sameTrip } from './Deliveries';
-import { Works } from './Works';
+import { listed, total } from './ShoppingList';
 import { COSMETICS, HOME, REMOVABLE, UPGRADES, WHEN, type Cosmetic, type Upgrade } from './garage';
 import type { Choices } from './Settings';
 import { FIXES } from './fixes';
@@ -63,7 +63,7 @@ export class Menus {
   board = (): View => {
     const d = this.g.deliveries, kinds = { standing: 'Wanted', parcel: 'Parcel', personal: 'Request' };
     // Anything going where you have to go yourself is worth seeing first
-    const seeking = this.g.works.seeking(), way = (j: { from?: PlaceId; to: PlaceId }) => { const q = j.from && !seeking.some((k) => sameTrip(k.place, j.from!)) ? seeking.filter((k) => sameTrip(k.place, j.to)).flatMap((k) => k.need) : []; return q.length ? `\nOn your way to buy ${Works.list(q)}.` : ''; };
+    const seeking = this.g.list.seeking, way = (j: { from?: PlaceId; to: PlaceId }) => { const q = j.from && !seeking.some((k) => sameTrip(k.place, j.from!)) ? seeking.filter((k) => sameTrip(k.place, j.to)).flatMap((k) => k.need) : []; return q.length ? `\nOn your way to buy ${listed(total([q]))}.` : ''; };
     const offers: Row[] = this.s.board.filter((j) => j.kind !== 'personal').sort((a, b) => +!!way(b) - +!!way(a)).map((j) => {
       const tip = j.tip ? j.tip.by <= this.s.day ? `, plus ${yen(j.tip.yen)} if it's there today` : `, plus ${yen(j.tip.yen)} within ${j.tip.by - this.s.day} days` : '';
       const from = j.from ? ` from ${PLACE[j.from].name}` : ' that you\'ve grown, caught or picked, and boxed up'
@@ -118,19 +118,30 @@ export class Menus {
     return [{ title: 'Yours to sell', head: true }, ...(rows.length ? rows : [{ title: 'Nothing with you that they would take', quiet: true, detail: 'Bring boxes on the truck, or carry it loose in your bag.' }]), { title: 'What they buy', head: true }, ...wants];
   }
   private cost(s: (typeof SELLERS)[number]) { const at = (s.ware === 'lumber' && s.place === 'sawmill' && this.g.timberHalf) || (s.ware === 'tea' && this.g.teaHalf) ? s.price / 2 : s.price; return s.who ? this.off(s.who, at) : at; }
-  /** One press for the lot. */
+  /** One press for the lot, and another for what the later rounds of anything will take. */
   private lot(place: PlaceId): Row[] {
-    const list = this.g.works.shopping(place), boxes = list.reduce((n, q) => n + q.n, 0); if (boxes < 2) return [];
-    const sum = list.reduce((n, q) => n + q.n * this.cost(SELLERS.find((s) => s.place === place && s.ware === q.ware)!), 0);
-    return [{ title: 'Everything on your list', detail: `${cap(list.map((q) => howMany(q.ware, q.n)).join(', '))}, for every job you have said you will do.`, buttons: [{ label: `Buy ${yen(sum)}`, off: this.s.money < sum, act: () => this.buy(sum, () => { for (const q of list) for (let i = 0; i < q.n; i++) this.g.setOut(q.ware, place); }) }] }];
+    const row = (list: { ware: Ware; n: number }[], title: string, why: string): Row[] => {
+      const sum = list.reduce((n, q) => n + q.n * this.cost(SELLERS.find((s) => s.place === place && s.ware === q.ware)!), 0);
+      return [{ title, detail: `${cap(list.map((q) => howMany(q.ware, q.n)).join(', '))}, ${why}`, buttons: [{ label: `Buy ${yen(sum)}`, off: this.s.money < sum, act: () => this.buy(sum, () => { for (const q of list) for (let i = 0; i < q.n; i++) this.g.setOut(q.ware, place); }) }] }];
+    };
+    const now = this.g.list.sold(place), later = this.g.list.sold(place, 'later');
+    return [...(now.reduce((n, q) => n + q.n, 0) > 1 ? row(now, 'Everything on your list', 'for every job you have said you will do.') : []), ...(later.length ? row(later, 'And for later on', 'for the rounds after this one. It saves a trip.') : [])];
+  }
+  private at: PlaceId | null = null;
+  /** Walking away from a counter that has something else you need. */
+  leaving() {
+    const left = this.at ? this.g.list.sold(this.at) : []; this.at = null;
+    if (left.length) this.g.hud.toast(`Still on your list, and sold here: ${listed(left.map((q) => ({ of: q.ware, n: q.n })))}`);
   }
   /** Boxes to buy, for building with or selling on. */
   private buying(place: PlaceId): Row[] {
     const list = SELLERS.filter((s) => s.place === place);
     if (!list.length) return [];
+    this.at = place;
+    const now = this.g.list.sold(place), later = this.g.list.sold(place, 'later');
     return [{ title: 'By the box, set down outside for you', head: true }, ...this.lot(place), ...list.map((s) => {
-      const price = this.cost(s), needed = this.g.works.agreed.filter((f) => s.ware in this.g.works.need(f)).map((f) => f.title);
-      return { title: s.ware === 'tea' && this.g.teaName ? `“${this.g.teaName}”, this year's tea` : cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed.length ? ` Wanted for: ${needed.join(', ')}.` : ''}`, buttons: [{ label: `Buy ${yen(price)}`, off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
+      const price = this.cost(s), needed = now.find((q) => q.ware === s.ware), soon = later.find((q) => q.ware === s.ware);
+      return { title: s.ware === 'tea' && this.g.teaName ? `“${this.g.teaName}”, this year's tea` : cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed ? ` You still need ${howMany(s.ware, needed.n)}: ${needed.for.join(', ')}.` : ''}${soon ? ` ${needed ? 'And l' : 'L'}ater, ${howMany(s.ware, soon.n)}: ${soon.for.join(', ')}.` : ''}`, buttons: [{ label: `Buy ${yen(price)}`, off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
     })];
   }
   /** The bell on the coast boat. */
@@ -162,7 +173,7 @@ export class Menus {
     const have = only.has(q), left = only.left(q), cost = this.price(q);
     return [{ title: 'Only made here', head: true },
       { title: q.name, detail: `${q.note}.${have || left.length === q.wants.length ? '' : left.length ? ' Half of it is here already.' : ' Everything is here.'}`,
-        ...(have ? { stamp: '済' } : { right: cost ? yen(cost) : undefined, buttons: [left.length ? { label: only.asked(q) ? 'In your notebook' : 'I will find them', off: only.asked(q), act: () => { only.ask(q); this.g.follow(q.name); this.g.sound.paper(); } } : { label: q.verb, off: this.s.money < cost, act: () => { if (only.make(q, cost) && cost) this.g.sound.coin(); } }] }) },
+        ...(have ? { stamp: '済' } : { right: cost ? yen(cost) : undefined, buttons: [left.length ? { label: only.asked(q) ? 'In your notebook' : 'I will find them', off: only.asked(q), act: () => { only.ask(q); this.g.follow(q.name); this.g.sound.paper(); this.g.sendAlong(true); } } : { label: q.verb, off: this.s.money < cost, act: () => { if (only.make(q, cost) && cost) this.g.sound.coin(); } }] }) },
       ...(have ? [] : q.wants.map((w): Row => {
         const need = left.includes(w), near = need && only.find(q, w.of);
         return { title: `${need ? 'Wanted: ' : ''}${need ? WANTS[w.of].box.toLowerCase() : WANTS[w.of].box}`, quiet: !need, detail: need ? `${w.why}\n${WANTS[w.of].from}.` : 'Handed over', buttons: need ? [{ label: 'Hand it over', off: !near, act: () => { if (only.hand(q, w.of)) this.g.sound.thud(1.1); } }] : [] };
@@ -183,7 +194,7 @@ export class Menus {
     const { g } = this, { only } = g, row = (q: Special): Row => {
       const left = only.left(q), on = this.s.following === q.name;
       return { title: q.name, on, detail: `${cap(PLACE[q.place].name)}. ${only.has(q) ? `${q.note}.` : `${q.maker} still needs ${left.length ? left.map((w) => WANTS[w.of].box.toLowerCase()).join(' and ') : 'nothing. It is ready'}.`}`,
-        ...(only.has(q) ? { stamp: '済' } : { buttons: [{ label: on ? 'Stop following' : 'Follow', act: () => { only.ask(q); g.follow(on ? '' : q.name); g.sound.paper(); } }] }) };
+        ...(only.has(q) ? { stamp: '済' } : { buttons: [{ label: on ? 'Stop following' : 'Follow', act: () => { only.ask(q); g.follow(on ? '' : q.name); g.sound.paper(); if (!on) g.sendAlong(true); } }] }) };
     };
     const mine = SPECIALS.filter((q) => only.has(q)), rest = SPECIALS.filter((q) => !only.has(q)), sky = this.s.sky ?? [];
     return { title: 'Worth the drive', aside: `${mine.length} of ${SPECIALS.length}`, rows: [

@@ -1,18 +1,17 @@
 import type { Cargo, CargoItem } from '../cargo/Cargo';
-import type { CargoKind } from '../cargo/CrateModels';
 import type { VillagerId } from '../people/cast';
 import type { Task } from '../story/Story';
 import { season } from '../world/Season';
 import { goodIds, GOODS, yen, type GoodId } from './goods';
-import { lineOf, nearestSeller, yours } from './market';
+import { yours } from './market';
 import { PLACE } from './places';
+import { fits, listed, type Demand, type ShoppingList } from './ShoppingList';
 import { SKY, upNow, type Sight } from './sky';
-import { FLASK, SPECIALS, TOYS, TURNS_A_DAY, WANTS, type Special, type Want } from './specials';
+import { FLASK, SPECIALS, TOYS, TURNS_A_DAY, type Special, type Want } from './specials';
 import type { State } from './State';
 
 /** Near enough to a counter to carry a box over to it. */
 const REACH = 16;
-const is = (w: Want) => (k: CargoKind) => (w === 'paint' || w === 'bulbs' ? k === w : k !== 'tuna' && lineOf(k) === w);
 
 /** The things that are only made in one place each, what's been brought for them, and what they do once you have them. */
 export class OnlyHere {
@@ -35,7 +34,7 @@ export class OnlyHere {
 
   /** A box by the counter that would do, or enough loose in the bag to make one up. */
   find(q: Special, of: Want): { box?: CargoItem; loose?: GoodId } | null {
-    const box = yours(this.cargo.items, null, PLACE[q.place].drop, REACH, is(of))[0];
+    const box = yours(this.cargo.items, null, PLACE[q.place].drop, REACH, fits(of))[0];
     if (box) return { box };
     const loose = goodIds.find((g) => GOODS[g].group === of && GOODS[g].box && this.state.has(g) >= GOODS[g].box!);
     return loose ? { loose } : null;
@@ -55,15 +54,17 @@ export class OnlyHere {
     return true;
   }
 
+  /** What each of them is waiting for, for the shopping list. Loose in your bag is as good as boxed. */
+  get demands(): Demand[] { return SPECIALS.filter((q) => this.asked(q) && !this.has(q)).map((q) => ({ title: q.name, at: PLACE[q.place].drop, r: REACH, now: this.left(q).filter((w) => !this.find(q, w.of)?.loose).map((w) => ({ of: w.of, n: 1 })), later: [] })); }
+  list!: ShoppingList;
   tasks(): Task[] {
     return SPECIALS.filter((q) => this.asked(q) && !this.has(q)).map((q) => {
       const left = this.left(q), at = PLACE[q.place].drop, there = { title: q.name, x: at.x, z: at.z };
       if (!left.length) return { ...there, detail: q.cost > this.s.money ? `Save up ${yen(q.cost)} for ${q.maker}` : `Everything is there. Go and see ${q.maker}`, ready: q.cost <= this.s.money };
-      // Got one already, and somewhere about? Then it's a matter of driving it there
-      const got = left.find((w) => this.find(q, w.of) || yours(this.cargo.items, null, null, 0, is(w.of)).length);
-      if (got) return { ...there, detail: `Take ${WANTS[got.of].box.toLowerCase()} to ${PLACE[q.place].name}`, ready: !!this.find(q, got.of) };
-      const [{ of }] = left, buy = of !== 'fish' && of !== 'veg' && of !== 'wild', from = buy ? PLACE[nearestSeller(of as CargoKind, [at.x, at.z], (p) => PLACE[p].drop).place] : of === 'veg' ? PLACE.home : null;
-      return { ...there, ...(from ? { x: from.drop.x, z: from.drop.z } : {}), detail: `${q.maker} needs ${WANTS[of].box.toLowerCase()}. ${WANTS[of].from}`, ready: false };
+      // Everything that's wanted, all at once: nobody should get to the top of the mountain and be sent back down for a net
+      const st = this.list.of(q.name);
+      if (!st?.missing.length) return { ...there, detail: `Take ${listed(left.map((w) => ({ of: w.of, n: 1 })))} to ${PLACE[q.place].name}`, ready: left.every((w) => this.find(q, w.of)) };
+      return { title: q.name, ready: false, ...this.list.plan(st) };
     });
   }
   /** Something worth passing on, about a thing you haven't got. A different one each day. */
