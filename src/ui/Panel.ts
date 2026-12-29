@@ -1,5 +1,6 @@
 import type { Input } from '../core/Input';
 import { ICONS, type Icon } from './icons';
+import { ownClicks } from './ownClicks';
 
 export interface Button { label: string; act: () => void; off?: boolean; /** The one in force, out of a set. */ on?: boolean }
 /** Something to slide along. `done` is when it's let go of. */
@@ -42,6 +43,7 @@ export class Panel {
 
   constructor() {
     this.root.id = 'panel';
+    ownClicks(this.root);
     this.root.setAttribute('role', 'dialog');
     document.body.append(this.root);
   }

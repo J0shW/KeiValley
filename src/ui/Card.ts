@@ -1,3 +1,4 @@
+import { ownClicks } from './ownClicks';
 export interface CardText { jp: string; title: string; lines: string[]; /** Above the title. */ over?: string; /** A letter is set in a hand, and signed. */ letter?: boolean; /** Seen in the dark, so nothing on it is white. */ dark?: boolean; button?: string; /** Something printed on it, brought down with a thump. */ print?: HTMLElement }
 
 /** A sheet of paper held up in front of you: chapter openings and letters. */
@@ -9,6 +10,7 @@ export class Card {
 
   constructor() {
     this.root.id = 'card';
+    ownClicks(this.root);
     this.root.setAttribute('role', 'dialog');
     document.body.append(this.root);
     this.root.addEventListener('click', () => this.next());
