@@ -13,6 +13,14 @@ type Hint = [keys: string, fingers: string];
 export class Coach {
   private from: { x: number; z: number } | null = null;
   private walked = false;
+  private drove = 0;
+  private last = 0;
+  /** Has been driving long enough not to need it said again. */
+  private wheel() {
+    const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
+    if (Math.abs(this.g.truck.speed) > 3) this.drove += dt;
+    return this.drove > 20;
+  }
   constructor(private g: Game) {}
 
   reset() { this.from = null; this.walked = false; }
@@ -58,20 +66,24 @@ export class Coach {
   }
 
   /** Any load, from picking it up to setting it down. */
-  private carry(job: string, need: number, drop: { x: number; z: number; r: number }, place: string): Hint {
+  private carry(job: string, need: number, drop: { x: number; z: number; r: number }, place: string): Hint | null {
+    // Twice round and nobody needs telling
+    if ((this.g.state.s.deeds.deliver ?? 0) > 1) return null;
     const { g } = this, at = g.driving ? g.truck.model.group.position : g.player.position, far = Math.hypot(at.x - drop.x, at.z - drop.z), held = g.cargo.held;
     const loaded = g.cargo.loaded().filter((i) => i.job === job).length, stray = g.cargo.astray(job, drop);
     if (held && far < 9) return ['Aim inside the chalk ring and press [E] to set it down.', 'Look at the chalk ring and tap Put down.'];
+    if (held && far < 20) return ['Carry it into the chalk ring.', 'Carry it into the chalk ring.'];
     if (held) return g.cargo.placement?.onTruck ? ['There is the outline of where it will go. [E] loads it. [R] turns it round first.', 'There is the outline of where it will go. Tap Load onto truck, or Turn box first.'] : ['Carry it to the back of the truck, and look at the bed.', 'Carry it to the back of the truck, and look at the bed.'];
     const near = stray ? Math.hypot(stray.x - at.x, stray.z - at.z) : 0;
     if (stray && loaded < need) return g.driving && near < 14 ? ['Stop here and get out with [E]. There is something to load.', 'Stop here and tap Get out. There is something to load.'] : !g.driving && near < 7 ? [loaded ? 'One aboard. Now the other: [E] to pick it up.' : 'Stand by a crate and press [E] to pick it up.', loaded ? 'One aboard. Now fetch the other.' : 'Stand by a crate and tap Pick up.'] : ['Follow the arrow to the goods. They are waiting for you.', 'Follow the arrow to the goods. They are waiting for you.'];
     if (loaded && !g.driving) return far < 18 ? ['Take a crate from the truck with [E], and carry it into the chalk ring.', 'Pick up a crate from the truck, and carry it into the chalk ring.'] : ['All aboard. Walk up to the cab door and press [E] to drive.', 'All aboard. Walk up to the cab door and tap Drive.'];
+    if (g.driving && far >= 14 && this.wheel()) return null;
     if (g.driving) return far < 14 ? ['This is it. Brake with [S], then [E] to get out.', 'This is it. Brake, then tap Get out.'] : Math.abs(g.truck.speed) < 1 ? [`[W] goes, [S] brakes, [A] and [D] steer. Follow the arrow to ${place}.`, `Hold Go, and steer with your left thumb. Follow the arrow to ${place}.`] : [`Follow the arrow on the note to ${place}. Easy on the corners: nothing is tied down.`, `Follow the arrow on the note to ${place}. Easy on the corners: nothing is tied down.`];
     return null as unknown as Hint;
   }
 
   /** A job from the board, or a favour. */
-  private job(j: Job): Hint {
+  private job(j: Job): Hint | null {
     const { g } = this;
     const { missing } = g.deliveries.progress(j);
     if (!missing.length && j.who) return this.tell(j.who);
@@ -81,7 +93,7 @@ export class Coach {
 
   private deed(s: Extract<Step, { kind: 'do' }>): Hint | null {
     const { g } = this;
-    if (s.deed === 'accept') return ['The board is right beside Riku. Press [E] to read it, and choose Take it.', 'The board is right beside Riku. Tap Read the delivery board, then Take it.'];
+    if (s.deed === 'accept') return ['The board is outside the village hall. Follow the arrow, press [E] to read it, and choose Take it.', 'The board is outside the village hall. Follow the arrow, tap Read the delivery board, then Take it.'];
     if (s.deed === 'deliver') {
       const j = g.state.s.jobs[0];
       if (!j) return ['Take a job from the board outside the hall.', 'Take a job from the board outside the hall.'];

@@ -1,5 +1,6 @@
 import { ACESFilmicToneMapping, PCFShadowMap, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import { PARTS, Sound } from './audio/Sound';
+import { Route } from './game/Route';
 import { saves, type Copy } from './game/Saves';
 import { crash, steady, tripped } from './ui/Crash';
 import { SaveNote } from './ui/SaveNote';
@@ -76,7 +77,7 @@ import { clamp, damp } from './core/math';
 import { ROAD_LIFT } from './world/Roadside';
 import { Life } from './Life';
 import { ALL, groups, Layer, Physics, RAPIER } from './core/Physics';
-import { findAction, type Action } from './interaction/Interaction';
+import { findAction, type Wanted, type Action } from './interaction/Interaction';
 import { CAST, type VillagerId } from './people/cast';
 import { bark } from './people/barks';
 import { Grandpa, ON_THE_WATER } from './people/Grandpa';
@@ -211,6 +212,8 @@ export class Game {
   readonly grandpa: Grandpa;
   private life!: Life;
   private paths!: Paths;
+  private ways!: Paths;
+  private route!: Route;
   /** What the mist goes by. */
   private get air() { const w = this.weather; return [w.hour, w.wet, w.now.rain, w.now.wind, w.now.mist] as const; }
   private shelves: Shelves;
@@ -309,6 +312,7 @@ export class Game {
     this.player.raise = (x, z) => clamp(-t.roadClearance(x, z) / 0.3, 0, 1) * ROAD_LIFT;
     this.player.model.floor = (x, z, near) => floor(x, z, near, groups(ALL, Layer.Static | Layer.Truck)) + this.player.raise(x, z);
     const paths = (this.paths = new Paths(t));
+    this.ways = new Paths(t, true); this.route = new Route(this.ways, paths);
     for (const def of CAST) {
       const v = new Villager(def, this.physics, floor, paths);
       this.villagers.set(def.id, v);
@@ -768,7 +772,8 @@ export class Game {
   /** Things that change elsewhere because of what's been put right. */
   private applyWorks() {
     this.island.lamps.setBeacon(this.works.isDone('lamp') ? 1 : 0.12);
-    this.paths.shut(LANDSLIP.x, LANDSLIP.z, 9, (this.landslid = !this.works.isDone('landslip') && (this.state.s.built.landslip ?? 0) < 2));
+    this.landslid = !this.works.isDone('landslip') && (this.state.s.built.landslip ?? 0) < 2;
+    for (const p of [this.paths, this.ways]) p.shut(LANDSLIP.x, LANDSLIP.z, 9, this.landslid);
     this.deliveries.reckon();
     if (this.works.isDone('coastboat') !== this.boat.afloat) this.boat.launch(this.works.isDone('coastboat'), this.state.s.boat);
   }
@@ -1040,7 +1045,7 @@ export class Game {
     return {
       player: driving ? this.truck.model.group.position : this.player.position, yaw: driving ? this.truck.yaw : this.player.yaw, driving, truck: this.truck.model.group.position,
       people: [...this.villagers.values()].filter((v) => !v.indoors && this.state.s.bonds[v.def.id]).map((v) => ({ id: v.def.id, x: v.position.x, z: v.position.z })),
-      goals: this.tasks().map((t) => ({ x: t.x, z: t.z, on: this.following(t) })),
+      goals: this.tasks().map((t) => ({ x: t.x, z: t.z, on: this.following(t) })), way: this.route.way,
     };
   }
   tasks(): Task[] {
@@ -1514,7 +1519,7 @@ export class Game {
     this.sky.shade = 1 - 0.5 * Math.min(1, this.island.terrain.indoors(focus.x, focus.y, focus.z) / 16);
     this.sky.update(focus.clone().addScaledVector(this.rig.look.setY(0).normalize(), 20), this.rig.camera, this.weather);
     this.ticker.update(this.playing && !this.panel.open && !this.dialogue.open && !this.card.open);
-    this.corner.update(dt, focus, this.rig.yaw, this.driving ? this.truck.yaw : this.player.yaw, this.driving ? null : truckAt, goal && !Number.isNaN(goal.x) ? goal : null);
+    this.corner.update(dt, focus, this.rig.yaw, this.driving ? this.truck.yaw : this.player.yaw, this.driving ? null : truckAt, goal && !Number.isNaN(goal.x) ? goal : null, this.route.way);
     this.hud.setClock(this.weather.clock, this.state.s.day, this.weather.sort, this.weather.night, this.weather.raining > 0.12 ? 'rain' : this.weather.snowing > 0.12 ? 'snow' : null, season.id, season.day);
     this.hud.setMoney(this.state.s.money, yen(this.state.s.money));
     this.hud.setHint(this.coach.hint());
@@ -1777,7 +1782,7 @@ export class Game {
     const eye = this.rig.camera.position, look = this.rig.look;
     this.cargo.updatePlacement(eye, look);
     if (!this.driving) this.rests.seek(this.player.position);
-    this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : findAction(this.player, this.truck, this.cargo, this.villagers.values(), this.spots, this.fishing, this.driving, eye, look);
+    this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : findAction(this.player, this.truck, this.cargo, this.villagers.values(), this.spots, this.fishing, this.driving, eye, look, this.driving ? undefined : this.wanted());
     const { boat } = this;
     if (boat.voyage) this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : { type: 'use', spot: this.skipSpot, prompt: 'Skip ahead' };
     else if (this.skiff.aboard) {
@@ -1879,6 +1884,16 @@ export class Game {
     return `I hear they have run out of ${LINES[q.line]} at ${PLACE[BUYERS[q.buyer].place].name}. If you happen to be going that way.`;
   }
 
+  /** The boxes and the board that whatever you're following is waiting on. */
+  private wanted(): Wanted | undefined {
+    const on = this.goal?.title, job = on ? this.state.s.jobs.find((j) => j.title === on) : undefined, q = on && !job ? this.story.active().find((a) => a.title === on) : undefined, step = q && this.story.step(q);
+    const at = step?.kind === 'do' && step.deed === 'accept' ? this.goal : undefined, to = job ? job.to : step?.kind === 'carry' ? step.to : null, id = job?.id ?? q?.id;
+    if (at) return { item: () => false, at };
+    if (!to) return undefined;
+    const { drop } = PLACE[to], me = this.player.position, here = Math.hypot(me.x - drop.x, me.z - drop.z) < 22, loaded = here ? [] : this.cargo.loaded();
+    return { item: (i) => { const t = i.body.translation(); return i.job === id && !i.spent && Math.hypot(t.x - drop.x, t.z - drop.z) > drop.r && !loaded.includes(i); } };
+  }
+
   private updateVillagers(dt: number) {
     if (this.speaker && !this.dialogue.open) { this.speaker.talking = false; this.speaker = null; }
     const at = this.driving ? this.truck.model.group.position : this.player.position;
@@ -1904,10 +1919,17 @@ export class Game {
       return { ...t, distance: Math.hypot(dx, dz), bearing: this.rig.yaw - Math.atan2(dx, dz) };
     }), first = this.tracked(tasks); this.goal = first; const i = first ? tasks.indexOf(first) : -1;
     if (i > 0) slips.unshift(...slips.splice(i, 1));
+    // Which way, by road, and how far that is
+    if (first && !Number.isNaN(first.x)) {
+      this.route.update(dt, at, first, this.driving, this.driving ? clamp(this.truck.speed * 2.2, 16, 40) : 12);
+      const { next, far, way } = this.route;
+      if (way.length) { slips[0].distance = far; slips[0].bearing = this.rig.yaw - Math.atan2(next.x - at.x, next.z - at.z); }
+    } else this.route.clear();
     const { notes } = this.settings.now, shown = slips.slice(0, notes === 'none' ? 0 : notes === 'one' ? (first ? 1 : 0) : this.input.touch ? 3 : 5);
     if (shown[0]) shown[0].short = this.nearby(shown[0]);
     this.hud.setTasks(shown, notes === 'none' || !shown.length ? 0 : slips.length - shown.length);
-    this.pinTo(first && shown.length && slips[0].distance > 5 ? first : null);
+    // Seen from far off, it would only float over the trees between two roads
+    this.pinTo(first && shown.length && slips[0].distance > 5 && (!this.driving || Math.hypot(first.x - at.x, first.z - at.z) < 140) ? first : null);
   }
   /** Where a task is, in as few words as will do. */
   private nearby(t: Task) {
@@ -2002,7 +2024,7 @@ export class Game {
   // ---- safety nets ---------------------------------------------------------------
 
   private resetTruck(toRoad: boolean) {
-    this.transition(() => this.cargo.carryAcross(() => this.truck.recover(toRoad)));
+    this.transition(() => this.cargo.carryAcross(() => this.truck.recover(toRoad, this.route.way.length ? this.route.next : undefined)));
   }
   private transition(fn: () => void) {
     if (this.fading) return;

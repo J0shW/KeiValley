@@ -1,4 +1,5 @@
-import { arrow, type IslandMap } from './IslandMap';
+import type { XZ } from '../world/layout';
+import { arrow, trace, type IslandMap } from './IslandMap';
 
 /** Metres across the window, across the piece of land kept behind it, and how far you go before it needs another. */
 const SPAN = 300, KEPT = 620, SLACK = 140;
@@ -27,7 +28,7 @@ export class CornerMap {
   show(on: boolean) { if (on === this.shown) return; this.shown = on; document.body.classList.toggle('mapped', on); this.wait = 0; }
 
   /** `ahead` is the way the view faces, and `facing` the way you do. */
-  update(dt: number, at: At, ahead: number, facing: number, truck: At | null, goal: At | null) {
+  update(dt: number, at: At, ahead: number, facing: number, truck: At | null, goal: At | null, way: readonly XZ[] = []) {
     if (!this.shown || (this.wait -= dt) > 0) return;
     this.wait = EVERY;
     if (!this.wide) {
@@ -47,6 +48,9 @@ export class CornerMap {
     g.restore();
     /** Where something goes, brought in to the rim if it's further off than that. */
     const place = (p: At, rim: number) => { const x = (p.x - at.x) * s, y = (p.z - at.z) * s, a = x * Math.cos(turn) - y * Math.sin(turn), b = x * Math.sin(turn) + y * Math.cos(turn), d = Math.hypot(a, b), k = d > rim ? rim / d : 1; return [half + a * k, half + b * k, k] as const; };
+    if (way.length > 1) {
+      g.save(); g.beginPath(); g.arc(half, half, half, 0, 7); g.clip(); g.translate(half, half); g.rotate(turn); trace(g, way, (x) => (x - at.x) * s, (z) => (z - at.z) * s, 3.4, SPAN); g.restore();
+    }
     if (truck) { const [x, y] = place(truck, half - 9); g.beginPath(); g.roundRect(x - 6, y - 4.5, 12, 9, 2.5); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#33413d'; g.stroke(); }
     if (goal) { const [x, y] = place(goal, half - 8); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#c8412e'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fbf5e4'; g.stroke(); }
     const [nx, ny] = [half + Math.sin(turn) * (half - 9), half - Math.cos(turn) * (half - 9)];

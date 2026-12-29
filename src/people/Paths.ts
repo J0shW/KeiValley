@@ -6,19 +6,20 @@ interface Node { shut?: boolean; x: number; y: number; z: number; aloft: boolean
 
 const SQUARE = 16, keyOf = (x: number, z: number) => Math.floor(x / SQUARE) * 65536 + Math.floor(z / SQUARE);
 
-/** Where people walk: along the verges of the roads, over the quay, and out to the pier. */
+/** Where people walk: along the verges of the roads, over the quay, and out to the pier. With `wheels`, where a truck goes. */
 export class Paths {
   private nodes: Node[] = [];
   private squares = new Map<number, number[]>();
 
-  constructor(terrain: Terrain) {
+  constructor(terrain: Terrain, wheels = false) {
     const STEP = 7;
     for (const road of terrain.roads) {
+      if (wheels && road.def.kind === 'steps') continue;
       const first = this.nodes.length;
       let last = -1;
       for (let i = 0; i < road.count; i += STEP) {
         // Keep to one side, a little on to the verge. Steps are walked down the middle.
-        const p = road.side(i, road.def.kind === 'steps' ? 0 : road.half - 0.35), n = this.add(p.x, p.z, p.y, terrain.land.spans.some((s) => s.road === road && i >= s.from && i <= s.to));
+        const p = road.side(i, wheels || road.def.kind === 'steps' ? 0 : road.half - 0.35), n = this.add(p.x, p.z, p.y, terrain.land.spans.some((s) => s.road === road && i >= s.from && i <= s.to));
         if (last >= 0) this.join(last, n);
         last = n;
       }
@@ -40,6 +41,7 @@ export class Paths {
       for (const b of quay) if (a < b && Math.hypot(this.nodes[a].x - this.nodes[b].x, this.nodes[a].z - this.nodes[b].z) < 14) this.join(a, b);
       if (this.nodes[a].z < QUAY.z0 + 5) for (let n = 0; n < count; n++) if (Math.hypot(this.nodes[a].x - this.nodes[n].x, this.nodes[a].z - this.nodes[n].z) < 14) this.join(a, n);
     }
+    if (wheels) return;
     const foot = this.add(PIER.x, PIER.z0 - 4), tip = this.add(PIER.x, PIER.z1 - 3);
     this.join(foot, tip);
     for (const a of quay) if (Math.hypot(this.nodes[a].x - PIER.x, this.nodes[a].z - PIER.z0) < 14) this.join(foot, a);
@@ -68,13 +70,13 @@ export class Paths {
   }
 
   /** The shortest way through the network: how far, and which node each was reached from. */
-  private search(from: XZ, to: XZ) {
+  private search(from: XZ, to: XZ, through = false) {
     const a = this.nearest(...from), b = this.nearest(...to), N = this.nodes, cost = new Float64Array(N.length).fill(Infinity), via = new Int32Array(N.length).fill(-1), goal = N[b], open = new Heap();
     cost[a] = 0; open.push(a, 0);
     while (open.size) {
       const cur = open.pop();
       if (cur === b) break;
-      for (const { n, d } of N[cur].to) if (!N[n].shut && cost[cur] + d < cost[n]) { cost[n] = cost[cur] + d; via[n] = cur; open.push(n, cost[n] + Math.hypot(N[n].x - goal.x, N[n].z - goal.z)); }
+      for (const { n, d } of N[cur].to) if ((through || !N[n].shut) && cost[cur] + d < cost[n]) { cost[n] = cost[cur] + d; via[n] = cur; open.push(n, cost[n] + Math.hypot(N[n].x - goal.x, N[n].z - goal.z)); }
     }
     return { a, b, via, far: cost[b] };
   }
@@ -91,7 +93,10 @@ export class Paths {
   /** Points to walk through to get from one place to another, ending exactly there. */
   between(from: XZ, to: XZ): XZ[] {
     if (Math.hypot(from[0] - to[0], from[1] - to[1]) < 9) return [to];
-    const N = this.nodes, { a, b, via } = this.search(from, to);
+    const N = this.nodes;
+    let { a, b, via } = this.search(from, to);
+    // If the only way is shut, that's still the way
+    if (via[b] < 0 && a !== b) ({ a, b, via } = this.search(from, to, true));
     if (via[b] < 0 && a !== b) return [to];
     const way: XZ[] = [];
     for (let n = b; n >= 0; n = via[n]) way.unshift([N[n].x, N[n].z]);

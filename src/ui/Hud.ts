@@ -7,9 +7,9 @@ export type Mode = 'walk' | 'carry' | 'drive' | 'row';
 export type Slip = Task & { distance: number; bearing: number; short?: string };
 
 const GUIDE: Record<Mode, [string, string][]> = {
-  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['F', 'Next note'], ['B', 'Notebook'], ['J', 'Map']],
+  walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['F', 'Next note'], ['B', 'Bag'], ['L', 'Notebook'], ['J', 'Map']],
   carry: [['Mouse', 'Aim'], ['E', 'Set down'], ['R', 'Turn box'], ['WASD', 'Walk']],
-  row: [['W S', 'Row'], ['A D', 'Turn'], ['Shift', 'Pull hard'], ['E', 'Cast, or ashore'], ['Mouse', 'Look'], ['B', 'Notebook'], ['J', 'Map']],
+  row: [['W S', 'Row'], ['A D', 'Turn'], ['Shift', 'Pull hard'], ['E', 'Cast, or ashore'], ['Mouse', 'Look'], ['B', 'Bag'], ['J', 'Map']],
   drive: [['WASD', 'Drive'], ['Space', 'Handbrake'], ['H', 'Horn'], ['C', 'Cruise'], ['Q', 'Radio'], ['V', 'View'], ['F', 'Next note'], ['R', 'Reset'], ['E', 'Get out']],
 };
 
@@ -164,7 +164,11 @@ export class Hud {
     }
     tasks.forEach((t, i) => {
       const row = this.tasks.children[i] as HTMLElement, far = row.lastElementChild!, known = !Number.isNaN(t.distance), text = !known ? '' : t.distance < 6 ? 'here' : t.distance > 950 ? `${(t.distance / 1000).toFixed(1)} km` : `${Math.round(t.distance / 5) * 5} m`;
-      if (known) (row.firstElementChild as HTMLElement).style.transform = `rotate(${t.bearing.toFixed(2)}rad)`;
+      if (known) {
+        // Carrying on from where it was, or it would go the long way round to cross due south
+        const was = Number(row.dataset.turn ?? t.bearing), turn = was + Math.atan2(Math.sin(t.bearing - was), Math.cos(t.bearing - was));
+        row.dataset.turn = String(turn); (row.firstElementChild as HTMLElement).style.transform = `rotate(${turn.toFixed(2)}rad)`;
+      }
       row.classList.toggle('here', !known || t.distance < 6);
       if (far.textContent !== text) { far.textContent = text; for (const s of row.querySelectorAll('small')) s.textContent = text; if (!i) this.fit(); }
     });

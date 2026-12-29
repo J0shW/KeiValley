@@ -471,24 +471,27 @@ export class Truck {
     this.lastSafe.yaw = this.yaw;
   }
 
-  /** Nowhere it remembers is any use, as when it was already off the road when the game was opened. */
-  private nearestRoad(at: Vector3) {
-    let best = Infinity;
+  /** In the lane, on the nearest bit of road, pointing along it: the way you're going if that's known, or else the way you were. */
+  private lane(at: Vector3, to?: { x: number; z: number }) {
+    let best = Infinity, road = this.terrain.roads[0], i = 0;
     for (const r of this.terrain.roads) {
       if (r.def.kind === 'steps') continue;
-      const { p, i } = r.nearest(at.x, at.z), d = Math.hypot(p.x - at.x, p.z - at.z);
-      if (d < best) { best = d; const way = r.dir(i); this.lastSafe.p.copy(p); this.lastSafe.yaw = Math.atan2(way.x, way.z); }
+      const q = r.nearest(at.x, at.z), d = Math.hypot(q.p.x - at.x, q.p.z - at.z) + Math.abs(q.p.y - at.y) * 1.5;
+      if (d < best) { best = d; road = r; i = q.i; }
     }
+    // Not on the very end of one, half off it
+    if (!road.def.closed) i = clamp(i, Math.min(6, road.count >> 1), Math.max(road.count - 7, road.count >> 1));
+    const way = road.dir(i), p = road.at(i), on = to ? way.x * (to.x - p.x) + way.z * (to.z - p.z) : way.x * Math.sin(this.yaw) + way.z * Math.cos(this.yaw), s = on < 0 ? -1 : 1;
+    return { p: road.side(i, road.half > 2.4 ? -s * road.half * 0.45 : 0), yaw: Math.atan2(way.x * s, way.z * s) };
   }
 
   get submerged() { return this.body.translation().y < -0.75; }
   get stuck() { return this.upright < 0.35; }
 
   /** Put the truck back on its wheels: in place, or on the last road it used. */
-  recover(toRoad: boolean) {
-    const b = this.body, at = new Vector3().copy(b.translation());
-    if (toRoad && Math.hypot(this.lastSafe.p.x - at.x, this.lastSafe.p.z - at.z) > 150) this.nearestRoad(at);
-    const p = toRoad ? this.lastSafe.p.clone() : at, yaw = toRoad ? this.lastSafe.yaw : this.yaw;
+  recover(toRoad: boolean, to?: { x: number; z: number }) {
+    const b = this.body, at = new Vector3().copy(b.translation()), kept = Math.hypot(this.lastSafe.p.x - at.x, this.lastSafe.p.z - at.z) < 150;
+    const { p, yaw } = toRoad ? this.lane(kept ? this.lastSafe.p : at, to) : { p: at, yaw: this.yaw };
     p.y = Math.max(p.y, this.terrain.groundAt(p.x, p.z, p.y + 1)) + 0.35;
     b.setTranslation(p, true);
     b.setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw), true);

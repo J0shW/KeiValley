@@ -494,7 +494,7 @@ export class Menus {
     };
   };
   private people(): View {
-    const met = CAST.filter((c) => this.s.bonds[c.id]);
+    const met = CAST.filter((c) => { const b = this.s.bonds[c.id]; return b && (b.talked || b.points || b.gifted); }); // looked up isn't met
     return {
       title: 'People', aside: `${met.length} of ${CAST.length} met`, empty: 'You have not met anyone yet. Haru is just next door.',
       rows: met.map((c) => {

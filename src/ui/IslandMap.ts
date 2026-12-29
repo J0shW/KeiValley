@@ -1,3 +1,4 @@
+import type { XZ } from '../world/layout';
 import { CAST, type VillagerId } from '../people/cast';
 import { onIsland, PLACES, QUAY, PIER } from '../world/layout';
 import type { Terrain } from '../world/Terrain';
@@ -5,7 +6,7 @@ import type { Terrain } from '../world/Terrain';
 /** What's in view: the middle of it, how far across the shorter side goes in metres, and the size of the paper. */
 export interface Frame { cx: number; cz: number; span: number; w: number; h: number }
 interface At { x: number; z: number }
-export interface Marks { player: At; yaw: number; driving: boolean; truck: At; people: { id: VillagerId; x: number; z: number }[]; goals: (At & { on: boolean })[] }
+export interface Marks { player: At; yaw: number; driving: boolean; truck: At; people: { id: VillagerId; x: number; z: number }[]; goals: (At & { on: boolean })[]; way?: readonly XZ[] }
 interface Sheet { span: number; cx: number; cz: number; whole: boolean }
 
 const ISLAND_SHEET: Sheet = { span: 720, cx: 78, cz: -84, whole: false }, REGION_SHEET: Sheet = { span: 4260, cx: 640, cz: -1190, whole: true };
@@ -114,6 +115,7 @@ export class IslandMap {
         return;
       }
     };
+    if (o.way && o.way.length > 1) trace(g, o.way, px, pz, 4.4);
     const near = s > 0.3;
     if (s > 0.36) for (const p of o.people) if (seen(p)) taken.push([px(p.x), pz(p.z), 6]);
     if (!near) write('Shiomi Island', px(78), pz(330), 13, '#33413d');
@@ -155,3 +157,12 @@ export const arrow = (g: CanvasRenderingContext2D, x: number, y: number, turn: n
   g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 7); g.lineTo(0, 3.5); g.lineTo(-7, 7); g.closePath();
   g.fillStyle = '#e8a52e'; g.fill(); g.lineWidth = 1.8; g.strokeStyle = '#33413d'; g.stroke(); g.restore();
 };
+
+/** The way there, along the roads. `reach` leaves off once it's this many metres from the start. */
+export function trace(g: CanvasRenderingContext2D, way: readonly XZ[], px: (x: number) => number, pz: (z: number) => number, wide: number, reach = Infinity) {
+  const [x0, z0] = way[0];
+  g.beginPath(); g.moveTo(px(x0), pz(z0));
+  for (const [x, z] of way) { g.lineTo(px(x), pz(z)); if (Math.hypot(x - x0, z - z0) > reach) break; }
+  g.lineJoin = g.lineCap = 'round';
+  g.lineWidth = wide + 2.6; g.strokeStyle = '#fbf5e4'; g.stroke(); g.lineWidth = wide; g.strokeStyle = '#d4553f'; g.stroke();
+}

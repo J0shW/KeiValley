@@ -46,7 +46,7 @@ export const QUESTS: Quest[] = [
   {
     id: 'mikan', chapter: 0, title: 'Mikan for the café', from: 'haru', after: [],
     offer: [
-      'You are here! And look at those shoes. White! Oh, you poor boy. Isamu said you would come, and he is never wrong about anything except the weather.',
+      'You are here! And look at those shoes. So clean! Oh, you poor boy. Isamu said you would come, and he is never wrong about anything except the weather.',
       'The house is yours until he gets back, and so is that. The only truck in the village. Everyone else sold up when they were told a bridge was coming. That was 1992.',
       'You will want to try it out, so I have a small job for you. Two crates of mikan, for Sachiko at the café.',
       'I have just put them down beside the truck. Out of the drive and turn right. It has a red parasol. You cannot miss it. He did once, but that was fog.',
@@ -59,7 +59,7 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'board', chapter: 0, title: 'The delivery board', from: 'riku', after: ['mikan'],
-    offer: ['The truck runs? The actual truck? Hold on, I need to sit down.', 'This is the board. Anyone who needs something moved pins a note on it. There are notes under the notes.', 'Take one you like the look of. It pays, too. Not a lot. It is a village. New ones go up every morning, and nothing goes stale once you have taken it.', 'No need to come back and tell me. I will hear about it. Everybody will. Haru wants you when you are home again, something about the vegetable beds.'],
+    offer: ['The truck runs? The actual truck? Hold on, I need to sit down.', 'There is a board, outside the hall. Anyone who needs something moved pins a note on it. There are notes under the notes.', 'Take one you like the look of. It pays, too. Not a lot. It is a village. New ones go up every morning, and nothing goes stale once you have taken it.', 'No need to come back and tell me. I will hear about it. Everybody will. Haru wants you when you are home again, something about the vegetable beds.'],
     steps: [
       { kind: 'do', deed: 'accept', n: 1, task: 'Take a job from the board', at: near('hall', -2.91, 6.253) },
       { kind: 'do', deed: 'deliver', n: 1, task: 'Finish any job from the board' },

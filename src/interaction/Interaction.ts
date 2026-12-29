@@ -17,8 +17,11 @@ export type Action =
 
 const MAX_EXIT_SPEED = 2.2;
 
+/** What the job in hand needs next. It goes before anything else that happens to be within reach. */
+export interface Wanted { item(i: CargoItem): boolean; at?: { x: number; z: number } }
+
 /** Works out the single thing E would do right now. */
-export function findAction(player: Player, truck: Truck, cargo: Cargo, villagers: Iterable<Villager>, spots: Spots, fishing: Fishing, driving: boolean, eye: Vector3, look: Vector3): Action | null {
+export function findAction(player: Player, truck: Truck, cargo: Cargo, villagers: Iterable<Villager>, spots: Spots, fishing: Fishing, driving: boolean, eye: Vector3, look: Vector3, wanted?: Wanted): Action | null {
   if (driving) return Math.abs(truck.speed) < MAX_EXIT_SPEED ? { type: 'exit', prompt: 'Get out' } : null;
   if (fishing.busy) { const prompt = fishing.prompt(); return prompt ? { type: 'fish', prompt } : null; }
   if (cargo.busy) return null;
@@ -26,6 +29,12 @@ export function findAction(player: Player, truck: Truck, cargo: Cargo, villagers
     const at = cargo.placement;
     if (!at) return null;
     return { type: 'place', valid: at.valid, prompt: !at.valid ? at.why ?? 'No room there' : at.onTruck ? 'Load onto truck' : 'Put down' };
+  }
+
+  if (wanted) {
+    const mine = cargo.findTarget(eye, look), board = wanted.at && spots.nearest(player.position, player.forward());
+    if (mine && wanted.item(mine.item)) return { type: 'pickUp', item: mine.item, prompt: `Pick up ${cargo.label(mine.item)}` };
+    if (board && Math.hypot(board.spot.x - wanted.at!.x, board.spot.z - wanted.at!.z) < 1.5) return { type: 'use', spot: board.spot, prompt: board.prompt };
   }
 
   // Someone right in front of you comes before anything lying around.
