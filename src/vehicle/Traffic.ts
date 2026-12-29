@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { damp, smoothstep } from '../core/math';
 import { Physics, RAPIER, yielding } from '../core/Physics';
 import { Kit, type Lamp } from '../world/Kit';
+import { CORNER, RoadNet, type Arm, type Mark, type Move, type Yard } from './roadNet';
 import type { Road } from '../world/Road';
 import type { Terrain } from '../world/Terrain';
 import { canvasTexture } from '../world/textures';
@@ -19,8 +20,8 @@ const ROUTES: Record<string, { fit: Fit; limit: number; busy: number }> = {
   route: { fit: 'any', limit: 12.5, busy: 1 }, bridge: { fit: 'any', limit: 14, busy: 0.7 }, bypass: { fit: 'any', limit: 12.5, busy: 0.45 }, valley27: { fit: 'any', limit: 12, busy: 0.7 }, uptown: { fit: 'any', limit: 9, busy: 0.7 }, harbourside: { fit: 'any', limit: 8, busy: 0.7 },
   pass: { fit: 'car', limit: 10.5, busy: 0.45 }, cedar: { fit: 'car', limit: 10.5, busy: 0.6 }, west: { fit: 'car', limit: 11, busy: 0.45 }, capeway: { fit: 'car', limit: 11, busy: 0.45 }, bay: { fit: 'car', limit: 11, busy: 0.45 },
   ginza: { fit: 'two', limit: 3.6, busy: 0.12 }, schoolway: { fit: 'two', limit: 4.5, busy: 0.12 }, paddies: { fit: 'small', limit: 7, busy: 0.15 }, teahill: { fit: 'small', limit: 7, busy: 0.12 },
-  // Over the bridge and a little way in. Nobody on the island has anything but bicycles
-  north: { fit: 'small', limit: 7.5, busy: 0.1 }, mountain: { fit: 'small', limit: 6.5, busy: 0.08 }, coast: { fit: 'small', limit: 8, busy: 0.12 },
+  // Over the bridge, round the island and home again. Nobody who lives here has anything but bicycles
+  north: { fit: 'car', limit: 7.5, busy: 0.1 }, mountain: { fit: 'car', limit: 6.5, busy: 0.08 }, coast: { fit: 'car', limit: 8, busy: 0.12 },
 };
 const MIX: VehicleKind[] = ['hatch', 'hatch', 'hatch', 'kvan', 'kvan', 'sedan', 'sedan', 'taxi', 'ktruck', 'ktruck', 'lorry', 'bus', 'bus', 'motorbike', 'motorbike', 'scooter', 'scooter'];
 const SIZE: Record<VehicleKind, number> = { bus: 3, lorry: 2, sedan: 2, taxi: 2, hatch: 1, kvan: 1, ktruck: 1, motorbike: 0, scooter: 0 };
@@ -29,10 +30,11 @@ const fits = (k: VehicleKind, r: string) => { const q = ROUTES[r]; return !!q &&
 
 export interface Other { x: number; z: number; r: number }
 export interface Situation { eye: Vector3; look: Vector3; hour: number; dark: number; rain: number; wet: number; truck: { x: number; z: number; yaw: number; speed: number }; you: Vector3 | null; people: Other[]; light: boolean; blocked: Other[] }
-interface Way { road: Road; end: number; i: number }
 
 const SKIN = new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.05, envMapIntensity: 0.95 });
 const HEAD = new MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: '#ffedc4', emissiveIntensity: 0.05 }), TAIL = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: '#ff2a16', emissiveIntensity: 0.05 }), BRAKE = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: '#ff2a16', emissiveIntensity: 2 });
+/** Lamps that are off, on somebody parked. */
+const UNLIT = new MeshStandardMaterial({ vertexColors: true, roughness: 0.3 }), UNLIT_TAIL = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4 });
 let POOL: MeshBasicMaterial | null = null;
 /** Light on the road ahead. */
 const pool = () => (POOL ??= new MeshBasicMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -20, map: canvasTexture(128, 256, (g, w, h) => {
@@ -66,8 +68,15 @@ class Car {
   speed = 0;
   yaw = 0;
   private road!: Road; private i = 0; private dir = 1;
-  /** Where the trail joins another road, and has to give way first. */
-  private gates: { at: number; x: number; z: number; waited: number }[] = [];
+  /** Where the trail joins or crosses another line, and has to give way first. `stop` is for a side road, where everybody stops to look. */
+  private gates: { at: number; x: number; z: number; waited: number; stop: boolean }[] = [];
+  /** Where to stand for a while, and how much longer. */
+  private stops: { at: number; left: number }[] = [];
+  private yard: { yard: Yard; until: number } | null = null;
+  /** The last junction or yard dealt with. */
+  private past: Mark | null = null;
+  private again = 0;
+  parked = false;
   private ended = false;
   private body = new Mesh(undefined, SKIN); private head = new Mesh(undefined, HEAD); private tail = new Mesh(undefined, TAIL); private front = new Mesh(undefined, SKIN); private rear = new Mesh(undefined, SKIN);
   private beam: Mesh | null = null;
@@ -94,7 +103,7 @@ class Car {
   get tracks() { const w = this.rider ? 0 : PLANS[this.kind].W / 2 - 0.16, z = PLANS[this.kind].axles[1]; this.marks[0].x = -w; this.marks[1].x = w; this.marks[0].z = this.marks[1].z = z; return this.marks; }
 
   start(kind: VehicleKind, n: number, road: Road, i: number, dir: number, parent: Group) {
-    this.kind = kind; this.road = road; this.i = i; this.dir = dir; this.trail = []; this.gates = []; this.ended = false; this.at = 0; this.shift = this.aim = this.held = this.slow = this.dazed = 0; this.keen = 0.88 + Math.random() * 0.2;
+    this.kind = kind; this.road = road; this.i = i; this.dir = dir; this.trail = []; this.gates = []; this.stops = []; this.past = null; this.parked = this.ended = false; this.at = 0; this.shift = this.aim = this.held = this.slow = this.dazed = 0; this.keen = 0.88 + Math.random() * 0.2;
     const s = shapeOf(kind, n), { axles: [f, r], r: radius, W, H, L } = PLANS[kind];
     this.body.geometry = s.body; this.head.geometry = s.head; this.tail.geometry = s.tail; this.front.geometry = this.rear.geometry = axleOf(kind);
     this.front.position.set(0, radius, f); this.rear.position.set(0, radius, r);
@@ -106,40 +115,68 @@ class Car {
     this.i = i - dir * 10; this.plan(60); this.at = Math.min(10, this.last - 1);
     this.speed = this.trail[Math.floor(this.at) * 4 + 3] * 0.8; this.on = true; this.pose(0); this.yaw = this.group.rotation.y; parent.add(this.group);
   }
-  stop() { this.on = false; if (this.rider) { this.rider.group.removeFromParent(); this.net.spare(this.rider, this.kind as Saddle); this.rider = null; } this.group.removeFromParent(); this.solid.setEnabled(false); }
+  stop() { this.on = false; this.leave(); if (this.rider) { this.rider.group.removeFromParent(); this.net.spare(this.rider, this.kind as Saddle); this.rider = null; } this.group.removeFromParent(); this.solid.setEnabled(false); }
   private get last() { return this.trail.length / 4 - 1; }
 
   /** Lay the line out until there's `ahead` metres of it. */
   private plan(ahead: number) {
-    for (let guard = 0; this.last - this.at < ahead && !this.ended && guard < 200; guard++) {
-      const lane = -this.road.half * 0.5 * this.dir, limit = ROUTES[this.road.def.id].limit, p = this.road.side(this.i, lane, D);
-      this.trail.push(p.x, this.net.surface(p.x, p.z, p.y), p.z, limit);
-      const next = this.i + this.dir, n = this.road.count, left = this.dir > 0 ? n - 1 - next : next;
-      // Somewhere to turn off?
-      const turn = this.road.def.closed ? undefined : this.net.exits(this.road, next, this.dir, this.kind);
-      if (turn && (turn.must || Math.random() < 0.22)) { this.bend(turn.ways[Math.floor(Math.random() * turn.ways.length)], turn.must); continue; }
-      if (!this.road.def.closed && left < 13) { this.about(); continue; }
-      this.i = this.road.def.closed ? (next + n) % n : next;
+    if (this.ended) { if (this.again-- > 0) return; this.again = 40; }
+    for (let guard = 0; this.last - this.at < ahead && guard < 200; guard++) {
+      const { road, dir } = this, next = this.net.roadNet.ahead(road, this.i, dir, this.past), n = road.count;
+      if (next && next.d <= next.mark.reach) {
+        const move = this.net.choose(this, this.kind, next.mark, dir);
+        // Nowhere to go just now, so wait for somewhere. Traffic takes them away once nobody is looking
+        if (!move) { this.ended = true; return; }
+        this.ended = false; this.past = next.mark;
+        if (move.kind === 'turn') { this.bend(move.arm, next.mark); continue; }
+        if (move.kind !== 'on') { this.pullIn(move.yard, move.kind === 'back'); continue; }
+      } else if (!next && !road.def.closed && (dir > 0 ? n - 1 - this.i : this.i) < 9) { this.ended = true; return; }
+      this.lane();
     }
   }
-  /** Nothing further along: turn round where there's room. */
-  private about() {
-    const { road, dir, i } = this, r = road.half * 0.84, lane = road.half * 0.5, y = (k: number) => road.at(Math.max(0, Math.min(road.count - 1, Math.round(k)))).y, c = road.at(i), d = road.dir(i), fx = d.x * dir, fz = d.z * dir, STEP = 0.9;
-    // Along the road, and out from the middle of it to the left
-    const put = (along: number, out: number, limit: number) => { const x = c.x + fx * along + fz * out, z = c.z + fz * along - fx * out; this.trail.push(x, this.net.surface(x, z, y(i + dir * along)), z, limit); };
-    for (let k = 1; k <= 5; k++) put(k, lane + (r - lane) * smoothstep(0, 5, k), 3.5);
-    const n = Math.round((Math.PI * r) / STEP); for (let k = 1; k <= n; k++) { const a = (k / n) * Math.PI; put(5 + Math.sin(a) * r, Math.cos(a) * r, 2); }
-    for (let k = 1; k <= 6; k++) put(5 - k, -(r + (lane - r) * smoothstep(0, 6, k)), 3.5);
-    this.dir = -dir; this.i = i - dir * 2;
+  /** One more metre or so of the road. */
+  private lane() {
+    const { road, dir } = this, p = road.side(this.i, -road.half * 0.5 * dir, D), n = road.count;
+    this.trail.push(p.x, this.net.surface(p.x, p.z, p.y), p.z, ROUTES[road.def.id].limit);
+    this.i = road.def.closed ? (this.i + dir + n) % n : this.i + dir;
+  }
+  /** A smooth curve on from the end of the trail, to end up there and facing that way. Returns how far it turned: positive is left. */
+  private sweep(x1: number, z1: number, y1: number, hx: number, hz: number, limit: (turn: number) => number, from?: { hx: number; hz: number }) {
+    const t = this.trail, e = t.length - 4, ax = t[e], ay = t[e + 1] - 0.075, az = t[e + 2], dx = from ? from.hx : ax - t[e - 4], dz = from ? from.hz : az - t[e - 2], m = Math.hypot(dx, dz) || 1, ux = dx / m, uz = dz / m;
+    const turn = Math.atan2(uz * hx - ux * hz, ux * hx + uz * hz), l = Math.hypot(x1 - ax, z1 - az), w = Math.abs(turn) / Math.PI, k = l * (0.33 + 0.02 * w + 0.317 * w * w), long = l * (1 + 0.57 * w * w), n = Math.max(3, Math.round(long)), v = limit(turn);
+    for (let q = 1; q <= n; q++) { const s = q / n, r = 1 - s, a = r * r * r, b = 3 * r * r * s, c = 3 * r * s * s, d = s * s * s, x = a * ax + b * (ax + ux * k) + c * (x1 - hx * k) + d * x1, z = a * az + b * (az + uz * k) + c * (z1 - hz * k) + d * z1; t.push(x, this.net.surface(x, z, ay + (y1 - ay) * s), z, v); }
+    return turn;
   }
   /** Round the corner into another road. */
-  private bend(to: { road: Road; i: number; dir: number }, must: boolean) {
-    const t = this.trail, e = t.length - 4, ax = t[e], ay = t[e + 1] - 0.075, az = t[e + 2], d0 = this.road.dir(this.i), dx0 = d0.x * this.dir, dz0 = d0.z * this.dir;
-    const p = to.road.side(to.i, -to.road.half * 0.5 * to.dir, new Vector3()), y = p.y, d1 = to.road.dir(to.i), dx1 = d1.x * to.dir, dz1 = d1.z * to.dir, l = Math.hypot(p.x - ax, p.z - az), k = l * 0.42, n = Math.max(3, Math.round(l * 1.08)), sharp = Math.acos(Math.max(-1, Math.min(1, dx0 * dx1 + dz0 * dz1)));
-    if (must && sharp > 0.5) this.gates.push({ at: this.last, x: p.x, z: p.z, waited: 0 });
-    for (let q = 1; q <= n; q++) { const s = q / n, r = 1 - s, a = r * r * r, b = 3 * r * r * s, c = 3 * r * s * s, d = s * s * s, x = a * ax + b * (ax + dx0 * k) + c * (p.x - dx1 * k) + d * p.x, z = a * az + b * (az + dz0 * k) + c * (p.z - dz1 * k) + d * p.z; t.push(x, this.net.surface(x, z, ay + (y - ay) * s), z, sharp > 0.5 ? 3.4 : 8); }
-    this.road = to.road; this.dir = to.dir; this.i = to.i + to.dir;
+  private bend(arm: Arm, mark: Mark) {
+    const { road, dir } = this, d0 = road.dir(this.i), n = arm.road.count, raw = arm.i + CORNER * arm.way, i = arm.road.def.closed ? (raw + n) % n : raw;
+    const p = arm.road.side(i, -arm.road.half * 0.5 * arm.way, new Vector3()), d1 = arm.road.dir(i), at = this.last;
+    const turn = this.sweep(p.x, p.z, p.y, d1.x * arm.way, d1.z * arm.way, (a) => (Math.abs(a) > 0.5 ? 3.4 : 8), { hx: d0.x * dir, hz: d0.z * dir });
+    // A side road waits at the line. From the main one, only a turn across the oncoming lane has to
+    const side = !mark.meet!.arms.some((a) => a.road === road && a.way === dir);
+    if (Math.abs(turn) > 0.5 && (side || turn < 0)) this.gates.push({ at, x: p.x, z: p.z, waited: 0, stop: side });
+    this.road = arm.road; this.dir = arm.way; this.i = i; this.lane0(); this.past = this.net.roadNet.marks.get(arm.road)!.find((m) => m.meet === mark.meet) ?? null;
   }
+  /** The curve has already put a point here. */
+  private lane0() { const n = this.road.count; this.i = this.road.def.closed ? (this.i + this.dir + n) % n : this.i + this.dir; }
+  /** Off the road, stand a while, and on again: the way they were going, or back the way they came. */
+  private pullIn(yard: Yard, back: boolean) {
+    const { road, dir } = this, way = (back ? -dir : dir) as 1 | -1, poses = (back ? yard.back : yard.through!)[dir as 1 | -1], y = road.at(yard.i).y;
+    if (back && !yard.end) while ((yard.i + dir * 5 - this.i) * dir > 0) this.lane();
+    const d0 = road.dir(this.i), at = this.last; let from: { hx: number; hz: number } | undefined = { hx: d0.x * dir, hz: d0.z * dir }, first = 0;
+    for (const p of poses) {
+      const turn = this.sweep(p.x, p.z, y, p.hx, p.hz, () => 3.2, from); if (from) first = turn; from = { hx: p.hx, hz: p.hz };
+      if (p.stop) this.stops.push({ at: this.last, left: 18 + Math.random() * 40 });
+    }
+    // Across the oncoming lane to get in, and a look before coming out
+    const p0 = poses[0], cross = -(p0.x - road.at(yard.i).x) * d0.z * dir + (p0.z - road.at(yard.i).z) * d0.x * dir > 0;
+    if (!yard.end && (cross || first < -0.5)) { const q = road.at(this.i); this.gates.push({ at, x: q.x, z: q.z, waited: 0, stop: false }); }
+    const i = yard.end ? yard.i + way * yard.rejoin : yard.i + way * yard.run, q = road.side(i, -road.half * 0.5 * way, new Vector3()), d1 = road.dir(i);
+    if (!yard.end) this.gates.push({ at: this.last + 2.2, x: q.x, z: q.z, waited: 0, stop: true });
+    this.sweep(q.x, q.z, q.y, d1.x * way, d1.z * way, () => 3.4, from);
+    yard.by = this; this.yard = { yard, until: this.last }; this.dir = way; this.i = i; this.lane0();
+  }
+  private leave() { if (this.yard?.yard.by === this) this.yard.yard.by = null; this.yard = null; }
 
   private point(s: number, out: Vector3) {
     const t = this.trail, i = Math.max(0, Math.min(this.last - 1, Math.floor(s))), f = Math.max(0, Math.min(1, s - i)), a = i * 4, b = a + 4, dx = t[b] - t[a], dz = t[b + 2] - t[a + 2], l = Math.hypot(dx, dz) || 1;
@@ -150,7 +187,8 @@ class Car {
   update(dt: number, s: Situation, cars: Car[], tick: number) {
     this.plan(46);
     // Drop what's well behind
-    if (this.at > 60) { const cut = Math.floor(this.at - 14); this.trail.splice(0, cut * 4); this.at -= cut; for (const g of this.gates) g.at -= cut; this.gates = this.gates.filter((g) => g.at > this.at - 6); }
+    if (this.at > 60) { const cut = Math.floor(this.at - 14); this.trail.splice(0, cut * 4); this.at -= cut; for (const g of [...this.gates, ...this.stops]) g.at -= cut; if (this.yard) this.yard.until -= cut; this.gates = this.gates.filter((g) => g.at > this.at - 6); }
+    if (this.yard && this.at > this.yard.until) this.leave();
     if (tick % 3 === 0) this.think(dt * 3, s, cars);
     if ((this.dazed -= dt) > 0) this.limit = 0;
     const more = this.limit > this.speed;
@@ -165,7 +203,7 @@ class Car {
     this.front.castShadow = this.rear.castShadow = !!this.rider && away < 45;
     this.body.castShadow = away < 70; this.front.visible = this.rear.visible = away < 160;
     this.slow = this.limit < this.speed - 0.35 || this.speed < 0.3 ? 0.35 : this.slow - dt;
-    this.tail.material = this.slow > 0 ? BRAKE : TAIL; this.beam!.visible = s.dark > 0.3 && away < 150;
+    this.tail.material = this.slow > 0 ? BRAKE : TAIL; this.beam!.visible = s.dark > 0.3 && away < 150 && !this.parked; this.head.material = this.parked ? UNLIT : HEAD; if (this.parked) this.tail.material = UNLIT_TAIL;
   }
 
   private pose(dt: number) {
@@ -216,19 +254,24 @@ class Car {
     const without = want; // your truck last, since that can be driven round
     for (const q of [-1.1, 0, 1.1]) truckAhead = meet(s.truck.x + Math.sin(s.truck.yaw) * q, s.truck.z + Math.cos(s.truck.yaw) * q, 0.72, 2 + SIZE[this.kind] * 1.3, Math.abs(s.truck.speed), Math.sign(s.truck.speed) * dirs(s.truck.yaw)) || truckAhead;
 
+    // Somewhere to be, for a minute
+    const halt = this.stops[0]; this.parked = false;
+    if (halt) { const gap = halt.at - this.at; by(gap - 0.1, 1.2); if (gap < 0.6 && this.speed < 0.15) { want = 0; this.parked = true; if ((halt.left -= dt) < 0) { this.stops.shift(); this.parked = false; } } }
+
     // Give way to whatever is on the road we're joining
-    const gate = this.gates.find((g) => g.at > this.at - 1);
+    const gate = halt && halt.at < (this.gates[0]?.at ?? 0) ? undefined : this.gates.find((g) => g.at > this.at - 1);
     if (gate && gate.at - this.at < 26) {
-      const busy = [...cars.filter((c) => c !== this && c.on && c.speed > 1).map((c) => c.position), ...(Math.abs(s.truck.speed) > 1 ? [s.truck] : [])].some((c) => { const d = Math.hypot(c.x - gate.x, c.z - gate.z); return d < 17 && Math.hypot(c.x - F.x, c.z - F.z) > 5; });
+      const busy = [...cars.filter((c) => c !== this && c.on && c.speed > 1).map((c) => c.position), ...(Math.abs(s.truck.speed) > 1 ? [s.truck] : [])].some((c) => { const d = Math.hypot(c.x - gate.x, c.z - gate.z); const x = c.x - F.x, z = c.z - F.z; return d < 17 && Math.hypot(x, z) > 5 && x * Math.sin(this.yaw) + z * Math.cos(this.yaw) > -2; });
       if (gate.at - this.at < 3) gate.waited += dt;
-      if (gate.waited < 0.9 || (busy && gate.waited < 9)) by(gate.at - this.at - nose - 0.6);
+      if ((gate.stop && gate.waited < 0.9) || (busy && gate.waited < 9)) by(gate.at - this.at - nose - 0.6);
     }
 
     // Stuck behind a parked truck: have a look, and go round
     const still = truckAhead && Math.abs(s.truck.speed) < 0.4 && this.speed < 0.6; this.held = still ? this.held + dt : 0;
+    // Not in a yard, where there's no other side of the road to do it on
     if (this.held > 2.6 && !this.aim) {
       const clear = !cars.some((c) => c !== this && c.on && c.position.distanceTo(this.position) < 48 && dirs(c.yaw) < 0 && (c.position.x - F.x) * Math.sin(this.yaw) + (c.position.z - F.z) * Math.cos(this.yaw) > -3);
-      if (clear) { this.aim = two ? 2 : 2.75; this.held = 0; } else if (this.held > 9) { this.net.onHorn(this.position); this.held = 3; }
+      if (clear && !this.yard) { this.aim = two ? 2 : 2.75; this.held = 0; } else if (this.held > 9) { this.net.onHorn(this.position); this.held = 3; }
     }
     if (this.aim) {
       const back = (this.position.x - s.truck.x) * Math.sin(this.yaw) + (this.position.z - s.truck.z) * Math.cos(this.yaw);
@@ -243,7 +286,8 @@ export class Traffic {
   readonly group = new Group();
   private cars: Car[];
   private roads: Road[];
-  private joints = new Map<Road, Way[]>();
+  readonly roadNet: RoadNet;
+  private truck = { x: 0, z: 0 };
   private wait = 0; private tick = 0; private dealt = 0;
   onHorn: (at: Vector3) => void = () => {};
   /** Lamps on the move, for the wet road to show. */
@@ -255,13 +299,7 @@ export class Traffic {
   constructor(private terrain: Terrain, physics: Physics) {
     this.roads = terrain.roads.filter((r) => ROUTES[r.def.id]);
     this.cars = Array.from({ length: 12 }, () => new Car(physics, this));
-    // Where each road's ends run into another, and so where that one can be turned off
-    for (const road of this.roads) if (!road.def.closed) for (const end of [0, road.count - 1]) for (const host of this.roads) {
-      if (host === road) continue;
-      const p = road.at(end), hit = host.within(p.x, p.z, host.half + 4.5); if (!hit || Math.abs(hit.p.y - p.y) > 2.5) continue;
-      const add = (r: Road, w: Way) => { const l = this.joints.get(r); if (l) l.push(w); else this.joints.set(r, [w]); };
-      add(road, { road: host, end, i: hit.i }); add(host, { road, end: hit.i, i: end });
-    }
+    this.roadNet = new RoadNet(this.roads);
   }
   /**
    * A knock between the truck and anybody else on the road. Everything happens along the ground, so nobody is
@@ -295,27 +333,36 @@ export class Traffic {
   /** Closed to through traffic, and everyone but you has read the sign. */
   private closed = new Set<Road>();
 
-  /** Ways off a road just here, and whether you have to take one. */
-  exits(road: Road, i: number, dir: number, kind: VehicleKind) {
-    const REACH = 8; let must = false; const ways: { road: Road; i: number; dir: number }[] = [], last = dir > 0 ? road.count - 1 : 0;
-    for (const j of this.joints.get(road) ?? []) {
-      if ((j.end - i) * dir !== Math.min(REACH, Math.abs(j.end - i)) || Math.abs(j.end - i) !== REACH) continue;
-      if (Math.abs(j.end - last) < 3) must = true;
-      if (!fits(kind, j.road.def.id) || this.closed.has(j.road)) continue;
-      const n = j.road.count, closed = j.road.def.closed;
-      for (const d of [1, -1]) { const to = j.i + d * REACH; if (closed || (to > 12 && to < n - 12)) ways.push({ road: j.road, i: closed ? (to + n) % n : to, dir: d }); }
+  private can(kind: VehicleKind) { return (r: Road) => fits(kind, r.def.id) && !this.closed.has(r); }
+  /** Room to use a yard: nobody else is in it, and your truck isn't in the way. When there's a choice about it, they leave you the whole place. */
+  private free(y: Yard, who: Car, dir: number, must: boolean) {
+    if (y.by && y.by !== who) return false;
+    const { x, z } = this.truck; if (!must) return Math.hypot(y.x - x, y.z - z) > 26;
+    const p = y.back[dir as 1 | -1], way = [y.road.at(y.i), ...p, y.road.at(y.i - dir * y.rejoin)];
+    return way.every((b, i) => { const a = way[Math.max(0, i - 1)], ex = b.x - a.x, ez = b.z - a.z, k = Math.max(0, Math.min(1, ((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(a.x + ex * k - x, a.z + ez * k - z) > 4.2; });
+  }
+  /** What to do about whatever's coming up: only ever something that leads somewhere. */
+  choose(who: Car, kind: VehicleKind, mark: Mark, dir: number): Move | null {
+    const { roadNet } = this, can = this.can(kind), size = SIZE[kind], all = roadNet.moves(mark, dir, can, size), good = all.filter((m) => roadNet.leads(kind, can, size, mark, dir, m)), on = good.find((m) => m.kind === 'on');
+    if (mark.yard) {
+      const y = mark.yard;
+      if (on) return y.through && size <= y.room && size > 0 && Math.random() < 0.14 && this.free(y, who, dir, false) ? { kind: 'pull', yard: y } : on;
+      return good.length && this.free(y, who, dir, true) ? good[0] : null;
     }
-    return ways.length ? { ways, must } : undefined;
+    // Mostly straight on, and more often into a busy road than a quiet one
+    const weigh = (m: Move) => (m.kind === 'turn' ? 0.06 + ROUTES[m.arm.road.def.id].busy * 0.45 : 1);
+    let k = Math.random() * good.reduce((n, m) => n + weigh(m), 0); for (const m of good) if ((k -= weigh(m)) <= 0) return m;
+    return good[0] ?? null;
   }
 
   jump(s: Situation) { for (const c of this.cars) if (c.on) c.stop(); for (let k = 0; k < 60; k++) this.fill(s, true); }
 
   update(dt: number, s: Situation) {
-    this.tick++;
+    this.tick++; this.truck = s.truck;
     if ((this.wait -= dt) < 0) { this.wait = 0.5; this.fill(s, false); }
     const on = smoothstep(0.3, 0.55, Math.max(s.dark, s.rain * 0.7)); HEAD.emissiveIntensity = 0.05 + on * 2.4; TAIL.emissiveIntensity = 0.05 + on * 0.7; if (POOL) POOL.opacity = smoothstep(0.3, 0.7, s.dark);
     this.lamps.length = 0;
-    this.cars.forEach((c, i) => { if (!c.on) return; c.update(dt, s, this.cars, this.tick + i); if (on > 0 && c.position.distanceTo(s.eye) < 110) this.lamps.push(c.lamp, c.glow); });
+    this.cars.forEach((c, i) => { if (!c.on) return; c.update(dt, s, this.cars, this.tick + i); if (on > 0 && c.position.distanceTo(s.eye) < 110) c.parked || this.lamps.push(c.lamp, c.glow); });
   }
 
   /** The loudest thing going by: how near, how quick, how big. */
@@ -324,8 +371,9 @@ export class Traffic {
   private seen(x: number, z: number, s: Situation) { const dx = x - s.eye.x, dz = z - s.eye.z; return dx * s.look.x + dz * s.look.z > Math.hypot(dx, dz) * 0.3; }
 
   private fill(s: Situation, sudden: boolean) {
-    this.closed.clear(); for (const r of this.roads) if (s.blocked.some((b) => r.within(b.x, b.z, r.half + 2))) this.closed.add(r);
-    for (const c of this.cars) if (c.on) { const d = c.position.distanceTo(s.eye); if (d > GO || (d > 60 && c.speed === 0 && !this.seen(c.position.x, c.position.z, s))) c.stop(); }
+    const shut = this.roads.filter((r) => s.blocked.some((b) => r.within(b.x, b.z, r.half + 2)));
+    if (shut.length !== this.closed.size || shut.some((r) => !this.closed.has(r))) { this.closed = new Set(shut); this.roadNet.forget(); }
+    for (const c of this.cars) if (c.on) { const d = c.position.distanceTo(s.eye); if (d > GO || (d > 60 && c.speed === 0 && !c.parked && !this.seen(c.position.x, c.position.z, s))) c.stop(); }
     const idle = this.cars.find((c) => !c.on); if (!idle) return;
     // How much is about depends on where you are and when
     const close = this.roads.map((r) => ({ r, hit: r.within(s.eye.x, s.eye.z, 260) })).filter((q) => q.hit && !this.closed.has(q.r)); if (!close.length) return;
@@ -337,9 +385,9 @@ export class Traffic {
       const { r, hit } = close[Math.floor(Math.random() * close.length)], on = hit!.dist < 25; if (Math.random() > ROUTES[r.def.id].busy * (on ? 1 : 0.4)) continue;
       const i = Math.round(Math.max(14, Math.min(r.count - 15, on ? hit!.i + (Math.random() - 0.5) * 460 : 14 + Math.random() * (r.count - 28)))), p = r.at(i), d = Math.hypot(p.x - s.eye.x, p.z - s.eye.z);
       if (d > 285 || d < (sudden ? 24 : this.seen(p.x, p.z, s) ? COME : 105) || this.cars.some((c) => c.on && c.position.distanceTo(p) < 30) || s.blocked.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < b.r + 25)) continue;
-      const kind = MIX[(this.dealt = (this.dealt + 5) % MIX.length)]; if (!fits(kind, r.def.id)) continue;
+      const kind = MIX[(this.dealt = (this.dealt + 5) % MIX.length)]; if (!fits(kind, r.def.id) || (this.roadNet.marks.get(r)!.some((m) => Math.abs(m.i - i) < 26))) continue;
       // Mostly towards you: they're no use going away
-      const h = r.dir(i), to = Math.sign((s.eye.x - p.x) * h.x + (s.eye.z - p.z) * h.z) || 1, dir = Math.random() < 0.78 ? to : -to;
+      const h = r.dir(i), to = Math.sign((s.eye.x - p.x) * h.x + (s.eye.z - p.z) * h.z) || 1, want = Math.random() < 0.78 ? to : -to, can = this.can(kind), dir = [want, -want].find((q) => this.roadNet.open(kind, can, SIZE[kind], r, i, q)); if (!dir) continue;
       idle.start(kind, Math.floor(Math.random() * 60), r, i, dir, this.group); return;
     }
   }

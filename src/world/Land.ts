@@ -266,7 +266,8 @@ export class Land {
         // Turned to face the road
         const site: Site = { kind, x: p.x, z: p.z, w: plot.w, d: plot.d, rot: Math.atan2(d.z * f.side, -d.x * f.side), ground: plot.ground, style };
         if (!this.fits(site, road.at(mid).y, taken, tight)) return 0;
-        this.sites.push(site); taken.push(site);
+        // A narrow lane can slip between the places looked at. Leave the gap, and everybody else where they are
+        if (!this.astride(site)) { this.sites.push(site); taken.push(site); }
         return Math.round((plot.w + f.gap) / road.step);
       };
       for (let i = a, k = 0, last = 0; (b - i) * way > 0;) {
@@ -275,6 +276,12 @@ export class Land {
         if (step) { i += way * step; k++; last = 2; } else { i += way * 3; last--; }
       }
     }
+  }
+  /** Has it been put down on top of a road? */
+  private astride(s: Site) {
+    const c = Math.cos(s.rot), n = Math.sin(s.rot);
+    for (let u = -s.w / 2; u <= s.w / 2; u += 1) for (let v = -s.d / 2; v <= s.d / 2; v += 1) if (this.roads.some((r) => r.within(s.x + u * c + v * n, s.z - u * n + v * c, r.half))) return true;
+    return false;
   }
   private fits(s: Site, level: number, taken: Site[], tight: boolean) {
     const c = Math.cos(s.rot), n = Math.sin(s.rot), at = (u: number, v: number): [number, number] => [s.x + u * c + v * n, s.z - u * n + v * c], edge: [number, number][] = [];
