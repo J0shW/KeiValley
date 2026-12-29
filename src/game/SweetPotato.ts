@@ -81,7 +81,7 @@ export class SweetPotato {
     } });
   }
 
-  get owned() { return this.state.s.upgrades.includes('oven') && this.winter; }
+  get owned() { return this.state.fits('oven') && this.winter; }
   /** A whole street of people standing about in the cold. */
   crowd: () => boolean = () => false;
   /** Set from outside: is it cold enough for any of this? */

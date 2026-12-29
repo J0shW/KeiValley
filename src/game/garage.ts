@@ -18,6 +18,12 @@ export const UPGRADES: Upgrade[] = [
   { id: 'bag', name: 'Canvas satchel', note: 'Your bag holds twice as much', cost: 1500 },
 ];
 
+/** What can come off again, and what of that is in the bed or over it. The rest is bolted in for good. */
+export const REMOVABLE = ['boards', 'net', 'tipper', 'icebed', 'oven', 'benches', 'removal', 'plough', 'spots', 'tyres', 'winter'];
+export const BED_PARTS = ['boards', 'net', 'tipper', 'icebed', 'oven', 'benches', 'removal'];
+/** When the ones that come and go do. */
+export const WHEN: Record<string, string> = { plough: 'winter', oven: 'winter', icebed: 'summer', removal: 'autumn', benches: 'spring' };
+
 export type Slot = 'paint' | 'side' | 'extra';
 export interface Cosmetic { id: string; name: string; note: string; slot: Slot; color?: string; cost?: number; from?: string }
 export const COSMETICS: Cosmetic[] = [

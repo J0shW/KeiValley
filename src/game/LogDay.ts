@@ -180,7 +180,7 @@ export class LogDay {
   // ---- on the road ---------------------------------------------------------------------
   /** The top row isn't held by anything but its own weight. */
   private bends(dt: number) {
-    const { truck } = this, up = this.aboard.filter((i) => i.kind === 'log' && !i.loose && truck.toLocal(V.copy(i.body.translation()), V).y > TRUCK.bed.floor + LH), held = this.cargo.netted || this.state.s.upgrades.includes('boards');
+    const { truck } = this, up = this.aboard.filter((i) => i.kind === 'log' && !i.loose && truck.toLocal(V.copy(i.body.translation()), V).y > TRUCK.bed.floor + LH), held = this.cargo.netted || this.state.fits('boards');
     this.creaked = Math.max(0, this.creaked - dt);
     if (!up.length || held) { this.lean = 0; return; }
     const push = truck.speed * truck.body.angvel().y, hard = Math.abs(push);

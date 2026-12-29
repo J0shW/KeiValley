@@ -1,5 +1,5 @@
 import { EVENTS } from './events';
-import { season, SEASON_NAMES } from '../world/Season';
+import { season, SEASON_NAMES, type SeasonId } from '../world/Season';
 import { sulks, thrives } from './seasonal';
 import type { Game } from '../Game';
 import { CARGO, howMany, type CargoKind } from '../cargo/CrateModels';
@@ -18,7 +18,7 @@ import { POSTCARDS } from '../story/postcards';
 import { CHAPTERS, ENDING, QUESTS } from '../story/quests';
 import type { Task } from '../story/Story';
 import { Deliveries, NAMES } from './Deliveries';
-import { COSMETICS, HOME, UPGRADES, type Cosmetic, type Upgrade } from './garage';
+import { COSMETICS, HOME, REMOVABLE, UPGRADES, WHEN, type Cosmetic, type Upgrade } from './garage';
 import type { Choices } from './Settings';
 import { FIXES } from './fixes';
 import { FINDS } from './finds';
@@ -288,6 +288,15 @@ export class Menus {
     };
   };
 
+  /** What she has got on, and what has been left on Daigo's shelf. */
+  private onTruck(): Row[] {
+    const { s } = this, all = [...UPGRADES, ...SPECIALS], mine = REMOVABLE.filter((id) => s.upgrades.includes(id));
+    if (!mine.length) return [{ title: 'Nothing that comes off', quiet: true, detail: 'She is just as he left her. Anything you have fitted can come off again here, and go back on, for nothing.' }];
+    return mine.map((id): Row => {
+      const { name, note } = all.find((u) => u.id === id)!, on = this.g.state.fits(id), why = this.g.stuck(id), when = WHEN[id];
+      return { title: name, on, quiet: !on, detail: !on ? 'On Daigo\'s shelf' : why ?? (when && !season.is(when as SeasonId) ? `Goes on by itself in ${when}` : note), buttons: [{ label: on ? 'Take off' : 'Put on', off: !!why, act: () => { s.off = on ? [...(s.off ?? []), id] : (s.off ?? []).filter((o) => o !== id); this.g.applyTruck(); this.g.refitted(); } }] };
+    });
+  }
   garage = (): View => {
     const part = (c: Cosmetic): Row => {
       const owned = this.s.owned.includes(c.id), on = this.s.worn.includes(c.id), cost = this.off('daigo', c.cost ?? 0);
@@ -307,8 +316,9 @@ export class Menus {
       pages: [
         { label: 'Parts', tone: 'buy', rows: [...this.fittings(UPGRADES, this.s.upgrades, 'daigo', () => this.g.applyTruck()), { title: 'Not made here', head: true },
           ...SPECIALS.filter((q) => ['boards', 'net', 'winter', 'spots'].includes(q.id)).map((q): Row => ({ title: q.name, quiet: !this.g.only.has(q), detail: this.g.only.has(q) ? q.note : `Ask ${q.maker}, at ${PLACE[q.place].name}`, stamp: this.g.only.has(q) ? '済' : undefined }))] },
-        { label: 'Paint', tone: 'buy', rows: COSMETICS.filter((c) => c.slot === 'paint').map(part) },
-        { label: 'Extras', tone: 'buy', rows: COSMETICS.filter((c) => c.slot !== 'paint').map(part) },
+        { label: 'Fitted', picture: () => this.g.truckPicture.draw(), rows: this.onTruck() },
+        { label: 'Paint', tone: 'buy', picture: () => this.g.truckPicture.draw(), rows: COSMETICS.filter((c) => c.slot === 'paint').map(part) },
+        { label: 'Extras', tone: 'buy', picture: () => this.g.truckPicture.draw(), rows: COSMETICS.filter((c) => c.slot !== 'paint').map(part) },
         { label: 'To wear', tone: 'buy', rows: this.clothing('garage', 'daigo') },
       ],
     };

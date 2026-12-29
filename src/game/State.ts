@@ -62,6 +62,8 @@ export interface GameState {
   /** The day the harbour festival was held, or 0. */
   festival: number;
   upgrades: string[];
+  /** Parts of those that have been left at the garage. */
+  off?: string[];
   /** Which gates of the truck's bed are down. */
   gates?: ('left' | 'right' | 'tail')[];
   /** Cosmetics owned, and the ones on the truck. */
@@ -223,6 +225,8 @@ export class State {
   }
 
   // ---- bag ----
+  /** Bought, and on the truck. */
+  fits(part: string) { return this.s.upgrades.includes(part) && !this.s.off?.includes(part); }
   get bagRoom() { return BAG + (this.s.upgrades.includes('bag') ? 24 : 0); }
   get storeRoom() { return STORE + (this.s.home.includes('shelves') ? 120 : 0); }
   static total(of: Partial<Record<GoodId, number>>) { return goodIds.reduce((n, id) => n + (of[id] ?? 0), 0); }

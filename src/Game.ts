@@ -35,7 +35,7 @@ import { Works } from './game/Works';
 import type { Fix } from './game/fixes';
 import { Fishing } from './game/Fishing';
 import { Friendship } from './game/Friendship';
-import { COSMETICS, tune } from './game/garage';
+import { BED_PARTS, COSMETICS, tune } from './game/garage';
 import { Garden } from './game/Garden';
 import { Gates } from './game/Gates';
 import { EarthRun } from './game/EarthRun';
@@ -101,6 +101,7 @@ import { MapView } from './ui/MapView';
 import { Ticker } from './ui/Ticker';
 import { Calm } from './ui/Calm';
 import { Panel } from './ui/Panel';
+import { TruckPicture } from './ui/TruckPicture';
 import { Portraits } from './ui/Portraits';
 import { TouchControls } from './ui/TouchControls';
 import { HANDLING, Truck } from './vehicle/Truck';
@@ -188,6 +189,7 @@ export class Game {
   readonly coach = new Coach(this);
   readonly card = new Card();
   readonly portraits: Portraits;
+  readonly truckPicture: TruckPicture;
   private bubbles: Bubbles;
   private whale: Whale;
   /** The task the marker is showing, by title. */
@@ -319,6 +321,7 @@ export class Game {
     this.scene.add(this.life.group);
     this.bubbles = new Bubbles(this.scene, this.villagers);
     this.portraits = new Portraits(r, this.villagers);
+    this.truckPicture = new TruckPicture(r, this.truck.model.group);
     this.whale = new Whale(this.scene);
     const fares = new Fares(paths, floor);
     this.story = new Story(this.state, this.scene, this.cargo, this.truck, floor, (id) => this.villagers.get(id)!.position, fares);
@@ -730,13 +733,16 @@ export class Game {
   /** Everybody has just been put where they belong. Not underneath the truck. */
   private makeWay() { for (const v of this.villagers.values()) v.makeWay((p) => this.truck.clear(p)); }
   applyTruck() {
-    const s = this.state.s;
+    const { state } = this, { s } = state;
     tune(s.upgrades);
-    this.cargo.netted = s.upgrades.includes('net');
-    this.truck.studded = s.upgrades.includes('winter'); this.truck.lugged = s.upgrades.includes('tyres');
-    const lift = this.lifts && s.upgrades.includes('benches'), winter = season.is('winter'), on: Record<string, boolean> = { tipper: (this.earth.fitted = s.upgrades.includes('tipper')), plough: (this.plough.fitted = s.upgrades.includes('plough') && winter), oven: this.potato.fit(winter && !lift), icebed: (this.ice.fitted = s.upgrades.includes('icebed') && season.is('summer')) && !lift, benches: (this.benches.fitted = s.upgrades.includes('benches') && (season.is('spring') || lift)) || !this.benches.clear, removal: this.moves.fitted && !lift };
-    this.truck.fit([...s.upgrades.filter((u) => on[u] ?? true), ...(this.benches.aboard || !this.benches.clear ? ['riders'] : [])], s.worn, COSMETICS.find((c) => c.slot === 'paint' && s.worn.includes(c.id))?.color ?? '#eceae2');
+    this.cargo.netted = state.fits('net');
+    this.truck.studded = state.fits('winter'); this.truck.lugged = state.fits('tyres');
+    const lift = this.lifts && state.fits('benches'), winter = season.is('winter'), on: Record<string, boolean> = { tipper: (this.earth.fitted = state.fits('tipper')), plough: (this.plough.fitted = state.fits('plough') && winter), oven: this.potato.fit(winter && !lift), icebed: (this.ice.fitted = state.fits('icebed') && season.is('summer')) && !lift, benches: (this.benches.fitted = state.fits('benches') && (season.is('spring') || lift)) || !this.benches.clear, removal: this.moves.fitted && !lift };
+    this.truck.fit([...s.upgrades.filter((u) => state.fits(u) && (on[u] ?? true)), ...(this.benches.aboard || !this.benches.clear ? ['riders'] : [])], s.worn, COSMETICS.find((c) => c.slot === 'paint' && s.worn.includes(c.id))?.color ?? '#eceae2');
   }
+  refitted() { this.sound.knock(); this.save(); }
+  /** Why a part can't be taken off or put on just now, if it can't. */
+  stuck(part: string) { return BED_PARTS.includes(part) && (this.cargo.loaded().length || this.truck.soil > 0 || this.benches.aboard || !this.benches.clear) ? 'Empty the bed first' : null; }
   /** From five o'clock on the night of a shower, the benches go on, whatever else was there. */
   private get lifts() { return falls('stars', this.state) && (this.dusk === this.state.s.day || intoDay(this.weather.hour) >= EVENING); }
   private dusk = 0;

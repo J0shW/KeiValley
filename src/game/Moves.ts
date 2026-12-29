@@ -85,7 +85,7 @@ const EASY = 3.1, RUB = 0.0085;
 /** Autumn is when people move. Everything they own, a small truck, and an empty house at the other end. */
 export class Moves {
   /** The quilts, ropes and side rails are on the truck. */
-  get fitted() { return this.state.s.upgrades.includes('removal') && season.is('autumn'); }
+  get fitted() { return this.state.fits('removal') && season.is('autumn'); }
   private ring: Mesh | null = null;
   private shown = new Map<string, { group: Group; kit: Kit; key: string }>();
   private folk: { r: Resident; f: Family }[] = [];
