@@ -21,6 +21,8 @@ export interface CargoItem {
   job?: string;
   /** Ice only: how much hasn't melted, 1 to 0. */
   left?: number;
+  /** Gone over the side, and not to be held on by anything. */
+  loose?: boolean;
   /** Seconds since it was put out, while it's still popping into place. */
   age?: number;
 }
@@ -180,7 +182,7 @@ export class Cargo {
     let best: { item: CargoItem; score: number } | null = null;
     const c = new Vector3(), v = new Vector3(), fwd = this.player.forward();
     for (const item of this.items) {
-      if (item === this.held || item.spent || !item.body.isEnabled()) continue;
+      if (item === this.held || item.spent || CARGO[item.kind].fixed || !item.body.isEnabled()) continue;
       c.copy(item.body.translation());
       v.copy(c).sub(this.player.position);
       const dy = v.y; v.y = 0;
@@ -205,7 +207,7 @@ export class Cargo {
   }
 
   pickUp(item: CargoItem) {
-    this.held = item;
+    this.held = item; item.loose = false;
     this.seats.delete(item); this.lashed.delete(item); this.aboard.delete(item);
     this.pickT = 0;
     this.turn = 0;
@@ -372,7 +374,7 @@ export class Cargo {
       if (Math.abs(s - last) > 0.9) this.knock = Math.max(this.knock, Math.abs(s - last));
       this.speeds.set(item, s);
 
-      const riding = up.y > 0.7 && this.truck.inBed(this.truck.toLocal(c, l), 0.02);
+      const riding = !item.loose && up.y > 0.7 && this.truck.inBed(this.truck.toLocal(c, l), 0.02);
       // With the bed going up, everything is left to slide
       if (riding && this.truck.lift > 0.02) { this.truck.payload += b.mass(); this.seats.delete(item); this.lashed.delete(item); }
       else if (riding) {

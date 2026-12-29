@@ -90,6 +90,8 @@ export class Truck {
   /** Vertical jolt from landing or hitting something, for audio and camera. */
   impact = 0;
   private anchor: Vector3 | null = null;
+  /** And which way she was facing. */
+  private heading = 0;
   private lastSafe = { p: new Vector3(), yaw: 0 };
   private safeTimer = 0;
   private lastVelocity = new Vector3();
@@ -446,15 +448,17 @@ export class Truck {
     const b = this.body, still = grounded >= 3 && this.vel.length() < 0.45 && input.throttle === 0 && up.y > 0.8;
     if (!still) { this.anchor = null; return; }
     const p = new Vector3().copy(b.translation());
-    if (!this.anchor) this.anchor = p.clone();
+    if (!this.anchor) { this.anchor = p.clone(); this.heading = this.yaw; }
     const pull = this.anchor.clone().sub(p).setY(0).clampLength(0, 0.1).multiplyScalar(6);
     // Cancel this step's downhill slide as well as existing drift.
     const g = new Vector3(0, -9.81, 0), slide = g.addScaledVector(up, 9.81 * up.y).multiplyScalar(dt);
     const lv = b.linvel();
     const want = new Vector3(pull.x - lv.x - slide.x, 0, pull.z - lv.z - slide.z).clampLength(0, 0.25);
     b.applyImpulse(want.multiplyScalar(HANDLING.mass + this.earth * EARTH), true);
+    let off = Math.atan2(Math.sin(this.heading - this.yaw), Math.cos(this.heading - this.yaw));
+    if (Math.abs(off) > 0.12) { this.heading = this.yaw; off = 0; } // something has shoved her round
     const av = b.angvel();
-    b.setAngvel({ x: av.x, y: av.y * 0.7, z: av.z }, true);
+    b.setAngvel({ x: av.x, y: av.y * 0.7 + clamp(off * 4, -0.12, 0.12), z: av.z }, true);
   }
 
   private rememberSafeSpot(grounded: number, dt: number) {

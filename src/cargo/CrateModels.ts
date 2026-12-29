@@ -6,12 +6,12 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeByMaterial } from '../core/merge';
 import { canvasTexture, crateWood, JP_FONT } from '../world/textures';
 
-export type CargoKind = 'beam' | 'tank' | 'dinghy' | 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice' | 'ice'
+export type CargoKind = 'log' | 'trunk' | 'beam' | 'tank' | 'dinghy' | 'mikan' | 'tomato' | 'crate' | 'longCrate' | 'parcel' | 'parcelSmall' | 'fish' | 'rice' | 'ice'
   | 'cucumber' | 'eggplant' | 'carrot' | 'daikon' | 'negi' | 'mackerel' | 'seabream' | 'sardine' | 'squid' | 'trout' | 'yellowtail' | 'tuna' | 'mushroom' | 'loquat' | 'flower' | 'herb' | 'shoot' | 'chestnut' | 'persimmon' | 'yuzu'
   | 'lumber' | 'tiles' | 'paint' | 'bulbs' | 'net' | 'tea' | 'diesel' | 'sandbag'
   | 'tansu' | 'fridge' | 'futon' | 'table' | 'clock' | 'plantpot';
 
-export interface CargoSpec { size: [number, number, number]; mass: number; label: string; /** Carried over the head. */ aloft?: boolean }
+export interface CargoSpec { size: [number, number, number]; mass: number; label: string; /** Carried over the head. */ aloft?: boolean; /** Nobody can lift it. */ fixed?: boolean }
 
 /** Outer dimensions (x, y, z) in metres are also the collider, so what you see is what you stack. */
 export const CARGO: Record<CargoKind, CargoSpec> = {
@@ -63,6 +63,9 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   diesel: { size: [0.74, 0.66, 1], mass: 130, label: 'boat engine' },
   // Too big for the bed with everything shut
   beam: { size: [0.24, 0.22, 2.7], mass: 42, label: 'cedar beam', aloft: true },
+  // The collider is a little less than round, so that the second row sits down into the first
+  log: { size: [0.3, 0.26, 2.6], mass: 44, label: 'cedar log', aloft: true },
+  trunk: { size: [0.62, 0.58, 2.6], mass: 210, label: 'big cedar', aloft: true, fixed: true },
   tank: { size: [1.5, 0.86, 1.5], mass: 30, label: 'water tank', aloft: true },
   dinghy: { size: [1.46, 0.5, 2.5], mass: 46, label: 'rowing boat', aloft: true },
 };
@@ -87,6 +90,19 @@ function tint(g: BufferGeometry, color: string) {
   for (let i = 0; i < n; i++) c.toArray(a, i * 3);
   g.setAttribute('color', new BufferAttribute(a, 3));
   return g;
+}
+const woods = new Map<string, BufferGeometry>();
+/** A length of cedar with the bark on. It stands a little proud of its box, which is flatter than it is. */
+function roundwood(kind: string, w: number, h: number, d: number) {
+  let g = woods.get(kind); if (g) return g;
+  const r = w / 2, up = (w - h) / 2, n = kind === 'trunk' ? 34 : 20, bark = new CylinderGeometry(r, r, d, n, 6, true), p = bark.attributes.position, c = new Float32Array(p.count * 3), t = new Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + 0.025 * Math.sin(a * 7 + y * 1.3) * Math.sin(a * 3 - y * 2.1); p.setXYZ(i, x * k, y, z * k);
+    t.set(['#6f5340', '#7d5f49', '#5f4636', '#86684f'][Math.floor(Math.abs(Math.sin(Math.round(a * n / 6.283) * 3.7)) * 4) % 4]); t.toArray(c, i * 3);
+  }
+  bark.setAttribute('color', new BufferAttribute(c, 3)); bark.computeVertexNormals();
+  const ends = [-1, 1].flatMap((s) => [[1, '#8a6a50'], [0.93, '#e2bf8e'], [0.62, '#b9744d'], [0.6, '#c17d55'], [0.4, '#a9653f'], [0.38, '#bd7850'], [0.18, '#a05c38']].map(([k, col], i) => tint(new CylinderGeometry(r * (k as number), r * (k as number), 0.002, n).translate(0, s * (d / 2 + i * 0.0012), 0), col as string)));
+  g = mergeGeometries([bark, ...ends].map((q) => q.toNonIndexed()))!.rotateX(Math.PI / 2).translate(0, up, 0); woods.set(kind, g); return g;
 }
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) => tint(new BoxGeometry(w, h, d).translate(x, y, z), color);
 
@@ -317,6 +333,7 @@ export function createCargoModel(kind: CargoKind) {
       group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
       break;
     }
+    case 'log': case 'trunk': group.add(new Mesh(roundwood(kind, w, h, d), plain)); break;
     case 'beam': {
       const parts = [box(w, h, d, 0, 0, 0, '#c99a66')];
       for (const s of [-1, 1]) { parts.push(box(w - 0.05, h - 0.05, 0.006, 0, 0, s * (d / 2 + 0.001), '#e3bd8a')); parts.push(box(0.08, 0.075, 0.01, 0.01, -0.005, s * (d / 2 + 0.002), '#a86f42')); parts.push(box(w + 0.01, h + 0.01, 0.05, 0, 0, s * 0.85, '#d8c28e')); }

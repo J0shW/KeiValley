@@ -47,6 +47,8 @@ export const MAINLAND_ROADS: RoadDef[] = [
   road('teahill', 'paved', 3.8, [[-50, -1460, 19], [-118, -1482, 27], [-186, -1450, 37], [-176, -1385, 45], [-228, -1348, 53], [-292, -1366, 60]]),
   // The gravel track to the observatory
   road('startrack', 'gravel', 3.6, [[1153, -2580, 150], [1166, -2650, 160], [1232, -2690, 172], [1300, -2660, 184], [1352, -2700, 198], [1318, -2760, 212], [1372, -2800, 224]]),
+  // Up to where the cedars are being cut
+  road('logway', 'gravel', 3.6, [[1240, -2558, 143.6], [1236, -2584, 148], [1250, -2606, 152.6], [1274, -2611, 157], [1290, -2600, 160]]),
   road('ginza', 'paved', 4.4, [[1652, -1237, 7.6], [1654, -1300, 7.9], [1659, -1383, 8]]),
   road('schoolway', 'paved', 4.4, [[1828, -1231, 7], [1826, -1300, 7.6], [1823, -1395, 8]]),
 ];
@@ -103,7 +105,7 @@ export type Wood = { x: number; z: number; r: number };
 /** Open country: fields, streets and headlands where the forest stops. */
 export const OPEN: Wood[] = [
   { x: 1740, z: -1240, r: 210 }, { x: 1600, z: -1260, r: 120 }, { x: 1870, z: -1290, r: 130 }, { x: 120, z: -1420, r: 210 }, { x: 60, z: -1280, r: 130 }, { x: 200, z: -1180, r: 110 }, { x: 170, z: -1600, r: 120 }, { x: 240, z: -930, r: 120 }, { x: 420, z: -930, r: 100 },
-  { x: -1120, z: -1240, r: 100 }, { x: 960, z: -2560, r: 90 }, { x: 860, z: -2530, r: 60 }, { x: 2540, z: -330, r: 130 }, { x: 2330, z: -590, r: 90 }, { x: -210, z: -1410, r: 125 }, { x: 1040, z: -1420, r: 60 }, { x: 1384, z: -2806, r: 34 }, { x: -120, z: -860, r: 60 }, { x: 330, z: -1500, r: 90 }, { x: 2400, z: -760, r: 70 },
+  { x: -1120, z: -1240, r: 100 }, { x: 960, z: -2560, r: 90 }, { x: 860, z: -2530, r: 60 }, { x: 2540, z: -330, r: 130 }, { x: 2330, z: -590, r: 90 }, { x: -210, z: -1410, r: 125 }, { x: 1040, z: -1420, r: 60 }, { x: 1384, z: -2806, r: 34 }, { x: 1302, z: -2602, r: 25 }, { x: -120, z: -860, r: 60 }, { x: 330, z: -1500, r: 90 }, { x: 2400, z: -760, r: 70 },
 ];
 /** Where one kind of tree has the place to itself. Anywhere else is mixed. */
 export const STANDS: (Wood & { kinds: TreeKind[] })[] = [
@@ -142,6 +144,7 @@ export const MAINLAND_SITES: Site[] = [
   { id: 'upstore', kind: 'upstore', x: 928, z: -2559.9, w: 16, d: 14, rot: 0.202, ground: 'gravel' },
   { id: 'grocer', kind: 'grocer', x: 1661.8, z: -1310, w: 11, d: 11, rot: -Math.PI / 2, ground: 'gravel' },
   { id: 'sawmill', kind: 'sawmill', x: 1249.4, z: -2236.3, w: 26, d: 22, rot: -0.945, ground: 'dirt' },
+  { id: 'felling', kind: 'felling', end: 'logway', x: 1298, z: -2597, w: 24, d: 20, rot: -0.86, ground: 'dirt' },
   { id: 'foxshrine', kind: 'foxshrine', x: 631.8, z: -2337.8, w: 14, d: 14, rot: 0.812, ground: 'grass' },
   { id: 'passview', kind: 'passview', x: 393.5, z: -2281.4, w: 20, d: 14, rot: 2.912, ground: 'gravel' },
   { id: 'beachstop', kind: 'beachstop', x: 2304, z: -576.1, w: 18, d: 14, rot: 1.504, ground: 'gravel' },
@@ -224,6 +227,7 @@ export const MAINLAND_PLACES = [
   { x: 632, z: -2338, r: 18, name: 'Fox Shrine', jp: '稲荷' },
   { x: 735, z: -2473, r: 20, name: 'Okuyama Pass', jp: '奥山峠' },
   { x: 1249, z: -2236, r: 24, name: 'Kanbe Sawmill', jp: '神戸製材所' },
+  { x: 1298, z: -2597, r: 20, name: 'Kanbe\'s Clearing', jp: '神戸土場' },
   { x: 40, z: -918, r: 20, name: 'Iwata Earth Yard', jp: '岩田土場' },
   { x: 2304, z: -576, r: 24, name: 'Hino Beach', jp: '日野浜' },
 ];

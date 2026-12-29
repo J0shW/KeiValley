@@ -165,6 +165,33 @@ export function sawmill(kit: Kit) {
   for (let r = 0; r < 3; r++) for (let c = 0; c < 4 - r; c++) log(6.4 + c * 0.68 + r * 0.34, 0.33 + r * 0.56, -2.4, i++);
   kit.solid(2.9, 1.7, 5.4, 7.4, 0.8, -2.4);
   woodpile(kit, 4.6, 3, 0.2, 12); bench(kit, -8, 3.6, 0.3); weeds(kit, -9, 2, -7.6, 41);
+  // Skids for rolling logs down off a truck, with posts at the bottom to stop them
+  for (const z of [-1, 1]) {
+    const { x, z: mid, high, low, long } = DECK; kit.cyl('timber', '#7d6048', 0.1, 0.1, long + 0.3, x + long / 2, (high + low) / 2 - 0.1, mid + z, { rz: Math.PI / 2 - Math.atan2(high - low, long), seg: 12 });
+    kit.box('timber', '#5f4835', 0.2, high - 0.1, 0.2, x + 0.25, (high - 0.1) / 2 - 0.06, mid + z, { solid: true }); kit.box('timber', '#5f4835', 0.2, 0.9, 0.2, x + long * 0.62, -0.2, mid + z);
+    kit.cyl('timber', '#6a4f3a', 0.09, 0.1, 3, x + long + 0.05, 0.4, mid + z, { seg: 12, solid: true });
+  }
+  kit.solid(DECK.long, 0.5, 2.4, DECK.x + DECK.long / 2 + 0.2, 0.2, DECK.z);
+}
+/** The log deck at the mill, in the plot's own metres: where the skids start, how high at each end, and how far they run. */
+export const DECK = { x: 8.1, z: 5.6, high: 0.66, low: 0.36, long: 3.7 };
+
+/** Where the cedars come down: a level place cut into the hill, some of last week's work, and somewhere to boil a kettle. */
+export function felling(kit: Kit) {
+  const log = (x: number, y: number, z: number, long: number, r: number) => { kit.cyl('timber', '#6a4f3a', r, r * 1.06, long, x, y, z, { rx: Math.PI / 2, seg: 14 }); for (const s of [-1, 1]) kit.cyl('plain', '#d2aa74', r * 0.9, r * 0.9, 0.02, x, y, z + s * (long / 2 + 0.01), { rx: Math.PI / 2, seg: 14 }); };
+  for (const z of [-1.1, 1.1]) kit.cyl('timber', '#7d6048', 0.09, 0.09, 2.7, -8.9, 0.04, -4.6 + z, { rz: Math.PI / 2, seg: 10 });
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4 - r; c++) log(-9.9 + c * 0.6 + r * 0.3, 0.4 + r * 0.52, -4.6 + ((c * 3 + r) % 3 - 1) * 0.08, 4, 0.29); kit.solid(2.5, 1.5, 4, -8.95, 0.75, -4.6);
+  // A tarpaulin on poles, with a bench under it
+  kit.at(8.1, 0, -4.2, -0.5, () => {
+    for (const x of [-1.6, 1.6]) for (const z of [-1.1, 1.1]) kit.cyl('timber', '#8a6a4c', 0.05, 0.06, z > 0 ? 2.3 : 1.8, x, z > 0 ? 1.1 : 0.86, z, { seg: 9, thin: true });
+    kit.box('plain', '#3f6f9a', 3.7, 0.03, 2.8, 0, 2.03, 0, { rx: -0.22 });
+    kit.box('planks', '#8a6544', 2.2, 0.06, 0.36, 0, 0.44, -0.6); for (const x of [-0.9, 0.9]) kit.box('planks', '#7a573a', 0.07, 0.42, 0.32, x, 0.2, -0.6); kit.seat(0, 0.47, -0.6, 0, 1.6);
+    kit.cyl('metal', '#5a5048', 0.24, 0.2, 0.4, 0.9, 0.3, 0.75, { seg: 16 }); kit.cyl('glow', '#ff8a3c', 0.19, 0.19, 0.02, 0.9, 0.5, 0.75, { seg: 14 }); kit.geo('metal', '#8d9694', new SphereGeometry(0.13, 14, 10).scale(1, 0.8, 1), 0.9, 0.62, 0.75);
+    for (let i = 0; i < 3; i++) kit.box('metal', ['#d9782f', '#d9782f', '#c9402f'][i], 0.2, 0.22, 0.42, -1.1 + i * 0.32, 0.13, 0.3, { ry: 0.2 * i }); // chainsaws, near enough
+  });
+  kit.at(9.6, 0, 3.4, -0.7, () => { for (const x of [-0.75, 0.75]) kit.cyl('timber', '#75553b', 0.05, 0.06, 1.9, x, 0.95, 0, { seg: 9, thin: true }); board(kit, 'felling', '神戸土場', 0, 1.55, 0.06, 1.7, '#4a5a3c'); });
+  for (const [x, z, r] of [[-10.6, 1.6, 0.36], [-5.4, -8.4, 0.42], [10.8, -8.2, 0.4], [10.9, 6.6, 0.32]] as const) { kit.cyl('timber', '#6a4f3a', r, r * 1.25, 0.34, x, 0.14, z, { seg: 16, solid: true }); kit.cyl('plain', '#d2aa74', r * 0.93, r * 0.93, 0.02, x, 0.315, z, { seg: 16 }); }
+  woodpile(kit, 5.4, -7.4, 0.12, 9);
 }
 
 /** Two-room wooden school with a clock and a bell. */

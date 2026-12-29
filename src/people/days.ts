@@ -35,7 +35,7 @@ export const DAYS: Record<VillagerId, { hours: Hours[]; bed?: [number, number] }
   nagi: { bed: [23, 6], hours: [at(16.5, 18, 'boatyard', 0, 9.5, -0.042, 'lookOut', 'stretch'), at(18.5, 21, 'boatyard', 3, 8.6, 0.4, 'drink')] },
   setsu: { bed: [23, 5.5], hours: [at(6, 8, 'onsen', -4.737, 8.807, 0.15, 'sweep')] },
   hoshino: { bed: [6, 13], hours: [at(20, 24, 'observatory', -2, 6, 0.4, 'lookOut', 'write'), at(0, 6, 'observatory', -2, 6, 0.4, 'lookOut', 'write')] },
-  kanbe: { bed: [21.5, 5], hours: [at(12, 13.2, 'sawmill', 9.192, 4.95, 0.044, 'drink'), at(18, 20.5, 'sawmill', -8, 4.6, 0.3, 'drink', 'idle')] },
+  kanbe: { bed: [21.5, 5], hours: [at(12, 13.2, 'sawmill', -6.1, 4.7, 0.2, 'drink'), at(18, 20.5, 'sawmill', -8, 4.6, 0.3, 'drink', 'idle')] },
   aoi: { bed: [22.6, 6], hours: [at(12, 13, 'playground', -8, 6.4, 2.071, 'lookOut'), at(17, 19, 'schoolhouse', -0.569, 7.258, -1.071, 'write', 'drink')] },
   kenta: { bed: [20.6, 6.4], hours: [at(8.6, 12, 'school', 3.4, 6.6, 0.171, 'stretch', 'write'), at(16, 18.4, 'whale', 5.657, 4.243, -3.098, 'lookOut', 'wave')] },
 };

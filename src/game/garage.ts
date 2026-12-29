@@ -36,6 +36,7 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'cab-stars', name: 'Stars on the ceiling', note: 'They glow after dark. All the right ones, in the right places', slot: 'extra', from: 'Dr. Hoshino' },
   { id: 'star-stone', name: 'A piece of one', note: 'Small, black, and heavier than it looks. It has come further than you have', slot: 'extra', from: 'Dr. Hoshino' },
   { id: 'snow-light', name: 'A snow lantern that keeps', note: 'Glass. Glows a little after dark, and has never once melted', slot: 'extra', from: 'Mrs. Sugi' },
+  { id: 'cedar-bed', name: 'Cedar boards for the bed', note: 'Out of the big one. The bed still smells of it on a wet day', slot: 'extra', from: 'Kanbe' },
   ...TOYS.map((t): Cosmetic => ({ ...t, slot: 'extra', from: 'The machine outside the convenience store' })),
   { id: 'sticker-wave', name: 'Wave stripe', note: 'Leftover boat paint', slot: 'side', from: 'Genzo' },
   { id: 'sticker-sakura', name: 'Cherry blossoms', note: 'Painted by hand', slot: 'side', from: 'Mika' },

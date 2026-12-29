@@ -8,7 +8,7 @@ import { chalkRing, setDown } from './drops';
 import { boxValue, isGood } from './goods';
 import { season, type SeasonId } from '../world/Season';
 import { about } from './seasonal';
-import { falls } from './events';
+import { dayOf, falls } from './events';
 import { tidy, type Fares } from './fares';
 import { PLACE, type PlaceId } from './places';
 import { GROWTH, type ChangeId } from './growth';
@@ -159,6 +159,9 @@ const FIRST: Draft = { kind: 'parcel', title: 'Out past the paddies', note: 'A p
 /** For the snow lanterns. */
 export const CANDLES = 'Candles for Okuyama';
 const LIGHTS: Draft = { kind: 'parcel', title: CANDLES, note: 'Every candle in the shop, for the snow lanterns. The more there are, the more of the street gets lit. Before dark on the night, or it is only wax.', need: { parcelSmall: 2 }, from: 'shop', to: 'upstore' };
+/** For the crew above the sawmill. */
+export const LUNCHES = 'Lunch for the woodcutters';
+const LUNCH: Draft = { kind: 'parcel', title: LUNCHES, note: 'Rice balls, pickles, and something fried, for the men bringing the cedars down. They work a good deal faster with it than without.', need: { parcelSmall: 2 }, from: 'shop', to: 'sawmill' };
 const MAX_JOBS = 4;
 
 /**
@@ -197,6 +200,7 @@ export class Deliveries {
     const some = (from: Template[], n: number) => { for (let tries = 0; n > 0 && tries < 20; tries++) if (push(pick(r, from)(r))) n--; };
     if (day === 1) push(FIRST); // somewhere new, and a different way home
     if ((falls('snow', this.state) || falls('snow', this.state, 1)) && !s.snow?.candles) push(LIGHTS);
+    if ((falls('logs', this.state) || falls('logs', this.state, 1)) && !(s.logs?.fed && s.logs.day === dayOf('logs', this.state))) push(LUNCH);
     if (day > 1) some(SEASONAL[season.id], 1);
     some(PARCELS, 1);
     if (day >= 2 && Math.floor(day) % 2 === 0) some(OUTSIZE, 1);

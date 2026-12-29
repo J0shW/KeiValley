@@ -15,7 +15,7 @@ import { by } from '../world/layout';
 import { season } from '../world/Season';
 import type { Terrain } from '../world/Terrain';
 import type { Weather } from '../world/Weather';
-import { DUSK, falls, snowDay, titleOf } from './events';
+import { dayOf, DUSK, falls, titleOf } from './events';
 import { PLACE } from './places';
 import type { State } from './State';
 import { Resident } from './Town';
@@ -93,7 +93,7 @@ export class SnowNight {
   }
   private home: { x: number; z: number; yaw: number };
 
-  private get log() { const s = this.state.s, day = snowDay(this.state); if (s.snow?.day !== day) s.snow = { day, made: {}, years: s.snow?.years ?? 0, ...(s.snow?.who ? { who: s.snow.who } : {}) }; return s.snow!; }
+  private get log() { const s = this.state.s, day = dayOf('snow', this.state); if (s.snow?.day !== day) s.snow = { day, made: {}, years: s.snow?.years ?? 0, ...(s.snow?.who ? { who: s.snow.who } : {}) }; return s.snow!; }
   /** The candles have come. */
   candles() { if (season.is('winter')) { this.log.candles = true; this.stale = true; } }
   get today() { return falls('snow', this.state) && !this.shut(); }

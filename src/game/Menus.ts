@@ -1,3 +1,4 @@
+import { EVENTS } from './events';
 import { season, SEASON_NAMES } from '../world/Season';
 import { sulks, thrives } from './seasonal';
 import type { Game } from '../Game';
@@ -70,7 +71,7 @@ export class Menus {
     });
     return {
       title: 'Delivery board', aside: `${this.s.jobs.length} of 4 in hand`,
-      rows: [{ title: 'Coming up', head: true }, ...this.g.coming.map((e): Row => ({ title: e.title, stamp: e.id === 'auction' ? '魚' : e.id === 'snow' ? '灯' : '星', right: e.days === 0 ? 'today' : e.days === 1 ? 'tomorrow' : `in ${e.days} days`, detail: `${e.place.replace(/^./, (c) => c.toUpperCase())}, ${e.when}. ${e.about}` })), ...(offers.length ? [{ title: 'Pinned up today', head: true }, ...offers] : []), ...this.wanted(), ...this.inHand()],
+      rows: [{ title: 'Coming up', head: true }, ...this.g.coming.map((e): Row => ({ title: e.title, stamp: EVENTS[e.id].stamp, right: e.days === 0 ? 'today' : e.days === 1 ? 'tomorrow' : `in ${e.days} days`, detail: `${e.place.replace(/^./, (c) => c.toUpperCase())}, ${e.when}. ${e.about}` })), ...(offers.length ? [{ title: 'Pinned up today', head: true }, ...offers] : []), ...this.wanted(), ...this.inHand()],
       empty: 'All done for today. New notes go up every morning.',
     };
   };
@@ -118,7 +119,7 @@ export class Menus {
     const list = SELLERS.filter((s) => s.place === place);
     if (!list.length) return [];
     return [{ title: 'By the box, set down outside for you', head: true }, ...list.map((s) => {
-      const price = s.who ? this.off(s.who, s.price) : s.price, needed = this.g.works.agreed.filter((f) => s.ware in this.g.works.stage(f).need).map((f) => f.title);
+      const at = s.place === 'sawmill' && this.g.timberHalf ? s.price / 2 : s.price, price = s.who ? this.off(s.who, at) : at, needed = this.g.works.agreed.filter((f) => s.ware in this.g.works.stage(f).need).map((f) => f.title);
       return { title: cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed.length ? ` Wanted for: ${needed.join(', ')}.` : ''}`, buttons: [{ label: `Buy ${yen(price)}`, off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
     })];
   }

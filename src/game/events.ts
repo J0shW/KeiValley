@@ -5,12 +5,21 @@ import type { State } from './State';
  * Things that happen in one far-off place, on set days, whether or not you turn up.
  * Announced the evening before, so there's time to plan a trip.
  */
-export type EventId = 'auction' | 'stars' | 'snow';
-interface Happening { on: number[]; /** Only at this time of year. */ in?: SeasonId; place: 'fishhall' | 'observatory' | 'upstore'; /** What follows it in the notebook. */ when: string }
+export type EventId = 'auction' | 'stars' | 'snow' | 'logs';
+interface Happening { on: number[]; /** Only at this time of year. */ in?: SeasonId; place: 'fishhall' | 'observatory' | 'upstore' | 'sawmill'; /** What follows it in the notebook. */ when: string;
+  /** Its stamp, what it's called there and on the day, and what it's about. */
+  stamp: string; name: string; title: string; about: string;
+  /** Said the evening before, on the radio as well with a word of advice, and again in the morning if there's something to do by day. */
+  eve: string; hint: string; morning?: string }
 export const EVENTS: Record<EventId, Happening> = {
-  auction: { on: [2, 5], place: 'fishhall', when: 'from five until eight in the morning' },
-  stars: { on: [4], place: 'observatory', when: 'from half past seven, until late' },
-  snow: { on: [3], in: 'winter', place: 'upstore', when: 'all day, and lit from half past six' },
+  auction: { on: [2, 5], place: 'fishhall', when: 'from five until eight in the morning', stamp: '魚', name: 'Fish auction', title: 'The fish auction', about: 'Sell what you have caught, or bid for what they have. There is always one very large tuna.',
+    eve: 'Fish auction in Hamasaki at dawn tomorrow', hint: 'Bring fish, or bring money' },
+  stars: { on: [4], place: 'observatory', when: 'from half past seven, until late', stamp: '星', name: 'Meteor shower', title: 'tonight', about: 'Chairs provided. People there without a car would be glad of a lift, if you have benches.',
+    eve: 'tomorrow night, best from the observatory', hint: 'Bring something warm to wear', morning: 'are tonight. Everybody will be up at the observatory' },
+  snow: { on: [3], in: 'winter', place: 'upstore', when: 'all day, and lit from half past six', stamp: '灯', name: 'Snow lantern night', title: 'The snow lanterns', about: 'Make lanterns out of snow, then help to light the whole street. Candles are wanted, and people get hungry standing about.',
+    eve: 'Okuyama puts its street lamps out tomorrow, and lights the snow instead', hint: 'They want hands by day, and candles', morning: 'The snow lanterns are tonight, up in Okuyama. They could use a hand making them' },
+  logs: { on: [3], in: 'autumn', place: 'sawmill', when: 'from seven in the morning until six', stamp: '杉', name: 'Log hauling day', title: 'The log haul', about: 'The cedars are coming down off the hill, and Kanbe has no truck. Bring yours, with nothing in the bed. The crew would not say no to lunch.',
+    eve: 'Kanbe is bringing the cedars down tomorrow, and he needs a truck', hint: 'Go up with an empty bed, and take the bends slowly', morning: 'The cedars are coming down today, above Kanbe\'s sawmill. Twelve logs, one small truck' },
 };
 /** When each is going on. The stars go past midnight. */
 export const BELL = 5, HAMMER = 8, DARK = 19.5, LATE = 2.5, DUSK = 18.5;
@@ -26,6 +35,9 @@ const count = (s: State, days: number) => s.s.day + (s.s.shift ?? 0) + days;
 /** Is it on today, or in so many days? */
 export const falls = (id: EventId, s: State, days = 0) => { const { on, in: when } = EVENTS[id], day = count(s, days); return on.includes(dayOfSeason(day)) && (!when || (season.held ?? seasonOf(day)) === when); };
 export const daysTo = (id: EventId, s: State) => { for (let n = 0; n < SEASON_DAYS * 4; n++) if (falls(id, s, n)) return n; return Infinity; };
-/** The day of this season's lantern night, gone or still to come. */
-export const snowDay = (s: State) => s.s.day + EVENTS.snow.on[0] - dayOfSeason(count(s, 0));
-export const titleOf = (id: EventId) => (id === 'auction' ? 'The fish auction' : id === 'snow' ? 'The snow lanterns' : `${SHOWERS[season.id].name} tonight`);
+/** The day of this season's, gone or still to come. */
+export const dayOf = (id: EventId, s: State) => s.s.day + EVENTS[id].on[0] - dayOfSeason(count(s, 0));
+/** The stars are called something different every season. */
+const named = (id: EventId, text: string) => (id === 'stars' ? `${SHOWERS[season.id].name} ${text}` : text);
+export const titleOf = (id: EventId) => named(id, EVENTS[id].title), eveOf = (id: EventId) => named(id, EVENTS[id].eve), morningOf = (id: EventId) => (EVENTS[id].morning ? named(id, EVENTS[id].morning!) : null);
+export const eventIds = Object.keys(EVENTS) as EventId[];

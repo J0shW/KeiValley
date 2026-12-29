@@ -368,6 +368,10 @@ export class TruckModel {
       const red = new MeshStandardMaterial({ color: '#c0392b', roughness: 0.4 }), cord = new MeshStandardMaterial({ color: '#e9ddc4', roughness: 0.9 }), gold = new MeshStandardMaterial({ color: '#d9a93c', roughness: 0.35, metalness: 0.5 }), x = 0, y = 1.5, z = 1.12;
       add(new CylinderGeometry(0.0022, 0.0022, 0.11, 5), cord, x, y - 0.055, z); add(new SphereGeometry(0.021, 14, 10), red, x, y - 0.128, z); add(new TorusGeometry(0.0212, 0.0024, 6, 18).rotateX(Math.PI / 2), gold, x, y - 0.128, z); add(new CylinderGeometry(0.0012, 0.009, 0.045, 7), red, x, y - 0.17, z);
     }
+    if (worn.includes('cedar-bed')) {
+      const board = [0, 1, 2].map((i) => new MeshStandardMaterial({ color: ['#c98a5e', '#d29a6c', '#bd7d54'][i], roughness: 0.62 })), wide = (bed.halfWidth * 2 - 0.02) / 9, long = bed.front - bed.rear - 0.03;
+      for (let i = 0; i < 9; i++) this.add(new BoxGeometry(wide - 0.007, 0.012, long), board[(i * 2 + (i >> 1)) % 3], -bed.halfWidth + 0.01 + wide * (i + 0.5), bed.floor + 0.006, (bed.front + bed.rear) / 2, 0, 0, 0, this.trayExtras);
+    }
     if (worn.includes('bed-lanterns')) {
       const paper = new MeshStandardMaterial({ color: '#e8734f', emissive: '#ff8a4a', emissiveIntensity: 0.55, roughness: 0.8 });
       for (let i = 0; i < 5; i++) {

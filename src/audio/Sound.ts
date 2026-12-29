@@ -185,6 +185,17 @@ export class Sound {
   rustle() { this.burst(2400, 0.16, 0.14, 'bandpass'); setTimeout(() => this.burst(3000, 0.12, 0.09, 'bandpass'), 90); }
   /** Hammer on wood. */
   knock() { this.burst(1250, 0.05, 0.3); this.burst(330, 0.09, 0.28); setTimeout(() => { this.burst(1350, 0.05, 0.24); this.burst(350, 0.08, 0.22); }, 210); }
+  /** Bark on poles, all the way down the hill. */
+  logSlide() { this.burst(260, 2.6, 0.2, 'bandpass'); this.burst(620, 2.2, 0.07, 'bandpass'); for (let i = 0; i < 9; i++) setTimeout(() => this.burst(150 + (i % 3) * 40, 0.12, 0.16), i * i * 34 + 60); }
+  logRoll() { for (let i = 0; i < 5; i++) setTimeout(() => this.burst(170 - i * 12, 0.13, 0.2 - i * 0.025), i * 150); }
+  creak() { this.chirp(190, 128, 0.32, 0.05); this.chirp(150, 205, 0.26, 0.045, 0.3); }
+  /** A big blade getting up to speed, going through something, and coming out of the other side. */
+  saw(seconds: number) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime, g = c.createGain(), f = c.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.8; g.gain.setValueAtTime(0.0008, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.6); g.gain.setValueAtTime(0.05, t + 0.75); g.gain.linearRampToValueAtTime(0.1, t + 1); g.gain.setValueAtTime(0.1, t + seconds); g.gain.exponentialRampToValueAtTime(0.0008, t + seconds + 2.2);
+    for (const [type, k] of [['sawtooth', 1], ['square', 1.505]] as const) { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(80 * k, t); o.frequency.exponentialRampToValueAtTime(330 * k, t + 0.7); o.frequency.linearRampToValueAtTime(265 * k, t + 1.1); o.frequency.setValueAtTime(265 * k, t + seconds - 0.2); o.frequency.linearRampToValueAtTime(330 * k, t + seconds + 0.1); o.frequency.exponentialRampToValueAtTime(60 * k, t + seconds + 2.2); o.connect(f); o.start(t); o.stop(t + seconds + 2.3); }
+    f.connect(g).connect(this.master); for (let i = 0; i < seconds * 5; i++) setTimeout(() => this.burst(2600, 0.2, 0.05, 'highpass'), 700 + i * 200);
+  }
   dig() { this.burst(520, 0.16, 0.2); setTimeout(() => this.burst(700, 0.1, 0.12), 150); }
   pour() { this.burst(1700, 0.7, 0.13, 'bandpass'); }
   splash(big: boolean) { this.burst(big ? 1300 : 2100, big ? 0.5 : 0.22, big ? 0.24 : 0.12, 'bandpass'); }
