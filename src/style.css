@@ -592,3 +592,17 @@ body:not(.touch) #lots .out { flex-basis: 98px; }
 
 .truck-picture { display: block; width: 100%; height: clamp(92px, 24vh, 190px); margin: 0 0 4px; cursor: grab; touch-action: pan-y; flex: none; }
 .truck-picture:active { cursor: grabbing; }
+
+/* A newer version than the one running. Only at a quiet moment, and never over anything */
+#update { position: fixed; z-index: 2; right: var(--r); top: calc(var(--under, 70px) + 12px); display: flex; border-radius: 14px; background: var(--grain), var(--paper); box-shadow: 0 2px 0 #b9a677, 0 5px 14px #14222c40; opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity 0.35s, transform 0.35s, visibility 0.35s; }
+.playing #update.on { opacity: 1; visibility: visible; transform: none; }
+.touch #update { right: calc(var(--r) + 60px); }
+:is(.quiet, .talking, .paneled, .reading, .film, .sailing, .bidding, .counting, .rearing, :has(#coach.on)) #update.on { opacity: 0; visibility: hidden; transform: translateY(-6px); }
+#update button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+#update .go { min-height: 48px; padding: 6px 4px 7px 16px; text-align: left; }
+#update b { display: block; font-size: 14.5px; line-height: 18px; }
+#update span { display: block; font-size: 12.5px; line-height: 16px; color: var(--red); font-weight: 700; }
+#update kbd { margin-left: 7px; }
+.touch #update kbd { display: none; }
+#update .shut { width: 44px; font-size: 22px; line-height: 1; color: var(--soft); }
+@media (prefers-reduced-motion: reduce) { #update { transition: none; } }

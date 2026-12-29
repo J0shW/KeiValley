@@ -99,6 +99,7 @@ import { IslandMap, type Marks } from './ui/IslandMap';
 import { CornerMap } from './ui/CornerMap';
 import { MapView } from './ui/MapView';
 import { Ticker } from './ui/Ticker';
+import { Update } from './ui/Update';
 import { Calm } from './ui/Calm';
 import { Panel } from './ui/Panel';
 import { TruckPicture } from './ui/TruckPicture';
@@ -585,6 +586,7 @@ export class Game {
     this.applySettings();
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
     addEventListener('pagehide', () => this.save());
+    new Update(() => (this.boat.voyage ? 'Once the boat has tied up' : this.save() ? true : 'This browser can\'t save, so not now'));
     addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); this.rig.resize(); });
     this.physics.world.step(); // prime the query structures before the first frame
   }
