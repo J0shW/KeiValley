@@ -26,7 +26,8 @@ import { Counters } from './game/Counters';
 import { Road } from './world/Road';
 import { OLD_TRACKS } from './world/oldTracks';
 import { COUNTERS, type Counter } from './world/counters';
-import { BUYERS, buyerIds, EVERY, lineOf, LINES, Market, nearestSeller, SELLERS, type BuyerId } from './game/market';
+import { BUYERS, buyerIds, EVERY, lineOf, LINES, Market, nearestSeller, SELLERS, type BuyerId, type Ware } from './game/market';
+import { SENDS, YardOrders } from './game/YardOrders';
 import { SHELF, Shelves } from './game/Shelves';
 import { Gulls } from './game/Gulls';
 import { Islets } from './game/Islets';
@@ -190,6 +191,7 @@ export class Game {
   readonly card = new Card();
   readonly portraits: Portraits;
   readonly truckPicture: TruckPicture;
+  orders!: YardOrders;
   private bubbles: Bubbles;
   private whale: Whale;
   /** The task the marker is showing, by title. */
@@ -388,6 +390,7 @@ export class Game {
     this.shelves = new Shelves(this.scene, this.market, this.state, floor);
     this.works.onLook = (f) => this.lookAt(f);
     this.works.onSwing = (_, at) => { this.sound.knock(); for (let i = 0; i < 5; i++) this.dust.emit(at.clone().add(new Vector3(Math.random() - 0.5, 0.2, Math.random() - 0.5)), new Vector3(0, 0.5, 0), '#cbb994', 0.3, 0.4, 0.9); };
+    this.works.orders = this.orders = new YardOrders(this.state, this.cargo, this.works);
     this.works.onStage = (f, stage, earned, done) => {
       this.sound.done(); this.sound.coin();
       this.hud.toast(stage.cost ? `${f.title}: ${done ? 'finished' : `${this.works.built(f)} of ${f.stages.length} done`}` : `${f.title}: ${yen(earned)}`, done ? '直' : undefined);
@@ -762,7 +765,7 @@ export class Game {
       const { cost } = this.works.stage(f), short = this.works.short(f);
       if (short && !missing.length) { this.dialogue.start(f.title, [`This round takes ${yen(cost!)}, and you have ${yen(this.state.s.money)}. There is no hurry. She has waited this long.`]); return; }
       const from = nearestSeller(missing[0].kind, [f.at.x, f.at.z], (p) => PLACE[p].drop);
-      this.dialogue.start(f.title, [`Still wants ${Works.list(missing)}. Set ${missing.reduce((n, m) => n + m.n, 0) > 1 ? 'them' : 'it'} down inside the chalk, and then get to work.${cost ? ` You will need ${yen(cost)} as well.` : ''}`, `The nearest place to buy that is ${PLACE[from.place].name}.`]);
+      this.dialogue.start(f.title, [`Still wants ${Works.list(missing)}. Set ${missing.reduce((n, m) => n + m.n, 0) > 1 ? 'them' : 'it'} down inside the chalk, and then get to work.${cost ? ` You will need ${yen(cost)} as well.` : ''}`, onIsland(f.at) && this.orders.open && SENDS.includes(missing[0].kind as Ware) ? 'Mrs. Hayashi can have it sent over by the morning. Or there is the drive to Hamasaki.' : `The nearest place to buy that is ${PLACE[from.place].name}.`]);
       return;
     }
     this.dialogue.start(f.title, [...f.notice, this.works.terms(f)], undefined, [
@@ -984,6 +987,8 @@ export class Game {
     if (this.mailbox) { this.yard.post(true); if (this.mail.waiting) this.hud.toast('A letter has come for you. It is in the box by the road', '〒'); }
     const blow = this.typhoon.dawn();
     if (blow) this.stormNews(blow, slept);
+    const came = this.orders.arrive((k) => this.cargo.setOut(k, PLACE.shop.pickup!, this.floor));
+    if (came.length) this.hud.toast(`The lorry has been. Outside the shop: ${Works.list(Object.fromEntries(came))}`, '済');
     const saved = this.save(), news = ready.length ? `Ready to harvest: ${ready.map((c) => GOODS[c].many).join(', ')}` : `${s.board.length} new notes on the board`;
     this.hud.toast(saved || this.debug ? news : `${news}. (This browser isn't keeping saves)`);
   }

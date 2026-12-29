@@ -62,6 +62,8 @@ export interface GameState {
   /** The day the harbour festival was held, or 0. */
   festival: number;
   upgrades: string[];
+  /** What the building yard is sending over, once they know you. */
+  yard?: Partial<Record<CargoKind, number>>;
   /** Parts of those that have been left at the garage. */
   off?: string[];
   /** Which gates of the truck's bed are down. */
