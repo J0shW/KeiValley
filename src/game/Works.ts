@@ -14,10 +14,8 @@ import { FIX_MODELS } from './fixModels';
 import { FIXES, type Fix, type Need, type Stage } from './fixes';
 import { yen } from './goods';
 import { tidy, type Fares } from './fares';
-import { onIsland } from '../world/layout';
-import { SENDS, type YardOrders } from './YardOrders';
 import { nearestSeller, SELLERS, yours, type Ware } from './market';
-import { PLACE } from './places';
+import { PLACE, type PlaceId } from './places';
 import type { State } from './State';
 import { seating } from '../world/seats';
 
@@ -38,7 +36,6 @@ export class Works {
   private shown = new Map<string, Shown>();
   private rings = new Map<string, Mesh>();
   private swings = new Map<string, number>();
-  orders: YardOrders | null = null;
   /** Someone wants to look at one of these. */
   onLook: (f: Fix) => void = () => {};
   onSwing: (f: Fix, at: Vector3) => void = () => {};
@@ -67,6 +64,12 @@ export class Works {
       if (got.length < n) missing.push({ kind, n: n - got.length });
     }
     return { use, missing };
+  }
+  /** What every job taken on still wants from one seller for this round of it, less whatever's already bought. */
+  shopping(place: PlaceId): { ware: Ware; n: number }[] {
+    const need = new Map<Ware, number>();
+    for (const f of this.agreed) for (const [k, n] of Object.entries(this.stage(f).need) as [Ware, number][]) need.set(k, (need.get(k) ?? 0) + n);
+    return [...need].filter(([ware]) => SELLERS.some((q) => q.place === place && q.ware === ware)).map(([ware, n]) => ({ ware, n: n - yours(this.cargo.items, null, null, 0, (k) => k === ware).length })).filter((q) => q.n > 0);
   }
   static list(need: Need | { kind: CargoKind; n: number }[]) {
     const parts = (Array.isArray(need) ? need : (Object.entries(need) as [CargoKind, number][]).map(([kind, n]) => ({ kind, n }))).map((m) => howMany(m.kind, m.n));
@@ -165,10 +168,6 @@ export class Works {
       // Bought already, and somewhere about? Then it's a matter of getting it there
       const have = (m: { kind: CargoKind; n: number }) => yours(this.cargo.items, null, null, 0, (k) => k === m.kind).length >= m.n, buy = missing.find((m) => !have(m));
       if (!buy) return { title, detail: `Take ${Works.list(missing)} to ${f.where}${round}`, ready: false, ...f.at };
-      // On the island there's the order book at the shop, once they know you at the yard
-      const book = onIsland(f.at) && this.orders?.open && SENDS.includes(buy.kind as Ware) ? this.orders : null, due = book ? Math.min(buy.n, book.coming(buy.kind)) : 0;
-      if (due >= buy.n) return { title, detail: `${Works.list([buy]).replace(/^./, (c) => c.toUpperCase())}: outside the shop in the morning`, ready: false, ...PLACE.shop.drop };
-      if (book) return { title, detail: `Order ${Works.list([{ kind: buy.kind, n: buy.n - due }])} at the shop, or drive to Hamasaki for it`, ready: false, ...PLACE.shop.drop };
       const from = nearestSeller(buy.kind, [f.at.x, f.at.z], (p) => PLACE[p].drop), at = PLACE[from.place].drop;
       return { title, detail: `Buy ${Works.list([buy])} at ${PLACE[from.place].name}`, ready: false, x: at.x, z: at.z };
     });

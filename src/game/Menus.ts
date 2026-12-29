@@ -24,8 +24,6 @@ import { FIXES } from './fixes';
 import { FINDS } from './finds';
 import { HIS, PAGES, STAMPS } from './stamps';
 import { stampPicture } from '../ui/stampArt';
-import { Works } from './Works';
-import { SENDS } from './YardOrders';
 import { BUYERS, buyerIds, lineOf, LINES, SELLERS, yours, type BuyerId, type Line, type Ware, STALLS, type StallId } from './market';
 import { LANDINGS, landingIds } from './CoastBoat';
 import { count, cropIds, CROPS, GOODS, goodIds, isGood, yen, type CropId, type GoodId } from './goods';
@@ -116,20 +114,11 @@ export class Menus {
     const wants = market.lines(b).map((l) => { const due = market.order(b, l); return { title: cap(LINES[l]), quiet: market.level(b, l) > 0.75, right: `about ${yen(market.box(b, SAMPLE[l]))} a box`, detail: `On their shelves: ${market.mood(b, l)}.${due ? ` Your regular order: ${due.left} ${due.left > 1 ? 'boxes' : 'box'}, a little extra for each.` : ''}` }; });
     return [{ title: 'Yours to sell', head: true }, ...(rows.length ? rows : [{ title: 'Nothing with you that they would take', quiet: true, detail: 'Bring boxes on the truck, or carry it loose in your bag.' }]), { title: 'What they buy', head: true }, ...wants];
   }
-  /** The order book under the counter: materials from Hamasaki, without going to Hamasaki. */
-  private book(): Row[] {
-    const { orders } = this.g, head = { title: 'From the building yard, here by morning', head: true };
-    if (!orders.open) return [head, { title: 'Timber, tiles, paint and lamps', quiet: true, detail: 'Mrs. Hayashi can have them sent over, once the building yard in Hamasaki knows who you are. Go and buy something from them first.' }];
-    const list = orders.list(), sum = list.reduce((n, q) => n + q.n * this.off('hayashi', orders.price(q.ware)), 0), boxes = list.reduce((n, q) => n + q.n, 0);
-    return [head,
-      ...(boxes > 1 ? [{ title: 'Everything on your list', detail: `${cap(list.map((q) => howMany(q.ware, q.n)).join(', '))}. Enough for every job you have said you will do.`, buttons: [{ label: `Order ${yen(sum)}`, off: this.s.money < sum || orders.total + boxes > 12, act: () => this.buy(sum, () => { for (const q of list) for (let i = 0; i < q.n; i++) orders.order(q.ware); }) }] }] : []),
-      ...SENDS.map((w): Row => { const price = this.off('hayashi', orders.price(w)), n = orders.coming(w), want = list.find((q) => q.ware === w)?.n; return { title: cap(CARGO[w].label), color: WARE_COLOR[w], detail: n ? `${n} on the way, outside the shop in the morning` : want ? `You need ${want}` : 'A little more than at the yard, for the carriage', buttons: [{ label: `Order ${yen(price)}`, off: orders.full || this.s.money < price, act: () => this.buy(price, () => orders.order(w)) }] }; })];
-  }
-  /** One press for the lot, at the yard itself. */
+  /** One press for the lot. */
   private lot(place: PlaceId): Row[] {
-    const { orders } = this.g, list = place === 'depot' ? orders.list() : [], boxes = list.reduce((n, q) => n + q.n, 0); if (boxes < 2) return [];
-    const sum = list.reduce((n, q) => n + q.n * SELLERS.find((s) => s.place === place && s.ware === q.ware)!.price, 0), later = Works.list(orders.later());
-    return [{ title: 'Everything on your list', detail: `${cap(list.map((q) => howMany(q.ware, q.n)).join(', '))}, for every job you have said you will do.${later ? ` Later rounds will want ${later}.` : ''}`, buttons: [{ label: `Buy ${yen(sum)}`, off: this.s.money < sum, act: () => this.buy(sum, () => { orders.meet(); for (const q of list) for (let i = 0; i < q.n; i++) this.g.setOut(q.ware, place); }) }] }];
+    const list = place === 'depot' ? this.g.works.shopping(place) : [], boxes = list.reduce((n, q) => n + q.n, 0); if (boxes < 2) return [];
+    const sum = list.reduce((n, q) => n + q.n * SELLERS.find((s) => s.place === place && s.ware === q.ware)!.price, 0);
+    return [{ title: 'Everything on your list', detail: `${cap(list.map((q) => howMany(q.ware, q.n)).join(', '))}, for every job you have said you will do.`, buttons: [{ label: `Buy ${yen(sum)}`, off: this.s.money < sum, act: () => this.buy(sum, () => { for (const q of list) for (let i = 0; i < q.n; i++) this.g.setOut(q.ware, place); }) }] }];
   }
   /** Boxes to buy, for building with or selling on. */
   private buying(place: PlaceId): Row[] {
@@ -137,7 +126,7 @@ export class Menus {
     if (!list.length) return [];
     return [{ title: 'By the box, set down outside for you', head: true }, ...this.lot(place), ...list.map((s) => {
       const at = (s.place === 'sawmill' && this.g.timberHalf) || (s.place === 'teahouse' && this.g.teaHalf) ? s.price / 2 : s.price, price = s.who ? this.off(s.who, at) : at, needed = this.g.works.agreed.filter((f) => s.ware in this.g.works.stage(f).need).map((f) => f.title);
-      return { title: s.place === 'teahouse' && this.g.teaName ? `“${this.g.teaName}”, this year's tea` : cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed.length ? ` Wanted for: ${needed.join(', ')}.` : ''}`, buttons: [{ label: `Buy ${yen(price)}`, off: this.s.money < price, act: () => this.buy(price, () => { if (place === 'depot') this.g.orders.meet(); this.g.setOut(s.ware, place); }) }] };
+      return { title: s.place === 'teahouse' && this.g.teaName ? `“${this.g.teaName}”, this year's tea` : cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed.length ? ` Wanted for: ${needed.join(', ')}.` : ''}`, buttons: [{ label: `Buy ${yen(price)}`, off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
     })];
   }
   /** The bell on the coast boat. */
@@ -247,7 +236,6 @@ export class Menus {
       pages: this.counter([
         { title: 'Seeds', head: true }, ...this.seedRows('hayashi'),
         ...(rods ? [{ title: 'Fishing', head: true }, { title: rods.name, detail: rods.note, buttons: [{ label: `Buy ${yen(this.off('hayashi', rods.cost))}`, off: this.s.money < this.off('hayashi', rods.cost), act: () => this.buy(this.off('hayashi', rods.cost), () => { this.s.rod++; }) }] }] : []),
-        ...this.book(),
         { title: 'For the house', head: true }, ...this.fittings(HOME, this.s.home, 'hayashi', () => this.g.applyHome()), ...this.clothing('shop', 'hayashi'),
       ], this.selling('shop')),
     };
