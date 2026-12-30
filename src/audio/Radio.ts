@@ -1,3 +1,4 @@
+import { Stream } from './Stream';
 import { NowPlaying, type Song } from './NowPlaying';
 
 /** Real radio, from real places, over the internet. */
@@ -34,6 +35,7 @@ const usable = (s: unknown): s is Station => { const q = s as Station | null; re
 /**
  * The radio, when it's tuned to the outside world. It goes straight from the station to the speaker
  * rather than through the game's own mixer: most stations don't allow the other way, and it would be silent.
+ * Except on iPhones, which won't turn that down for a page. There the game plays what it's allowed to itself (Stream).
  */
 export class Radio {
   /** `at` is the station's id, or OWN, or empty for one of the island's own. */
@@ -51,6 +53,11 @@ export class Radio {
   /** What's on now, if the station says. */
   get song() { return this.playing.song; }
   private el: HTMLAudioElement | null = null;
+  private stream: Stream | null = null;
+  /** Addresses that can only be played the ordinary way. */
+  private barred = new Set<string>();
+  /** The game's own mixer, once there is one. */
+  mixer: () => AudioContext | null = () => null;
   private url = '';
   private idle = 0; private waited = 0; private retry = 0; private tries = 0;
   private asked = 0;
@@ -93,8 +100,14 @@ export class Radio {
   keep(s: Station) { if (!this.has(s)) this.kept.mine.push(s); if (this.kept.guest?.id === s.id) this.kept.guest = null; this.save(); this.onChange(); }
   forget(s: Station) { if (this.kept.at === s.id) this.tune(null); this.kept.mine = this.kept.mine.filter((m) => m.id !== s.id); this.save(); this.onChange(); }
   set(k: Partial<Pick<Kept, 'volume' | 'keep'>>) { Object.assign(this.kept, k); this.save(); this.onChange(); }
-  /** iPhones leave loudness to the buttons on the side. */
-  get adjustable() { const el = this.element(), was = el.volume; el.volume = 0.5; const ok = el.volume === 0.5; el.volume = was; return ok; }
+  /** Whether what's on can be turned up and down from here. */
+  get adjustable() { return !this.fixed || !this.station || !this.barred.has(this.station.url); }
+  /** Playing where you can hear it, and won't be turned down. */
+  get stuck() { return this.reception === 'on' && this.idle === 0 && !this.adjustable; }
+  /** iPhones leave the loudness of a stream to the buttons on the side. */
+  private get fixed() { return (this.stiff ??= this.test()); }
+  private stiff: boolean | null = null;
+  private test() { const el = this.element(), was = el.volume; el.volume = 0.5; const ok = el.volume === 0.5; el.volume = was; return !ok; }
 
   /** An address typed in by hand. Says what's wrong with it, if anything is. */
   address(raw: string): string | null {
@@ -145,9 +158,9 @@ export class Radio {
   }
   private hope() {
     const s = this.hopes?.shift();
-    if (!s) { this.hopes = null; this.kept.at = ''; this.kept.guest = null; this.drop(); this.save(); return; }
+    if (!s) { this.hopes = null; this.kept.at = ''; this.kept.guest = null; this.share(); this.drop(); this.save(); return; }
     this.kept.guest = this.has(s) ? null : s; this.kept.at = s.id; this.save();
-    this.drop(); this.playing.forget(); if (this.begun) this.connect(); this.onChange();
+    this.share(); this.drop(); this.playing.forget(); if (this.begun) this.connect(); this.onChange();
   }
   /** Only what this browser can play, and each station once. `kind`: by kind, so a station has to mean it. */
   private sift(list: Listing[], kind: boolean) {
@@ -169,11 +182,12 @@ export class Radio {
   private element() {
     if (this.el) return this.el;
     const el = (this.el = new Audio()); el.preload = 'none';
-    el.addEventListener('playing', () => { if (!this.url) return; this.tries = 0; this.waited = 0; if (this.hopes) { this.hopes = null; this.keep(this.station!); } this.say('on'); });
+    el.addEventListener('playing', () => { if (this.url) this.heard(); });
     el.addEventListener('waiting', () => { if (this.reception === 'on') { this.waited = 0; this.say('tuning'); } });
     for (const type of ['error', 'ended'] as const) el.addEventListener(type, () => { if (this.url) this.fail(); });
     return el;
   }
+  private heard() { this.tries = 0; this.waited = 0; if (this.hopes) { this.hopes = null; this.keep(this.station!); } this.say('on'); }
   private say(r: Reception) {
     if (r === this.reception) return;
     this.reception = r; const s = this.station;
@@ -183,6 +197,20 @@ export class Radio {
   private connect() {
     const s = this.station; if (!s) return;
     const el = this.element(); this.url = s.url; this.waited = 0; this.retry = 0;
+    this.stream?.stop(); this.stream = null;
+    const ctx = this.fixed && !this.barred.has(s.url) ? this.mixer() : null;
+    if (ctx) {
+      el.load(); // this may be a tap, and the ordinary way could need its blessing in a moment
+      this.say('tuning');
+      const stream: Stream = (this.stream = new Stream(ctx, s.url, (w) => {
+        if (this.stream !== stream) return;
+        if (w === 'on') this.heard();
+        else if (w === 'waiting') { this.waited = 0; this.say('tuning'); }
+        else if (w === 'barred') { this.stream = null; this.barred.add(s.url); this.connect(); this.onChange(); }
+        else this.fail();
+      }));
+      return;
+    }
     el.src = s.url; this.say('tuning');
     el.play().catch((e: unknown) => {
       if (this.url !== s.url) return;
@@ -197,7 +225,7 @@ export class Radio {
     if (this.tries < AGAIN.length) { this.retry = AGAIN[this.tries++]; this.say('tuning'); } else this.say('lost');
   }
   /** Hang up, so it isn't using anybody's data. */
-  private release() { this.url = ''; if (this.el?.hasAttribute('src')) { this.el.pause(); this.el.removeAttribute('src'); this.el.load(); } }
+  private release() { this.url = ''; this.stream?.stop(); this.stream = null; if (this.el?.hasAttribute('src')) { this.el.pause(); this.el.removeAttribute('src'); this.el.load(); } }
   private drop() { this.release(); this.idle = this.retry = this.tries = 0; this.say('off'); }
 
   /** The game has just been started, by a tap: the moment to get the browser's permission. */
@@ -214,16 +242,19 @@ export class Radio {
     this.sung = on ? this.sung + dt : 0;
     if (this.idle > HOLD) { if (this.reception !== 'off') this.drop(); return; }
     if (el.muted === heard) el.muted = !heard;
-    const v = level * this.kept.volume; if (Math.abs(el.volume - v) > 0.01) el.volume = v;
+    const v = level * this.kept.volume; if (this.stream) this.stream.level = heard ? v : 0; else if (Math.abs(el.volume - v) > 0.01) el.volume = v;
     if (this.retry > 0) { if ((this.retry -= dt) <= 0) { this.retry = 0; this.connect(); } return; }
     if (this.sung > NAMELESS && this.told !== this.station.id) { this.told = this.station.id; this.onAir(this.station, null); this.label(this.station); }
     if (this.reception === 'off' && heard) this.connect();
     // Paused from outside: a phone call, or the headphones came out
-    else if (this.reception === 'on' && el.paused) { this.release(); this.say('tap'); }
+    else if (this.reception === 'on' && !this.stream && el.paused) { this.release(); this.say('tap'); }
     else if (this.reception === 'tuning' && (this.waited += dt) > PATIENCE) this.fail();
   }
 
-  /** Let other apps play alongside, or not. Only some phones ask. */
-  private share() { const s = (navigator as { audioSession?: { type: string } }).audioSession; if (s) try { s.type = this.own ? 'ambient' : 'auto'; } catch { /* as it was, then */ } }
+  /**
+   * Let other apps play alongside, or not. Only some phones ask. A station plays on with the phone
+   * on silent, so the island has to be told it may as well, or there's nothing but radio.
+   */
+  private share() { const s = (navigator as { audioSession?: { type: string } }).audioSession; if (s) try { s.type = this.own ? 'ambient' : this.station ? 'playback' : 'auto'; } catch { /* as it was, then */ } }
   private label(s: Station) { if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata(this.song ? { title: this.song.title, artist: this.song.artist, album: s.name } : { title: s.name, artist: 'Kei Truck Island' }); }
 }
