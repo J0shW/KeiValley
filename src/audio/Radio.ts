@@ -110,7 +110,13 @@ export class Radio {
   /** iPhones leave the loudness of a stream to the buttons on the side. */
   private get fixed() { return (this.stiff ??= this.test()); }
   private stiff: boolean | null = null;
-  private test() { const el = this.element(), was = el.volume; el.volume = 0.5; const ok = el.volume === 0.5; el.volume = was; return !ok; }
+  /** Setting it and looking won't do: an iPhone says yes, and puts it back a moment later. */
+  private test() {
+    if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return true;
+    try { return this.element().matches(':volume-locked'); } catch { return false; } // a browser that has never heard of it
+  }
+  /** Whether the game is playing what's on itself, on a phone where that matters. */
+  get direct() { return this.fixed && !!this.stream; }
 
   /** An address typed in by hand. Says what's wrong with it, if anything is. */
   address(raw: string): string | null {

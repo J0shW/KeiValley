@@ -558,7 +558,7 @@ export class Menus {
         this.choose('look', 'Looking around', [[0.6, 'Slow'], [1, 'Normal'], [1.6, 'Fast']]),
         { title: 'Volume', head: true },
         this.volume('sound', 'Everything', g.radio.adjustable ? undefined : 'Except this radio station, on an iPhone.'),
-        this.volume('music', 'Music and radio', g.radio.adjustable ? undefined : STUCK),
+        this.volume('music', 'Music and radio', g.radio.adjustable ? (g.radio.direct ? 'Only the radio. Everything else stays as it is.' : undefined) : STUCK),
         this.volume('truck', 'Truck and traffic', 'Engines, tyres and horns.'),
         this.volume('effects', 'Effects', 'Footsteps, doors, boxes and coins.'),
         this.volume('nature', 'Outdoors', 'Sea, birds, insects, wind and rain.'),
