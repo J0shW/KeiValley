@@ -44,6 +44,8 @@ const WARE_NOTE: Record<Ware, string> = { rice: 'New rice. Hamasaki and the moun
 const SOLD_FROM = 16; // metres: near enough to carry in
 
 /** What's written on every counter, board and notebook page. Pure descriptions; Panel draws them. */
+const STUCK = 'An iPhone will not let the game turn this station down. Sliding this down turns the rest of the world up instead, and the buttons on the side of the phone do the rest. Off still turns it off.';
+
 export class Menus {
   private tab: Tab = 'quests';
   /** Options has a second page. */
@@ -531,7 +533,7 @@ export class Menus {
         ...(state ? [{ title: state, quiet: true }] : []),
         ...radio.found.filter((s) => !radio.has(s)).map(row),
         { title: 'Listening', head: true },
-        ...(radio.adjustable ? [this.volume('music', 'Loudness', 'For the island\'s own music too. The rest is in Options.')] : []),
+        this.volume('music', 'Loudness', radio.adjustable ? 'For the island\'s own music too. The rest is in Options.' : STUCK),
         this.choose('songs', 'Song titles', [[true, 'Show'], [false, 'Hide']], 'Along the bottom of the screen when the song changes. Some stations do not say.'),
         { title: 'When you get out', pick: ([['It stays in the truck', false], ['It comes with you', true]] as const).map(([label, keep]) => ({ label, on: kept.keep === keep, act: () => radio.set({ keep }) })) },
       ],
@@ -555,8 +557,8 @@ export class Menus {
         ...(touch ? [] : [this.choose('guide', 'Row of keys', [[true, 'Show'], [false, 'Hide']])]),
         this.choose('look', 'Looking around', [[0.6, 'Slow'], [1, 'Normal'], [1.6, 'Fast']]),
         { title: 'Volume', head: true },
-        this.volume('sound', 'Everything'),
-        this.volume('music', 'Music and radio', g.radio.adjustable ? undefined : 'Radio stations keep to the buttons on the side of your phone, but Off still turns them off. To hear them better, turn the others down.'),
+        this.volume('sound', 'Everything', g.radio.adjustable ? undefined : 'Except this radio station, on an iPhone.'),
+        this.volume('music', 'Music and radio', g.radio.adjustable ? undefined : STUCK),
         this.volume('truck', 'Truck and traffic', 'Engines, tyres and horns.'),
         this.volume('effects', 'Effects', 'Footsteps, doors, boxes and coins.'),
         this.volume('nature', 'Outdoors', 'Sea, birds, insects, wind and rain.'),

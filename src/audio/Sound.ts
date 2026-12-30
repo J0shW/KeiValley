@@ -56,6 +56,9 @@ export class Sound {
     let ctx: AudioContext;
     try { ctx = new AudioContext(); } catch { return; }
     this.ctx = ctx;
+    // A call, another app or a spell in the background can put it to sleep. The next touch wakes it.
+    const wake = () => { if (!document.hidden && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {}); };
+    for (const type of ['pointerup', 'keydown', 'visibilitychange'] as const) document.addEventListener(type, wake, true);
     this.master = ctx.createGain();
     this.master.gain.value = this.loudness;
     this.master.connect(ctx.destination);
@@ -111,7 +114,21 @@ export class Sound {
     this.music = new Music(ctx, this.to.music);
   }
 
-  private get loudness() { return this.muted ? 0 : 0.55 * loud(this.level) * (this.hushed && !this.trying ? 0.25 : 1); }
+  private get loudness() { return this.muted ? 0 : this.lifted * 0.55 * loud(this.level) * (this.hushed && !this.trying ? 0.25 : 1); }
+  private lifted = 1;
+  private limit: DynamicsCompressorNode | null = null;
+  /** The radio can't be turned down, so turning down the music turns up the rest of the world instead. */
+  lift(on: boolean) {
+    const k = on ? 4 ** (1 - this.levels.music) : 1, { ctx } = this;
+    if (k === this.lifted || !ctx) return;
+    this.lifted = k;
+    if ((k > 1) !== !!this.limit) { // something to keep the loudest of it from crackling
+      this.master.disconnect(); this.limit?.disconnect(); this.limit = null;
+      if (k > 1) { const l = (this.limit = ctx.createDynamicsCompressor()); l.threshold.value = -8; l.ratio.value = 12; l.attack.value = 0.002; this.master.connect(l).connect(ctx.destination); } else this.master.connect(ctx.destination);
+    }
+    this.adjust();
+  }
+  get mixer() { return this.ctx; }
   private adjust() { if (this.ctx) this.master.gain.setTargetAtTime(this.loudness, this.ctx.currentTime, 0.05); }
   toggleMute() { this.muted = !this.muted; this.adjust(); }
   /** As it is now, 0 to 1, for whatever plays outside the mixer. */

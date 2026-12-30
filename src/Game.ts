@@ -594,6 +594,7 @@ export class Game {
     const warm = () => { if (this.island.terrain.charted) this.map.warm(); else setTimeout(warm, 500); };
     if (!this.debug) setTimeout(warm, 300);
     this.radio.onAir = (station, song) => { if (this.settings.now.songs) this.ticker.say(song ? [song.artist, song.title].filter(Boolean).join(' · ') : station.name, song ? station.name : 'On the radio'); };
+    this.radio.mixer = () => this.sound.mixer;
     this.radio.onNews = (text) => { if (!this.menus.tuning) this.hud.toast(text); };
     this.applySettings();
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
@@ -1432,7 +1433,7 @@ export class Game {
 
   update(dt: number) {
     this.sound.hush(this.panel.pausing);
-    this.radio.update(dt, this.driving || this.menus.tuning, this.playing ? this.sound.volume : 0);
+    this.radio.update(dt, this.driving || this.menus.tuning, this.playing ? this.sound.volume : 0); this.sound.lift(this.radio.stuck);
     if (this.panel.pausing) {
       this.panel.keys(this.input);
       this.input.takeLook(); this.input.takeWheel(); this.input.endFrame();
