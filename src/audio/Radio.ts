@@ -115,6 +115,17 @@ export class Radio {
     if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return true;
     try { return this.element().matches(':volume-locked'); } catch { return false; } // a browser that has never heard of it
   }
+  /** For finding faults on a phone that can't be looked inside. */
+  report(slider: number) {
+    const s = this.station, m = this.stream?.measure(), ctx = this.mixer(), session = (navigator as { audioSession?: { type: string } }).audioSession;
+    return [
+      `iPhone: ${this.fixed ? 'yes' : 'no'}   Slider: ${Math.round(slider * 100)}%`,
+      `Station: ${s ? s.name.slice(0, 26) : 'none'} (${this.reception})`,
+      `Played by: ${this.stream ? (this.relayed.has(s?.url ?? '') ? 'game, by relay' : 'game') : this.url ? 'phone' : 'nothing'}${s && this.barred.has(s.url) ? ', refused' : ''}${s && !s.listed ? ', unlisted' : ''}`,
+      m ? `Radio out: ${m.db} dB, gain ${m.gain.toFixed(3)}, ${m.ahead.toFixed(1)}s ready` : `Phone volume says: ${this.el?.volume ?? '-'}`,
+      `Sound: ${ctx ? `${ctx.state} ${ctx.sampleRate}` : 'not started'}   Session: ${session?.type ?? 'none'}`,
+    ].join('\n');
+  }
   /** Whether the game is playing what's on itself, on a phone where that matters. */
   get direct() { return this.fixed && !!this.stream; }
 
