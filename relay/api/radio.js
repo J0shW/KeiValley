@@ -11,7 +11,7 @@ async function where(id) {
   if (known.has(id)) return known.get(id);
   for (const server of DIRECTORY) {
     try {
-      const r = await fetch(`${server}/json/stations/byuuid/${id}`, { headers: { 'user-agent': 'KeiTruckIsland/1.0' }, signal: AbortSignal.timeout(6000) });
+      const r = await fetch(`${server}/json/stations/byuuid/${id}`, { headers: { 'user-agent': 'radio-relay/1.0' }, signal: AbortSignal.timeout(6000) });
       const url = r.ok && (await r.json())[0]?.url_resolved;
       if (url) { known.set(id, url); return url; }
     } catch { /* try the next */ }
@@ -30,7 +30,7 @@ export async function GET(request) {
   const stop = new AbortController(); request.signal?.addEventListener('abort', () => stop.abort());
   const slow = setTimeout(() => stop.abort(), 10000);
   let got;
-  try { got = await fetch(url, { headers: { 'user-agent': 'KeiTruckIsland/1.0' }, signal: stop.signal }); } catch { return no(502, 'The station did not answer'); } finally { clearTimeout(slow); }
+  try { got = await fetch(url, { headers: { 'user-agent': 'radio-relay/1.0' }, signal: stop.signal }); } catch { return no(502, 'The station did not answer'); } finally { clearTimeout(slow); }
   const type = got.headers.get('content-type') ?? '';
   if (!got.ok || !got.body || !/^audio\/(mpeg|mp3)/i.test(type)) { stop.abort(); return no(got.ok ? 415 : 502, 'Not something it can pass on'); }
   const reader = got.body.getReader();
