@@ -116,15 +116,26 @@ export class Sound {
 
   private get loudness() { return this.muted ? 0 : this.lifted * 0.55 * loud(this.level) * (this.hushed && !this.trying ? 0.25 : 1); }
   private lifted = 1;
-  private limit: DynamicsCompressorNode | null = null;
-  /** The radio can't be turned down, so turning down the music turns up the rest of the world instead. */
+  private lifter: [BiquadFilterNode, DynamicsCompressorNode, WaveShaperNode] | null = null;
+  /**
+   * The radio can't be turned down, so turning down the music turns up the rest of the world instead.
+   * On a phone's own speaker a station is some 18 dB over the island, so it takes a lot: level at about
+   * half way, and the island well on top by a third.
+   */
   lift(on: boolean) {
-    const k = on ? 4 ** (1 - this.levels.music) : 1, { ctx } = this;
+    const k = on ? 10 ** (Math.min(28, 36 * (1 - this.levels.music)) / 20) : 1, { ctx } = this;
     if (k === this.lifted || !ctx) return;
     this.lifted = k;
-    if ((k > 1) !== !!this.limit) { // something to keep the loudest of it from crackling
-      this.master.disconnect(); this.limit?.disconnect(); this.limit = null;
-      if (k > 1) { const l = (this.limit = ctx.createDynamicsCompressor()); l.threshold.value = -8; l.ratio.value = 12; l.attack.value = 0.002; this.master.connect(l).connect(ctx.destination); } else this.master.connect(ctx.destination);
+    if ((k > 1) !== !!this.lifter) {
+      this.master.disconnect(); this.lifter?.forEach((n) => n.disconnect()); this.lifter = null;
+      if (k > 1) {
+        // The rumble goes, since a small speaker only chokes on it. The rounding off keeps it from crackling, and gives the engine something a small speaker can play.
+        const cut = ctx.createBiquadFilter(), even = ctx.createDynamicsCompressor(), round = ctx.createWaveShaper(), n = 1025;
+        cut.type = 'highpass'; cut.frequency.value = 170;
+        even.threshold.value = -16; even.ratio.value = 5; even.attack.value = 0.004; even.release.value = 0.2;
+        round.curve = Float32Array.from({ length: n }, (_, i) => Math.tanh(((i / (n - 1)) * 2 - 1) * 1.6) * 0.85); round.oversample = '2x';
+        this.master.connect(cut).connect(even).connect(round).connect(ctx.destination); this.lifter = [cut, even, round];
+      } else this.master.connect(ctx.destination);
     }
     this.adjust();
   }
