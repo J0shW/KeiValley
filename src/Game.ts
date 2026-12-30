@@ -1880,6 +1880,17 @@ export class Game {
     return `I hear they have run out of ${LINES[q.line]} at ${PLACE[BUYERS[q.buyer].place].name}. If you happen to be going that way.`;
   }
 
+  /** A readout of what the radio is really doing. Temporary, until the iPhone volume is settled. */
+  faults: HTMLElement | null = null;
+  showFaults(on: boolean) {
+    this.faults?.remove(); this.faults = null;
+    if (!on) return;
+    const el = (this.faults = document.createElement('pre'));
+    el.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 74px);margin:0 auto;max-width:380px;z-index:999;padding:8px 10px;border-radius:8px;background:#000c;color:#fff;font:12px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:none';
+    document.body.append(el);
+    const tick = () => { if (this.faults !== el) return; el.textContent = this.radio.report(this.settings.now.music); setTimeout(tick, 300); };
+    tick();
+  }
   private updateVillagers(dt: number) {
     if (this.speaker && !this.dialogue.open) { this.speaker.talking = false; this.speaker = null; }
     const at = this.driving ? this.truck.model.group.position : this.player.position;

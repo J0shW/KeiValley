@@ -559,6 +559,7 @@ export class Menus {
         { title: 'Volume', head: true },
         this.volume('sound', 'Everything', g.radio.adjustable ? undefined : 'Except this radio station, on an iPhone.'),
         this.volume('music', 'Music and radio', g.radio.adjustable ? (g.radio.direct ? 'Only the radio. Everything else stays as it is.' : undefined) : STUCK),
+        { title: 'Sound details', detail: 'For finding out what is wrong. Stays on screen until you turn it off.', buttons: [{ label: g.faults ? 'Hide' : 'Show', act: () => g.showFaults(!g.faults) }] },
         this.volume('truck', 'Truck and traffic', 'Engines, tyres and horns.'),
         this.volume('effects', 'Effects', 'Footsteps, doors, boxes and coins.'),
         this.volume('nature', 'Outdoors', 'Sea, birds, insects, wind and rain.'),

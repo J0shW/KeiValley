@@ -34,6 +34,7 @@ export class Stream {
   private tail: Float32Array[] = [];
   private rate = 0;
   private done = false;
+  private ear: AnalyserNode | null = null;
 
   /** `turn`: ring again this often, in seconds, if whoever is passing it on won't stay on the line. */
   constructor(private ctx: AudioContext, url: string, private say: (w: Word) => void, private turn = 0) {
@@ -42,6 +43,14 @@ export class Stream {
   }
   private loud = 0;
   set level(v: number) { if (v === this.loud) return; this.loud = v; this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.04); }
+
+  /** For finding faults: how loud it really is as it leaves, and how much is waiting. */
+  measure() {
+    if (!this.ear) { this.ear = this.ctx.createAnalyser(); this.out.connect(this.ear); }
+    const d = new Float32Array(this.ear.fftSize); this.ear.getFloatTimeDomainData(d);
+    const db = 10 * Math.log10(d.reduce((n, v) => n + v * v, 0) / d.length + 1e-12);
+    return { db: Math.round(db), gain: this.out.gain.value, ahead: this.next / this.ctx.sampleRate - this.ctx.currentTime };
+  }
 
   stop() {
     if (this.done) return;
