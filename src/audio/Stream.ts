@@ -5,6 +5,14 @@ export type Word = 'on' | 'waiting' | 'barred' | 'lost';
 
 /** Seconds in hand before it starts, and the most it runs ahead. */
 const START = 1.5, AHEAD = 25;
+/** Bytes enough to know a place in a song by. */
+const MATCH = 2048;
+const join = (parts: Uint8Array[]) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+function find(all: Uint8Array, bit: Uint8Array) {
+  if (bit.length < MATCH) return -1;
+  for (let i = all.indexOf(bit[0]); i >= 0 && i + bit.length <= all.length; i = all.indexOf(bit[0], i + 1)) { let k = 1; while (k < bit.length && all[i + k] === bit[k]) k++; if (k === bit.length) return i; }
+  return -1;
+}
 
 /**
  * A station fetched and decoded by the game itself, for iPhones: they don't let a page turn an
@@ -27,7 +35,8 @@ export class Stream {
   private rate = 0;
   private done = false;
 
-  constructor(private ctx: AudioContext, url: string, private say: (w: Word) => void) {
+  /** `turn`: ring again this often, in seconds, if whoever is passing it on won't stay on the line. */
+  constructor(private ctx: AudioContext, url: string, private say: (w: Word) => void, private turn = 0) {
     this.out = ctx.createGain(); this.out.gain.value = 0; this.out.connect(ctx.destination);
     void this.run(url);
   }
@@ -43,29 +52,62 @@ export class Stream {
   }
   private end(w: Word) { if (this.done) return; this.stop(); this.say(w); }
 
+  private async open(url: string) {
+    const stop = new AbortController(); this.stopper.signal.addEventListener('abort', () => stop.abort());
+    const got = await fetch(url, { signal: stop.signal, credentials: 'omit', cache: 'no-store' });
+    return { got, body: got.body?.getReader(), stop, born: performance.now() };
+  }
+
   private async run(url: string) {
-    let body: ReadableStreamDefaultReader<Uint8Array>;
+    let line: Awaited<ReturnType<Stream['open']>>;
     try {
-      const got = await fetch(url, { signal: this.stopper.signal, credentials: 'omit', cache: 'no-store' });
-      if (!got.ok || !got.body) return this.end('lost');
-      if (!/mpeg|mp3/i.test(got.headers.get('content-type') ?? '')) return this.end('barred');
-      body = got.body.getReader();
+      line = await this.open(url);
+      if (line.got.status === 415) return this.end('barred');
+      if (!line.got.ok || !line.body) return this.end(this.turn ? 'barred' : 'lost');
+      if (!/mpeg|mp3/i.test(line.got.headers.get('content-type') ?? '')) return this.end('barred');
     } catch { return this.end('barred'); }
     try {
       const { MPEGDecoder } = await import('mpg123-decoder'), decoder = new MPEGDecoder({ enableGapless: false });
       await decoder.ready;
       if (this.done) { decoder.free(); return; }
       this.decoder = decoder;
-      let barren = 0;
+      let barren = 0, coming: ReturnType<Stream['open']> | null = null, fresh: typeof line | null = null, last = new Uint8Array(0);
+      const play = (bytes: Uint8Array) => {
+        if (!bytes.length) return;
+        last = bytes.length >= MATCH ? bytes.slice(-MATCH) : join([last, bytes]).slice(-MATCH);
+        const d = decoder.decode(bytes);
+        if (d.samplesDecoded) { barren = 0; this.take(d.channelData, d.samplesDecoded, d.sampleRate); } else barren += bytes.length;
+      };
       for (;;) {
-        const { value, done } = await body.read();
+        // The relay hangs up every few minutes, so ring again before it does
+        if (this.turn && !coming && performance.now() - line.born > this.turn * 1000) { coming = this.open(url); coming.then((l) => { if (l.got.ok && l.body) fresh = l; else { coming = null; line.born += 15000; } }, () => { coming = null; line.born += 15000; }); }
+        let got = fresh ? null : await line.body!.read().catch(() => ({ value: undefined, done: true }));
         if (this.done) return;
-        if (done) return this.end('lost');
-        const d = decoder.decode(value);
-        if (d.samplesDecoded) { barren = 0; this.take(d.channelData, d.samplesDecoded, d.sampleRate); } else if ((barren += value.length) > 200000) return this.end('barred');
+        if (got?.done && !fresh) {
+          if (!this.turn) return this.end('lost');
+          const l = await (coming ?? this.open(url)); if (!l.got.ok || !l.body) return this.end('lost');
+          fresh = l;
+        }
+        if (fresh) {
+          line.stop.abort(); line = fresh; fresh = null; coming = null; got = null;
+          play(await this.splice(line.body!, last)); if (this.done) return;
+        }
+        if (got?.value) play(got.value);
+        if (barren > 200000) return this.end('barred');
         while (!this.done && this.next / this.ctx.sampleRate - this.ctx.currentTime > AHEAD) await new Promise((r) => setTimeout(r, 1000));
       }
     } catch { this.end('lost'); }
+  }
+  /** A new call starts a few seconds back. Finds where the old one had got to, and carries on from there. */
+  private async splice(body: ReadableStreamDefaultReader<Uint8Array>, last: Uint8Array) {
+    let all = new Uint8Array(0); const by = performance.now() + 2500;
+    while (all.length < 400000 && performance.now() < by) {
+      const { value, done } = await body.read();
+      if (done) break;
+      all = join([all, value]);
+      const at = find(all, last); if (at >= 0) return all.slice(at + last.length);
+    }
+    return all;
   }
 
   /** To the page's own rate, carrying on from the last piece exactly, so the joins can't be heard. */
