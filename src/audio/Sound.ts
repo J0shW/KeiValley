@@ -114,31 +114,7 @@ export class Sound {
     this.music = new Music(ctx, this.to.music);
   }
 
-  private get loudness() { return this.muted ? 0 : this.lifted * 0.55 * loud(this.level) * (this.hushed && !this.trying ? 0.25 : 1); }
-  private lifted = 1;
-  private lifter: [BiquadFilterNode, DynamicsCompressorNode, WaveShaperNode] | null = null;
-  /**
-   * The radio can't be turned down, so turning down the music turns up the rest of the world instead.
-   * On a phone's own speaker a station is some 18 dB over the island, so it takes a lot: level at about
-   * half way, and the island well on top by a third.
-   */
-  lift(on: boolean) {
-    const k = on ? 10 ** (Math.min(28, 36 * (1 - this.levels.music)) / 20) : 1, { ctx } = this;
-    if (k === this.lifted || !ctx) return;
-    this.lifted = k;
-    if ((k > 1) !== !!this.lifter) {
-      this.master.disconnect(); this.lifter?.forEach((n) => n.disconnect()); this.lifter = null;
-      if (k > 1) {
-        // The rumble goes, since a small speaker only chokes on it. The rounding off keeps it from crackling, and gives the engine something a small speaker can play.
-        const cut = ctx.createBiquadFilter(), even = ctx.createDynamicsCompressor(), round = ctx.createWaveShaper(), n = 1025;
-        cut.type = 'highpass'; cut.frequency.value = 170;
-        even.threshold.value = -16; even.ratio.value = 5; even.attack.value = 0.004; even.release.value = 0.2;
-        round.curve = Float32Array.from({ length: n }, (_, i) => Math.tanh(((i / (n - 1)) * 2 - 1) * 1.6) * 0.85); round.oversample = '2x';
-        this.master.connect(cut).connect(even).connect(round).connect(ctx.destination); this.lifter = [cut, even, round];
-      } else this.master.connect(ctx.destination);
-    }
-    this.adjust();
-  }
+  private get loudness() { return this.muted ? 0 : 0.55 * loud(this.level) * (this.hushed && !this.trying ? 0.25 : 1); }
   get mixer() { return this.ctx; }
   private adjust() { if (this.ctx) this.master.gain.setTargetAtTime(this.loudness, this.ctx.currentTime, 0.05); }
   toggleMute() { this.muted = !this.muted; this.adjust(); }

@@ -44,7 +44,7 @@ const WARE_NOTE: Record<Ware, string> = { rice: 'New rice. Hamasaki and the moun
 const SOLD_FROM = 16; // metres: near enough to carry in
 
 /** What's written on every counter, board and notebook page. Pure descriptions; Panel draws them. */
-const STUCK = 'An iPhone will not let the game turn this station down. Sliding this down turns the rest of the world up instead, and the buttons on the side of the phone do the rest. Off still turns it off.';
+const STUCK = 'On an iPhone this station can only be on or off. Any found by searching can be turned down.';
 
 export class Menus {
   private tab: Tab = 'quests';
@@ -427,7 +427,7 @@ export class Menus {
   private volume(key: 'sound' | Part, title: string, detail?: string): Row {
     const { settings, sound, radio } = this.g;
     // A station that's playing speaks for itself
-    return { title, detail, slide: { value: settings.now[key], set: (v) => settings.set(key, v), done: () => { if (!(key === 'music' && radio.reception === 'on' && !radio.stuck)) sound.sample(key === 'sound' ? 'all' : key); } } };
+    return { title, detail, slide: { value: settings.now[key], set: (v) => settings.set(key, v), done: () => { if (!(key === 'music' && radio.reception === 'on')) sound.sample(key === 'sound' ? 'all' : key); } } };
   }
   /** What you've agreed to and what you've noticed. The arrow only follows something if you ask it to. */
   private quests(): View {

@@ -32,6 +32,9 @@ const text = (v: unknown, most: number) => (typeof v === 'string' ? v.replace(/\
 const host = (url: string) => { try { return new URL(url).hostname; } catch { return ''; } };
 const usable = (s: unknown): s is Station => { const q = s as Station | null; return !!q && [q.id, q.name, q.url, q.about].every((v) => typeof v === 'string') && q.url.startsWith('https://'); };
 
+/** Passes on stations that won't let the game handle their sound (see relay/), and how often to ring it again. */
+const RELAY: string = import.meta.env.VITE_RELAY ?? '', TURN = Number(import.meta.env.VITE_RELAY_TURN ?? 240);
+
 /**
  * The radio, when it's tuned to the outside world. It goes straight from the station to the speaker
  * rather than through the game's own mixer: most stations don't allow the other way, and it would be silent.
@@ -54,6 +57,8 @@ export class Radio {
   get song() { return this.playing.song; }
   private el: HTMLAudioElement | null = null;
   private stream: Stream | null = null;
+  /** Stations that won't be read directly, so they go by way of the relay. */
+  private relayed = new Set<string>();
   /** Addresses that can only be played the ordinary way. */
   private barred = new Set<string>();
   /** The game's own mixer, once there is one. */
@@ -102,8 +107,6 @@ export class Radio {
   set(k: Partial<Pick<Kept, 'volume' | 'keep'>>) { Object.assign(this.kept, k); this.save(); this.onChange(); }
   /** Whether what's on can be turned up and down from here. */
   get adjustable() { return !this.fixed || !this.station || !this.barred.has(this.station.url); }
-  /** Playing where you can hear it, and won't be turned down. */
-  get stuck() { return this.reception === 'on' && this.idle === 0 && !this.adjustable; }
   /** iPhones leave the loudness of a stream to the buttons on the side. */
   private get fixed() { return (this.stiff ??= this.test()); }
   private stiff: boolean | null = null;
@@ -170,6 +173,7 @@ export class Radio {
       if (!id || !name || !url.startsWith('https://') || seen.has(name.toLowerCase()) || seen.has(url)) continue;
       if (SPARE.test(host(url)) || UNSUITABLE.test(name) || (kind && text(l.tags, 2000).split(',').length > TAGS)) continue;
       if (l.hls ? !can('application/vnd.apple.mpegurl') : codec.startsWith('AAC') ? !can('audio/aac') : codec === 'OGG' ? !can('audio/ogg') : false) continue;
+      if (this.fixed && codec !== 'MP3') continue; // the only kind the game can play itself, and so turn down
       seen.add(name.toLowerCase()).add(url);
       const tags = text(l.tags, 200).split(',').map((t) => t.trim()).filter((t) => t && t.length < 18).slice(0, 3).join(', ');
       out.push({ id, name, url, about: [text(l.country, 40).replace(/^The /, ''), tags, typeof l.bitrate === 'number' && l.bitrate > 0 ? `${l.bitrate}k` : ''].filter(Boolean).join(' · '), listed: true });
@@ -202,13 +206,14 @@ export class Radio {
     if (ctx) {
       el.load(); // this may be a tap, and the ordinary way could need its blessing in a moment
       this.say('tuning');
-      const stream: Stream = (this.stream = new Stream(ctx, s.url, (w) => {
+      const relay = this.relayed.has(s.url);
+      const stream: Stream = (this.stream = new Stream(ctx, relay ? `${RELAY}?id=${encodeURIComponent(s.id)}` : s.url, (w) => {
         if (this.stream !== stream) return;
         if (w === 'on') this.heard();
         else if (w === 'waiting') { this.waited = 0; this.say('tuning'); }
-        else if (w === 'barred') { this.stream = null; this.barred.add(s.url); this.connect(); this.onChange(); }
+        else if (w === 'barred') { this.stream = null; (RELAY && s.listed && !relay ? this.relayed : this.barred).add(s.url); this.connect(); this.onChange(); }
         else this.fail();
-      }));
+      }, relay ? TURN : 0));
       return;
     }
     el.src = s.url; this.say('tuning');

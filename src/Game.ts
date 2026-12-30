@@ -1438,7 +1438,7 @@ export class Game {
 
   update(dt: number) {
     this.sound.hush(this.panel.pausing);
-    this.radio.update(dt, this.driving || this.menus.tuning, this.playing ? this.sound.volume : 0); this.sound.lift(this.radio.stuck);
+    this.radio.update(dt, this.driving || this.menus.tuning, this.playing ? this.sound.volume : 0);
     if (this.panel.pausing) {
       this.panel.keys(this.input);
       this.input.takeLook(); this.input.takeWheel(); this.input.endFrame();
