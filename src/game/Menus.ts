@@ -427,7 +427,7 @@ export class Menus {
   private volume(key: 'sound' | Part, title: string, detail?: string): Row {
     const { settings, sound, radio } = this.g;
     // A station that's playing speaks for itself
-    return { title, detail, slide: { value: settings.now[key], set: (v) => settings.set(key, v), done: () => { if (!(key === 'music' && radio.reception === 'on')) sound.sample(key === 'sound' ? 'all' : key); } } };
+    return { title, detail, slide: { value: settings.now[key], set: (v) => settings.set(key, v), done: () => { if (!(key === 'music' && radio.reception === 'on' && !radio.stuck)) sound.sample(key === 'sound' ? 'all' : key); } } };
   }
   /** What you've agreed to and what you've noticed. The arrow only follows something if you ask it to. */
   private quests(): View {
