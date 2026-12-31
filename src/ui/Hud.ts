@@ -213,7 +213,10 @@ export class Hud {
   }
 
   /** News, newest at the bottom, a few at a time. */
+  /** Days are going by too quickly to talk about. */
+  hush = false;
   toast(text: string, stamp = '') {
+    if (this.hush) return;
     const p = document.createElement('p');
     if (stamp) { const s = document.createElement('i'); s.textContent = stamp; p.append(s); }
     p.append(text);

@@ -502,6 +502,13 @@ export class Truck {
     this.physics.snap(b);
   }
 
+  /** Set down on the road nearest to somewhere else altogether. */
+  arrive(at: { x: number; z: number }) {
+    this.lastSafe.p.set(at.x, this.terrain.groundAt(at.x, at.z), at.z);
+    this.body.setTranslation(this.lastSafe.p, true);
+    this.recover(true, at);
+  }
+
   /**
    * The ground has no thickness, so a hard enough knock can leave the truck part way through it, or inside a
    * bridge, where the springs find nothing to push on. It is never let further in than they can lift it out of.

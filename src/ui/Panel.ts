@@ -12,6 +12,8 @@ export interface View {
   title: string;
   /** Right of the title: money, room left. */
   aside?: string;
+  /** Touching the title itself. */
+  onTitle?: () => void;
   tabs?: { label: string; icon: Icon; on: boolean; go: () => void }[];
   rows?: Row[];
   /** In place of `rows`. */
@@ -79,6 +81,7 @@ export class Panel {
     const head = make('header'), title = make('h2', '', v.title), shut = make('button', 'shut', 'Close');
     this.root.setAttribute('aria-label', v.title);
     shut.onclick = () => this.close();
+    if (v.onTitle) title.onclick = v.onTitle;
     head.append(title);
     if (v.aside) { const a = make('span', 'aside', v.aside); if (this.purse && this.purse !== v.aside) a.classList.add('new'); this.purse = v.aside; head.append(a); }
     head.append(shut);

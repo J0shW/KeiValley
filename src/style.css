@@ -634,3 +634,9 @@ body:not(.touch) #lots .out { flex-basis: 98px; }
 #crash details { margin-top: 18px; font-size: 13px; color: var(--soft); }
 #crash summary { padding: 6px 0; cursor: pointer; }
 #crash pre { margin: 4px 0 0; padding: 10px; border-radius: 8px; background: #2b3a4a12; font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+/* Only a test game */
+#testing { position: fixed; z-index: 3; left: env(safe-area-inset-left); top: 50%; padding: 10px 7px; border: 0; border-radius: 0 9px 9px 0; writing-mode: vertical-rl; background: #a5322a; color: #fffaf0; font: 700 12.5px/1 inherit; font-family: inherit; letter-spacing: 0.04em; cursor: pointer; opacity: 0.85; transform: translateY(-50%); touch-action: manipulation; }
+#testing::after { content: ''; position: absolute; inset: -10px -14px -10px 0; }
+.paneled #testing, .reading #testing { display: none; }
+.touch #panel .pages:has(button:nth-child(5)) button { padding-inline: 8px; }

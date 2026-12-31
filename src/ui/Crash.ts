@@ -30,6 +30,7 @@ export function crash(kind: keyof typeof SAYS, error?: unknown) {
     p.textContent = `It has happened ${falls.length === 2 ? 'twice' : `${falls.length} times`} now. If it goes on, an earlier copy of your game might get you past it.`;
     button(`Go back to day ${from.day}`, () => { if (saves.swap(spare!)) { try { sessionStorage.removeItem(TIMES); } catch { /* never mind */ } location.reload(); } });
   }
+  if (saves.testing) button('End the test', () => { saves.endTest(); try { sessionStorage.removeItem(TIMES); } catch { /* never mind */ } location.reload(); });
   const last = saves.now;
   if (glance(last)) button('Keep a copy', () => void giveFile(`kei-truck-island-day-${glance(last)!.day}.json`, saves.pack(last!), matchMedia('(pointer: coarse)').matches));
   sheet.append(h, p, row);

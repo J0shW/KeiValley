@@ -4,6 +4,7 @@ import { Route } from './game/Route';
 import { saves, type Copy } from './game/Saves';
 import { crash, steady, tripped } from './ui/Crash';
 import { SaveNote } from './ui/SaveNote';
+import { testBadge } from './ui/testBadge';
 import { RearView } from './camera/RearView';
 import { CameraRig, VIEWS, type DrivingView } from './camera/CameraRig';
 import { Cargo, type CargoItem } from './cargo/Cargo';
@@ -558,6 +559,7 @@ export class Game {
     this.corner = new CornerMap(this.map, () => { if (this.free) this.menus.open('map'); });
     this.mapView = new MapView(this.map, () => this.marks, { get: () => this.settings.now.corner, flip: () => this.settings.set('corner', !this.settings.now.corner) });
     this.menus = new Menus(this);
+    if (saves.testing) testBadge(() => { if (this.free) this.menus.openTest(); });
     for (const s of [this.garden, this.gathering, this.fishing]) s.say = (text) => this.hud.toast(text);
     this.garden.onWork = (what) => { if (what === 'water') this.sound.pour(); else if (what === 'plant') this.sound.dig(); else this.sound.rustle(); if (what !== 'harvest') this.story.deed(what); };
     this.fishing.onCatch = () => { this.story.deed('catch'); if (this.skiff.aboard && this.fishing.amongBirds) this.gulls.took(); };
@@ -853,6 +855,49 @@ export class Game {
     if (!this.state.open(c.text)) return;
     this.panel.close(); this.boat.abandon(); this.applyState(); this.called.clear(); this.refused.clear();
   }
+  // ---- for trying things out, from TestMenu ----
+  /** Leave this game as it is, and open a copy or a new one beside it. */
+  startTest(copy: boolean) {
+    this.save();
+    if (!saves.startTest(copy ? this.state.text : null)) return false;
+    location.reload();
+    return true;
+  }
+  /** Change what has been done, and put the whole world in order to match. */
+  remake(change: (s: State['s']) => void) {
+    this.save(); this.boat.abandon();
+    change(this.state.s);
+    this.applyState(); this.save();
+    this.called.clear(); this.refused.clear();
+  }
+  /** Whatever you were in the middle of, you're behind the wheel now. */
+  private toWheel() {
+    if (this.driving && !this.boat.voyage) return;
+    this.remake((s) => { if (s.skiff) s.skiff.out = false; if (s.you) s.you.driving = true; for (const c of s.cargo ?? []) delete c.held; });
+  }
+  private arrive(at: { x: number; z: number }) {
+    this.toWheel();
+    this.cargo.carryAcross(() => this.truck.arrive(at));
+    this.truck.model.group.position.copy(this.truck.body.translation());
+    this.island.prepare(this.truck.model.group.position);
+    this.rig.cut(this.truck.yaw, true);
+    this.save();
+  }
+  visit(at: { x: number; z: number }) { this.panel.close(); this.transition(() => this.arrive(at)); }
+  /** On to a certain hour, so many days from now, living through each one on the way. */
+  jump(days: number, hour: number, o: { fix?: string; clear?: boolean; to?: { x: number; z: number } } = {}) {
+    this.panel.close();
+    this.transition(() => {
+      if (this.staying || this.boat.voyage) this.toWheel();
+      if (o.fix && !this.works.isDone(o.fix)) this.remake((s) => { s.fixes[o.fix!] = 'done'; });
+      if (!days) this.pass(hour);
+      try { for (let k = 1; k <= days; k++) { this.hud.hush = k < days; this.pass(k < days ? MORNING : hour, true, false); } } finally { this.hud.hush = false; }
+      if (o.clear) this.weather.set('fair', true, 900);
+      if (o.to) this.arrive(o.to);
+    });
+  }
+  testFestival() { this.panel.close(); this.transition(() => { this.arrive(PLACE.quay.drop); this.holdFestival(); }); }
+
   startAgain() {
     this.save(); // so what's put aside is how it was just now
     this.panel.close();
@@ -972,7 +1017,7 @@ export class Game {
   rest(until: number) { this.panel.close(); this.transition(() => this.pass(until)); }
 
   /** Let the hours go by, with everything that happens in them. `overnight` always ends on another day. */
-  private pass(until: number, overnight = false) {
+  private pass(until: number, overnight = false, slept = overnight) {
     const from = this.weather.hour;
     let hours = (until - from + 24) % 24 || 24;
     if (overnight && intoDay(from) + hours < 24) hours += 24;
@@ -982,7 +1027,7 @@ export class Game {
     this.weather.hour = this.lastHour = until;
     if (dawn) { this.state.s.day++; this.calendar(); this.state.s.day--; this.weather.dawn(); this.weather.settle(); }
     this.island.mist.settle(...this.air);
-    if (dawn) this.newDay(ready, overnight); else { this.ripe(ready); this.save(); }
+    if (dawn) this.newDay(ready, slept); else { this.ripe(ready); this.save(); }
     for (const v of this.villagers.values()) v.follow(until, this.player.position, false, true);
     this.makeWay();
   }

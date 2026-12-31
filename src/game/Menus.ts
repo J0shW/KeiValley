@@ -32,6 +32,7 @@ import { LANDINGS, landingIds } from './CoastBoat';
 import { count, cropIds, CROPS, GOODS, goodIds, isGood, yen, type CropId, type GoodId } from './goods';
 import { PLACE, type PlaceId } from './places';
 import { REV, State } from './State';
+import { TestMenu } from './TestMenu';
 
 type Tab = 'quests' | 'map' | 'bag' | 'people' | 'ledger' | 'radio' | 'options';
 /** How it's coming in, for beside the title. */
@@ -51,12 +52,15 @@ export class Menus {
   /** When a job was last taken. The list closes up under your finger, and a second tap shouldn't take the next one too. */
   private took = -1e4;
   /** Options has a second page. */
-  private reading: '' | 'help' | 'save' = '';
+  private reading: '' | 'help' | 'save' | 'test' = '';
+  private test: TestMenu;
+  /** Touches of the word Options, and when the last was. Five in a row opens the testing page. */
+  private taps = { n: 0, at: 0 };
   /** A copy that's been brought in, waiting for a yes. */
   private brought: (Copy & { from: string }) | null = null;
   private pasted = '';
   private saveSays = '';
-  constructor(private g: Game) {}
+  constructor(private g: Game) { this.test = new TestMenu(g, () => { this.reading = ''; }); }
 
   private get s() { return this.g.state.s; }
   private get purse() { return yen(this.s.money); }
@@ -408,7 +412,8 @@ export class Menus {
 
   private notebook = (): View => {
     const tabs = ([['quests', 'Notes'], ['map', 'Map'], ['bag', 'Bag'], ['people', 'People'], ['ledger', 'Ledger'], ['radio', 'Radio'], ['options', 'Options']] as [Tab, string][]).map(([id, label]) => ({ label, icon: id, on: this.tab === id, go: () => { this.tab = id; this.reading = ''; this.sure = false; if (id === 'map') this.g.mapView.home(); } }));
-    return { tabs, ...(this.reading === 'help' ? this.help() : this.reading === 'save' ? this.saving() : this[this.tab]()) };
+    if (this.reading === 'test' && saves.testing) return this.test.view(); // has a row of its own
+    return { tabs, ...(this.reading === 'help' ? this.help() : this.reading === 'save' ? this.saving() : this.reading === 'test' ? this.test.view() : this[this.tab]()) };
   };
 
   private bag(): View {
@@ -546,7 +551,8 @@ export class Menus {
   private options(): View {
     const { g } = this, { touch } = g.input;
     return {
-      title: 'Options', rows: [
+      title: 'Options', onTitle: () => this.knock(), rows: [
+        ...(saves.testing ? [{ title: 'Testing', detail: 'This is a test game. Your own is safe.', buttons: [{ label: 'Open', act: () => { this.reading = 'test'; } }] }] : []),
         { title: 'On the road', head: true },
         this.choose('view', 'Driving view', (Object.keys(VIEWS) as DrivingView[]).map((v) => [v, VIEWS[v].name]), touch ? 'The View button steps through these.' : 'V steps through these.'),
         { title: 'The truck', detail: 'Stuck somewhere? The load comes too.', buttons: [{ label: 'Back to the road', act: () => g.toRoad() }] },
@@ -574,6 +580,12 @@ export class Menus {
         { title: 'Start again', detail: 'Puts everything back to the first morning. This game is put aside, under Your save.', buttons: [{ label: this.sure ? 'Really?' : 'New game', act: () => { if (this.sure) g.startAgain(); this.sure = !this.sure; } }] },
       ],
     };
+  }
+  openTest() { this.open('options'); this.reading = 'test'; this.g.panel.refresh(); }
+  private knock() {
+    const now = performance.now(), t = this.taps;
+    t.n = now - t.at < 900 ? t.n + 1 : 1; t.at = now;
+    if (t.n === 5) { t.n = 0; this.openTest(); }
   }
   openSave() { this.open('options'); this.reading = 'save'; this.g.panel.refresh(); }
   private bring(text: string, from: string) {

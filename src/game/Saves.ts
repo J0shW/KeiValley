@@ -2,18 +2,22 @@
  * Where games are kept, and nothing about what's in them, so it still works when the rest of the game doesn't.
  * `SPARE` is how things stood at the end of the day before. `BEFORE` is whatever the last new game or restored copy replaced.
  */
-const KEY = 'kei-truck-island', SPARE = `${KEY}-spare`, BEFORE = `${KEY}-before`, UNREAD = `${KEY}-unread`, WHO = `${KEY}-who`;
+const GAME = 'kei-truck-island', TESTING = `${GAME}-testing`;
+const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const set = (k: string, v: string) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
+const drop = (k: string) => { try { localStorage.removeItem(k); } catch { /* nothing was kept */ } };
+/** While something is being tried out, all of it goes on under other names, and the real game isn't touched. */
+const testing = get(TESTING) === '1';
+const names = (key: string) => ({ KEY: key, SPARE: `${key}-spare`, BEFORE: `${key}-before`, UNREAD: `${key}-unread`, WHO: `${key}-who` });
+const TEST = names(`${GAME}-test`), { KEY, SPARE, BEFORE, UNREAD, WHO } = testing ? TEST : names(GAME);
 /** What else goes in a copy, so it feels like the same game on the other side. */
-const ALONG = { settings: `${KEY}-settings`, radio: `${KEY}-radio` } as const;
+const ALONG = { settings: `${GAME}-settings`, radio: `${GAME}-radio` } as const;
 
 /** Why it isn't saving: the browser won't have it, there's no room, or the same game is being played in another tab. */
 export type Trouble = 'blocked' | 'full' | 'elsewhere';
 export interface Glance { day: number; money: number }
 export interface Copy extends Glance { text: string; /** When it was made, if it says. */ made?: Date; along: Partial<Record<keyof typeof ALONG, string>> }
 
-const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-const set = (k: string, v: string) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
-const drop = (k: string) => { try { localStorage.removeItem(k); } catch { /* nothing was kept */ } };
 
 /** A day and a purse, or null if it isn't one of ours. */
 export function glance(text: string | null): Glance | null {
@@ -60,20 +64,31 @@ export const saves = {
     if (!set(KEY, text)) return false;
     if (glance(last)) set(BEFORE, last!);
     drop(SPARE); set(WHO, '');
-    for (const k of Object.keys(ALONG) as (keyof typeof ALONG)[]) if (along[k]) set(ALONG[k], along[k]!);
+    if (!testing) for (const k of Object.keys(ALONG) as (keyof typeof ALONG)[]) if (along[k]) set(ALONG[k], along[k]!);
     closed = true;
     return true;
   },
 
+  /** This is only a test game. */
+  testing,
+  /** Try things out from here, or from a new game. Takes hold when the page is loaded again. */
+  startTest(text: string | null) {
+    for (const k of Object.values(TEST)) drop(k);
+    if ((text && !set(TEST.KEY, text)) || !set(TESTING, '1')) { drop(TEST.KEY); return false; }
+    return closed = true;
+  },
+  /** Throw it away, and go back to the real one, which has been where it was all along. */
+  endTest() { drop(TESTING); for (const k of Object.values(TEST)) drop(k); closed = true; },
+
   /** Everything, as text that can be kept anywhere. */
   pack(text: string) {
     const along = Object.fromEntries(Object.entries(ALONG).map(([k, key]) => [k, get(key) ?? undefined]));
-    return JSON.stringify({ game: KEY, made: new Date().toISOString(), save: JSON.parse(text) as unknown, ...along });
+    return JSON.stringify({ game: GAME, made: new Date().toISOString(), save: JSON.parse(text) as unknown, ...along });
   },
   /** The other way. A string is what's wrong with it. */
   unpack(text: string, rev: number): Copy | string {
     try {
-      const raw = JSON.parse(text.trim()) as Record<string, unknown> | null, save = raw?.game === KEY ? raw.save : raw;
+      const raw = JSON.parse(text.trim()) as Record<string, unknown> | null, save = raw?.game === GAME ? raw.save : raw;
       const kept = JSON.stringify(save), g = glance(kept);
       if (!g) return 'That isn\'t a copy of this game.';
       if (Number((save as { rev?: unknown }).rev ?? 1) > rev) return 'That copy is from a newer version. Reload this page, then try again.';
