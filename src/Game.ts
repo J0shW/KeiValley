@@ -18,7 +18,7 @@ import { CANDLES, CHARCOAL, Deliveries, LUNCHES } from './game/Deliveries';
 import { FLASK } from './game/specials';
 import { LogDay } from './game/LogDay';
 import { knock } from './vehicle/Traffic';
-import { ORDER, Race } from './game/Race';
+import { ORDER, Race, type Result as RaceResult } from './game/Race';
 import { NAMES, TeaDays } from './game/TeaDays';
 import { TeaLane } from './world/TeaLane';
 import { Fares } from './game/fares';
@@ -1174,7 +1174,7 @@ export class Game {
   private films!: FilmNight; private fox!: Fox; private boar!: Boar;
   private bathed = 0;
   /** Sat down, or otherwise staying put on purpose. */
-  private get staying() { return this.stand.eating || this.rests.on || this.penalties.on || this.films.watching || this.auction.on || this.stars.watching || this.snow.busy || this.logs.busy; }
+  private get staying() { return this.stand.eating || this.rests.on || this.penalties.on || this.films.watching || this.auction.on || this.stars.watching || this.snow.busy || this.logs.busy || this.race.standing; }
   /** Stay put, looking about you, until it's time to get up. */
   private stay({ x, y, z, yaw }: { x: number; y: number; z: number; yaw: number }, side: number, pitch: number) {
     this.player.setActive(false);
@@ -1240,15 +1240,20 @@ export class Game {
     r.onTalk = (lines, choices, done) => this.dialogue.start('Mr. Shimizu', lines, done, choices, this.portraits.of('keeper'));
     r.onCut = (go) => this.transition(go); r.onRoads = (shut) => this.life.traffic.close(shut);
     r.onPlace = (at) => { this.toWheel(); this.cruise = null; this.sitTruck(at); this.rig.cut(at.yaw, true); this.applyTruck(); };
-    r.onSound = (what) => { if (what === 'tick') this.sound.key(440, 1.6); else if (what === 'go') { this.sound.key(880, 2.2); this.sound.toot(0.5); } else this.sound.done(); };
-    r.onResult = ({ order, place, time, best, prize, first, won }) => {
-      const s = state.s, t = `${Math.floor(time / 60)} minutes and ${Math.round(time % 60)} seconds`; s.following = ''; this.friends.add('keeper', first ? 10 : 4);
-      this.card.show({ jp: '泥', over: 'The mud race', title: `You came ${ORDER[place - 1]}`, lines: [], table: order.map((o, i) => ({ cells: [ORDER[i], o.name, o.time], you: o.you })), button: 'Carry on' }, () => {
-        const says = [place === 1 ? `First place, in ${t}. Congratulations.` : place < 4 ? `${place === 2 ? 'Second' : 'Third'} place, in ${t}. Well done.` : `You came ${ORDER[place - 1]}, in ${t}. ${state.fits('tyres') ? 'The bends are where the time goes.' : 'The others have mud tyres. Daigo sells them, if you mean to come back next year.'}`,
-          ...(prize ? [`Your prize is ${yen(prize)}. Please check it.`] : []), ...(best && !first ? ['That\'s the best time you\'ve had. I\'ve written it in the book.'] : []), ...(first ? ['Please keep your number. Everybody does.'] : []), ...(won ? ['And this is the cup. It\'s small, but it\'s been going since 1961, and your grandfather\'s name is on it twice.'] : [])];
-        const give = (id: string) => { if (!s.owned.includes(id)) { s.owned.push(id); s.worn.push(id); } };
-        r.onTalk(says, [], () => { if (first) give('race-plate'); if (won) give('race-cup'); if (first || won) { this.applyTruck(); this.hud.toast(won ? 'The mud cup, for the dashboard, and your number for the truck' : 'Your number, for both sides of the truck', '泥'); } if (prize) this.sound.coin(); this.save(); });
-      });
+    r.onSound = (what) => { const { sound } = this; if (what === 'tick') sound.key(440, 1.6); else if (what === 'go') { sound.key(880, 2.2); sound.toot(0.5); } else if (what === 'home') sound.done(); else if (what === 'crowd') sound.crowd(); else sound.drum(1, what === 'rim'); };
+    r.onStand = (at) => { this.exitForGood(at); this.stay({ ...at, y: at.y - 0.1 }, 0, 0.2); this.player.model.group.position.y = at.y; };
+    const got: { r?: RaceResult } = {}, give = (id: string) => { const s = state.s; if (!s.owned.includes(id)) { s.owned.push(id); s.worn.push(id); } };
+    r.onResult = (q) => {
+      const { order, place, prize, best, first, won } = (got.r = q); state.s.following = ''; this.friends.add('keeper', first ? 10 : 4);
+      if (first) give('race-plate'); if (won) give('race-cup');
+      this.card.show({ jp: '泥', over: 'The mud race', title: `You came ${ORDER[place - 1]}`, lines: [], table: order.map((o, i) => ({ cells: [ORDER[i], o.name, o.time], you: o.you })), notes: [
+        ...(prize ? [`Your prize is ${yen(prize)}.`] : []), ...(best && !first ? ['That\'s your best time so far.'] : []), ...(won ? ['The cup is yours too. It\'s small, but it\'s been going since 1961, and Grandpa\'s name is on it twice.'] : []), ...(first ? ['You get to keep your number.'] : []), ...(place > 3 && !state.fits('tyres') ? ['Most of the others have mud tyres. Daigo sells them.'] : []),
+      ], button: 'Drive home' }, () => r.finish());
+    };
+    // The truck is back on Grandpa's drive, with you in it
+    r.onHome = () => {
+      const { x, z, yaw } = TRUCK_SPAWN; r.onPlace({ x, y: this.island.terrain.heightAt(x, z) + 0.05, z, yaw }); const q = got.r;
+      if (q?.won) this.hud.toast('The mud cup, for the dashboard, and your number for the truck', '泥'); else if (q?.first) this.hud.toast('Your number, for both sides of the truck', '泥'); if (q?.prize) this.sound.coin();
     };
   }
   /** The truck and its load, set down somewhere exactly. */
@@ -1385,7 +1390,7 @@ export class Game {
     this.islets.update(dt, eye, this.driving || skiff.aboard ? null : this.player.position, bow, skiff.yaw);
   }
   private animals(dt: number) {
-    document.body.classList.toggle('film', this.films.watching || this.auction.on || this.stars.watching);
+    document.body.classList.toggle('film', this.films.watching || this.auction.on || this.stars.watching || this.race.filming);
     document.body.classList.toggle('bidding', this.auction.on); document.body.classList.toggle('counting', this.stars.watching);
     if (this.films.watching || this.auction.on) { this.weather.hour = this.lastHour = this.hour0; return; }
     const v = { dt, hour: this.weather.hour, you: this.player.position, pace: this.player.speed, truck: this.truck.model.group.position, truckSpeed: this.truck.speed, horn: this.driving && this.input.held('KeyH'), driving: this.driving, calm: !this.typhoon.raging && this.weather.now.rain < 0.5 && !this.boat.voyage };
@@ -1393,6 +1398,7 @@ export class Game {
   }
   private kickSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.penalties.prompt, use: () => this.penalties.kick() };
   private teaSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.tea.asking, use: () => this.tea.answer() };
+  private raceSkip: Spot = { x: 0, z: 0, r: 0, prompt: () => 'Skip', use: () => this.race.skip() };
   private raceSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.race.asking, use: () => this.race.ask() };
   private logSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.logs.asking, use: () => this.logs.answer() };
   private leverSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.logs.prompt, use: () => this.logs.pull() };
@@ -1575,7 +1581,7 @@ export class Game {
     this.wrapUp(dt);
     this.player.update(dt, this.physics.alpha);
     if (this.stand.natsue.talking && !this.panel.open) this.stand.natsue.talking = false;
-    if (this.staying && !this.auction.on && !this.snow.busy && !this.logs.busy && !busy && !this.fading && Math.hypot(this.input.moveX, this.input.moveY) > 0.5) this.riseUp();
+    if (this.staying && !this.race.standing && !this.auction.on && !this.snow.busy && !this.logs.busy && !busy && !this.fading && Math.hypot(this.input.moveX, this.input.moveY) > 0.5) this.riseUp();
     this.rests.update(dt); this.camp.update(dt, this.weather.night, this.player.position, this.player.yaw, this.rig.heading, !this.driving && !busy && !this.fading); this.penalties.update(dt); this.films.update(dt);
     this.auction.update(dt, this.rig.camera.position); this.stars.update(dt, this.rig.camera.position, busy);
     this.snow.update(dt, { eye: this.rig.camera.position, me: this.playing && !this.skiff.aboard ? this.player.position : null, driving: this.driving, busy });
@@ -1590,7 +1596,7 @@ export class Game {
       walker: this.driving ? truckAt : this.player.position,
       truck: truckAt, truckYaw: this.truck.yaw, truckSpeed: this.truck.speed, body: this.truck.model.group, from: voyage ? 8.4 : this.skiff.aboard ? 6.6 : undefined, trail: this.skiff.aboard && !this.fishing.busy ? { yaw: this.skiff.yaw, pace: this.skiff.speed } : undefined,
     }, look, this.input.takeWheel());
-    this.films.frame(this.rig.camera, look, dt); this.auction.frame(this.rig.camera, dt); this.stars.frame(this.rig.camera, look, dt);
+    this.films.frame(this.rig.camera, look, dt); this.auction.frame(this.rig.camera, dt); this.stars.frame(this.rig.camera, look, dt); this.race.frame(this.rig.camera);
     this.meteors.update(dt, this.rig.camera, !this.stars.watching);
 
     const inCab = this.driving && this.rig.inCab;
@@ -1603,7 +1609,8 @@ export class Game {
     this.island.lamps.moving = this.boat.afloat ? [...this.life.traffic.lamps, ...this.boat.lamps] : this.life.traffic.lamps;
     if (this.skiff.lamps.length && this.skiff.afloat) this.island.lamps.moving = [...this.island.lamps.moving, ...this.skiff.lamps];
     this.tea.update(dt, { eye: this.rig.camera.position, driving: this.driving, busy });
-    this.race.update(dt, { eye: this.rig.camera.position, at: this.driving ? truckAt : this.player.position, driving: this.driving, busy: !this.playing || this.fading || this.dialogue.open || this.panel.open });
+    this.race.update(dt, { eye: this.rig.camera.position, at: this.driving ? truckAt : this.player.position, driving: this.driving, busy: !this.playing || this.fading || this.dialogue.open || this.panel.open || this.card.open });
+    if (this.race.standing && !this.driving) this.player.model.update(dt, { speed: 0, grounded: true, rising: 0, carrying: false, seated: false, steer: 0, doing: this.race.doing });
     this.logs.update(dt, { eye: this.rig.camera.position, driving: this.driving, busy });
     if (this.snow.carrying && !this.driving) this.island.lamps.moving = [...this.island.lamps.moving, this.snow.carried];
     if (this.potato.aboard) this.island.lamps.moving = [...this.island.lamps.moving, ...this.potato.lamps];
@@ -1906,6 +1913,7 @@ export class Game {
     else if (this.action?.type === 'exit' && this.race.asking) this.action = { type: 'use', spot: this.raceSpot, prompt: this.race.asking };
     else if (this.action?.type === 'exit' && this.logs.asking) this.action = { type: 'use', spot: this.logSpot, prompt: this.logs.asking };
     if (this.race.held) this.action = null;
+    if (this.race.filming && !this.fading && !this.dialogue.open && !this.panel.open && !this.card.open) this.action = { type: 'use', spot: this.raceSkip, prompt: 'Skip' };
     if (this.action?.type === 'use' && this.action.spot.seat && this.rests.price && !this.input.touch) this.action.prompt += ', or R just to sit';
     const tent = this.action?.type === 'use' && this.action.spot === this.camp.door;
     if (tent && !this.input.touch) (this.action as { prompt: string }).prompt += ', or R to pack up';
@@ -2149,7 +2157,7 @@ export class Game {
   // ---- safety nets ---------------------------------------------------------------
 
   private resetTruck(toRoad: boolean) {
-    if (this.race.on) { if (!this.race.held) this.transition(() => { this.sitTruck(this.race.back); this.rig.cut(this.truck.yaw, true); }); return; }
+    if (this.race.on) { if (!this.race.held && !this.race.filming) this.transition(() => { this.sitTruck(this.race.back); this.rig.cut(this.truck.yaw, true); }); return; }
     this.transition(() => this.cargo.carryAcross(() => this.truck.recover(toRoad, this.route.way.length ? this.route.next : undefined)));
   }
   private transition(fn: () => void) {

@@ -38,6 +38,8 @@ export class Resident {
   }
   /** Something particular, straight away. */
   act(doing: Doing) { if (this.who.doing[0] === doing) return; this.who.doing = [doing]; this.doing = doing; }
+  /** Somewhere else, all at once. */
+  move(at: { x: number; z: number; yaw: number }) { this.who.at = at; this.indoors = true; this.model.group.removeFromParent(); }
   get sits() { return this.who.doing[0] === 'sit'; }
   update(dt: number, eye: Vector3, hour: number, here: boolean, rain: number, ground: (x: number, z: number) => number) {
     const { at, hours } = this.who, away = Math.hypot(at.x - eye.x, at.z - eye.z), out = here && hours.some(([a, b]) => hour >= a && hour < b) && away < NEAR;

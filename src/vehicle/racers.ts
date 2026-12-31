@@ -6,16 +6,18 @@ import { HIP } from '../player/rig';
 import { PLANS, type VehicleKind } from '../world/vehicles';
 import { Bits } from './campModels';
 import { numberPlate } from './numberPlate';
+import { helmet } from './Rider';
 import { axleOf, HEAD, shapeOf, SKIN } from './Traffic';
 
 /** Something with a farm smell to it, and a market one. */
-export type RacerKind = VehicleKind | 'tractor' | 'turret';
+export type RacerKind = VehicleKind | 'tractor' | 'turret' | 'dirtbike';
 interface Build { L: number; W: number; H: number; axles: [number, number]; r: [number, number] }
 /** Where somebody sits or stands in the open, and what they hold on to. */
-interface Perch { y: number; z: number; grip: Vector3; stands?: boolean }
-const OWN: Record<'tractor' | 'turret', Build & { perch: Perch }> = {
+interface Perch { y: number; z: number; grip: Vector3; stands?: boolean; astride?: number }
+const OWN: Record<'tractor' | 'turret' | 'dirtbike', Build & { perch: Perch }> = {
   tractor: { L: 2.75, W: 1.5, H: 1.5, axles: [0.95, -0.55], r: [0.33, 0.56], perch: { y: 1.02, z: -0.6, grip: new Vector3(0.15, 1.27, -0.14) } },
   turret: { L: 2.75, W: 1.2, H: 1.3, axles: [0.95, -0.85], r: [0.2, 0.2], perch: { y: 0.47, z: 0.28, grip: new Vector3(0.24, 1.2, 0.62), stands: true } },
+  dirtbike: { L: 2.05, W: 0.72, H: 1.5, axles: [0.72, -0.7], r: [0.345, 0.33], perch: { y: 0.93, z: -0.26, grip: new Vector3(0.36, 1.13, 0.34), astride: 1 } },
 };
 const M = (color: string, o = {}) => new MeshStandardMaterial({ color, roughness: 0.5, ...o });
 const red = M('#b23c2a', { roughness: 0.42 }), black = M('#232526', { roughness: 0.85 }), dark = M('#3b3e40'), rim = M('#e0a93a'), steel = M('#9aa09f', { roughness: 0.4, metalness: 0.5 }), blue = M('#3f6f8f'), plank = M('#9a7a52', { roughness: 0.9 }), foam = M('#eef1ee', { roughness: 0.8 }), lens = M('#fff1cf', { emissive: '#ffedc4', emissiveIntensity: 0.25 });
@@ -58,6 +60,30 @@ function turret() {
   return { body: b.group(), front: f.group(), rear: r.group() };
 }
 
+/** All suspension and no lights: a high seat, a high mudguard, and a lot of mud to come. */
+const teal = M('#1f7f8c', { roughness: 0.35 }), cream = M('#f0ead8', { roughness: 0.45 }), gold = M('#c99a3f', { roughness: 0.35, metalness: 0.5 });
+function dirtbike() {
+  const b = new Bits(), f = new Bits(), r = new Bits();
+  b.put(new SphereGeometry(0.5, 16, 12).scale(0.25, 0.24, 0.5), teal, 0, 0.93, 0.13, 0.2); b.block(0.2, 0.07, 0.72, black, 0, 0.965, -0.36, 0.03); b.block(0.16, 0.05, 0.4, cream, 0, 0.95, -0.82, 0.02);
+  for (const k of [1, -1]) {
+    b.put(new BoxGeometry(0.025, 0.24, 0.4), teal, k * 0.13, 0.8, 0.22, 0.25); b.put(new BoxGeometry(0.02, 0.2, 0.32), cream, k * 0.115, 0.82, -0.52, 0.1);
+    b.bar([k * 0.095, 1.06, 0.4], [k * 0.095, 0.62, 0.58], 0.03, gold); b.bar([k * 0.095, 0.66, 0.56], [k * 0.095, 0.345, 0.72], 0.02, steel);
+    b.bar([k * 0.09, 0.42, -0.1], [k * 0.09, 0.33, -0.7], 0.022, steel); b.bar([k * 0.08, 1.07, 0.4], [k * 0.36, 1.13, 0.34], 0.013, steel); b.bar([k * 0.26, 1.115, 0.36], [k * 0.38, 1.133, 0.335], 0.02, black);
+    b.bar([k * 0.09, 0.37, -0.02], [k * 0.23, 0.36, -0.04], 0.014, steel); b.bar([k * 0.07, 0.86, 0.36], [k * 0.08, 0.4, 0.26], 0.02, dark); b.bar([k * 0.08, 0.4, 0.26], [k * 0.08, 0.38, -0.12], 0.02, dark);
+  }
+  b.bar([0, 1.12, 0.38], [0, 0.88, 0.42], 0.03, dark); b.bar([0, 0.86, -0.28], [0, 0.45, -0.2], 0.035, gold);
+  b.block(0.22, 0.24, 0.32, dark, 0, 0.46, 0.06, 0.05); for (let i = 0; i < 4; i++) b.block(0.17, 0.02, 0.17, steel, 0, 0.61 + i * 0.045, 0.12);
+  b.bar([0.06, 0.68, 0.2], [0.13, 0.55, 0.22], 0.022, steel); b.bar([0.13, 0.55, 0.22], [0.14, 0.72, -0.35], 0.022, steel); b.bar([0.14, 0.72, -0.35], [0.14, 0.83, -0.8], 0.042, steel);
+  // Mudguards, well clear of the wheels
+  b.put(new BoxGeometry(0.15, 0.02, 0.62), cream, 0, 0.83, 0.86, -0.1); b.put(new BoxGeometry(0.17, 0.02, 0.36), cream, 0, 0.93, -1.0, 0.25);
+  for (const [w, R] of [[f, 0.345], [r, 0.33]] as const) {
+    w.put(new TorusGeometry(R - 0.05, 0.05, 10, 30).rotateY(Math.PI / 2), black); w.put(new TorusGeometry(R - 0.1, 0.014, 6, 30).rotateY(Math.PI / 2), gold); w.put(new CylinderGeometry(0.045, 0.045, 0.15, 12).rotateZ(Math.PI / 2), steel);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; w.bar([0, 0, 0], [0, Math.cos(a) * (R - 0.1), Math.sin(a) * (R - 0.1)], 0.004, steel); }
+    for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2; w.put(new BoxGeometry(i % 2 ? 0.09 : 0.05, 0.022, 0.032), black, 0, Math.cos(a) * R, Math.sin(a) * R, a); }
+  }
+  return { body: b.group(), front: f.group(), rear: r.group() };
+}
+
 /** One of the others in a race: the vehicle, whoever is in it, and the space it takes up. Moved from outside. */
 export class Racer {
   readonly group = new Group();
@@ -71,11 +97,12 @@ export class Racer {
 
   constructor(readonly who: VillagerId, readonly name: string, readonly kind: RacerKind, color: number, number: number, physics: Physics) {
     let plate: [y: number, z: number, size: number, x: number];
-    if (kind === 'tractor' || kind === 'turret') {
-      const own = OWN[kind], parts = kind === 'tractor' ? tractor() : turret(); this.size = own; this.r = own.r; this.front = parts.front; this.rear = parts.rear; this.group.add(parts.body); this.perch = own.perch;
-      const def = CAST.find((c) => c.id === who)!; this.rider = new CharacterModel(who, def.look); this.rider.lead = true; this.group.add(this.rider.group);
+    if (kind === 'tractor' || kind === 'turret' || kind === 'dirtbike') {
+      const own = OWN[kind], parts = kind === 'tractor' ? tractor() : kind === 'turret' ? turret() : dirtbike(); this.size = own; this.r = own.r; this.front = parts.front; this.rear = parts.rear; this.group.add(parts.body); this.perch = own.perch;
+      const def = CAST.find((c) => c.id === who)!; this.rider = new CharacterModel(who, def.look); this.rider.lead = true; this.group.add(this.rider.group); if (own.perch.astride) this.rider.wear(helmet(4));
       const { stands, y, z } = own.perch, tall = def.look.height ?? 1; this.rider.group.position.set(0, stands ? y : y - (HIP - 0.085) * tall, z);
-      plate = kind === 'tractor' ? [1.0, 0.72, 0.32, 0.29] : [0.66, -0.75, 0.34, 0.545];
+      plate = kind === 'tractor' ? [1.0, 0.72, 0.32, 0.29] : kind === 'turret' ? [0.66, -0.75, 0.34, 0.545] : [0.82, -0.52, 0.22, 0.128];
+      if (own.perch.astride) { const m = new Mesh(new PlaneGeometry(0.24, 0.24), numberPlate(number)); m.position.set(0, 1.0, 0.5); m.rotation.x = -0.35; this.group.add(m); }
     } else {
       const s = shapeOf(kind, color), p = PLANS[kind]; this.size = p; this.r = [p.r, p.r]; const add = (g: BufferGeometry, m: MeshStandardMaterial) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = true; this.group.add(o); };
       add(s.body, SKIN); add(s.head, HEAD); add(s.tail, SKIN); this.front = new Mesh(axleOf(kind), SKIN); this.rear = new Mesh(axleOf(kind), SKIN); plate = kind === 'ktruck' ? [0.66, 0.78, 0.36, p.W / 2] : [0.7, 0.62, 0.38, p.W / 2];
@@ -84,7 +111,7 @@ export class Racer {
     const [y, z, big, x] = plate; for (const k of [1, -1]) { const m = new Mesh(new PlaneGeometry(big, big).rotateY((k * Math.PI) / 2), numberPlate(number)); m.position.set(k * (x + 0.012), y, z); this.group.add(m); }
     this.solid = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); this.solid.setEnabled(false);
     physics.world.createCollider(yielding(RAPIER.ColliderDesc.cuboid(this.size.W / 2, this.size.H * 0.42, this.size.L / 2).setTranslation(0, this.size.H * 0.5, 0)), this.solid);
-    const w = kind === 'turret' ? 0.46 : this.size.W / 2 - 0.16; this.marks = [{ x: -w, z: r }, { x: w, z: r }];
+    const w = kind === 'dirtbike' ? 0.02 : kind === 'turret' ? 0.46 : this.size.W / 2 - 0.16; this.marks = [{ x: -w, z: r }, { x: w, z: r }];
   }
   get position() { return this.group.position; }
   /** For whoever is keeping track of the ruts. */
@@ -112,7 +139,7 @@ export class Racer {
     void m.sketch(); if (away < 36 && !m.finished) void m.refine(); this.group.updateWorldMatrix(true, false);
     const c = Math.cos(this.turn), s = Math.sin(this.turn); this.hands.forEach((h, i) => { const x = i ? p.grip.x : -p.grip.x; h.set(x * c, p.grip.y + (p.stands ? 0 : x * s * 0.5), p.grip.z - x * s * (p.stands ? 1 : 0.6)); this.group.localToWorld(h); });
     m.detail(away < 28 ? 0 : 20);
-    m.update(Math.min(this.owed, 1), { speed: 0, grounded: true, rising: 0, carrying: false, seated: !p.stands, astride: 0, steer: this.turn, hold: { at: this.hands, sure: 1, standing: p.stands } }); this.owed = 0;
+    m.update(Math.min(this.owed, 1), { speed: 0, grounded: true, rising: 0, carrying: false, seated: !p.stands, astride: p.astride ?? 0, steer: this.turn, hold: { at: this.hands, sure: 1, standing: p.stands } }); this.owed = 0;
   }
   leave() { this.group.removeFromParent(); this.solid.setEnabled(false); this.near = false; }
 }

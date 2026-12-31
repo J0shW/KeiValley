@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, type BufferGeometry, type Material } from 'three';
+import { BoxGeometry, Color, CylinderGeometry, DoubleSide, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, type BufferGeometry, type Material } from 'three';
 import { RAPIER, type Physics } from '../core/Physics';
 import { Bits } from '../vehicle/campModels';
 import { canvasTexture } from '../world/textures';
@@ -63,4 +63,27 @@ export class Signs {
     this.group.add(b.group(), all); this.group.visible = false;
   }
   show(on: boolean) { if (on === this.group.visible) return; this.group.visible = on; for (const s of this.solid) s.setEnabled(on); }
+}
+
+/** Three steps with a striped skirt, a mat, and paper coming down on whoever is stood on them. */
+export class Podium {
+  readonly group = new Group(); private paper: InstancedMesh; private bits: { x: number; y: number; z: number; v: number; a: number; w: number }[] = []; private falling = 0; private m = new Matrix4(); private q = new Quaternion(); private e = new Euler();
+  /** Where each of them stands, from the middle: across (to the right, seen from in front) and up. */
+  static readonly STEP: [number, number][] = [[0, 0.78], [-1.3, 0.52], [1.3, 0.32]];
+  constructor() {
+    const top = M('#c9a56c'), stripes = (n: string, tall: number) => new MeshStandardMaterial({ roughness: 0.95, map: canvasTexture(256, Math.round(256 * tall / 1.26), (g, w, h) => {
+      for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#c23b2a' : '#f6f0e0'; g.fillRect((i * w) / 9, 0, w / 9 + 1, h); } g.fillStyle = '#5a4030'; g.fillRect(0, 0, w, 8);
+      const r = h * 0.36; g.fillStyle = '#f6f0e0'; g.beginPath(); g.arc(w / 2, h / 2 + 4, r, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#5a4030'; g.stroke(); g.fillStyle = '#5a4030'; g.font = `900 ${Math.round(r * 1.5)}px "Zen Maru", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, w / 2, h / 2 + 4 + r * 0.08);
+    }) });
+    Podium.STEP.forEach(([x, y], i) => { const cloth = stripes(String(i + 1), y), o = new Mesh(new BoxGeometry(1.26, y, 1.1), [cloth, cloth, top, top, cloth, cloth]); o.position.set(x, y / 2, 0); o.castShadow = o.receiveShadow = true; this.group.add(o); });
+    const dyes = ['#c8412e', '#f1e6cb', '#4f86a0', '#e0b23c', '#7fa65a']; this.paper = new InstancedMesh(new PlaneGeometry(0.055, 0.085), new MeshStandardMaterial({ side: DoubleSide, roughness: 0.8 }), 220); this.paper.frustumCulled = false; this.paper.visible = false;
+    for (let i = 0; i < 220; i++) { this.bits.push({ x: (Math.random() - 0.5) * 6.4, y: 3.4 + Math.random() * 5.5, z: (Math.random() - 0.5) * 3.4 - 0.4, v: 0.8 + Math.random() * 0.6, a: Math.random() * 6, w: 2 + Math.random() * 4 }); this.paper.setColorAt(i, new Color(dyes[i % dyes.length])); }
+    this.group.add(this.paper); this.group.visible = false;
+  }
+  throw() { this.falling = 0.01; this.paper.visible = true; }
+  clear() { this.falling = 0; this.paper.visible = this.group.visible = false; }
+  update(dt: number) {
+    if (!this.falling) return; const t = (this.falling += dt);
+    this.bits.forEach((b, i) => { const y = Math.max(0.03, b.y - b.v * t), down = y <= 0.03; this.e.set(down ? Math.PI / 2 : b.a + b.w * t, b.a, down ? 0 : t * b.w * 0.6); this.m.makeRotationFromQuaternion(this.q.setFromEuler(this.e)).setPosition(b.x + (down ? 0 : Math.sin(t * 1.7 + b.a) * 0.22), y, b.z); this.paper.setMatrixAt(i, this.m); }); this.paper.instanceMatrix.needsUpdate = true;
+  }
 }
