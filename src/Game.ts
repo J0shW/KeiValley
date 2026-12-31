@@ -885,7 +885,7 @@ export class Game {
   }
   visit(at: { x: number; z: number }) { this.panel.close(); this.transition(() => this.arrive(at)); }
   /** On to a certain hour, so many days from now, living through each one on the way. */
-  jump(days: number, hour: number, o: { fix?: string; clear?: boolean; to?: { x: number; z: number } } = {}) {
+  jump(days: number, hour: number, o: { fix?: string; clear?: boolean; event?: EventId; to?: { x: number; z: number } } = {}) {
     this.panel.close();
     this.transition(() => {
       if (this.staying || this.boat.voyage) this.toWheel();
@@ -893,6 +893,7 @@ export class Game {
       if (!days) this.pass(hour);
       try { for (let k = 1; k <= days; k++) { this.hud.hush = k < days; this.pass(k < days ? MORNING : hour, true, false); } } finally { this.hud.hush = false; }
       if (o.clear) this.weather.set('fair', true, 900);
+      if (o.event) this.follow(titleOf(o.event));
       if (o.to) this.arrive(o.to);
     });
   }
@@ -1198,6 +1199,7 @@ export class Game {
     l.onEnd = () => this.logsIn();
     const h = (this.tea = new TeaDays(state, this.scene, this.physics, new TeaLane(t, this.physics, this.scene), this.cargo, this.truck, this.spots, t, this.weather, (i) => this.physics.snap(i.body), () => this.villagers.get('kiyo')!, (x, z, near) => this.floor(x, z, near), () => this.typhoon.raging || this.festival.visible));
     h.onNote = (text) => this.hud.toast(text, '茶'); h.onSay = (who, text) => this.bubbles.say(who, text); h.onChange = () => this.save(); h.onEnd = () => this.teaIn();
+    h.onStart = () => this.follow(titleOf('tea'));
     h.onTalk = (who, lines, choices) => this.dialogue.start(who, lines, undefined, choices, this.portraits.of('kiyo'));
     h.onSound = (what) => { if (what === 'take') this.sound.rustle(); else if (what === 'down') this.sound.thud(0.7); else this.sound.done(); };
     h.onPluck = (note) => { this.sound.rustle(); this.sound.key(note, 1.3); };

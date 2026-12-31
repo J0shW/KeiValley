@@ -52,6 +52,8 @@ export class TeaDays {
   onPluck: (note: number) => void = () => {};
   /** Leaves in the air, or steam off the roof. */
   onAir: (what: 'leaf' | 'steam', at: Vector3) => void = () => {};
+  /** Kiyo has told you what's wanted. */
+  onStart: () => void = () => {};
   onEnd: () => void = () => {};
   onChange: () => void = () => {};
 
@@ -159,7 +161,8 @@ export class TeaDays {
     const { log } = this;
     if (log.in && (log.in >= WANTED || this.weather.hour >= NOON)) { this.finish(); return; }
     if (this.weather.hour >= NOON) { this.onTalk('Kiyo', ['It\'s past noon, and the sun\'s been on them. We stop here for this year.', 'We\'ll do it again next summer. The hill will still be here.']); return; }
-    this.onTalk('Kiyo', ['The whole hill is ready at once. We have two mornings, and after that the leaves are too tough.', `There are six people picking along the lane, with a basket each. If you pick one yourself, that makes ${WANTED}. I need them here before noon.`, 'Leaves spoil if they get hot. Keep the truck moving, and the wind will cool them. But don\'t go fast, or they\'ll spill.', this.coaled ? 'I\'ve got Kanbe\'s charcoal lit already. It burns evenly. Nothing else does.' : 'I\'m short of charcoal this year. Kanbe\'s is the best, if anybody were coming from the sawmill.']);
+    this.onStart();
+    this.onTalk('Kiyo', ['The whole hill is ready at once. We have two mornings, and after that the leaves are too tough.', `There are six people picking, all the way back down the lane, with a basket each. Stop beside them and they\'ll lift it on. If you pick one yourself, that makes ${WANTED}. I need them here before noon.`, 'Leaves spoil if they get hot. Keep the truck moving, and the wind will cool them. But don\'t go fast, or they\'ll spill.', this.coaled ? 'I\'ve got Kanbe\'s charcoal lit already. It burns evenly. Nothing else does.' : 'I\'m short of charcoal this year. Kanbe\'s is the best, if anybody were coming from the sawmill.']);
   }
   private finish() {
     const { log } = this; if (log.done) return; log.done = true; this.earned = Math.round((log.good * PAY + (log.picked >= MINE.patches * MINE.each ? OWN : 0)) * (this.coaled ? 1.25 : 1) / 10) * 10; this.state.s.money += this.earned; this.onEnd();
