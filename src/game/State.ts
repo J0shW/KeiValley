@@ -150,6 +150,8 @@ export interface GameState {
   wish?: { day: number; luck: Luck };
   /** Kiyo's tea: baskets in, how fresh they were all told, whose have been taken, how many pinches of your own row are done, and what it was called. */
   tea?: { day: number; in: number; good: number; taken: number[]; picked: number; done?: boolean; coal?: number; name?: string; named?: number; years?: number };
+  /** The mud race: the day of the last one, how many you've finished, won, and the best you've done. */
+  race?: { day: number; years: number; won?: number; best?: number; place?: number };
   /** Kanbe's logs: how many are in, how many were dropped, and how far the big one has got. */
   logs?: { day: number; in: number; fed?: boolean; dropped?: number; big?: 'offered' | 'ride' | 'saw' | 'cut'; done?: boolean; years?: number };
   /** Okuyama's snow lanterns: how well each of yours was packed (-1 for one that has been driven over), and who the last was for. */

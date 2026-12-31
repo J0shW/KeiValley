@@ -29,6 +29,10 @@ const MAKE: Record<string, (put: Put) => void> = {
     p(new CylinderGeometry(0.021, 0.021, 0.046, 26), mat('#3f6b46', 0.4), 0, 0.023, 0); p(new CylinderGeometry(0.0222, 0.0222, 0.013, 26), mat('#2f5236', 0.35), 0, 0.048, 0); p(new CylinderGeometry(0.0215, 0.0215, 0.02, 14, 1, true, -0.55, 1.1), mat('#f3ecd8', 0.8), 0, 0.021, 0);
     p(new SphereGeometry(0.0055, 10, 6).scale(0.55, 1.15, 0.2), mat('#6f9c45', 0.7), 0, 0.021, 0.0215);
   },
+  'race-cup': (p) => {
+    const brass = new MeshStandardMaterial({ color: '#d2a03a', roughness: 0.28, metalness: 0.6 }); p(new CylinderGeometry(0.017, 0.02, 0.012, 20), mat('#4a3426', 0.5), 0, 0.006, 0); p(new CylinderGeometry(0.0045, 0.009, 0.016, 14), brass, 0, 0.02, 0);
+    p(new CylinderGeometry(0.0205, 0.0085, 0.028, 22), brass, 0, 0.042, 0); p(new CylinderGeometry(0.022, 0.022, 0.003, 22), brass, 0, 0.0565, 0); for (const k of [-1, 1]) p(new SphereGeometry(0.0085, 10, 8).scale(0.9, 1.25, 0.3), brass, k * 0.0215, 0.045, 0);
+  },
   'snow-light': (p) => {
     p(new CylinderGeometry(0.018, 0.0235, 0.046, 22), new MeshStandardMaterial({ color: '#e6eef6', roughness: 0.25, emissive: '#ff9a4a', emissiveIntensity: 0.22 }), 0, 0.026, 0); p(new CylinderGeometry(0.027, 0.029, 0.006, 24), mat('#5b4433', 0.6), 0, 0.003, 0);
     const hot = new MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ff9d3f', emissiveIntensity: 1.5 }); p(new BoxGeometry(0.014, 0.014, 0.004), hot, 0, 0.014, 0.0215); p(new CylinderGeometry(0.007, 0.007, 0.004, 14).rotateX(Math.PI / 2), hot, 0, 0.021, 0.021);
@@ -36,7 +40,7 @@ const MAKE: Record<string, (put: Put) => void> = {
   'toy-duck': (p) => { const yellow = mat('#f2c230', 0.35); p(new SphereGeometry(0.025, 16, 12).scale(0.9, 0.72, 1.15), yellow, 0, 0.018, -0.004); p(new SphereGeometry(0.0165, 14, 12), yellow, 0, 0.044, 0.01); p(new ConeGeometry(0.0095, 0.016, 8), yellow, 0, 0.028, -0.031, -0.9); p(new SphereGeometry(0.0075, 10, 8).scale(1.25, 0.45, 1.2), mat('#e2762a'), 0, 0.041, 0.0265); eyes(p, 0.0085, 0.049, 0.0228, 0.0026); },
 };
 /** Where each has settled along the dashboard, on the passenger's side of the dials. */
-const PLACE: Record<string, [number, number]> = { 'toy-duck': [0.01, 1.35], 'toy-squid': [0.1, 1.42], 'toy-daruma': [0.29, 1.36], 'toy-frog': [0.37, 1.35], 'toy-truck': [0.455, 1.355], 'toy-onigiri': [0.54, 1.35], 'star-stone': [0.195, 1.33], 'snow-light': [0.105, 1.335], 'tea-tin': [0.245, 1.345] };
+const PLACE: Record<string, [number, number]> = { 'toy-duck': [0.01, 1.35], 'toy-squid': [0.1, 1.42], 'toy-daruma': [0.29, 1.36], 'toy-frog': [0.37, 1.35], 'toy-truck': [0.455, 1.355], 'toy-onigiri': [0.54, 1.35], 'star-stone': [0.195, 1.33], 'snow-light': [0.105, 1.335], 'tea-tin': [0.245, 1.345], 'race-cup': [0.42, 1.425] };
 
 export function buildToys(worn: string[]) {
   const all = new Group();

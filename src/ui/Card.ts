@@ -1,5 +1,5 @@
 import { ownClicks } from './ownClicks';
-export interface CardText { jp: string; title: string; lines: string[]; /** Above the title. */ over?: string; /** A letter is set in a hand, and signed. */ letter?: boolean; /** Seen in the dark, so nothing on it is white. */ dark?: boolean; button?: string; /** Something printed on it, brought down with a thump. */ print?: HTMLElement }
+export interface CardText { jp: string; title: string; lines: string[]; /** Above the title. */ over?: string; /** A letter is set in a hand, and signed. */ letter?: boolean; /** Seen in the dark, so nothing on it is white. */ dark?: boolean; button?: string; /** Something printed on it, brought down with a thump. */ print?: HTMLElement; /** Who came where: place, name and time, with yours picked out. */ table?: { cells: string[]; you: boolean }[] }
 
 /** A sheet of paper held up in front of you: chapter openings and letters. */
 export class Card {
@@ -22,7 +22,8 @@ export class Card {
     sheet.className = `sheet${c.letter ? ' letter' : ''}${c.dark ? ' dark' : ''}`;
     words.className = 'words';
     c.lines.forEach((l, i) => words.append(add('p', i === c.lines.length - 1 && c.letter ? 'sign' : '', l, i + 1)));
-    body.append(...(c.over ? [add('span', 'over', c.over)] : []), add('h2', '', c.title), words, add('button', '', c.button ?? 'Begin', c.lines.length + 2));
+    if (c.table) { const t = document.createElement('ol'); t.className = 'places'; c.table.forEach(({ cells, you }, i) => { const li = document.createElement('li'); li.classList.toggle('you', you); li.style.setProperty('--i', String(i + 1)); li.append(...cells.map((x) => Object.assign(document.createElement('span'), { textContent: x }))); t.append(li); }); words.append(t); }
+    body.append(...(c.over ? [add('span', 'over', c.over)] : []), add('h2', '', c.title), words, add('button', '', c.button ?? 'Begin', c.lines.length + (c.table?.length ?? 0) + 2));
     if (c.print) { const page = document.createElement('div'); page.className = 'print'; page.append(c.print); sheet.append(page, body); } else sheet.append(add('div', 'jp', c.jp), body);
     this.root.replaceChildren(sheet);
     this.root.setAttribute('aria-label', c.title);

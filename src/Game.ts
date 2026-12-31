@@ -17,6 +17,8 @@ import { Radio } from './audio/Radio';
 import { CANDLES, CHARCOAL, Deliveries, LUNCHES } from './game/Deliveries';
 import { FLASK } from './game/specials';
 import { LogDay } from './game/LogDay';
+import { knock } from './vehicle/Traffic';
+import { ORDER, Race } from './game/Race';
 import { NAMES, TeaDays } from './game/TeaDays';
 import { TeaLane } from './world/TeaLane';
 import { Fares } from './game/fares';
@@ -169,6 +171,8 @@ const NEWS = 'Something new in Minato';
 const BY_SEA = 4;
 /** Where Grandpa waits, at the cape landing. */
 const MEET = { x: 2330.5, z: -668.4, yaw: -1.9 };
+type Passing = { near: number; speed: number; big: number };
+const louder = (a: Passing, b: Passing) => (b.near > a.near ? b : a);
 /** What the hall piano plays under each film: semitones from an A, with rests. */
 const TUNES: (number | null)[][] = [
   [0, 4, 7, 4, 9, 7, 4, null, 2, 5, 9, 5, 7, 4, 0, null], [0, null, 0, 1, 0, null, 6, null, 0, null, 0, 1, 8, 6, 1, null],
@@ -712,7 +716,7 @@ export class Game {
     this.calendar(); this.weather.settle();
     this.island.mist.settle(...this.air);
     if (this.staying || this.skiff.aboard) this.player.setActive(true);
-    this.stand.forget(this.player.model); this.rests.forget(); this.penalties.forget(); this.films.forget(); this.fox.forget(); this.boar.forget(); this.auction.forget(); this.stars.forget(); this.snow.forget(); this.logs.forget(); this.tea.forget();
+    this.stand.forget(this.player.model); this.rests.forget(); this.penalties.forget(); this.films.forget(); this.fox.forget(); this.boar.forget(); this.auction.forget(); this.stars.forget(); this.snow.forget(); this.logs.forget(); this.tea.forget(); this.race.forget();
     if (this.driving) { this.driving = this.truck.occupied = false; this.player.setActive(true); }
     this.truck.model.group.updateMatrixWorld();
     // The ground has been reshaped here and there, so nothing is left buried in it
@@ -1123,7 +1127,7 @@ export class Game {
     const story = this.story.tasks();
     const orders: Task[] = this.market.due().map((o) => { const p = PLACE[BUYERS[o.buyer].place]; return { title: `Regular order: ${BUYERS[o.buyer].title}`, detail: `${o.left} ${o.left > 1 ? 'boxes' : 'box'} of ${LINES[o.line]}, whenever it suits`, ready: false, x: p.drop.x, z: p.drop.z }; });
     const box = by('home', LETTERS.x, LETTERS.z), post: Task[] = this.mailbox ? [{ title: 'Something in the letterbox', detail: this.post > 0 ? 'A card from Grandpa, at home' : 'A letter, at home', ready: true, lead: true, x: box.x, z: box.z }] : [];
-    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.book.tasks(this.state.s.following), ...this.only.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.auction.tasks(), ...this.stars.tasks(), ...this.snow.tasks(), ...this.logs.tasks(), ...this.tea.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.earth.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
+    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.book.tasks(this.state.s.following), ...this.only.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.auction.tasks(), ...this.stars.tasks(), ...this.snow.tasks(), ...this.logs.tasks(), ...this.tea.tasks(), ...this.race.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.earth.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
   }
   /** The one the marker points to, if you've asked to follow anything. */
   tracked(tasks = this.tasks()): Task | undefined { const { following } = this.state.s; return following ? tasks.find((t) => t.title === following) : undefined; }
@@ -1181,7 +1185,7 @@ export class Game {
   private getUp(to: Vector3, yaw: number) { this.player.setActive(true); this.player.teleport(to, yaw); }
   private riseUp() { this.stars.rise(); this.snow.stop(); if (this.stand.eating) this.stand.rise(this.player.model); this.rests.rise(); this.penalties.stop(); if (this.films.watching) this.transition(() => this.films.leave()); }
   // ---- set days, in far places --------------------------------------------------------
-  private auction!: Auction; private stars!: MeteorNight; private snow!: SnowNight; private logs!: LogDay; private tea!: TeaDays; private meteors!: Meteors; private tally = document.createElement('div');
+  private auction!: Auction; private stars!: MeteorNight; private snow!: SnowNight; private logs!: LogDay; private tea!: TeaDays; race!: Race; private meteors!: Meteors; private tally = document.createElement('div');
   private gatherings() {
     const { state } = this, t = this.island.terrain, ground = (x: number, z: number) => this.floor(x, z), hour = () => this.weather.hour;
     const up = (to: { x: number; z: number; yaw: number }) => { this.getUp(new Vector3(to.x, ground(to.x, to.z), to.z), to.yaw); this.rig.cut(to.yaw, false); };
@@ -1221,6 +1225,7 @@ export class Game {
     l.onStay = (at) => { this.exitForGood(at); this.stay(at, -0.5, 0.2); }; l.onUp = up; l.onCut = (go) => this.transition(go); l.onChange = () => this.save();
     l.onSound = (what, k) => { const { sound } = this; if (what === 'slide') sound.logSlide(); else if (what === 'land') { sound.thud(2.6 * k); this.rig.kick(0.16 * k); } else if (what === 'roll') sound.logRoll(); else if (what === 'creak') sound.creak(); else if (what === 'wedge') sound.knock(); else if (what === 'saw') sound.saw(k); else if (what === 'split') { sound.thud(2.8); sound.knock(); } else sound.done(); };
     l.onEnd = () => this.logsIn();
+    this.mudRace();
     const h = (this.tea = new TeaDays(state, this.scene, this.physics, new TeaLane(t, this.physics, this.scene), this.cargo, this.truck, this.spots, t, this.weather, (i) => this.physics.snap(i.body), () => this.villagers.get('kiyo')!, (x, z, near) => this.floor(x, z, near), () => this.typhoon.raging || this.festival.visible));
     h.onNote = (text) => this.hud.toast(text, '茶'); h.onSay = (who, text) => this.bubbles.say(who, text); h.onChange = () => this.save(); h.onEnd = () => this.teaIn();
     h.onStart = () => this.follow(titleOf('tea'));
@@ -1228,6 +1233,27 @@ export class Game {
     h.onSound = (what) => { if (what === 'take') this.sound.rustle(); else if (what === 'down') this.sound.thud(0.7); else this.sound.done(); };
     h.onPluck = (note) => { this.sound.rustle(); this.sound.key(note, 1.3); };
     h.onAir = (what, at) => { if (what === 'leaf') this.dust.emit(at, new Vector3((Math.random() - 0.5) * 1.6, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 1.6), '#a4cc4c', 0.07, 0.95, 1.3, 1.6); else this.dust.emit(at.clone(), new Vector3((Math.random() - 0.5) * 0.2, 0.6, (Math.random() - 0.5) * 0.2), '#eef0ea', 0.5, 0.22, 2.6); };
+  }
+  private mudRace() {
+    const { state } = this, r = (this.race = new Race(state, this.scene, this.physics, this.truck, this.island.terrain, this.weather, (id) => this.villagers.get(id)!, (x, z, near) => this.floor(x, z, near), () => this.typhoon.raging || this.festival.visible));
+    r.onNote = (text) => this.hud.toast(text, '泥'); r.onSay = (who, text) => this.bubbles.say(who, text); r.onChange = () => this.save();
+    r.onTalk = (lines, choices, done) => this.dialogue.start('Mr. Shimizu', lines, done, choices, this.portraits.of('keeper'));
+    r.onCut = (go) => this.transition(go); r.onRoads = (shut) => this.life.traffic.close(shut);
+    r.onPlace = (at) => { this.toWheel(); this.cruise = null; this.sitTruck(at); this.rig.cut(at.yaw, true); this.applyTruck(); };
+    r.onSound = (what) => { if (what === 'tick') this.sound.key(440, 1.6); else if (what === 'go') { this.sound.key(880, 2.2); this.sound.toot(0.5); } else this.sound.done(); };
+    r.onResult = ({ order, place, time, best, prize, first, won }) => {
+      const s = state.s, t = `${Math.floor(time / 60)} minutes and ${Math.round(time % 60)} seconds`; s.following = ''; this.friends.add('keeper', first ? 10 : 4);
+      this.card.show({ jp: '泥', over: 'The mud race', title: `You came ${ORDER[place - 1]}`, lines: [], table: order.map((o, i) => ({ cells: [ORDER[i], o.name, o.time], you: o.you })), button: 'Carry on' }, () => {
+        const says = [place === 1 ? `First place, in ${t}. Congratulations.` : place < 4 ? `${place === 2 ? 'Second' : 'Third'} place, in ${t}. Well done.` : `You came ${ORDER[place - 1]}, in ${t}. ${state.fits('tyres') ? 'The bends are where the time goes.' : 'The others have mud tyres. Daigo sells them, if you mean to come back next year.'}`,
+          ...(prize ? [`Your prize is ${yen(prize)}. Please check it.`] : []), ...(best && !first ? ['That\'s the best time you\'ve had. I\'ve written it in the book.'] : []), ...(first ? ['Please keep your number. Everybody does.'] : []), ...(won ? ['And this is the cup. It\'s small, but it\'s been going since 1961, and your grandfather\'s name is on it twice.'] : [])];
+        const give = (id: string) => { if (!s.owned.includes(id)) { s.owned.push(id); s.worn.push(id); } };
+        r.onTalk(says, [], () => { if (first) give('race-plate'); if (won) give('race-cup'); if (first || won) { this.applyTruck(); this.hud.toast(won ? 'The mud cup, for the dashboard, and your number for the truck' : 'Your number, for both sides of the truck', '泥'); } if (prize) this.sound.coin(); this.save(); });
+      });
+    };
+  }
+  /** The truck and its load, set down somewhere exactly. */
+  private sitTruck(at: { x: number; y: number; z: number; yaw: number }) {
+    this.cargo.carryAcross(() => this.truck.place(at)); this.truck.model.group.position.copy(this.truck.body.translation()); this.island.prepare(this.truck.model.group.position);
   }
   get teaHalf() { return this.tea.cheap; }
   get teaName() { return this.tea.name; }
@@ -1367,6 +1393,7 @@ export class Game {
   }
   private kickSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.penalties.prompt, use: () => this.penalties.kick() };
   private teaSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.tea.asking, use: () => this.tea.answer() };
+  private raceSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.race.asking, use: () => this.race.ask() };
   private logSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.logs.asking, use: () => this.logs.answer() };
   private leverSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.logs.prompt, use: () => this.logs.pull() };
   private patSpot: Spot = { x: 0, z: 0, r: 0, prompt: () => this.snow.prompt, use: () => this.snow.pat(), alt: () => this.riseUp() };
@@ -1526,12 +1553,14 @@ export class Game {
     this.boating(dt);
     const busy = !this.playing || this.skiff.aboard || this.dialogue.open || this.panel.open || this.card.open || this.fishing.busy;
     const move = { x: busy ? 0 : this.input.moveX, y: busy ? 0 : this.input.moveY, yaw: this.rig.heading, sprint: this.input.sprint, jump: false };
-    this.truck.input = { throttle: this.holdSpeed(move.y, busy), steer: -move.x, handbrake: !busy && this.input.held('Space') };
+    this.truck.input = { throttle: this.holdSpeed(move.y, busy), steer: -move.x, handbrake: this.race.held || (!busy && this.input.held('Space')) };
+    if (this.race.held) this.truck.input.throttle = 0;
     this.island.support([this.truck.body.translation(), this.player.position, ...this.cargo.items.map((i) => i.body.translation()), ...this.typhoon.bodies]);
     const { voyage } = this.boat;
     if (!voyage) this.physics.update(dt, (step) => {
       this.truck.step(step);
       this.life.traffic.bump(this.truck.body, this.truck.yaw, this.truck.reach);
+      if (this.race.cars.length) knock(this.race.cars, this.truck.body, this.truck.yaw, this.truck.reach, (at) => this.life.traffic.onHorn(at), 0.5);
       this.typhoon.blow(step);
       this.ride.step(step);
       this.benches.feel(step);
@@ -1574,6 +1603,7 @@ export class Game {
     this.island.lamps.moving = this.boat.afloat ? [...this.life.traffic.lamps, ...this.boat.lamps] : this.life.traffic.lamps;
     if (this.skiff.lamps.length && this.skiff.afloat) this.island.lamps.moving = [...this.island.lamps.moving, ...this.skiff.lamps];
     this.tea.update(dt, { eye: this.rig.camera.position, driving: this.driving, busy });
+    this.race.update(dt, { eye: this.rig.camera.position, at: this.driving ? truckAt : this.player.position, driving: this.driving, busy: !this.playing || this.fading || this.dialogue.open || this.panel.open });
     this.logs.update(dt, { eye: this.rig.camera.position, driving: this.driving, busy });
     if (this.snow.carrying && !this.driving) this.island.lamps.moving = [...this.island.lamps.moving, this.snow.carried];
     if (this.potato.aboard) this.island.lamps.moving = [...this.island.lamps.moving, ...this.potato.lamps];
@@ -1873,7 +1903,9 @@ export class Game {
     else if (this.action?.type === 'exit' && Math.abs(this.truck.speed) < 0.6 && boat.loaded) this.action = { type: 'use', spot: this.boatSpot, prompt: this.boatSpot.prompt()! };
     else if (this.action?.type === 'exit' && this.earth.asking) this.action = { type: 'use', spot: this.yardSpot, prompt: this.yardSpot.prompt()! };
     else if (this.action?.type === 'exit' && this.tea.asking) this.action = { type: 'use', spot: this.teaSpot, prompt: this.tea.asking };
+    else if (this.action?.type === 'exit' && this.race.asking) this.action = { type: 'use', spot: this.raceSpot, prompt: this.race.asking };
     else if (this.action?.type === 'exit' && this.logs.asking) this.action = { type: 'use', spot: this.logSpot, prompt: this.logs.asking };
+    if (this.race.held) this.action = null;
     if (this.action?.type === 'use' && this.action.spot.seat && this.rests.price && !this.input.touch) this.action.prompt += ', or R just to sit';
     const tent = this.action?.type === 'use' && this.action.spot === this.camp.door;
     if (tent && !this.input.touch) (this.action as { prompt: string }).prompt += ', or R to pack up';
@@ -1906,6 +1938,7 @@ export class Game {
     this.friends.bond(id); // introduced, at least
     if (job) { this.speak(v, [job.thanks!], () => this.deliveries.finish(job)); return; }
     if (id === 'kanbe' && this.logs.waiting) { this.logs.ask(); return; }
+    if (id === 'keeper' && this.race.open) { this.race.ask(); return; }
     const part = this.story.talk(id);
     if (part && !part.idle) { this.speak(v, part.lines, part.after); return; }
     const ask = this.refused.has(id) ? undefined : this.deliveries.askFrom(id);
@@ -1925,6 +1958,7 @@ export class Game {
       ]);
       return;
     }
+    const chat = this.race.chat(id); if (chat) { this.speak(v, [chat]); return; }
     const order = this.refused.has(id) ? null : this.market.offer(id);
     if (order) {
       this.speak(v, ['You turn up when you say you will. I\'ve been meaning to thank you for that.', `Could you bring me ${order.n} boxes of ${LINES[order.line]}, every third day or so? I'd pay a bit over the usual. It doesn't matter if you miss one.`], undefined, [
@@ -1984,7 +2018,7 @@ export class Game {
     if (this.speaker && !this.dialogue.open) { this.speaker.talking = false; this.speaker = null; }
     const at = this.driving ? this.truck.model.group.position : this.player.position;
     const partying = this.festival.visible, truck = this.truck.model.group.position, spoken = this.truck.body.linvel();
-    const around = { player: at, truck, clear: (p: Vector3) => this.truck.clear(p), truckVelocity: new Vector3(spoken.x, spoken.y, spoken.z), truckSpeed: this.truck.speed, horn: this.driving && this.input.held('KeyH'), hour: this.weather.hour, raining: this.weather.now.rain > 0.12, others: this.villagers.values() };
+    const around = { player: at, truck, clear: (p: Vector3) => this.truck.clear(p) ?? this.race.clear(p), truckVelocity: new Vector3(spoken.x, spoken.y, spoken.z), truckSpeed: this.truck.speed, horn: this.driving && this.input.held('KeyH'), hour: this.weather.hour, raining: this.weather.now.rain > 0.12, others: this.villagers.values() };
     for (const [id, v] of this.villagers) {
       if (!partying) v.follow(this.clock, at, this.story.needs(id) || !!this.deliveries.readyFor(id), false, this.story.offering(id) && !this.typhoon.raging);
       around.others = this.villagers.values();
@@ -2010,7 +2044,8 @@ export class Game {
     const job = this.state.s.jobs.find((j) => j.title === first?.title), mark = job ? this.deliveries.rings.get(job.id) : this.story.rings.get(this.story.active().find((q) => q.title === first?.title)?.id ?? '');
     for (const ring of [...this.deliveries.rings.values(), ...this.story.rings.values()]) ring.visible = !mark || ring === mark || Math.hypot(ring.userData.x - mark.userData.x, ring.userData.z - mark.userData.z) > 40;
     const byRoad = this.settings.now.lead === 'road';
-    if (byRoad && first && !Number.isNaN(first.x)) {
+    if (this.race.on) { this.route.lay(this.race.way, this.race.aim(clamp(this.truck.speed * 2.2, 16, 40)), this.race.left); if (first) { slips[0].distance = this.race.left; slips[0].bearing = this.rig.yaw - Math.atan2(this.route.next.x - at.x, this.route.next.z - at.z); } }
+    else if (byRoad && first && !Number.isNaN(first.x)) {
       this.route.update(dt, at, first, this.driving, this.driving ? clamp(this.truck.speed * 2.2, 16, 40) : 12);
       const { next, far, way } = this.route;
       if (way.length) { slips[0].distance = far; slips[0].bearing = this.rig.yaw - Math.atan2(next.x - at.x, next.z - at.z); }
@@ -2019,7 +2054,7 @@ export class Game {
     if (shown[0]) shown[0].short = this.nearby(shown[0]);
     this.hud.setTasks(shown, notes === 'none' || !shown.length ? 0 : slips.length - shown.length);
     // Seen from far off, it would only float over the trees between two roads
-    this.pinTo(first && shown.length && slips[0].distance > 5 && (!byRoad || !this.driving || Math.hypot(first.x - at.x, first.z - at.z) < 140) ? first : null);
+    this.pinTo(first && !this.race.on && shown.length && slips[0].distance > 5 && (!byRoad || !this.driving || Math.hypot(first.x - at.x, first.z - at.z) < 140) ? first : null);
   }
   /** Where a task is, in as few words as will do. */
   private nearby(t: Task) {
@@ -2114,6 +2149,7 @@ export class Game {
   // ---- safety nets ---------------------------------------------------------------
 
   private resetTruck(toRoad: boolean) {
+    if (this.race.on) { if (!this.race.held) this.transition(() => { this.sitTruck(this.race.back); this.rig.cut(this.truck.yaw, true); }); return; }
     this.transition(() => this.cargo.carryAcross(() => this.truck.recover(toRoad, this.route.way.length ? this.route.next : undefined)));
   }
   private transition(fn: () => void) {
@@ -2164,7 +2200,7 @@ export class Game {
       tracks.drag(was.x, was.z, x, z, 0.15, deep); was.set(x, 0, z);
     };
     for (const w of this.truck.wheels) if (w.grounded) roll(w, w.contact.x, w.contact.z, 0.9);
-    for (const c of this.life.traffic.out) for (const k of c.tracks) roll(k, c.position.x + Math.cos(c.yaw) * k.x + Math.sin(c.yaw) * k.z, c.position.z - Math.sin(c.yaw) * k.x + Math.cos(c.yaw) * k.z, 0.85);
+    for (const c of [...this.life.traffic.out, ...this.race.cars]) for (const k of c.tracks) roll(k, c.position.x + Math.cos(c.yaw) * k.x + Math.sin(c.yaw) * k.z, c.position.z - Math.sin(c.yaw) * k.x + Math.cos(c.yaw) * k.z, 0.85);
     const m = this.player.model;
     if (!this.driving && m.footfalls !== this.footfalls) { const s = m.footfalls % 2 ? 0.1 : -0.1, f = this.player.yaw; tracks.press(eye.x + Math.cos(f) * s, eye.z - Math.sin(f) * s, 0.13, 0.85); }
     let near = 0;
@@ -2213,6 +2249,8 @@ export class Game {
       }
       if (t.impact > 1.3) { this.rig.kick(Math.min(0.6, t.impact * 0.12)); this.sound.thud(t.impact); t.impact = 0; }
     }
+    // What the others throw up behind them
+    if (this.race.on && this.weather.mud > 0.3) for (const c of this.race.cars) if (c.speed > 4 && Math.random() < dt * c.speed * 1.6 && c.position.distanceToSquared(this.rig.camera.position) < 2500 && this.island.terrain.surfaceAt(c.position.x, c.position.z, c.position.y) !== 'paved') { const k = c.tracks[Math.random() < 0.5 ? 0 : 1], C = Math.cos(c.yaw), S = Math.sin(c.yaw); this.dust.emit(new Vector3(c.position.x + C * k.x + S * k.z, c.position.y + 0.12, c.position.z - S * k.x + C * k.z), new Vector3(-S * c.speed * 0.25 + (Math.random() - 0.5), 1.4 + Math.random() * 1.6, -C * c.speed * 0.25 + (Math.random() - 0.5)), Math.random() < 0.5 ? '#5e4936' : '#74593f', 0.09 + Math.random() * 0.1, 0.85, 0.55, 7); }
     // Joints between the slabs of a long bridge
     const p = t.model.group.position, deck = this.driving && speed > 3 && this.island.terrain.deckAt(p.x, p.z);
     if (deck && deck.kind === 'bridge') { this.sinceJoint += speed * dt; if (this.sinceJoint > 14) { this.sinceJoint -= 14; this.sound.joint(speed); } }
@@ -2232,7 +2270,7 @@ export class Game {
     this.sound.update(dt, {
       driving: this.driving || !!this.boat.voyage, speed: this.driving ? t.speed : 0, revs: this.boat.voyage ? 0.1 + this.boat.speed * 0.022 : t.engine.revs, load: this.boat.voyage ? 0.15 : t.engine.load,
       rough: HANDLING.surfaces[wheel.surface].rough, coast: this.boat.voyage ? 0 : this.island.terrain.coastAt(at.x, at.z), altitude: at.y, rain: this.weather.raining, wind: this.weather.now.wind + Math.min(1, Math.max(0, at.y - 45) / 130), night: this.weather.night, rice: this.riceAt(at.x, at.z), station: this.radio.outside ? 0 : this.state.s.radio, elsewhere: this.radio.own || (!!this.radio.station && this.radio.kept.keep),
-      slip: this.driving ? Math.max(...t.wheels.map((w) => w.slip)) : 0, wet: this.weather.wet, gear: t.engine.gear, inside: this.island.terrain.indoors(at.x, at.y, at.z), passing: this.life.traffic.passing(at), season: season.t,
+      slip: this.driving ? Math.max(...t.wheels.map((w) => w.slip)) : 0, wet: this.weather.wet, gear: t.engine.gear, inside: this.island.terrain.indoors(at.x, at.y, at.z), passing: louder(this.life.traffic.passing(at), this.race.passing(at)), season: season.t,
     });
   }
 }

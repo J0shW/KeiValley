@@ -31,8 +31,8 @@ const fits = (k: VehicleKind, r: string) => { const q = ROUTES[r]; return !!q &&
 export interface Other { x: number; z: number; r: number }
 export interface Situation { eye: Vector3; look: Vector3; hour: number; dark: number; rain: number; wet: number; truck: { x: number; z: number; yaw: number; speed: number }; you: Vector3 | null; people: Other[]; light: boolean; blocked: Other[] }
 
-const SKIN = new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.05, envMapIntensity: 0.95 });
-const HEAD = new MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: '#ffedc4', emissiveIntensity: 0.05 }), TAIL = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: '#ff2a16', emissiveIntensity: 0.05 }), BRAKE = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: '#ff2a16', emissiveIntensity: 2 });
+export const SKIN = new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.05, envMapIntensity: 0.95 });
+export const HEAD = new MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: '#ffedc4', emissiveIntensity: 0.05 }), TAIL = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: '#ff2a16', emissiveIntensity: 0.05 }), BRAKE = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: '#ff2a16', emissiveIntensity: 2 });
 /** Lamps that are off, on somebody parked. */
 const UNLIT = new MeshStandardMaterial({ vertexColors: true, roughness: 0.3 }), UNLIT_TAIL = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4 });
 let POOL: MeshBasicMaterial | null = null;
@@ -44,7 +44,7 @@ const pool = () => (POOL ??= new MeshBasicMaterial({ transparent: true, depthWri
 
 interface Shape { body: BufferGeometry; head: BufferGeometry; tail: BufferGeometry }
 const shapes = new Map<string, Shape>(), axles = new Map<VehicleKind, BufferGeometry>();
-function shapeOf(kind: VehicleKind, n: number): Shape {
+export function shapeOf(kind: VehicleKind, n: number): Shape {
   const c = n % PLANS[kind].colors.length, key = `${kind}${c}`;
   let s = shapes.get(key);
   if (!s) {
@@ -53,7 +53,7 @@ function shapeOf(kind: VehicleKind, n: number): Shape {
   }
   return s;
 }
-function axleOf(kind: VehicleKind) { let g = axles.get(kind); if (!g) axles.set(kind, (g = mergeGeometries(Kit.mould((kit) => axle(kit, kind)).parts.map((p) => p.geo))!)); return g; }
+export function axleOf(kind: VehicleKind) { let g = axles.get(kind); if (!g) axles.set(kind, (g = mergeGeometries(Kit.mould((kit) => axle(kit, kind)).parts.map((p) => p.geo))!)); return g; }
 
 const UP = new Vector3(0, 1, 0), F = new Vector3(), B = new Vector3(), D = new Vector3();
 
@@ -281,6 +281,34 @@ class Car {
   }
 }
 
+/** Anything on the road that isn't you. */
+export interface Knockable { position: Vector3; yaw: number; speed: number; dazed: number; size: { W: number; L: number } }
+export interface Reach { side: number; end: number }
+/**
+ * A knock between the truck and anybody else on the road. Everything happens along the ground, so nobody is
+ * thrown: the truck stops short within half a metre or so, or is shunted along at a walking pace, and the
+ * other one gives up what speed it had. `daze` is how long it takes them to drive on, in seconds.
+ */
+export function knock(others: Knockable[], body: RAPIER.RigidBody, yaw: number, half: Reach, onHorn: (at: Vector3) => void, daze = 1.8) {
+  const p = body.translation(), v = body.linvel(); let hit = false;
+  for (const c of others) {
+    if (Math.abs(c.position.y - p.y) > 2 || Math.hypot(c.position.x - p.x, c.position.z - p.z) > 12) continue;
+    const { W, L } = c.size, dx = p.x - c.position.x, dz = p.z - c.position.z, t = yaw - c.yaw, C = Math.abs(Math.cos(t)), S = Math.abs(Math.sin(t));
+    let deep = 1e9, nx = 0, nz = 0;
+    for (const [a, reach] of [[c.yaw, L / 2 + half.end * C + half.side * S], [c.yaw + Math.PI / 2, W / 2 + half.end * S + half.side * C], [yaw, half.end + (L / 2) * C + (W / 2) * S], [yaw + Math.PI / 2, half.side + (L / 2) * S + (W / 2) * C]]) {
+      const x = Math.sin(a), z = Math.cos(a), d = dx * x + dz * z, over = reach + 0.1 - Math.abs(d);
+      if (over < deep) { deep = over; nx = d < 0 ? -x : x; nz = d < 0 ? -z : z; }
+    }
+    if (deep <= 0) continue;
+    const theirs = (Math.sin(c.yaw) * nx + Math.cos(c.yaw) * nz) * c.speed, ours = v.x * nx + v.z * nz, need = Math.min(2, Math.max(0, theirs)) + Math.min(1.2, deep * 2.5) - ours;
+    if (theirs - ours > 1.5 && c.dazed <= 0) onHorn(c.position);
+    if (theirs > 0.2) c.speed *= 0.72;
+    if (theirs - ours > 0.4) c.dazed = daze;
+    if (need > 0) { const k = Math.min(need, Math.max(0.12, need * 0.45)); v.x += nx * k; v.z += nz * k; hit = true; }
+  }
+  if (hit) body.setLinvel(v, true);
+}
+
 /** Everyone else on the road. Nobody is going anywhere in particular, but they all look as if they are. */
 export class Traffic {
   readonly group = new Group();
@@ -301,30 +329,7 @@ export class Traffic {
     this.cars = Array.from({ length: 12 }, () => new Car(physics, this));
     this.roadNet = new RoadNet(this.roads);
   }
-  /**
-   * A knock between the truck and anybody else on the road. Everything happens along the ground, so nobody is
-   * thrown: the truck stops short within half a metre or so, or is shunted along at a walking pace, and the
-   * other car gives up what speed it had.
-   */
-  bump(body: RAPIER.RigidBody, yaw: number, half: { side: number; end: number }) {
-    const p = body.translation(), v = body.linvel(); let hit = false;
-    for (const c of this.cars) {
-      if (!c.on || Math.abs(c.position.y - p.y) > 2 || Math.hypot(c.position.x - p.x, c.position.z - p.z) > 12) continue;
-      const { W, L } = c.size, dx = p.x - c.position.x, dz = p.z - c.position.z, t = yaw - c.yaw, C = Math.abs(Math.cos(t)), S = Math.abs(Math.sin(t));
-      let deep = 1e9, nx = 0, nz = 0;
-      for (const [a, reach] of [[c.yaw, L / 2 + half.end * C + half.side * S], [c.yaw + Math.PI / 2, W / 2 + half.end * S + half.side * C], [yaw, half.end + (L / 2) * C + (W / 2) * S], [yaw + Math.PI / 2, half.side + (L / 2) * S + (W / 2) * C]]) {
-        const x = Math.sin(a), z = Math.cos(a), d = dx * x + dz * z, over = reach + 0.1 - Math.abs(d);
-        if (over < deep) { deep = over; nx = d < 0 ? -x : x; nz = d < 0 ? -z : z; }
-      }
-      if (deep <= 0) continue;
-      const theirs = (Math.sin(c.yaw) * nx + Math.cos(c.yaw) * nz) * c.speed, ours = v.x * nx + v.z * nz, need = Math.min(2, Math.max(0, theirs)) + Math.min(1.2, deep * 2.5) - ours;
-      if (theirs - ours > 1.5 && c.dazed <= 0) this.onHorn(c.position);
-      if (theirs > 0.2) c.speed *= 0.72;
-      if (theirs - ours > 0.4) c.dazed = 1.8;
-      if (need > 0) { const k = Math.min(need, Math.max(0.12, need * 0.45)); v.x += nx * k; v.z += nz * k; hit = true; }
-    }
-    if (hit) body.setLinvel(v, true);
-  }
+  bump(body: RAPIER.RigidBody, yaw: number, half: Reach) { knock(this.cars.filter((c) => c.on), body, yaw, half, (at) => this.onHorn(at)); }
   get out() { return this.cars.filter((c) => c.on); }
   private idle: Record<Saddle, Rider[]> = { motorbike: [], scooter: [] };
   /** Somebody to ride it: whoever got off last, or somebody new. */
@@ -332,6 +337,8 @@ export class Traffic {
   spare(r: Rider, kind: Saddle) { this.idle[kind].push(r); }
   /** Closed to through traffic, and everyone but you has read the sign. */
   private closed = new Set<Road>();
+  /** Shut to everybody for the day, by name. */
+  shut: readonly string[] = [];
 
   private can(kind: VehicleKind) { return (r: Road) => fits(kind, r.def.id) && !this.closed.has(r); }
   /** Room to use a yard: nobody else is in it, and your truck isn't in the way. When there's a choice about it, they leave you the whole place. */
@@ -358,6 +365,9 @@ export class Traffic {
     return good[0] ?? null;
   }
 
+  /** Clear these roads, and keep them clear until told otherwise. */
+  close(roads: readonly string[]) { this.shut = roads; if (roads.length) for (const c of this.cars) if (c.on) c.stop(); }
+
   jump(s: Situation) { for (const c of this.cars) if (c.on) c.stop(); for (let k = 0; k < 60; k++) this.fill(s, true); }
 
   update(dt: number, s: Situation) {
@@ -374,7 +384,7 @@ export class Traffic {
   private seen(x: number, z: number, s: Situation) { const dx = x - s.eye.x, dz = z - s.eye.z; return dx * s.look.x + dz * s.look.z > Math.hypot(dx, dz) * 0.3; }
 
   private fill(s: Situation, sudden: boolean) {
-    const shut = this.roads.filter((r) => s.blocked.some((b) => r.within(b.x, b.z, r.half + 2)));
+    const shut = this.roads.filter((r) => this.shut.includes(r.def.id) || s.blocked.some((b) => r.within(b.x, b.z, r.half + 2)));
     if (shut.length !== this.closed.size || shut.some((r) => !this.closed.has(r))) { this.closed = new Set(shut); this.roadNet.forget(); }
     for (const c of this.cars) if (c.on) { const d = c.position.distanceTo(s.eye); if (d > GO || (d > 60 && c.speed === 0 && !c.parked && !this.seen(c.position.x, c.position.z, s))) c.stop(); }
     const idle = this.cars.find((c) => !c.on); if (!idle) return;

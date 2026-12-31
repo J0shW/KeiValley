@@ -22,11 +22,13 @@ const into = (h: number) => (h + 19) % 24;
 const HOURS: [string, number][] = [['Dawn', 5.2], ['Morning', 9], ['Noon', 12], ['Late afternoon', 16.5], ['Dusk', 18.5], ['Night', 21], ['Small hours', 1]];
 const SKIES: [string, WeatherKind][] = [['Fair', 'fair'], ['Cloudy', 'cloudy'], ['Overcast', 'overcast'], ['Rain or snow', 'rain'], ['Storm', 'storm'], ['Mist', 'mist']];
 /** When to turn up for each of them. */
-const TURN_UP: Record<EventId, number> = { auction: 5, stars: 20, snow: 10, logs: 7, tea: 6 };
+const TURN_UP: Record<EventId, number> = { auction: 5, stars: 20, snow: 10, logs: 7, tea: 6, race: 14.1 };
 const PARTS = [...UPGRADES, ...SPECIALS.filter((q) => ['boards', 'net', 'winter', 'spots'].includes(q.id))];
 
 /** The bottom of the lane up to the tea hills, below the first of the pickers. */
 const LANE_END = { x: -118, z: -1482 };
+/** Minato's main street, a little short of the line. */
+const START = { x: 63, z: 121 };
 interface Occasion { title: string; hour: number; at?: PlaceId; on: (days: number) => boolean; /** Only once this has been mended. */ fix?: string; clear?: boolean; event?: EventId; /** Where to turn up, if not at the door. */ to?: { x: number; z: number } }
 
 /** Everything needed to try things out quickly. It works on a game of its own: see `saves.test`. */
@@ -65,7 +67,7 @@ export class TestMenu {
     const days = (on: (n: number) => boolean, hour: number) => { for (let n = into(hour) > now + 0.05 ? 0 : 1; n <= SEASON_DAYS * 4; n++) if (on(n)) return n; return -1; };
     const inSeason = (id: string, d: number) => (n: number) => seasonOf(this.day + n) === id && dayOfSeason(this.day + n) === d;
     const occasions: Occasion[] = [
-      ...eventIds.map((id): Occasion => ({ title: EVENTS[id].name, hour: TURN_UP[id], at: EVENTS[id].place, on: (n) => falls(id, g.state, n), clear: id === 'stars', event: id, to: id === 'tea' ? LANE_END : undefined })),
+      ...eventIds.map((id): Occasion => ({ title: EVENTS[id].name, hour: TURN_UP[id], at: EVENTS[id].place, on: (n) => falls(id, g.state, n), clear: id === 'stars', event: id, to: id === 'tea' ? LANE_END : id === 'race' ? START : undefined })),
       { title: 'Film night', hour: 18.8, at: 'hall', on: (n) => (this.s.day + n) % 3 === 0 && !inSeason('summer', 3)(n) && !falls('snow', g.state, n), fix: 'hallroof' },
       { title: 'Day of the typhoon', hour: 8, at: 'hall', on: inSeason('summer', 3) },
       { title: 'The typhoon itself', hour: 17.6, on: inSeason('summer', 3) },

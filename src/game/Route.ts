@@ -19,6 +19,8 @@ export class Route {
 
   constructor(private roads: Paths, private walks: Paths) {}
 
+  /** One that's been laid out already. */
+  lay(way: XZ[], next: At, far: number) { this.way = way; this.next = next; this.far = far; this.to = null; }
   clear() { this.way = []; this.to = null; }
 
   /** `lead` is how far along it to look: further when you're going faster. */

@@ -5,8 +5,8 @@ import type { State } from './State';
  * Things that happen in one far-off place, on set days, whether or not you turn up.
  * Announced the evening before, so there's time to plan a trip.
  */
-export type EventId = 'auction' | 'stars' | 'snow' | 'logs' | 'tea';
-interface Happening { on: number[]; /** Only at this time of year. */ in?: SeasonId; place: 'fishhall' | 'observatory' | 'upstore' | 'sawmill' | 'teahouse'; /** What follows it in the notebook. */ when: string;
+export type EventId = 'auction' | 'stars' | 'snow' | 'logs' | 'tea' | 'race';
+interface Happening { on: number[]; /** Only at this time of year. */ in?: SeasonId; place: 'fishhall' | 'observatory' | 'upstore' | 'sawmill' | 'teahouse' | 'shop'; /** What follows it in the notebook. */ when: string;
   /** Its stamp, what it's called there and on the day, and what it's about. */
   stamp: string; name: string; title: string; about: string;
   /** Said the evening before, on the radio as well with a word of advice, and again in the morning if there's something to do by day. */
@@ -22,6 +22,8 @@ export const EVENTS: Record<EventId, Happening> = {
     eve: 'Kanbe is bringing the cedars down tomorrow, and he needs a truck', hint: 'Go up with an empty bed, and take the bends slowly', morning: 'The cedars are coming down today, above Kanbe\'s sawmill. There are twelve logs to move' },
   tea: { on: [1, 2], in: 'summer', place: 'teahouse', when: 'from six in the morning until noon', stamp: '茶', name: 'Tea picking', title: 'The tea harvest', about: 'The whole hill is picked in two mornings. Collect the baskets along the lane, and get them to Kiyo while the leaves are still cool. Come with an empty bed.',
     eve: 'They are picking the tea hills tomorrow, and somebody needs to fetch the baskets', hint: 'Before noon, with an empty bed', morning: 'They are picking the tea hills this morning. There are seven baskets to bring in before noon' },
+  race: { on: [2], in: 'summer', place: 'shop', when: 'from two in the afternoon until six', stamp: '泥', name: 'Mud race', title: 'The mud race', about: 'One lap of the island by the dirt roads, starting and finishing in Minato. Anything with wheels can enter. The first three home are paid.',
+    eve: 'The mud race is tomorrow afternoon, starting on Minato\'s main street', hint: 'From two o\'clock. Mud tyres help, and so does an empty bed', morning: 'It rained all night, so the mud race is on. It starts in Minato, any time from two until six' },
 };
 /** When each is going on. The stars go past midnight. */
 export const BELL = 5, HAMMER = 8, DARK = 19.5, LATE = 2.5, DUSK = 18.5;

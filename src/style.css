@@ -2,8 +2,8 @@
 @font-face { font-family: 'Zen Maru'; font-weight: 500; font-display: swap; src: url('./fonts/zen-maru-500.woff2') format('woff2'); }
 @font-face { font-family: 'Zen Maru'; font-weight: 700; font-display: swap; src: url('./fonts/zen-maru-700.woff2') format('woff2'); }
 @font-face { font-family: 'Zen Maru'; font-weight: 900; font-display: swap; src: url('./fonts/zen-maru-900.woff2') format('woff2'); }
-@font-face { font-family: 'Zen Maru'; font-weight: 700; font-display: swap; src: url('./fonts/zen-maru-more-700.woff2') format('woff2'); unicode-range: U+3044, U+3063, U+3071, U+4E00, U+4E09, U+4E0A, U+4E8C, U+4E94, U+4E95, U+505C, U+5165, U+516B, U+51AC, U+5341, U+56DB, U+5965, U+5BB6, U+5C4B, U+5CB8, U+5D0E, U+5DDD, U+5E02, U+5E30, U+5F15, U+65B0, U+65CF, U+65E7, U+6625, U+671D, U+672D, U+6A4B, U+6C34, U+6C5F, U+6D77, U+6E7E, U+756A, U+77F3, U+79CB, U+7A32, U+7C60, U+7D75, U+8239, U+8D8A, U+8FBA, U+901F, U+904E, U+9053, U+91CE, U+98A8, U+99C5, U+9EBA; }
-@font-face { font-family: 'Zen Maru'; font-weight: 900; font-display: swap; src: url('./fonts/zen-maru-more-900.woff2') format('woff2'); unicode-range: U+3044, U+3063, U+3071, U+4E00, U+4E09, U+4E0A, U+4E8C, U+4E94, U+4E95, U+505C, U+5165, U+516B, U+51AC, U+5341, U+56DB, U+5965, U+5BB6, U+5C4B, U+5CB8, U+5D0E, U+5DDD, U+5E02, U+5E30, U+5F15, U+65B0, U+65CF, U+65E7, U+6625, U+671D, U+672D, U+6A4B, U+6C34, U+6C5F, U+6D77, U+6E7E, U+756A, U+77F3, U+79CB, U+7A32, U+7C60, U+7D75, U+8239, U+8D8A, U+8FBA, U+901F, U+904E, U+9053, U+91CE, U+98A8, U+99C5, U+9EBA; }
+@font-face { font-family: 'Zen Maru'; font-weight: 700; font-display: swap; src: url('./fonts/zen-maru-more-700.woff2') format('woff2'); unicode-range: U+3044, U+3063, U+3071, U+4E00, U+4E09, U+4E0A, U+4E8C, U+4E94, U+4E95, U+505C, U+5165, U+516B, U+51AC, U+5341, U+56DB, U+5965, U+5BB6, U+5C4B, U+5CB8, U+5D0E, U+5DDD, U+5E02, U+5E30, U+5F15, U+65B0, U+65CF, U+65E7, U+6625, U+671D, U+672D, U+6A4B, U+6C34, U+6C5F, U+6D77, U+6E7E, U+756A, U+77F3, U+79CB, U+7A32, U+7C60, U+7D75, U+8239, U+8D8A, U+8FBA, U+901F, U+904E, U+9053, U+91CE, U+98A8, U+99C5, U+9EBA, U+6CE5; }
+@font-face { font-family: 'Zen Maru'; font-weight: 900; font-display: swap; src: url('./fonts/zen-maru-more-900.woff2') format('woff2'); unicode-range: U+3044, U+3063, U+3071, U+4E00, U+4E09, U+4E0A, U+4E8C, U+4E94, U+4E95, U+505C, U+5165, U+516B, U+51AC, U+5341, U+56DB, U+5965, U+5BB6, U+5C4B, U+5CB8, U+5D0E, U+5DDD, U+5E02, U+5E30, U+5F15, U+65B0, U+65CF, U+65E7, U+6625, U+671D, U+672D, U+6A4B, U+6C34, U+6C5F, U+6D77, U+6E7E, U+756A, U+77F3, U+79CB, U+7A32, U+7C60, U+7D75, U+8239, U+8D8A, U+8FBA, U+901F, U+904E, U+9053, U+91CE, U+98A8, U+99C5, U+9EBA, U+6CE5; }
 @font-face { font-family: 'Zen Maru'; font-weight: 700; font-display: swap; src: url('./fonts/zen-maru-post-700.woff2') format('woff2'); unicode-range: U+3012, U+305F, U+3088, U+4F73, U+5BBF, U+53CB, U+7236, U+7956, U+7F8E; }
 @font-face { font-family: 'Zen Maru'; font-weight: 900; font-display: swap; src: url('./fonts/zen-maru-post-900.woff2') format('woff2'); unicode-range: U+3012, U+305F, U+3088, U+4F73, U+5BBF, U+53CB, U+7236, U+7956, U+7F8E; }
 
@@ -166,6 +166,14 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #card p, #card button { opacity: 0; }
 #card.on p, #card.on button { animation: written 0.7s calc(var(--i) * 0.32s) both; }
 @keyframes written { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+#card .sheet:has(.places) { width: min(440px, 100%); }
+#card .sheet > :has(.places) { flex: 1; min-width: 0; }
+#card .places { margin: 0; padding: 0; list-style: none; font-size: 17px; }
+#card .places li { display: grid; grid-template-columns: 38px 1fr auto; column-gap: 10px; padding: 5px 10px 6px; border-bottom: 1px solid #cbb98d80; opacity: 0; font-variant-numeric: tabular-nums; }
+#card .places li:last-child { border: 0; }
+#card .places .you { font-weight: 900; color: var(--red); background: #c23b2a14; }
+#card .places span:first-child { font-weight: 700; }
+#card.on .places li { animation: written 0.5s calc(var(--i) * 0.16s) both; }
 #card .letter .words { background: repeating-linear-gradient(transparent 0 27.2px, #2c476326 27.2px 28.2px); }
 #card .letter p { line-height: 28.2px; margin-bottom: 0; }
 #card .letter h2 { display: none; }
@@ -499,6 +507,7 @@ body:not(.touch).quiet #tasks > p { opacity: 0; }
   #card .dark .print canvas { width: 230px !important; height: 230px !important; }
   #card h2 { font-size: 25px; margin-bottom: 6px; }
   #card p { font-size: 15px; margin-bottom: 5px; line-height: 1.45; max-width: none; }
+  #card .places { font-size: 15px; } #card .places li { padding: 2px 10px 3px; }
   #card .letter .words { background: none; }
   #card .letter p { line-height: 1.4; margin-bottom: 2px; }
   #card .sign { margin-top: 6px !important; }
@@ -577,6 +586,19 @@ body:not(.touch) #lots .out { flex-basis: 98px; }
 @media (prefers-reduced-motion: reduce) { #tally.up { animation: none; } }
 .counting #touch .a { visibility: hidden; pointer-events: none; }
 .counting.alt #touch .swap { opacity: 1; visibility: visible; pointer-events: auto; }
+/* the mud race: where you are, how long you've been, and who's next */
+#race { position: fixed; left: 50%; top: calc(var(--t) + 8px); z-index: 3; display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; column-gap: 6px; min-width: 212px; padding: 7px 16px 8px; border-radius: 14px; background: var(--grain), var(--paper); box-shadow: 0 2px 0 #b9a677, 0 5px 14px #14222c40; color: var(--ink); transform: translateX(-50%); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.3s, visibility 0.3s; }
+.racing.playing:not(.talking, .paneled, .reading) #race { opacity: 1; visibility: visible; }
+#race b { font-size: 25px; line-height: 27px; font-weight: 900; color: var(--red); }
+#race span { font-size: 13.5px; font-weight: 700; color: var(--soft); }
+#race i { justify-self: end; font-style: normal; font-size: 19px; font-weight: 900; font-variant-numeric: tabular-nums; }
+#race em { grid-column: 1 / -1; font-style: normal; font-size: 13.5px; line-height: 17px; font-weight: 700; color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.racing :is(#tasks, #tally, #clock, #purse, #place) { opacity: 0 !important; visibility: hidden; }
+#countdown { position: fixed; left: 50%; top: 34%; z-index: 4; translate: -50% -50%; font-size: clamp(58px, 15vmin, 120px); font-weight: 900; color: #fffaf0; text-shadow: 0 3px 0 #22364b, 0 0 22px #14222ca0; opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+.playing:not(.paneled, .talking, .reading) #countdown.on { opacity: 1; }
+#countdown.up { animation: count-up 0.4s cubic-bezier(0.2, 1.4, 0.5, 1); }
+@keyframes count-up { from { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #countdown.up { animation: none; } }
 /* patting down a bucket of snow */
 #pack { position: fixed; left: 50%; top: calc(var(--t) + 118px); z-index: 4; width: min(300px, 64vw); padding: 9px 16px 12px; border-radius: 12px; background: var(--grain), var(--paper); box-shadow: 0 4px 0 #b9a677; transform: translate(-50%, 14px); opacity: 0; visibility: hidden; transition: opacity 0.2s, transform 0.2s, visibility 0s 0.2s; pointer-events: none; }
 #pack.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
@@ -597,7 +619,7 @@ body:not(.touch) #lots .out { flex-basis: 98px; }
 .slipnote { position: fixed; z-index: 2; right: var(--r); top: calc(var(--under, 70px) + 12px); display: flex; border-radius: 14px; background: var(--grain), var(--paper); box-shadow: 0 2px 0 #b9a677, 0 5px 14px #14222c40; opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity 0.35s, transform 0.35s, visibility 0.35s; }
 .playing .slipnote.on { opacity: 1; visibility: visible; transform: none; }
 .touch .slipnote { right: calc(var(--r) + 60px); }
-:is(.quiet, .talking, .paneled, .reading, .film, .sailing, .bidding, .counting, .rearing, :has(#coach.on)) .slipnote.on { opacity: 0; visibility: hidden; transform: translateY(-6px); }
+:is(.quiet, .talking, .paneled, .reading, .film, .sailing, .bidding, .counting, .racing, .rearing, :has(#coach.on)) .slipnote.on { opacity: 0; visibility: hidden; transform: translateY(-6px); }
 .slipnote button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
 .slipnote .go { min-height: 48px; padding: 6px 4px 7px 16px; text-align: left; }
 .slipnote b { display: block; font-size: 14.5px; line-height: 18px; }

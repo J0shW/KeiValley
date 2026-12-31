@@ -10,7 +10,7 @@ const canvas = M('#c99a4e', { emissive: '#d9822f', emissiveIntensity: 0 }), flam
 export function glow(on: number) { canvas.emissiveIntensity = on * 0.28; flame.emissiveIntensity = 0.05 + on * 2.8; }
 
 /** Many small parts, drawn as one mesh for each material. */
-class Bits {
+export class Bits {
   private by = new Map<Material, BufferGeometry[]>();
   put(geo: BufferGeometry, m: Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
     const g = geo.index ? geo.toNonIndexed() : geo; g.deleteAttribute('uv');

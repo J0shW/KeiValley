@@ -1,3 +1,4 @@
+import { clock, ORDER } from './Race';
 import { NIGHTS } from './campNights';
 import { EVENTS } from './events';
 import { season, SEASON_NAMES, type SeasonId } from '../world/Season';
@@ -482,6 +483,8 @@ export class Menus {
     if (read.length) rows.push({ title: 'Letters', head: true }, ...read.map((l) => ({ title: l.from, detail: l.lines.slice(1, -1).join(' ') })));
     const out = this.s.camp?.nights ?? [];
     if (this.s.camp?.count) rows.push({ title: 'Nights in the tent', head: true }, { title: `${this.s.camp.count} so far`, detail: out.length ? 'And what you woke up to.' : 'Nowhere with a name yet.' }, ...out.map((p) => ({ title: p, detail: NIGHTS[p]?.dawn ?? '' })));
+    const run = this.s.race;
+    if (run?.years) rows.push({ title: 'The mud race', head: true }, { title: `Best finish: ${ORDER[(run.place ?? 6) - 1]}`, detail: `Your quickest lap is ${clock(run.best ?? 0)}. Entered ${run.years === 1 ? 'once' : `${run.years} times`}${run.won ? `, won ${run.won === 1 ? 'once' : `${run.won} times`}` : ''}.`, stamp: '泥' });
     if (story.finished) rows.push({ title: 'The next page', head: true }, { title: ENDING.title, detail: ENDING.opening.slice(1).join('\n') });
     const moved = this.g.families;
     if (town.count || moved.length) rows.push({ title: 'Minato, since you came', head: true }, ...[...moved].reverse().map((f) => ({ title: `${f.name[0].toUpperCase()}${f.name.slice(1)} moved in`, detail: `${f.news}.`, stamp: '新' })), ...[...town.done].reverse().map((c) => ({ title: c.title, detail: c.note, stamp: '新' })));

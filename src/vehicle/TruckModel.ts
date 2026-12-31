@@ -13,6 +13,7 @@ import { STAMPS } from '../game/stamps';
 import { drawStamp, lettered } from '../ui/stampArt';
 import { canvasTexture, JP_FONT, signTexture } from '../world/textures';
 import { earthMaterial } from './earth';
+import { numberPlate } from './numberPlate';
 import { buildOven, OVEN } from './oven';
 import { wear } from './wear';
 
@@ -387,6 +388,7 @@ export class TruckModel {
       const m = new MeshLambertMaterial({ map: art === 'stamps' ? stampArt() : sideArt(art), transparent: true, polygonOffset: true, polygonOffsetFactor: -3 }), x = k * (hw + (art === 'stamps' ? 0.036 : 0.0235)), y0 = bed.floor + 0.045, y1 = y0 + 0.2;
       this.quad(m, ([[0.92, y0], [-0.92, y0], [-0.92, y1], [0.92, y1]] as const).map(([z, y]): V3 => [x, y, mid + z * k]), gate(k).on);
     }
+    if (worn.includes('race-plate')) for (const k of [1, -1]) this.quad(numberPlate(6), ([[0.14, 0], [-0.14, 0], [-0.14, 0.28], [0.14, 0.28]] as const).map(([z, y]): V3 => [k * (hw + 0.042), bed.floor + 0.008 + y, bed.front - 0.3 + z * k]), gate(k).on);
     for (const part of [g, ...Object.values(this.gates).flatMap((q) => [q.up, q.on])]) part.traverse((o) => { o.castShadow = true; });
   }
 

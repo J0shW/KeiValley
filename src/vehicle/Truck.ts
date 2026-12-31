@@ -502,6 +502,9 @@ export class Truck {
     this.physics.snap(b);
   }
 
+  /** Set down in one particular spot, facing one particular way. */
+  place({ x, y, z, yaw }: { x: number; y: number; z: number; yaw: number }) { this.lastSafe.p.set(x, y, z); this.body.setTranslation({ x, y, z }, true); this.body.setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw), true); this.recover(false); }
+
   /** Set down on the road nearest to somewhere else altogether. */
   arrive(at: { x: number; z: number }) {
     this.lastSafe.p.set(at.x, this.terrain.groundAt(at.x, at.z), at.z);

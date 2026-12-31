@@ -14,6 +14,7 @@ const HALF = 0.52, RADIUS = 0.24, WALK = 1.35, HURRY = 2.3;
 /** Out of sight, nobody minds how fast they walk. */
 const UNSEEN = 80;
 
+const FAR = new Vector3(1e5, 0, 0);
 export interface Around {
   player: Vector3; truck: Vector3; /** The way out from under the truck, for anyone who is. */ clear: (p: Vector3) => Vector3 | null; truckVelocity: Vector3; truckSpeed: number;
   horn: boolean; hour: number; raining: boolean; others: Iterable<Villager>;
@@ -79,6 +80,7 @@ export class Villager {
 
   /** Where they ought to be by now. They set off on foot; `instantly` is for when time has jumped. */
   follow(hour: number, player: Vector3, wanted: boolean, instantly = false, upLate = false) {
+    if (this.gone) return;
     const d = DAYS[this.def.id], within = (a: number, b: number) => (a < b ? hour >= a && hour < b : hour >= a || hour < b);
     const firm = d.hours.findIndex((h) => h.firm && Villager.mended(h.needs!)), i = firm >= 0 ? firm : wanted ? -1 : d.hours.findIndex((h) => !h.firm && within(h.from, h.to) && (!h.needs || Villager.mended(h.needs)) && !(h.seat && Villager.taken && Math.hypot(h.x - Villager.taken.x, h.z - Villager.taken.z) < 0.5)), asleep = firm < 0 && !wanted && !upLate && !!d.bed && within(...d.bed);
     const spot = asleep ? 'bed' : i < 0 ? 'day' : `h${i}`;
@@ -101,6 +103,12 @@ export class Villager {
 
   /** Leave the timetable for a special occasion. */
   gather(x: number, z: number, yaw: number) { this.spot = 'away'; this.vanish(false); this.business = ['cheer', 'drink', 'idle']; this.standAt(x, z, yaw); }
+
+  /** Off somewhere behind a wheel, and not to be found on foot. */
+  set absent(on: boolean) { if (on) { this.act = null; this.gone = true; this.vanish(true); } else if (this.gone) { this.gone = false; } }
+  private gone = false;
+  /** Straight back to wherever they ought to be by now. For when nobody can see. */
+  goHome(hour: number) { if (this.gone) return; this.act = null; this.lift = 0; this.model.group.rotation.z = 0; this.spot = ''; this.follow(hour, FAR, false, true); }
 
   /** Out from under the truck, at once. For when they and it have both just been put somewhere. */
   makeWay(clear: Around['clear']) { const to = this.indoors || this.act ? null : clear(this.position); if (to) this.standAt(to.x, to.z, this.restYaw); }
