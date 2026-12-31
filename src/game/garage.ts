@@ -5,6 +5,7 @@ import { HANDLING } from '../vehicle/Truck';
 export interface Upgrade { id: string; name: string; note: string; cost: number }
 /** Things that change how the truck works, and that Daigo can do himself. The rest are made elsewhere: see `SPECIALS`. */
 export const UPGRADES: Upgrade[] = [
+  { id: 'camp', name: 'Camping set', note: 'A tent, a sleeping bag and a stove, on a rack over the cab. The bed stays free. Park anywhere, find some flat ground, and wake up there', cost: 1600 },
   { id: 'tyres', name: 'Mud tyres', note: 'Deep, chunky tread. Dirt roads after rain hardly slow you down, and you go where you point', cost: 2400 },
   { id: 'plough', name: 'Snow plough', note: 'Goes on by itself when it snows. The hall pays for every road you clear', cost: 4800 },
   { id: 'icebed', name: 'Ice tray and straw quilts', note: 'Goes on in summer. Haul ice from the old ice house in the north before it melts', cost: 3800 },
@@ -19,7 +20,7 @@ export const UPGRADES: Upgrade[] = [
 ];
 
 /** What can come off again, and what of that is in the bed or over it. The rest is bolted in for good. */
-export const REMOVABLE = ['boards', 'net', 'tipper', 'icebed', 'oven', 'benches', 'removal', 'plough', 'spots', 'tyres', 'winter'];
+export const REMOVABLE = ['boards', 'net', 'tipper', 'icebed', 'oven', 'benches', 'removal', 'plough', 'spots', 'camp', 'tyres', 'winter'];
 export const BED_PARTS = ['boards', 'net', 'tipper', 'icebed', 'oven', 'benches', 'removal'];
 /** When the ones that come and go do. */
 export const WHEN: Record<string, string> = { plough: 'winter', oven: 'winter', icebed: 'summer', removal: 'autumn', benches: 'spring' };

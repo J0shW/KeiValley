@@ -1,3 +1,4 @@
+import { NIGHTS } from './campNights';
 import { EVENTS } from './events';
 import { season, SEASON_NAMES, type SeasonId } from '../world/Season';
 import { sulks, thrives } from './seasonal';
@@ -341,7 +342,7 @@ export class Menus {
         this.g.applyTruck();
       };
       return {
-        title: c.name, color: c.color, detail: owned || !c.from ? c.note : `${c.from} might know something about this one`,
+        title: c.name, color: c.color, detail: c.id === 'rack' && this.g.state.fits('camp') ? 'The camping rack is in the way of this one' : owned || !c.from ? c.note : `${c.from} might know something about this one`,
         buttons: owned ? [{ label: on ? (c.slot === 'paint' ? 'On' : 'Take off') : 'Put on', off: on && c.slot === 'paint', act: wear }]
           : c.from ? [] : [{ label: `Buy ${yen(cost)}`, off: this.s.money < cost, act: () => this.buy(cost, () => { this.s.owned.push(c.id); wear(); }) }],
       };
@@ -479,6 +480,8 @@ export class Menus {
     if (cards.length) rows.push({ title: 'Postcards from Grandpa', head: true }, ...cards.map((c) => ({ title: c.from, detail: c.lines.slice(1, -1).join(' ') })));
     const { read } = this.g.mail;
     if (read.length) rows.push({ title: 'Letters', head: true }, ...read.map((l) => ({ title: l.from, detail: l.lines.slice(1, -1).join(' ') })));
+    const out = this.s.camp?.nights ?? [];
+    if (this.s.camp?.count) rows.push({ title: 'Nights in the tent', head: true }, { title: `${this.s.camp.count} so far`, detail: out.length ? 'And what you woke up to.' : 'Nowhere with a name yet.' }, ...out.map((p) => ({ title: p, detail: NIGHTS[p]?.dawn ?? '' })));
     if (story.finished) rows.push({ title: 'The next page', head: true }, { title: ENDING.title, detail: ENDING.opening.slice(1).join('\n') });
     const moved = this.g.families;
     if (town.count || moved.length) rows.push({ title: 'Minato, since you came', head: true }, ...[...moved].reverse().map((f) => ({ title: `${f.name[0].toUpperCase()}${f.name.slice(1)} moved in`, detail: `${f.news}.`, stamp: '新' })), ...[...town.done].reverse().map((c) => ({ title: c.title, detail: c.note, stamp: '新' })));
@@ -628,6 +631,7 @@ export class Menus {
         { title: 'Fishing', detail: 'Face the sea, or the pool up on the mountain road, and cast. When the float goes under, pull.' },
         { title: 'Friends', detail: 'A chat a day, a present now and then. People remember.' },
         { title: 'Home', detail: 'Sleep at your front door to start the next day, or rest your eyes anywhere from the options page. The game saves as you go.' },
+        { title: 'Camping', detail: `Daigo sells a tent that rides over the cab. Park, stand by the cab and hold ${touch ? 'the button' : 'X'} to take it down, then walk to some flat ground off the road. You can sit by the stove, or sleep there until dawn.` },
         { title: 'Clothes', detail: 'Several shops sell something to wear. Change at the wardrobe on your veranda. In snow, a winter jacket keeps you walking at full pace.' },
         { title: 'The arrow', detail: `It leads to whatever you follow in the notebook, one thing at a time, or nothing at all. ${touch ? 'Tap the note' : 'Press F for the next one, or L'} to pick another.` },
         ...(touch ? [] : [{ title: 'Other keys', detail: 'Esc menu, L notebook, B bag, J map, G small map, F next thing to follow, V change view and Q next station (in the truck), M mute, Tab hide or show the keys, map and notes.' }]),

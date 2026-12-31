@@ -76,6 +76,8 @@ export interface GameState {
   worn: string[];
   /** Outfits of your own, and the one you have on. */
   clothes?: { owned: string[]; on: string };
+  /** The tent: where it is, if it's up (x, z, which way it opens, and which side you sit), how many nights, and the places with a name. */
+  camp?: { at?: [number, number, number, number]; count?: number; nights: string[] };
   home: string[];
   rod: number;
   /** Longest of each fish, in cm. */

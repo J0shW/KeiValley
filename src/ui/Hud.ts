@@ -100,11 +100,11 @@ export class Hud {
   showGuide(on: boolean) { this.guide.classList.toggle('off', !on); }
 
   setAction(a: Action | null, note?: string) {
-    const key = note ?? (a ? a.prompt + (a.type === 'place' && !a.valid) : '');
+    const bad = (a?.type === 'place' && !a.valid) || (a?.type === 'use' && !!a.off), key = note ?? (a ? a.prompt + bad : '');
     if (key === this.last) return;
     this.last = key;
     this.prompt.classList.toggle('on', !!key);
-    this.prompt.classList.toggle('bad', a?.type === 'place' && !a.valid);
+    this.prompt.classList.toggle('bad', bad);
     this.prompt.classList.toggle('note', !!note);
     if (key) this.promptText.textContent = note ?? a!.prompt;
   }

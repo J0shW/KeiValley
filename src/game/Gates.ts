@@ -17,7 +17,9 @@ export class Gates {
   held = 0;
   onMove: (open: boolean) => void = () => {};
   onRefuse: (why: string) => void = () => {};
-  private at: GateId | null = null;
+  /** Something else on the truck that the same key does, when you aren't at a gate. */
+  other: (who: Vector3) => { prompt: string; act: () => void } | null = () => null;
+  private at: string | null = null;
   /** Once it has moved, the key has to come up before another will. */
   private spent = false;
   private v = new Vector3();
@@ -37,16 +39,16 @@ export class Gates {
   }
 
   update(dt: number, input: Input, who: Vector3 | null) {
-    const id = who && this.near(who), down = input.held(GATE_KEY);
-    if (id !== this.at || !down) this.held = 0;
+    const id = who && this.near(who), more = who && !id ? this.other(who) : null, down = input.held(GATE_KEY), at = id ?? more?.prompt ?? null;
+    if (at !== this.at || !down) this.held = 0;
     if (!down) this.spent = false;
-    this.at = id;
-    this.prompt = id ? `${this.truck.gates[id] ? 'Raise' : 'Lower'} the ${NAMES[id]}` : null;
-    if (!id || !down || this.spent) return;
+    this.at = at;
+    this.prompt = id ? `${this.truck.gates[id] ? 'Raise' : 'Lower'} the ${NAMES[id]}` : more?.prompt ?? null;
+    if (!at || !down || this.spent) return;
     this.held = Math.min(1, this.held + dt / HOLD);
     if (this.held < 1) return;
     this.spent = true; this.held = 0;
-    this.turn(id);
+    if (id) this.turn(id); else more!.act();
   }
 
   private turn(id: GateId) {

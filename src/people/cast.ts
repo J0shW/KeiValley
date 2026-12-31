@@ -153,6 +153,7 @@ export const CAST: VillagerDef[] = [
       'Pop the seat up when you\'ve got a minute. I want to hear how she\'s idling.',
       'Let her warm up for a minute before you pull away. She\'s got small pistons and cold oil. She\'ll last longer.',
       'That\'s salt, that rust. Rinse underneath when you\'ve been along the coast road.',
+      'I go camping when it\'s quiet here. I drive up to the pass, put the tent up, and nobody can find me to ask about their moped.',
     ],
   },
   {

@@ -14,7 +14,7 @@ import { seating, type Place } from '../world/seats';
 import type { State } from './State';
 import { DRIFTWOOD } from './Islets';
 
-type RestId = 'coffee' | 'view' | 'garden' | 'bath' | 'cone' | 'stop' | 'tower' | 'paddy' | 'drift' | 'seat';
+type RestId = 'coffee' | 'view' | 'garden' | 'bath' | 'cone' | 'stop' | 'tower' | 'paddy' | 'drift' | 'camp' | 'seat';
 interface At { x: number; z: number; yaw: number; /** Top of the seat, if it's known. */ y?: number }
 interface Rest {
   id: RestId;
@@ -83,6 +83,9 @@ export class Rests {
     for (const r of RESTS) if (!r.within) spots.add({ x: r.from.x, z: r.from.z, r: r.r, seat: true, prompt: () => (this.mended(r.fix) && !this.shut() ? this.ask(r) : null), use: () => this.choose(r) });
   }
 
+  /** Outside your own tent, on one side of it or the other (1 or −1), and what comes to mind there. */
+  camp: (p: { x: number; z: number }) => number = () => 0;
+  campThought: () => string = () => '';
   /** People who may be sitting there already. */
   others: () => Iterable<{ x: number; z: number }> = () => [];
   private place: Place | null = null;
@@ -97,6 +100,7 @@ export class Rests {
   get price() { const r = !this.now && this.place && this.here(this.place); return !!r && !!this.ask(r) && (r.id === 'cone' || (r.id === 'coffee' && !!this.log.coffee)); }
   /** What there is to be had at a seat, besides the seat. */
   private here(p: Place): Rest {
+    const tent = this.camp(p); if (tent) return { ...this.plain(p), id: 'camp', doing: 'drink', side: tent * -0.45 }; // so the tent isn't in the way
     const r = RESTS.find((o) => o.within && this.mended(o.fix) && Math.hypot(o.at.x - p.x, o.at.z - p.z) < o.within);
     return r ? { ...r, from: this.standing(p), at: p } : this.plain(p);
   }
@@ -116,6 +120,7 @@ export class Rests {
   private ask(r: Rest) {
     const h = this.hour();
     if (r.id === 'seat') return 'Sit down';
+    if (r.id === 'camp') return 'Sit by the stove';
     if (r.id === 'coffee') return h < 7.5 || h >= 18 ? null : this.log.coffee ? `Sit down for a coffee (¥${COFFEE})` : 'Sit down for that coffee';
     if (r.id === 'view') return 'Lean on the rail and look out';
     if (r.id === 'garden') return 'Sit down for a while';
@@ -149,7 +154,7 @@ export class Rests {
     this.now = r; this.t = this.puff = this.stroll = 0; this.round = r.at.yaw; this.sipped = 0;
     const { x, z, yaw } = r.at, y = r.at.y !== undefined ? r.at.y + 0.035 - SITTING : this.ground(x, z) + (r.up ?? 0) + (r.seat ? r.seat + 0.035 - SITTING : 0);
     this.onSettle({ x, y, z, yaw }, r.side, r.pitch);
-    if (r.id === 'cone') { const c = cone(CONES[season.id][1]); this.scoop = c.top; this.you.hold(c.group); } else this.you.hold(r.id === 'coffee' ? propFor('drink') : null);
+    if (r.id === 'cone') { const c = cone(CONES[season.id][1]); this.scoop = c.top; this.you.hold(c.group); } else this.you.hold(r.id === 'coffee' || r.id === 'camp' ? propFor('drink') : null);
     if (r.id !== 'bath') return;
     const b = this.dressed; void b.refine(); void b.sketch();
     b.group.position.set(x, y, z); b.group.rotation.set(0, yaw, 0); this.scene.add(b.group);
@@ -169,7 +174,7 @@ export class Rests {
     let doing = r.doing;
     // A cup of coffee is only so big
     if (r.id === 'cone' && this.scoop) this.scoop.scale.setScalar(Math.max(0.01, 1 - this.sipped / 40));
-    if (r.id === 'coffee' || r.id === 'cone') { this.sipped += dt; if (this.sipped > 42) { doing = 'sit'; if (this.sipped - dt <= 42) this.you.hold(null); } }
+    if (r.id === 'coffee' || r.id === 'camp' || r.id === 'cone') { this.sipped += dt; if (this.sipped > 42) { doing = 'sit'; if (this.sipped - dt <= 42) this.you.hold(null); } }
     const pose = { speed: 0, grounded: true, rising: 0, carrying: false, seated: false, perched: r.seat !== 0, steer: 0, doing };
     if (r.id === 'bath') {
       this.dressed.update(dt, pose);
@@ -188,12 +193,13 @@ export class Rests {
       this.onMove(g.position);
       this.you.update(dt, { ...pose, speed: this.stroll * 1.3 * GALLERY, doing: walking ? 'idle' : doing });
     } else this.you.update(dt, pose);
-    if (before < 5 && this.t >= 5 && !this.log.at.includes(r.id)) { this.log.at.push(r.id); this.onThought(this.thought(r.id), { coffee: '珈', view: '峠', garden: '庭', bath: '湯', cone: '甘', stop: '停', tower: '灯', paddy: '田', drift: '島', seat: '道' }[r.id], r.id); }
+    if (before < 5 && this.t >= 5 && !this.log.at.includes(r.id)) { this.log.at.push(r.id); this.onThought(this.thought(r.id), { coffee: '珈', view: '峠', garden: '庭', bath: '湯', cone: '甘', stop: '停', tower: '灯', paddy: '田', drift: '島', camp: '野', seat: '道' }[r.id], r.id); }
   }
 
   private thought(id: RestId) {
     const h = this.hour(), night = h >= 19 || h < 5, late = h >= 16.5 && !night, early = h < 9.5 && !night, day = this.state.s.day, pick = (...a: string[]) => a[day % a.length], s = season.id;
     if (id === 'coffee') return pick('The coffee\'s hot, and the chair wobbles a bit. You don\'t have to be anywhere for ten minutes.', 'Sachiko looks over, sees you\'re still sitting down, and smiles.', 'Two people at the next table are talking about your truck.');
+    if (id === 'camp') return this.campThought();
     if (id === 'seat') return s === 'winter' ? 'It\'s too cold to sit out here. You stay for a minute anyway.' : night ? pick('There\'s nobody about. You can hear crickets in the grass.', 'You never saw this many stars in the city.') : late ? pick('It\'s late in the day, and everything has gone yellow.', 'Somebody is cooking supper nearby. It smells of garlic, and you\'re hungry.') : early ? 'It\'s early. The bench is still a bit damp.' : pick('You sit for five minutes. The boxes will still be there.', 'You can\'t remember the last time you just sat down in the city.', 'A cat looks at you, and goes to sit somewhere else.', 'You wonder whether your grandfather used to sit here.');
     if (id === 'view') return night ? 'There are a few lights on down in the valley. One of them is moving.' : early ? 'There\'s mist lying along the bottom of the valley.' : late ? pick('The sun is going down into the sea.', 'There are initials cut into the rail, hundreds of them.') : pick('You can see the whole road you came up, bend by bend.', 'It\'s a long way down, and then there\'s the sea.', 'The truck\'s engine ticks as it cools down.');
     if (id === 'garden') return night ? 'The string of lights moves when the wind blows.' : late ? 'People come down here in the evening, when the shops have shut.' : s === 'summer' ? 'Something in the flower beds smells wonderful. You\'ll have to ask Haru what it is.' : pick('This is where the ferry queue used to stand. You can still see the painted line.', 'A gull is walking round your feet, looking for crumbs.');

@@ -9,7 +9,7 @@ import type { Truck } from '../vehicle/Truck';
 export type Action =
   | { type: 'pickUp'; item: CargoItem; prompt: string }
   | { type: 'place'; valid: boolean; prompt: string }
-  | { type: 'use'; spot: Spot; prompt: string }
+  | { type: 'use'; spot: Spot; prompt: string; /** Can't be done just here. */ off?: boolean }
   | { type: 'fish'; prompt: string }
   | { type: 'enter'; prompt: string }
   | { type: 'talk'; villager: Villager; prompt: string }

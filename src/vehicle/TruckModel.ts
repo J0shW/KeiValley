@@ -1,3 +1,4 @@
+import { campRack } from './campModels';
 import { buildStars, buildToys } from './toys';
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, type CanvasTexture, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh,
@@ -341,7 +342,8 @@ export class TruckModel {
         add(new CylinderGeometry(0.057, 0.057, 0.012, 20), this.lamp, x, ROOF + 0.17, 1.037, Math.PI / 2);
       }
     }
-    if (worn.includes('rack')) {
+    if (fitted.includes('camp')) g.add(campRack(!fitted.includes('camp-out')));
+    else if (worn.includes('rack')) {
       for (const k of [1, -1]) { add(this.rounded(0.025, 0.025, 0.56, 0.008), this.steel, k * 0.5, ROOF + 0.15, 0.68); for (const z of [0.44, 0.92]) add(this.rounded(0.022, 0.12, 0.022, 0.006), this.steel, k * 0.5, ROOF + 0.09, z); }
       for (let i = 0; i < 5; i++) add(this.rounded(1, 0.014, 0.02, 0.005), this.steel, 0, ROOF + 0.15, 0.43 + i * 0.125);
       add(new TorusGeometry(0.17, 0.055, 9, 22).rotateX(Math.PI / 2), this.rubber, -0.22, ROOF + 0.2, 0.68);
