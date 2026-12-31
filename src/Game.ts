@@ -17,9 +17,9 @@ import { Radio } from './audio/Radio';
 import { CANDLES, CHARCOAL, Deliveries, LUNCHES } from './game/Deliveries';
 import { FLASK } from './game/specials';
 import { LogDay } from './game/LogDay';
-import { knock } from './vehicle/Traffic';
+import { knock } from './vehicle/shunt';
 import { ORDER, Race, type Result as RaceResult } from './game/Race';
-import { NAMES, TeaDays } from './game/TeaDays';
+import { TeaDays } from './game/TeaDays';
 import { TeaLane } from './world/TeaLane';
 import { Fares } from './game/fares';
 import { FINDS } from './game/finds';
@@ -304,6 +304,7 @@ export class Game {
     const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), solid = groups(ALL, Layer.Static);
     // Never the truck, except for you: anybody standing on it as well as in its way would climb it as they pushed it up
     const floor = (x: number, z: number, near?: number, on = solid) => {
+      const step = this.race?.tread(x, z); if (step) return step;
       const under = base(x, z, near);
       if (near === undefined) {
         if (under > 0.5) return under;
@@ -1269,9 +1270,9 @@ export class Game {
     const taste = g === 3 ? 'Oh. That\'s it. That\'s how it\'s supposed to taste. I haven\'t made one like that for years.' : g === 2 ? 'That\'s a good, honest tea. People will be glad of it.' : 'It\'s a bit brown. We\'ll call it roasted. Some people like it better that way.';
     const paid = () => { this.sound.done(); this.hud.toast(`${yen(t.earned)} for the leaf${t.coaled ? ', and a bit extra for the charcoal' : ''}`, '済'); this.save(); };
     if (named) { this.dialogue.start('Kiyo', ['I\'ve steamed it, rolled it and dried it. Here, you try it first.', taste, `More ${t.name}. We never get enough on the first morning.`], paid, [], face); return; }
-    const pick = (n: string) => ({ label: n, act: () => { t.christen(n); if (first) { s.owned.push('tea-tin'); s.worn.push('tea-tin'); this.applyTruck(); }
-      this.later2(() => this.dialogue.start('Kiyo', [n === 'Slow Road' ? 'Slow Road. Yes. That\'s how you brought it up here.' : n === 'Morning Truck' ? 'Morning Truck. I\'ll think of you every time I open the tin.' : 'He\'d say it was too much fuss, and then he\'d have three cups.', `I'll write that on the box, then, until next summer. It's half price for you.${first ? ' The first tin\'s for you. Keep it on the dashboard. Your grandfather did.' : ''}`], paid, [], face)); } });
-    this.dialogue.start('Kiyo', ['I\'ve steamed it, rolled it and dried it. Here, you try it first.', taste, 'We give it a name every year. Would you like to choose? You brought it up the hill.'], undefined, NAMES.map(pick), face);
+    const teas = t.names, pick = ({ name, means, says }: (typeof teas)[number]) => ({ label: `${name} (${means})`, act: () => { t.christen(name); if (first) { s.owned.push('tea-tin'); s.worn.push('tea-tin'); this.applyTruck(); }
+      this.later2(() => this.dialogue.start('Kiyo', [says, `I'll write it on the box, and it'll be called that until next summer. It's half price for you.${first ? ' The first tin\'s yours. Keep it on the dashboard. Your grandfather did.' : ''}`], paid, [], face)); } });
+    this.dialogue.start('Kiyo', ['I\'ve steamed it, rolled it and dried it. Here, you try it first.', taste, 'Each year\'s tea gets its own name. I\'ve got three I like, and I can\'t decide. You brought it up the hill, so you choose.'], undefined, teas.map(pick), face);
   }
   get timberHalf() { return this.logs.cheap; }
   /** Whatever he has to say, he says it all at once. */
@@ -1565,8 +1566,8 @@ export class Game {
     const { voyage } = this.boat;
     if (!voyage) this.physics.update(dt, (step) => {
       this.truck.step(step);
-      this.life.traffic.bump(this.truck.body, this.truck.yaw, this.truck.reach);
-      if (this.race.cars.length) knock(this.race.cars, this.truck.body, this.truck.yaw, this.truck.reach, (at) => this.life.traffic.onHorn(at), 0.5);
+      this.life.traffic.bump(this.truck.body, this.truck.yaw, this.truck.outline);
+      if (this.race.cars.length) knock(this.race.cars, this.truck.body, this.truck.yaw, this.truck.outline, (at) => this.life.traffic.onHorn(at), 0.5);
       this.typhoon.blow(step);
       this.ride.step(step);
       this.benches.feel(step);

@@ -32,7 +32,14 @@ const [BW, BH] = CARGO.basket.size;
 const SLOTS = [0, 1, 2].flatMap((k) => [1, -1].map((s) => new Vector3(s * 0.29, TRUCK.bed.floor + BH / 2 + 0.012, TRUCK.bed.front - 0.06 - BW / 2 - k * (BW + 0.03))));
 /** Every pinch is the next note. Four lines, and it comes round again tomorrow. */
 const TUNE = [659, 659, 784, 659, 587, 523, 587, 440, 523, 523, 587, 659, 587, 440, 392, 440, 523, 587, 659, 784, 659, 587, 523, 523];
-export const NAMES = ['Slow Road', 'Morning Truck', 'Grandfather\'s Hill'];
+/** What it might be called, three to a year. Growers go by the weather on the day, or whatever they could hear. */
+const NAMES = [
+  [{ name: 'Asagiri', means: 'morning mist', says: 'Asagiri. Good. The mist was still on the rows when we started picking.' }, { name: 'Shiokaze', means: 'sea breeze', says: 'Shiokaze. You can smell the sea from the top row. I think it gets into the leaves.' }, { name: 'Uguisu', means: 'bush warbler', says: 'Uguisu. There\'s one that nests behind the drying shed. It sang the whole time we were picking.' }],
+  [{ name: 'Wakaba', means: 'young leaf', says: 'Wakaba. That\'s exactly what it is. The first leaves and nothing else.' }, { name: 'Yamabiko', means: 'mountain echo', says: 'Yamabiko. If you call out from the top row, Mt. Kasumi answers. Try it some time.' }, { name: 'Hotaru', means: 'firefly', says: 'Hotaru. They\'ll be out along the stream by now. It\'s the right week for it.' }],
+  [{ name: 'Akebono', means: 'daybreak', says: 'Akebono. We had half of it picked before the sun was over the hill.' }, { name: 'Shizuku', means: 'a single drop', says: 'Shizuku. That\'s the last drop from the pot. It\'s the best one, so don\'t leave it.' }, { name: 'Natsukage', means: 'summer shade', says: 'Natsukage. That\'s where I\'d want to drink it, too.' }],
+];
+/** Names it could be given before, for a save that has one. */
+const ONCE: Record<string, string> = { 'Slow Road': 'Asagiri', 'Morning Truck': 'Akebono', 'Grandfather\'s Hill': 'Yamabiko' };
 const GREET = ['Careful on that bend, everybody takes it too fast.', 'The leaves are still wet. That\'s how she likes them.', 'You pick two leaves and a bud, and leave the rest.', 'I\'ve picked this hill every summer for sixty years. My knees know it.', 'Do you always start this early?', 'It\'s better than gutting fish. Don\'t tell my husband.'];
 
 interface Flight { mesh: Group; from: Vector3; to: () => Vector3; t: number; done: () => void }
@@ -86,7 +93,8 @@ export class TeaDays {
   /** Kiyo stands by the trays all morning, instead of wherever she'd be. */
   private get minding() { const h = this.weather.hour; return this.today && h >= OPEN - 0.5 && h < NOON + 2 && !this.log.done; }
   /** What this year's is called, once it has been. */
-  get name() { const t = this.state.s.tea; return t?.name && t.named === this.year ? t.name : null; }
+  get name() { const t = this.state.s.tea; return t?.name && t.named === this.year ? ONCE[t.name] ?? t.name : null; }
+  get names() { return NAMES[(this.log.years ?? 0) % NAMES.length]; }
   /** Which summer this is. */
   private get year() { const s = this.state.s; return Math.floor((s.day + (s.shift ?? 0) - 1) / 20); }
   get cheap() { return season.is('summer') && !!this.name; }

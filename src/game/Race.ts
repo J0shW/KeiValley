@@ -125,7 +125,7 @@ export class Race {
       const // Harder on somebody with the right tyres, or a cup already
         faster = (this.state.fits('tyres') ? 1 : 1.4) * (1 - Math.min(0.06, (this.log.won ?? 0) * 0.02));
       // The quickest start at the front, in twos, with you in the middle of it
-      this.runners.forEach((r, i) => { this.villager(r.e.who).absent = true; r.s = GRID[i][0]; r.off = r.want = GRID[i][1]; r.car.speed = 0; r.car.dazed = 0; r.late = Math.random() * 0.22; r.done = 0; r.said = {}; r.ahead = true; r.stuck = r.barge = 0; r.v = this.plan(r.e, r.e.lap * faster); this.group.add(r.car.group); });
+      this.runners.forEach((r, i) => { this.villager(r.e.who).absent = true; r.s = GRID[i][0]; r.off = r.want = GRID[i][1]; r.car.speed = 0; r.car.dazed = 0; r.car.shunt.clear(); r.late = Math.random() * 0.22; r.done = 0; r.said = {}; r.ahead = true; r.stuck = r.barge = 0; r.v = this.plan(r.e, r.e.lap * faster); this.group.add(r.car.group); });
       const p = this.course.spot(-MINE.back, MINE.off); this.me = { s: -MINE.back, off: MINE.off, away: 0, yaw: p.yaw }; this.state.s.following = titleOf('race'); this.parked = false; this.flag('cheer');
       for (const r of this.runners) this.stand(r, 0);
     });
@@ -178,7 +178,10 @@ export class Race {
     r.stuck = v < 0.6 && !r.done ? r.stuck + dt : 0; if (r.stuck > 1.6) { r.barge = 2.5; r.stuck = 0; } if ((r.barge -= dt) > 0) go = Math.max(go, 2.4);
     r.want = clamp(want, -lim, lim); r.off += clamp((r.want - r.off) * 2.4, -1.7, 1.7) * Math.min(1, v / 4) * dt; r.off = clamp(r.off, -lim - 0.1, lim + 0.1);
     if ((car.dazed -= dt) > 0) go *= 0.55;
-    car.speed = Math.max(0, v + clamp(go - v, -5.5 * dt, r.e.pull * (r.s < 45 ? 1.75 : 1) * (1 - Math.min(0.85, v / 27)) * dt)); r.s += car.speed * dt;
+    if (v < 0) car.speed = Math.min(0, v + 6 * dt); else car.speed = Math.max(0, v + clamp(go - v, -5.5 * dt, r.e.pull * (r.s < 45 ? 1.75 : 1) * (1 - Math.min(0.85, v / 27)) * dt));
+    r.s += car.speed * dt;
+    // Knocked over to one side, that's where they carry on from
+    const { shunt } = car; shunt.update(dt, car.speed); const over = shunt.side * (1 - Math.exp(-6 * dt)); if (Math.abs(r.off - over) < lim + 0.1) { r.off -= over; shunt.side -= over; }
   }
   /** Everybody who isn't you, for bumping into and for leaving ruts. */
   get cars(): Racer[] { return this.on ? this.runners.map((r) => r.car) : this.parked ? this.runners.map((r) => r.car) : []; }
@@ -207,6 +210,11 @@ export class Race {
     if (this.lost > 45 || this.afoot > 40) this.quit(); else if (this.phase === 'run' && this.me.s >= c.length) this.home();
   }
   private flag(doing: Doing) { const p = this.course.spot(FLAG.s, FLAG.off), t = this.course.spot(TIMER.s, TIMER.off); this.post('kenta', p.x, p.z, p.yaw - Math.PI / 2, doing); this.post('keeper', t.x, t.z, t.yaw + Math.PI / 2, 'write'); }
+  /** The top of whichever step this is, so that feet know. */
+  tread(x: number, z: number) {
+    const g = this.podium.group; if (!g.visible || Math.abs(z - g.position.z) > Podium.DEEP / 2) return null; const across = g.position.x - x;
+    for (const [dx, up] of Podium.STEP) if (Math.abs(across - dx) < Podium.WIDE / 2) return g.position.y + up; return null;
+  }
   /** Carry on as you are, but pleased. */
   private hail(id: VillagerId) { const v = this.villager(id); this.post(id, v.position.x, v.position.z, v.heading, 'cheer', v.position.y); }
   private post(id: VillagerId, x: number, z: number, yaw: number, doing: Doing, up = this.ground(x, z)) { this.posted.add(id); this.villager(id).attend({ x, y: up, z, yaw, roll: 0, doing, set: true }); }
@@ -228,7 +236,7 @@ export class Race {
     const r = this.result!, { x, z } = STEPS, spot = (dx: number, dz: number) => ({ x: x - dx, y: this.ground(x - dx, z + dz), z: z + dz }), y = spot(0, 0).y; // seen from the road, so right is west
     this.phase = 'podium'; this.count = 0; this.called = 0; this.tell('', false); this.signs.show(false); this.podium.clear(); this.podium.group.position.set(x, y, z); this.podium.group.rotation.y = Math.PI; this.podium.group.visible = true;
     const line = r.order.map((q, i) => { const k = [0, -1, 1, -2, 2, -3, 3][i]; return { q, ...spot(k * 2.9 + 0.2, 4.6) }; });
-    for (const { q, ...p } of line) { const car = this.runners.find((n) => n.e.who === q.who)?.car; if (car) { car.speed = 0; car.pose(0, p.x, p.y + 0.01, p.z, Math.PI, 0, car.kind === 'dirtbike' ? 0.1 : 0, this.eye, false); } }
+    for (const { q, ...p } of line) { const car = this.runners.find((n) => n.e.who === q.who)?.car; if (car) { car.speed = 0; car.shunt.clear(); car.pose(0, p.x, p.y + 0.01, p.z, Math.PI, 0, car.kind === 'dirtbike' ? 0.1 : 0, this.eye, false); } }
     const mine = line.find(({ q }) => q.you)!; let aside = 0; this.onPlace({ x: mine.x, y: mine.y, z: mine.z, yaw: Math.PI });
     r.order.forEach((q, i) => {
       let at; if (i < 3) { const [dx, up] = Podium.STEP[i]; at = { ...spot(dx, 0), y: y + up, yaw: Math.PI }; } else { const k = aside++, side = k % 2 ? 1 : -1; const p = spot(side * (2.9 + (k >> 1) * 0.75), -0.7 - (k >> 1) * 0.5); at = { ...p, yaw: Math.PI - side * 0.75 }; }

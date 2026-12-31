@@ -310,6 +310,8 @@ export class Truck {
     if (Math.abs(l.x) > r.side || Math.abs(l.z) > r.end || Math.abs(l.y) > 1.7) return null;
     return this.toWorld(l.setX((l.x < 0 ? -1 : 1) * (r.side + 0.35)));
   }
+  /** Half the width and length of the bodywork, for bumping into other people's. */
+  readonly outline = { side: TRUCK.cab.halfWidth + 0.04, end: TRUCK.cab.front + 0.03 };
   /** Half its width and length, near enough. */
   readonly reach = { side: TRUCK.cab.halfWidth + 0.12, end: TRUCK.cab.front + 0.1 };
 

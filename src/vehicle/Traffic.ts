@@ -11,6 +11,7 @@ import type { Terrain } from '../world/Terrain';
 import { canvasTexture } from '../world/textures';
 import { axle, PLANS, vehicle, type VehicleKind } from '../world/vehicles';
 import { Rider, type Saddle } from './Rider';
+import { knock, Shunt, type Outline } from './shunt';
 
 /** Metres at which others turn up, and at which they're forgotten. */
 const COME = 190, GO = 330;
@@ -87,6 +88,7 @@ class Car {
   private slow = 0;
   /** Seconds before anybody drives on after a bump. */
   dazed = 0;
+  readonly shunt = new Shunt();
   private limit = 99;
   private keen = 1;
   readonly lamp: Lamp = { at: new Vector3(), power: 0.9, always: false };
@@ -103,7 +105,7 @@ class Car {
   get tracks() { const w = this.rider ? 0 : PLANS[this.kind].W / 2 - 0.16, z = PLANS[this.kind].axles[1]; this.marks[0].x = -w; this.marks[1].x = w; this.marks[0].z = this.marks[1].z = z; return this.marks; }
 
   start(kind: VehicleKind, n: number, road: Road, i: number, dir: number, parent: Group) {
-    this.kind = kind; this.road = road; this.i = i; this.dir = dir; this.trail = []; this.gates = []; this.stops = []; this.past = null; this.parked = this.ended = false; this.at = 0; this.shift = this.aim = this.held = this.slow = this.dazed = 0; this.keen = 0.88 + Math.random() * 0.2;
+    this.kind = kind; this.road = road; this.i = i; this.dir = dir; this.trail = []; this.gates = []; this.stops = []; this.past = null; this.parked = this.ended = false; this.at = 0; this.shift = this.aim = this.held = this.slow = this.dazed = 0; this.shunt.clear(); this.keen = 0.88 + Math.random() * 0.2;
     const s = shapeOf(kind, n), { axles: [f, r], r: radius, W, H, L } = PLANS[kind];
     this.body.geometry = s.body; this.head.geometry = s.head; this.tail.geometry = s.tail; this.front.geometry = this.rear.geometry = axleOf(kind);
     this.front.position.set(0, radius, f); this.rear.position.set(0, radius, r);
@@ -192,9 +194,10 @@ class Car {
     if (tick % 3 === 0) this.think(dt * 3, s, cars);
     if ((this.dazed -= dt) > 0) this.limit = 0;
     const more = this.limit > this.speed;
-    this.speed += Math.max(-7 * dt, Math.min((SIZE[this.kind] > 1 ? 1.3 : 2) * dt, this.limit - this.speed)); if (this.speed < 0.04 && !more) this.speed = 0;
+    // Knocked backwards, they brake
+    if (this.speed < 0) this.speed = Math.min(0, this.speed + 6 * dt); else this.speed += Math.max(-7 * dt, Math.min((SIZE[this.kind] > 1 ? 1.3 : 2) * dt, this.limit - this.speed)); if (Math.abs(this.speed) < 0.04 && !more) this.speed = 0;
     this.shift += Math.max(-1.5 * dt, Math.min(1.5 * dt, this.aim - this.shift)) * Math.min(1, this.speed / 2);
-    this.at = Math.min(this.last, this.at + this.speed * dt);
+    this.at = Math.max(5, Math.min(this.last, this.at + this.speed * dt));
     this.pose(dt);
     const away = this.position.distanceTo(s.eye), near = away < 55;
     if (near !== this.solid.isEnabled()) { this.solid.setEnabled(near); if (near) { this.solid.setTranslation(this.position, false); this.solid.setRotation(this.group.quaternion, false); } }
@@ -210,11 +213,12 @@ class Car {
     const { axles: [f, r], r: radius } = PLANS[this.kind], g = this.group;
     this.point(this.at, F); this.point(this.at - (f - r), B); D.subVectors(F, B);
     const yaw = Math.atan2(D.x, D.z), flat = Math.hypot(D.x, D.z), k = f / (f - r);
-    g.position.lerpVectors(F, B, k);
+    const { shunt } = this; shunt.update(dt, this.speed);
+    g.position.lerpVectors(F, B, k); g.position.x += Math.cos(yaw) * shunt.side; g.position.z -= Math.sin(yaw) * shunt.side;
     const turn = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)); this.yaw = yaw;
     const two = this.kind === 'motorbike' || this.kind === 'scooter';
     if (two && dt) this.lean += (Math.max(-0.45, Math.min(0.45, (-turn / dt) * this.speed * 0.09)) - this.lean) * damp(5, dt); else this.lean = 0;
-    g.rotation.set(-Math.atan2(D.y, flat), yaw, this.lean, 'YXZ');
+    g.rotation.set(-Math.atan2(D.y, flat) + shunt.pitch, yaw + shunt.turn, this.lean + shunt.roll * (two ? 2.5 : 1), 'YXZ');
     this.front.rotation.x = this.rear.rotation.x += (this.speed * dt) / radius;
     this.front.rotation.order = 'YXZ'; this.front.rotation.y = dt ? this.front.rotation.y + (Math.max(-0.5, Math.min(0.5, (turn / Math.max(0.02, this.speed * dt)) * 2.2)) - this.front.rotation.y) * damp(8, dt) : 0;
     this.lamp.at.set(0, 0.7, PLANS[this.kind].L / 2 + 1.4).applyAxisAngle(UP, yaw).add(g.position); this.glow.at.set(0, 0.8, -PLANS[this.kind].L / 2 - 0.4).applyAxisAngle(UP, yaw).add(g.position);
@@ -281,34 +285,6 @@ class Car {
   }
 }
 
-/** Anything on the road that isn't you. */
-export interface Knockable { position: Vector3; yaw: number; speed: number; dazed: number; size: { W: number; L: number } }
-export interface Reach { side: number; end: number }
-/**
- * A knock between the truck and anybody else on the road. Everything happens along the ground, so nobody is
- * thrown: the truck stops short within half a metre or so, or is shunted along at a walking pace, and the
- * other one gives up what speed it had. `daze` is how long it takes them to drive on, in seconds.
- */
-export function knock(others: Knockable[], body: RAPIER.RigidBody, yaw: number, half: Reach, onHorn: (at: Vector3) => void, daze = 1.8) {
-  const p = body.translation(), v = body.linvel(); let hit = false;
-  for (const c of others) {
-    if (Math.abs(c.position.y - p.y) > 2 || Math.hypot(c.position.x - p.x, c.position.z - p.z) > 12) continue;
-    const { W, L } = c.size, dx = p.x - c.position.x, dz = p.z - c.position.z, t = yaw - c.yaw, C = Math.abs(Math.cos(t)), S = Math.abs(Math.sin(t));
-    let deep = 1e9, nx = 0, nz = 0;
-    for (const [a, reach] of [[c.yaw, L / 2 + half.end * C + half.side * S], [c.yaw + Math.PI / 2, W / 2 + half.end * S + half.side * C], [yaw, half.end + (L / 2) * C + (W / 2) * S], [yaw + Math.PI / 2, half.side + (L / 2) * S + (W / 2) * C]]) {
-      const x = Math.sin(a), z = Math.cos(a), d = dx * x + dz * z, over = reach + 0.1 - Math.abs(d);
-      if (over < deep) { deep = over; nx = d < 0 ? -x : x; nz = d < 0 ? -z : z; }
-    }
-    if (deep <= 0) continue;
-    const theirs = (Math.sin(c.yaw) * nx + Math.cos(c.yaw) * nz) * c.speed, ours = v.x * nx + v.z * nz, need = Math.min(2, Math.max(0, theirs)) + Math.min(1.2, deep * 2.5) - ours;
-    if (theirs - ours > 1.5 && c.dazed <= 0) onHorn(c.position);
-    if (theirs > 0.2) c.speed *= 0.72;
-    if (theirs - ours > 0.4) c.dazed = daze;
-    if (need > 0) { const k = Math.min(need, Math.max(0.12, need * 0.45)); v.x += nx * k; v.z += nz * k; hit = true; }
-  }
-  if (hit) body.setLinvel(v, true);
-}
-
 /** Everyone else on the road. Nobody is going anywhere in particular, but they all look as if they are. */
 export class Traffic {
   readonly group = new Group();
@@ -329,7 +305,7 @@ export class Traffic {
     this.cars = Array.from({ length: 12 }, () => new Car(physics, this));
     this.roadNet = new RoadNet(this.roads);
   }
-  bump(body: RAPIER.RigidBody, yaw: number, half: Reach) { knock(this.cars.filter((c) => c.on), body, yaw, half, (at) => this.onHorn(at)); }
+  bump(body: RAPIER.RigidBody, yaw: number, half: Outline) { knock(this.cars.filter((c) => c.on), body, yaw, half, (at) => this.onHorn(at)); }
   get out() { return this.cars.filter((c) => c.on); }
   private idle: Record<Saddle, Rider[]> = { motorbike: [], scooter: [] };
   /** Somebody to ride it: whoever got off last, or somebody new. */

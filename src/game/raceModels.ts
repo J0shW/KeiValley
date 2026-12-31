@@ -68,6 +68,7 @@ export class Signs {
 /** Three steps with a striped skirt, a mat, and paper coming down on whoever is stood on them. */
 export class Podium {
   readonly group = new Group(); private paper: InstancedMesh; private bits: { x: number; y: number; z: number; v: number; a: number; w: number }[] = []; private falling = 0; private m = new Matrix4(); private q = new Quaternion(); private e = new Euler();
+  static readonly WIDE = 1.26; static readonly DEEP = 1.1;
   /** Where each of them stands, from the middle: across (to the right, seen from in front) and up. */
   static readonly STEP: [number, number][] = [[0, 0.78], [-1.3, 0.52], [1.3, 0.32]];
   constructor() {
@@ -75,7 +76,7 @@ export class Podium {
       for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#c23b2a' : '#f6f0e0'; g.fillRect((i * w) / 9, 0, w / 9 + 1, h); } g.fillStyle = '#5a4030'; g.fillRect(0, 0, w, 8);
       const r = h * 0.36; g.fillStyle = '#f6f0e0'; g.beginPath(); g.arc(w / 2, h / 2 + 4, r, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#5a4030'; g.stroke(); g.fillStyle = '#5a4030'; g.font = `900 ${Math.round(r * 1.5)}px "Zen Maru", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, w / 2, h / 2 + 4 + r * 0.08);
     }) });
-    Podium.STEP.forEach(([x, y], i) => { const cloth = stripes(String(i + 1), y), o = new Mesh(new BoxGeometry(1.26, y, 1.1), [cloth, cloth, top, top, cloth, cloth]); o.position.set(x, y / 2, 0); o.castShadow = o.receiveShadow = true; this.group.add(o); });
+    Podium.STEP.forEach(([x, y], i) => { const cloth = stripes(String(i + 1), y), o = new Mesh(new BoxGeometry(Podium.WIDE, y, Podium.DEEP), [cloth, cloth, top, top, cloth, cloth]); o.position.set(x, y / 2, 0); o.castShadow = o.receiveShadow = true; this.group.add(o); });
     const dyes = ['#c8412e', '#f1e6cb', '#4f86a0', '#e0b23c', '#7fa65a']; this.paper = new InstancedMesh(new PlaneGeometry(0.055, 0.085), new MeshStandardMaterial({ side: DoubleSide, roughness: 0.8 }), 220); this.paper.frustumCulled = false; this.paper.visible = false;
     for (let i = 0; i < 220; i++) { this.bits.push({ x: (Math.random() - 0.5) * 6.4, y: 3.4 + Math.random() * 5.5, z: (Math.random() - 0.5) * 3.4 - 0.4, v: 0.8 + Math.random() * 0.6, a: Math.random() * 6, w: 2 + Math.random() * 4 }); this.paper.setColorAt(i, new Color(dyes[i % dyes.length])); }
     this.group.add(this.paper); this.group.visible = false;

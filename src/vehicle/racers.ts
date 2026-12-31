@@ -7,6 +7,7 @@ import { PLANS, type VehicleKind } from '../world/vehicles';
 import { Bits } from './campModels';
 import { numberPlate } from './numberPlate';
 import { helmet } from './Rider';
+import { Shunt } from './shunt';
 import { axleOf, HEAD, shapeOf, SKIN } from './Traffic';
 
 /** Something with a farm smell to it, and a market one. */
@@ -91,6 +92,7 @@ export class Racer {
   yaw = 0; speed = 0;
   /** Seconds before they pull themselves together after a bump. */
   dazed = 0;
+  readonly shunt = new Shunt();
   private solid: RAPIER.RigidBody; private front: Group | Mesh; private rear: Group | Mesh; private r: [number, number];
   private rider: CharacterModel | null = null; private perch: Perch | null = null; private hands = [new Vector3(), new Vector3()]; private owed = 9; private turn = 0; private near = false;
   private marks: { x: number; z: number }[];
@@ -124,7 +126,7 @@ export class Racer {
   /** `rock` is how far it's being thrown about, in radians. `there` is whether anybody is in it. */
   pose(dt: number, x: number, y: number, z: number, yaw: number, pitch: number, rock: number, eye: Vector3, there: boolean) {
     const g = this.group, turned = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)); this.yaw = yaw;
-    g.position.set(x, y, z); g.rotation.set(pitch, yaw, rock, 'YXZ');
+    const { shunt } = this; g.position.set(x + Math.cos(yaw) * shunt.side, y, z - Math.sin(yaw) * shunt.side); g.rotation.set(pitch + shunt.pitch, yaw + shunt.turn, rock + shunt.roll * (this.kind === 'dirtbike' ? 2.5 : 1), 'YXZ');
     const roll = this.speed * dt; this.front.rotation.x += roll / this.r[0]; this.rear.rotation.x += roll / this.r[1];
     const steer = dt && this.speed > 0.5 ? Math.max(-0.5, Math.min(0.5, (turned / roll) * 2)) : 0; this.turn += (steer - this.turn) * Math.min(1, dt * 7); this.front.rotation.y = this.turn;
     const away = g.position.distanceTo(eye), near = away < 55; g.visible = away < 420;
