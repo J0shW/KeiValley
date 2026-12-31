@@ -9,6 +9,8 @@ export interface Choices {
   notes: 'one' | 'all' | 'none';
   /** Along each slider, 0 to 1: all of it, and then the parts it's made of. */
   sound: number; music: number; truck: number; effects: number; nature: number;
+  /** Whether the arrow and maps lead you along the roads, or only point the way. */
+  lead: 'road' | 'straight';
   /** How far the view turns for a given swipe. */
   look: number;
   /** How long a day lasts. */
@@ -32,7 +34,7 @@ export const PACE = { long: 1, medium: 2, short: 4 };
 const KEY = 'kei-truck-island-settings', REV = 3;
 
 export class Settings {
-  readonly now: Choices = { view: 'close', notes: 'one', sound: 1, music: 1, truck: 1, effects: 1, nature: 1, look: 1, day: 'medium', season: 'auto', guide: true, songs: true, corner: true, rear: true, calm: 'auto' };
+  readonly now: Choices = { view: 'close', notes: 'one', sound: 1, music: 1, truck: 1, effects: 1, nature: 1, look: 1, lead: 'road', day: 'medium', season: 'auto', guide: true, songs: true, corner: true, rear: true, calm: 'auto' };
   onChange: () => void = () => {};
 
   constructor() {
@@ -48,6 +50,7 @@ export class Settings {
     if (!(this.now.day in PACE)) this.now.day = 'medium';
     if (this.now.season !== 'auto' && !SEASONS.includes(this.now.season)) this.now.season = 'auto';
     if (!['auto', 'show', 'quiet'].includes(this.now.calm)) this.now.calm = 'auto';
+    if (!['road', 'straight'].includes(this.now.lead)) this.now.lead = 'road';
     if (!(this.now.view in VIEWS)) this.now.view = 'close';
   }
 

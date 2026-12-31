@@ -136,7 +136,7 @@ const ASKS: Ask[] = [
   { who: 'hayashi', to: 'shop', need: 'mushroom', note: 'The dried ones come in a packet with a picture of a forest. I would like some from the forest.', thanks: 'Smell that! You cannot put that in a packet.' },
   { who: 'kiyo', to: 'teahouse', need: 'mackerel', note: 'I live on a hill. A beautiful hill. There are no mackerel on it.', thanks: 'Salt, charcoal, second flush. You may stay for that.' },
   { who: 'nagi', to: 'boatyard', need: 'squid', note: 'Launch day is coming and I would like to eat something that is not a sandwich.', thanks: 'Perfect. Sit on the good sawhorse.' },
-  { who: 'setsu', to: 'onsen', need: 'flower', note: 'The alcove wants something blue. It has been wanting it since Tuesday.', thanks: 'There. Now the room can breathe out.' },
+  { who: 'setsu', to: 'onsen', need: 'flower', note: 'Could you bring me some blue flowers? They\'re for the entrance hall. Guests see it first, and it\'s been bare all week.', thanks: 'Oh, these are lovely. I\'ll put them in water straight away. Thank you.' },
   { who: 'hoshino', to: 'observatory', need: 'loquat', note: 'I have been looking at small round orange things all night and they have made me hungry.', thanks: 'Io, Europa, Ganymede. And this one is lunch.' },
   { who: 'kanbe', to: 'sawmill', need: 'eggplant', note: '...Aubergines. If you see any.', thanks: '...Good.' },
   { when: ['summer'], who: 'aoi', to: 'school', need: 'cucumber', note: 'It is thirty-one degrees and I have nine children. Please send anything cold.', thanks: 'Silence. Crunching, and silence. You are a miracle.' },
@@ -197,7 +197,7 @@ export const sameTrip = (a: PlaceId, b: PlaceId) => a === b || Math.hypot(PLACE[
  * goods down in the right place. Nothing expires while it's yours.
  */
 export class Deliveries {
-  private rings = new Map<string, Mesh>();
+  readonly rings = new Map<string, Mesh>();
   private settle = new Map<string, number>();
   onDone: (job: Job, earned: number) => void = () => {};
   onAccept: () => void = () => {};

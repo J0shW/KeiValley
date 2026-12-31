@@ -48,6 +48,8 @@ const STUCK = 'On an iPhone this station can only be on or off. Any found by sea
 
 export class Menus {
   private tab: Tab = 'quests';
+  /** When a job was last taken. The list closes up under your finger, and a second tap shouldn't take the next one too. */
+  private took = -1e4;
   /** Options has a second page. */
   private reading: '' | 'help' | 'save' = '';
   /** A copy that's been brought in, waiting for a yes. */
@@ -77,7 +79,7 @@ export class Menus {
       const from = j.from ? ` from ${PLACE[j.from].name}` : ' that you\'ve grown, caught or picked, and boxed up'
       return {
         title: j.title, stamp: j.kind === 'personal' ? '願' : j.kind === 'parcel' ? '荷' : '商', detail: `${j.note}\n${cap(Deliveries.needs(j))}${from}, to ${PLACE[j.to].name}.\n${kinds[j.kind]}: ${yen(j.reward)}${tip}.${way(j)}`,
-        buttons: [{ label: 'Take it', off: d.full, act: () => { d.accept(j.id); this.g.follow(j.title); this.g.sound.paper(); } }],
+        buttons: [{ label: 'Take it', off: d.full || this.took > performance.now() - 900, act: () => { this.took = performance.now(); setTimeout(() => this.g.panel.refresh(), 950); d.accept(j.id); this.g.follow(j.title); this.g.sound.paper(); } }],
       };
     });
     return {
@@ -551,6 +553,7 @@ export class Menus {
         { title: 'Screen', head: true },
         this.choose('calm', touch ? 'Buttons and notes' : 'Keys, map and notes', [['auto', 'Settle'], ['show', 'Always show'], ['quiet', 'Hide']], `Settle fades them once you are moving. ${touch ? 'Tap the view' : 'Tab'} brings them back.`),
         this.choose('notes', 'Notes on screen', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]),
+        this.choose('lead', 'Directions', [['road', 'Follow the road'], ['straight', 'Point straight']], 'Follow the road leads you turn by turn and draws the way on the map. Point straight leaves the way to you.'),
         this.choose('corner', 'Small map', [[true, 'Show'], [false, 'Hide']], touch ? 'Tap it to open the big one.' : 'G shows and hides it.'),
         this.choose('rear', 'Reversing camera', [[true, 'Show'], [false, 'Hide']]),
         this.choose('songs', 'Song titles', [[true, 'Show'], [false, 'Hide']]),

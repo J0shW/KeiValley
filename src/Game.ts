@@ -1784,6 +1784,7 @@ export class Game {
     this.cargo.updatePlacement(eye, look);
     if (!this.driving) this.rests.seek(this.player.position);
     this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : findAction(this.player, this.truck, this.cargo, this.villagers.values(), this.spots, this.fishing, this.driving, eye, look, this.driving ? undefined : this.wanted());
+    if (this.action?.type === 'place' && this.action.valid && !this.cargo.placement?.onTruck && this.short(this.cargo.placement!.p)) this.action.prompt = 'Put down outside the ring';
     const { boat } = this;
     if (boat.voyage) this.action = this.fading || this.dialogue.open || this.panel.open || this.card.open ? null : { type: 'use', spot: this.skipSpot, prompt: 'Skip ahead' };
     else if (this.skiff.aboard) {
@@ -1885,6 +1886,13 @@ export class Game {
     return `I hear they have run out of ${LINES[q.line]} at ${PLACE[BUYERS[q.buyer].place].name}. If you happen to be going that way.`;
   }
 
+  /** Near the ring this box is meant for, but not in it. */
+  private short(p: { x: number; z: number }) {
+    const id = this.cargo.held?.job, job = this.state.s.jobs.find((j) => j.id === id), q = job ? undefined : this.story.active().find((a) => a.id === id), step = q && this.story.step(q), to = job ? job.to : step?.kind === 'carry' ? step.to : null;
+    if (!to) return false;
+    const { drop } = PLACE[to], far = Math.hypot(p.x - drop.x, p.z - drop.z);
+    return far > drop.r && far < drop.r + 5;
+  }
   /** The boxes and the board that whatever you're following is waiting on. */
   private wanted(): Wanted | undefined {
     const on = this.goal?.title, job = on ? this.state.s.jobs.find((j) => j.title === on) : undefined, q = on && !job ? this.story.active().find((a) => a.title === on) : undefined, step = q && this.story.step(q);
@@ -1921,7 +1929,11 @@ export class Game {
     }), first = this.tracked(tasks); this.goal = first; const i = first ? tasks.indexOf(first) : -1;
     if (i > 0) slips.unshift(...slips.splice(i, 1));
     // Which way, by road, and how far that is
-    if (first && !Number.isNaN(first.x)) {
+    // Two chalk rings side by side, and the wrong one gets the box: only the one being followed shows
+    const job = this.state.s.jobs.find((j) => j.title === first?.title), mark = job ? this.deliveries.rings.get(job.id) : this.story.rings.get(this.story.active().find((q) => q.title === first?.title)?.id ?? '');
+    for (const ring of [...this.deliveries.rings.values(), ...this.story.rings.values()]) ring.visible = !mark || ring === mark || Math.hypot(ring.userData.x - mark.userData.x, ring.userData.z - mark.userData.z) > 40;
+    const byRoad = this.settings.now.lead === 'road';
+    if (byRoad && first && !Number.isNaN(first.x)) {
       this.route.update(dt, at, first, this.driving, this.driving ? clamp(this.truck.speed * 2.2, 16, 40) : 12);
       const { next, far, way } = this.route;
       if (way.length) { slips[0].distance = far; slips[0].bearing = this.rig.yaw - Math.atan2(next.x - at.x, next.z - at.z); }
@@ -1930,7 +1942,7 @@ export class Game {
     if (shown[0]) shown[0].short = this.nearby(shown[0]);
     this.hud.setTasks(shown, notes === 'none' || !shown.length ? 0 : slips.length - shown.length);
     // Seen from far off, it would only float over the trees between two roads
-    this.pinTo(first && shown.length && slips[0].distance > 5 && (!this.driving || Math.hypot(first.x - at.x, first.z - at.z) < 140) ? first : null);
+    this.pinTo(first && shown.length && slips[0].distance > 5 && (!byRoad || !this.driving || Math.hypot(first.x - at.x, first.z - at.z) < 140) ? first : null);
   }
   /** Where a task is, in as few words as will do. */
   private nearby(t: Task) {

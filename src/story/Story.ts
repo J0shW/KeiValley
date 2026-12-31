@@ -24,7 +24,7 @@ export interface Speech { lines: string[]; after?: () => void; idle?: boolean }
  * finished by what is physically true: the right boxes, in the right place, and the right person told.
  */
 export class Story {
-  private rings = new Map<string, Mesh>();
+  readonly rings = new Map<string, Mesh>();
   onStep: (q: Quest) => void = () => {};
   onDone: (q: Quest) => void = () => {};
   /** Everyone pays for the truck, whatever else is going on. */

@@ -26,5 +26,7 @@ export function chalkRing({ x, z, r }: Drop, ground: (x: number, z: number) => n
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.setIndex(idx);
-  return new Mesh(g, new MeshBasicMaterial({ color: '#fff6e0', transparent: true, opacity: 0.8, side: DoubleSide, depthWrite: false }));
+  const ring = new Mesh(g, new MeshBasicMaterial({ color: '#fff6e0', transparent: true, opacity: 0.8, side: DoubleSide, depthWrite: false }));
+  ring.userData = { x, z };
+  return ring;
 }
