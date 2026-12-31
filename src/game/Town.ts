@@ -100,9 +100,9 @@ export class Town {
   /** What it feels like from here. */
   get mood() {
     const next = GROWTH[this.count], from = GROWTH[this.count - 1]?.at ?? 0;
-    if (!next) return 'There is somebody on every corner, and all of them wave.';
+    if (!next) return 'There are people about all day now, and most of them wave.';
     const k = (this.heart - from) / (next.at - from);
-    return k >= 1 ? 'Something is going on. Sleep on it, and have a look round in the morning.' : k > 0.6 ? 'People are talking behind their hands and stopping when you come in. In a nice way.' : k > 0.25 ? 'There is a bit of a hum about the place.' : 'Every delivery, repair and new friend makes it a little less quiet.';
+    return k >= 1 ? 'Something\'s going on. Sleep, and have a look round in the morning.' : k > 0.6 ? 'People are planning something. They stop talking when you come in, and smile.' : k > 0.25 ? 'It\'s getting busier. You can hear people talking on the quay.' : 'Every delivery, repair and new friend brings more people back.';
   }
 
   /** Overnight. Says what's new, if anything is. */

@@ -202,7 +202,7 @@ export class Truck {
     if (this.lift) this.poseTray();
   }
   /** Why the bed can't go up just now. */
-  get stuckDown() { return this.bolted.has('oven') ? 'Not with the oven on. It is bolted to the bed, and it is hot' : this.bolted.has('riders') ? 'Not with the benches out' : this.upright < 0.93 ? 'Not on a slope like this' : Math.abs(this.speed) > 0.6 ? 'Come to a stop first' : null; }
+  get stuckDown() { return this.bolted.has('oven') ? 'The oven is bolted to the bed, and it\'s hot' : this.bolted.has('riders') ? 'Not with the benches out' : this.upright < 0.93 ? 'Not on a slope like this' : Math.abs(this.speed) > 0.6 ? 'Come to a stop first' : null; }
   private poseTray() {
     const a = this.angle, q = new Quaternion().setFromAxisAngle(ACROSS, -a), at = new Vector3();
     for (const [c, rest] of this.tray) { at.copy(rest); at.y -= HINGE.y; at.z -= HINGE.z; at.applyQuaternion(q); at.y += HINGE.y; at.z += HINGE.z; c.setTranslationWrtParent(at); c.setRotationWrtParent(q); }

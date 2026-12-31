@@ -22,7 +22,7 @@ const SEAT = 0.46;
 const MANY = 26, GAP = [1.1, 3.4];
 /** Where each season's come from: how far round from straight ahead, and how high. */
 const SOURCE: Record<SeasonId, [number, number]> = { spring: [0.5, 1.1], summer: [-0.55, 0.95], autumn: [0.9, 0.8], winter: [-0.1, 1.25] };
-const LEFT = ['Left! Look left!', 'Over the trees, on the left!', 'There! Left a bit!'], RIGHT = ['Right! Quick, right!', 'Over on the right!', 'No, THAT way! Right!'], HERE = ['Ooh.', 'There!', 'Did you see that?', 'That was a long one.', 'Shh. ...Oh!'], GREAT = ['LOOK!', 'Oh my goodness.', 'It is still there. Look, it is still there!'];
+const LEFT = ['Left! Look left!', 'There, on the left! Over the trees!', 'There! Left a bit!'], RIGHT = ['Right! Quick, right!', 'Over on the right!', 'No, THAT way! Right!'], HERE = ['Ooh.', 'There!', 'Did you see that?', 'That was a long one.', 'Shh. ...Oh!'], GREAT = ['LOOK!', 'Oh my goodness.', 'It left a trail! You can still see it!'];
 
 /** One night a season, a row of chairs on top of the mountain, and everybody looking up. */
 export class MeteorNight {
@@ -100,7 +100,7 @@ export class MeteorNight {
   tasks(): Task[] {
     const h = this.weather.hour; if (!this.tonight || this.done || (h >= LATE && h < 5)) return [];
     const { drop } = PLACE.observatory;
-    return [{ title: titleOf('stars'), detail: this.showing ? 'At the observatory. There is a chair with nobody in it' : 'The observatory, from half past seven. People will want a lift up, if you have the benches', ready: this.showing, x: drop.x, z: drop.z }];
+    return [{ title: titleOf('stars'), detail: this.showing ? 'At the observatory. There\'s a chair free' : 'The observatory, from half past seven. People will want a lift up, if you have the benches', ready: this.showing, x: drop.x, z: drop.z }];
   }
 
   update(dt: number, eye: Vector3, busy: boolean) {

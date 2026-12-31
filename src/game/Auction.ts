@@ -29,14 +29,14 @@ const BEAT = 0.95, LOOK = 3, CALL = 1, SOLD = 2.6;
 interface Buyer { name: string; body: string; at: [x: number, z: number, yaw: number]; likes: FishId[]; keen: string; doubt: string[]; out: string }
 /** The same four, every time. You get to know them. */
 const BUYERS_IN: Buyer[] = [
-  { name: 'Fumi', body: 'p-cook', at: [-6.35, 2.7, 1.9], likes: ['squid', 'sardine'], keen: 'I have a pan at home with this one\'s name on it.', doubt: ['Hmm. That is a lot of croquettes.', 'My sister does the books...'], out: 'No. No! ...No.' },
-  { name: 'Mr. Sakai', body: 'p-office', at: [-6.5, 1.1, 1.6], likes: ['seabream', 'yellowtail'], keen: 'The hotel would like this. The hotel has said so twice.', doubt: ['I shall have to telephone the hotel.', 'Is that... per box?'], out: 'The hotel says no.' },
-  { name: 'Old Tetsu', body: 'p-gramps', at: [-2.35, 1.1, -1.6], likes: ['mackerel', 'sardine'], keen: 'That is a proper fish, that is.', doubt: ['In my day that bought the boat.', 'Daylight robbery. And it is not even light.'], out: 'Bah. Bones.' },
-  { name: 'Goro', body: 'p-grocer', at: [-2.45, 2.7, -1.9], likes: ['yellowtail', 'squid'], keen: 'Oh, that is lovely. Pretend I did not say that.', doubt: ['Give me a second. One second.', 'My palms are sweating. Is it warm?'], out: 'Too rich for me!' },
+  { name: 'Fumi', body: 'p-cook', at: [-6.35, 2.7, 1.9], likes: ['squid', 'sardine'], keen: 'I know how I\'m going to cook this one.', doubt: ['Hmm. I\'d have to sell a lot of croquettes.', 'My sister does the books. She\'ll see this.'], out: 'No. No! ...No.' },
+  { name: 'Mr. Sakai', body: 'p-office', at: [-6.5, 1.1, 1.6], likes: ['seabream', 'yellowtail'], keen: 'The hotel wants this one. They told me twice.', doubt: ['I\'d have to ring the hotel first.', 'Is that... per box?'], out: 'The hotel says no.' },
+  { name: 'Old Tetsu', body: 'p-gramps', at: [-2.35, 1.1, -1.6], likes: ['mackerel', 'sardine'], keen: 'Now that\'s a proper fish.', doubt: ['I bought my first boat for less than that.', 'That\'s robbery! And it isn\'t even light yet!'], out: 'Bah. Bones.' },
+  { name: 'Goro', body: 'p-grocer', at: [-2.45, 2.7, -1.9], likes: ['yellowtail', 'squid'], keen: 'Oh, that\'s lovely. I mean, it\'s all right.', doubt: ['Hang on. Let me think. One second.', 'My hands are sweating. Is it hot in here?'], out: 'Too rich for me!' },
 ];
 const CALLS = ['Going...', 'Going...'];
 /** Things to say about your own fish. */
-const PATTER = ['Caught it myself!', 'Look at the eyes on it!', 'Still thinks it is in the sea!', 'You will not see another like it till Friday!'];
+const PATTER = ['Caught it myself!', 'Look at the eyes on it!', 'Look at it! It was in the sea an hour ago!', 'You won\'t see another like it until Friday!'];
 
 type Stage = 'look' | 'bid' | 'calls' | 'sold';
 export interface Lot { kind: CargoKind; n: number; /** Yours, still out on the truck. */ mine?: CargoItem; worth: number }
@@ -92,11 +92,11 @@ export class Auction {
   private ask() {
     if (this.cargo.held) { this.onNote('Put that down first'); return; }
     const mine = this.fish.length, rest = THEIRS - this.log.lots, { feast } = this.market, title = PLACE[BUYERS[feast].place].name;
-    if (!mine && rest <= 0) { this.onTalk('Mr. Kuroda', ['That is everything. You blinked.', falls('auction', this.state, 3) ? 'Three days, and we do it again.' : 'Two days, and we do it again.'], []); return; }
+    if (!mine && rest <= 0) { this.onTalk('Mr. Kuroda', ['That\'s the lot, everybody! Thank you!', falls('auction', this.state, 3) ? 'We\'re back in three days. Bring money!' : 'We\'re back in two days. Bring money!'], []); return; }
     const first = !this.state.s.learned.includes('auction');
-    const how = first ? ['New, are you? It is simple. The price goes up until only one hand is left.', 'Watch their faces, not the fish. When somebody starts to waver, that is when a word is worth something. You only get one or two, so do not waste them.'] : [];
-    const news = rest > 0 ? [`There is a whole tuna at the end, and ${title} has asked for one. They would pay well over the odds.`] : [];
-    this.onTalk('Mr. Kuroda', [...how, ...news, mine ? `I see you have fish on that truck. ${mine > 1 ? `${mine} boxes` : 'One box'}. Shall I put ${mine > 1 ? 'them' : 'it'} up first?` : 'Ready? They will not wait. They have been up since two.'], [
+    const how = first ? ['First time? It\'s easy. The price goes up, and people drop out, until there\'s only one hand left in the air.', 'Watch the other buyers. If one of them looks unsure, say something, and they might drop out. You only get one or two chances, so pick your moment.'] : [];
+    const news = rest > 0 ? [`There's a whole tuna at the end, and ${title} wants one. They'd pay you a lot more than the usual for it.`] : [];
+    this.onTalk('Mr. Kuroda', [...how, ...news, mine ? `You've got fish on that truck! ${mine > 1 ? `${mine} boxes` : 'One box'}. Shall I put ${mine > 1 ? 'them' : 'it'} up first?` : 'Are you ready? We start straight away. This lot have been up since two.'], [
       ...(mine ? [{ label: 'Sell mine', act: () => this.start(true) }] : []),
       ...(rest > 0 ? [{ label: mine ? 'Only buying' : 'Ready', act: () => this.start(false) }] : []), { label: 'Not yet' }]);
   }
@@ -127,7 +127,7 @@ export class Auction {
     const keen = big ? this.folk[this.state.s.day % 4] : this.folk.find((f) => fond(f.b));
     this.caller.act('write');
     this.onSay(this.caller, big ? 'Now then. The big one.' : `${lot.n > 1 ? `${lot.n} boxes` : 'One box'} of ${this.name(lot)}. Who will start me?`);
-    if (keen) { if (big) keen.top += lot.worth * 0.05; setTimeout(() => { if (this.lot === lot) this.onSay(keen.r, big ? 'Everybody go home. Please.' : keen.b.keen); }, 1300); }
+    if (keen) { if (big) keen.top += lot.worth * 0.05; setTimeout(() => { if (this.lot === lot) this.onSay(keen.r, big ? 'Go home, all of you. Please.' : keen.b.keen); }, 1300); }
     this.draw();
   }
   private name(l: Lot) { return isGood(l.kind) ? GOODS[l.kind].many : 'tuna'; }
@@ -142,7 +142,7 @@ export class Auction {
   /** Up goes your hand, or down. */
   raise() {
     if (!this.lot || this.lot.mine || this.stage === 'sold') return;
-    if (!this.hand && this.price + this.step > this.state.s.money) { this.onNote(`You have ${yen(this.state.s.money)}, and that is that`); return; }
+    if (!this.hand && this.price + this.step > this.state.s.money) { this.onNote(`You have ${yen(this.state.s.money)}, so you can't go any higher`); return; }
     if (this.hand && !this.folk.some((f) => f.in)) return; // too late to be shy: it's yours
     this.hand = !this.hand; this.onSound('hand');
     // Back in, with the hammer already on its way down
@@ -156,10 +156,10 @@ export class Auction {
     const soft = this.folk.filter((f) => f.in && f.unsure);
     if (lot.mine) {
       this.onSay(this.self, PATTER[(this.nth + this.words * 2) % PATTER.length]);
-      if (soft.length) for (const f of soft) { f.top += this.step * 3.5; f.unsure = false; f.r.act('idle'); this.onSay(f.r, ['All right, all right.', 'Go on, then.', 'Oh, you are good.'][this.nth % 3]); }
-      else this.onSay(this.caller, 'They can see it, thank you.');
+      if (soft.length) for (const f of soft) { f.top += this.step * 3.5; f.unsure = false; f.r.act('idle'); this.onSay(f.r, ['All right, all right.', 'Go on, then.', 'Oh, you\'re good!'][this.nth % 3]); }
+      else this.onSay(this.caller, 'Thank you, they\'ve all got eyes.');
     } else {
-      this.hand = true; this.onSay(this.self, 'And I am not going home without it!');
+      this.hand = true; this.onSay(this.self, 'I\'m not going home without it!');
       if (soft.length) for (const f of soft) this.drop(f);
       else for (const f of this.folk) if (f.in) { f.top += this.step * 1.5; if (f === this.folk.find((q) => q.in)) this.onSay(f.r, 'Is that so.'); }
     }
@@ -172,7 +172,7 @@ export class Auction {
   private bid() {
     const { lot } = this; if (!lot) return;
     const up = this.price + this.step, sure = this.folk.filter((f) => f.in);
-    if (this.hand && sure.length && up > this.state.s.money) { this.hand = false; this.onNote('That is all you have got. Your hand comes down by itself'); }
+    if (this.hand && sure.length && up > this.state.s.money) { this.hand = false; this.onNote('You can\'t afford to go any higher, so you put your hand down'); }
     // Too much for somebody? One at a time, so it can be seen
     const gone = sure.find((f) => f.top < up);
     if (gone && (sure.length > 1 || this.hand)) { this.drop(gone); this.draw(); return; }
@@ -195,7 +195,7 @@ export class Auction {
       this.onSay(this.caller, `Sold! To ${to}.`); last?.r.act('cheer');
     } else {
       this.log.lots++;
-      if (this.mine && this.state.pay(this.price)) { this.onSound('win'); this.onSay(this.caller, 'Sold! To the one with the little truck.'); this.onWon(lot.kind, lot.n); } else { this.mine = false; this.onSay(this.caller, `Sold! To ${to}.`); last?.r.act('cheer'); }
+      if (this.mine && this.state.pay(this.price)) { this.onSound('win'); this.onSay(this.caller, 'Sold! To the driver of the little white truck!'); this.onWon(lot.kind, lot.n); } else { this.mine = false; this.onSay(this.caller, `Sold! To ${to}.`); last?.r.act('cheer'); }
     }
     this.draw();
   }
@@ -214,7 +214,7 @@ export class Auction {
     this.card.draw({
       over: sell ? `Yours · lot ${this.nth} of ${this.of}` : `Lot ${this.nth} of ${this.of}`, title: what, note: lot.kind === 'tuna' ? `${usual}. ${PLACE[BUYERS[feast].place].name.replace(/^./, (c) => c.toUpperCase())} would pay more` : usual, price: yen(price), purse: yen(this.state.s.money),
       who: this.folk.map((f) => ({ name: f.b.name, state: !f.in ? 'out' : f.unsure ? 'unsure' : 'in' })),
-      call: stage === 'look' ? 'Everybody has a look' : stage === 'calls' ? `${CALLS[Math.min(this.calls, 1)]} ${this.mine ? 'to you' : last ? `to ${last.b.name}` : ''}` : stage === 'sold' ? (sell ? `Sold to ${last?.b.name}` : this.mine ? 'It is yours!' : `Sold to ${last?.b.name}`) : this.folk.some((f) => f.unsure) ? 'Somebody is wavering' : ' ',
+      call: stage === 'look' ? 'Everybody has a look' : stage === 'calls' ? `${CALLS[Math.min(this.calls, 1)]} ${this.mine ? 'to you' : last ? `to ${last.b.name}` : ''}` : stage === 'sold' ? (sell ? `Sold to ${last?.b.name}` : this.mine ? 'It\'s yours!' : `Sold to ${last?.b.name}`) : this.folk.some((f) => f.unsure) ? 'Somebody is wavering' : ' ',
       tone: stage === 'sold' ? 'done' : this.folk.some((f) => f.unsure) && stage === 'bid' ? 'now' : '',
       hand: sell ? null : { up: this.hand, off: stage === 'sold' }, word: { label: sell ? 'Talk it up' : 'Bold word', left: this.words, off: !this.words || stage !== 'bid' },
     });
@@ -224,7 +224,7 @@ export class Auction {
     const h = this.hour(), soon = falls('auction', this.state, 1) && (h >= 17 || h < BELL), now = this.open && this.left > 0;
     if (!soon && !now) return [];
     const { drop } = PLACE.fishhall;
-    return [{ title: titleOf('auction'), detail: now ? `Hamasaki market, until ${HAMMER}. ${this.left} lots to go` : 'Hamasaki market, from five in the morning. There is an alarm clock at home', ready: false, x: drop.x, z: drop.z }];
+    return [{ title: titleOf('auction'), detail: now ? `Hamasaki market, until ${HAMMER}. ${this.left} lots to go` : 'Hamasaki market, from five in the morning. You can set the alarm clock at home', ready: false, x: drop.x, z: drop.z }];
   }
 
   update(dt: number, eye: Vector3) {

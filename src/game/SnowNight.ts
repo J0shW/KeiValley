@@ -26,9 +26,9 @@ const APART = 5, OUT = 0.9, PAVED = 0.035, SEEN = 190;
 const yours = (i: number) => i % 3 === 1;
 const PATS = 3, HALF = [0.14, 0.125, 0.11], SWEEP = [0.95, 0.85, 0.76];
 const REACH = 2.3, UNTIL = 24;
-const MADE = ['It sits down, slowly, like somebody\'s uncle. Try again', 'It leans. So does everybody up here', 'Good and solid', 'Not a crack in it'];
-const KID = ['That one is mine! That one too!', 'It is not a race. I am winning.', 'Do that one! No, I will do that one!', 'You missed one! ...No you did not.'];
-const CROWDED = ['Oh, look.', 'Every year I say I will not cry.', 'Somebody made that one look like a bucket. Oh. They are all buckets.', 'You can hear it, nearly.'];
+const MADE = ['It slumps over to one side. Try again', 'It leans a bit, but it\'ll hold a candle', 'Good and solid', 'Not a crack in it'];
+const KID = ['I made that one! And that one!', 'It isn\'t a race. But I\'m winning.', 'Do that one! No, wait, I want to do that one!', 'You missed one! ...Oh, no, you didn\'t.'];
+const CROWDED = ['Oh, look.', 'I cry every year. I\'ve brought two handkerchiefs this time.', 'I always do it with a proper bucket. My daughter uses a flowerpot.', 'It\'s so quiet. You can hear the candles.'];
 export type For = 'grandpa' | 'folks' | 'next';
 
 /**
@@ -140,7 +140,7 @@ export class SnowNight {
     if (was < 0.3 && m.lift >= 0.3) { this.onSound('lift'); if (q) { this.log.made[m.i] = q; this.stale = true; } }
     m.bucket.position.y = base + clamp((m.lift - 0.3) / 0.7, 0, 1) ** 1.4 * 0.75; m.bucket.rotation.z = clamp((m.lift - 0.6) / 0.6, 0, 1) * 0.5;
     if (m.lift < 1.35) return;
-    const left = this.bare; this.onNote(q && !left ? `${MADE[q]}. That is the last of them` : q ? `${MADE[q]}. ${left} more to make` : MADE[0]);
+    const left = this.bare; this.onNote(q && !left ? `${MADE[q]}. That's the last of them` : q ? `${MADE[q]}. ${left} more to make` : MADE[0]);
     this.stop(); this.onChange();
   }
 
@@ -148,14 +148,14 @@ export class SnowNight {
   private talk() {
     const { log } = this, n = this.bare, first = !log.years;
     if (this.done && this.dark && this.today && !log.last) { this.onLast(); return; }
-    if (this.done) { this.onTalk([log.lit && this.dark ? 'Do not say anything for a minute. That is what it is for.' : 'It went well, did it not? They will stand until the thaw, and then they will go all at once.']); return; }
-    if (!this.today) { this.onTalk(['It is over for this year. Mind the wet patches.']); return; }
+    if (this.done) { this.onTalk([log.lit && this.dark ? 'We don\'t talk for the first minute. We just look.' : 'It went well, didn\'t it? They\'ll last until the thaw. I\'ll look at them from my window until then.']); return; }
+    if (!this.today) { this.onTalk(['That\'s it for this year. Mind the wet patches.']); return; }
     if (!this.dark) {
-      const again = log.who === 'grandpa' ? ['You are back. I kept the good bucket for you. Last year\'s last one was for your grandfather. I told him.'] : ['You are back. I kept the good bucket for you.'];
-      this.onTalk([...(first ? ['You will be the one with the little truck. I am Sugi. Tonight we put the street lamps out, and do it properly.'] : again), n ? `There ${n === 1 ? 'is one bare patch' : `are ${n} bare patches`} along the street, with a bucket at each. Fill it, three good pats, and turn it over. The children did the rest. You can tell.` : 'And not one bare patch. Come and find me when it gets dark, and I will give you a light.', log.candles ? 'The candles came, so there is one for every lantern. That has not happened since the bridge.' : 'We are short of candles. Mrs. Hayashi, at the shop on the island, has two boxes put by, if anybody were coming this way. Otherwise it will be every other one.']); return;
+      const again = log.who === 'grandpa' ? ['You came back. I\'ve kept you the good bucket. Last year\'s last lantern was for your grandfather, and I wrote and told him.'] : ['You came back. I\'ve kept you the good bucket.'];
+      this.onTalk([...(first ? ['You\'re the one with the little truck, aren\'t you? I\'m Mrs. Sugi. Tonight we turn off the street lamps and light the whole street with snow lanterns. We\'re short of hands.'] : again), n ? `There ${n === 1 ? 'is one bare patch' : `are ${n} bare patches`} along the street, with a bucket at each. Fill it with snow, pat it down hard, and turn it over. The children have done the rest.` : 'You\'ve filled the whole street. Come and find me when it gets dark, and I\'ll give you a light.', log.candles ? 'The candles came, so there\'s one for every lantern. We haven\'t managed that since the ferry stopped.' : 'We\'re short of candles. Mrs. Hayashi has two boxes at the shop on the island, if anybody were coming this way. If not, we\'ll light every other one.']); return;
     }
     if (this.walk) { this.onTalk([`${this.wicks.length - this.on.size} to go. Do not run. ...Well, he is running.`]); return; }
-    this.onTalk(['Here. Keep it out of the wind. Walk it down one side and up the other, and each one will catch as you go by.', 'Sota will do some of them. He will tell you it is not a race.'], [{ label: 'Take the light', act: () => this.take() }, { label: 'In a minute', act: () => {} }]);
+    this.onTalk(['Here you are. Keep it out of the wind. Go down one side and up the other, and light each one as you pass.', 'Sota\'s going to help. He\'ll try to race you. Don\'t let him.'], [{ label: 'Take the light', act: () => this.take() }, { label: 'In a minute', act: () => {} }]);
   }
   private take() { this.walk = { gust: false, over: 0, said: 4, asked: false }; this.on.clear(); this.you.hold(this.flame); this.stale = true; this.onSound('light'); }
   private light(i: number) { this.on.add(i); this.late = 0.35; this.onSound('light'); }
@@ -172,7 +172,7 @@ export class SnowNight {
     // The one time it's always windy is this one
     if (!w.gust && this.on.size > all.length * 0.55 && me) {
       w.gust = true; const out = [...this.on].filter((i) => { const d = this.at[i].p.distanceTo(me); return d > 3 && d < 30; }).sort((a, b) => this.at[a].p.distanceTo(me) - this.at[b].p.distanceTo(me)).slice(0, 5);
-      for (const i of out) this.on.delete(i); this.late = 0.35; if (out.length) { this.onSound('wind'); this.onSay(this.kidTalks, 'The WIND! It got some! Go back, go back!'); this.onNote(`A gust. ${out.length} have gone out behind you`); }
+      for (const i of out) this.on.delete(i); this.late = 0.35; if (out.length) { this.onSound('wind'); this.onSay(this.kidTalks, 'The wind got some! Go back, go back!'); this.onNote(`A gust. ${out.length} have gone out behind you`); }
     }
     if ((w.said -= dt) < 0) { w.said = 13 + Math.random() * 8; this.onSay(this.kidTalks, KID[Math.floor(Math.random() * KID.length)]); }
     if (!all.some((i) => !this.on.has(i))) { w.over = 0.001; this.you.hold(null); this.log.lit = true; this.log.years = (this.log.years ?? 0) + 1; this.late = 0.01; this.onChange(); }
@@ -225,7 +225,7 @@ export class SnowNight {
     const showing = this.done && this.today && this.dark;
     if (this.hushed && !showing) this.hush(false); else if (showing && !this.walk && near) this.hush(true);
     if (this.walk?.over && !showing) this.walk = null;
-    if (this.walk && !this.walk.over && !this.dark) { this.walk = null; this.you.hold(null); this.on.clear(); this.onNote('It has got very late. Mrs. Sugi takes the light in'); this.late = 0.01; }
+    if (this.walk && !this.walk.over && !this.dark) { this.walk = null; this.you.hold(null); this.on.clear(); this.onNote('It\'s very late. Mrs. Sugi takes the light in'); this.late = 0.01; }
     if (!near) { if (this.lamps.length) { this.lights.remove(this.lamps); this.lamps = []; } for (const r of [this.sugi, ...this.folk]) r.update(dt, s.eye, this.weather.hour, false, 0, this.ground); this.run(dt, null, s.eye); return; }
     if (this.making && !s.busy) this.tend(dt);
     if (this.walk && !s.busy) this.lead(dt, s.driving ? null : s.me);
@@ -241,7 +241,7 @@ export class SnowNight {
   private squash() {
     if (!this.today || this.done || Math.abs(this.truck.speed) < 0.2) return;
     const t = this.truck.model.group.position; if (Math.hypot(t.x - this.at[0].p.x, t.z - this.at[0].p.z) > 130) return;
-    this.at.forEach(({ p }, i) => { if (!this.has(i) || p.distanceTo(t) > 2.6) return; const q = this.truck.toLocal(V.set(p.x, t.y + 0.2, p.z)); if (Math.abs(q.x) > 0.85 || Math.abs(q.z) > 1.8) return; this.log.made[i] = -1; this.on.delete(i); this.stale = true; this.late = 0.01; this.onSound('soft'); this.onNote('That was a snow lantern. It could be one again, with a bucket'); });
+    this.at.forEach(({ p }, i) => { if (!this.has(i) || p.distanceTo(t) > 2.6) return; const q = this.truck.toLocal(V.set(p.x, t.y + 0.2, p.z)); if (Math.abs(q.x) > 0.85 || Math.abs(q.z) > 1.8) return; this.log.made[i] = -1; this.on.delete(i); this.stale = true; this.late = 0.01; this.onSound('soft'); this.onNote('That was a snow lantern. You could make it again, with a bucket'); });
   }
 
   /** Put everything where it goes. */

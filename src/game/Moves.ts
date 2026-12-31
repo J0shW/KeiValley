@@ -35,44 +35,44 @@ const HOURS: [number, number][] = [[6.5, 11.5], [14, 19]];
 export const FAMILIES: Family[] = [
   {
     id: 'hayami', house: 'lanehouse', name: 'the Hayamis', jp: '速水', bike: '#d9702f', from: 'quay', people: 3,
-    note: 'Into the empty house at the end of the lane', news: 'There are lights on at the end of the lane',
+    note: 'Into the empty house at the end of the lane', news: 'There are lights on in the house at the end of the lane',
     things: ['tansu', 'futon', 'table', 'fridge', 'plantpot', 'crate'],
-    hello: ['Everything we own, and it all came over on somebody\'s cousin\'s boat. Is it meant to be dripping?', 'The house at the end of the lane. I have only seen it in photographs. Please be careful of the chest, it was my grandmother\'s, and please be careful of the fridge, it is full.'],
-    thanks: ['That is it? That is all of it? It looked like so much on the quay.', 'Ren has already found the best room. It is a cupboard. He says he is staying in it.', 'Thank you. Come for supper, once we have found the plates.'],
+    hello: ['This is everything we own. It came over on a boat, and it rained the whole way. Do you think it\'ll dry out?', 'It\'s the house at the end of the lane. We\'ve only seen it in photographs. Please be careful with the chest, it was my grandmother\'s. And the fridge, because I didn\'t have time to empty it.'],
+    thanks: ['Is that all of it? It looked like so much when it was on the quay.', 'Ren\'s chosen his room already. It\'s a cupboard. I\'ve said he can have it until bedtime.', 'Thank you so much. Come for supper next week. I\'ll have found the plates by then.'],
     folk: [
-      { body: 'p-mother', name: 'Mrs. Hayami', at: by('lanehouse', 0.9, 4.1, 0.2), hours: HOURS, doing: ['sweep', 'lookOut', 'idle'], says: [['Mrs. Hayashi came round with a map she drew herself. It has the good persimmon trees on it.'], ['I keep waiting for a train to go past. Then I remember.'], ['He walks to school! On his own! He is six, and he waves at everybody.']] },
-      { body: 'p-child', name: 'Ren', at: by('lanehouse', -3.4, 4.6, 0.7), hours: [[6.8, 8], [15, 18.5]], doing: ['cheer', 'lookOut', 'idle'], says: [['I live in a cupboard.'], ['Do you know Yui? Yui is in charge.'], ['Can your truck go in the sea? Has it tried?']] },
+      { body: 'p-mother', name: 'Mrs. Hayami', at: by('lanehouse', 0.9, 4.1, 0.2), hours: HOURS, doing: ['sweep', 'lookOut', 'idle'], says: [['Mrs. Hayashi came round and drew us a map. It\'s got everybody\'s name on it, and who to ask for what.'], ['We lived next to a railway line for ten years. I keep waking up because it\'s quiet.'], ['Ren walks to school on his own now. He\'s six. I followed him the first day, but he didn\'t need me.']] },
+      { body: 'p-child', name: 'Ren', at: by('lanehouse', -3.4, 4.6, 0.7), hours: [[6.8, 8], [15, 18.5]], doing: ['cheer', 'lookOut', 'idle'], says: [['I live in a cupboard.'], ['Do you know Yui? She\'s the oldest girl. She says I can be in her team.'], ['Can your truck go in the sea? Have you tried? Can we try?']] },
     ],
   },
   {
     id: 'ishii', house: 'northhouse2', name: 'the Ishiis', jp: '石井', bike: '#3f7f9a', from: 'station', people: 2,
-    note: 'Up to the old house by the north shore, over the bridge', news: 'Somebody is typing on the north shore, with the window open',
+    note: 'Up to the old house by the north shore, over the bridge', news: 'Somebody has moved into the old house on the north shore',
     things: ['table', 'clock', 'fridge', 'futon', 'futon', 'parcel', 'parcel'],
-    hello: ['We both work on computers. We thought: why are we paying to look at a wall?', 'The van would not cross the bridge. The driver looked at it and said "no". So here we are, at a car park, with a clock.'],
-    thanks: ['There is a view. There is a view from the bath.', 'The clock has stopped. I think I will leave it like that.'],
+    hello: ['We both work on computers, and we were paying a lot of money to look at a wall. So we\'ve moved.', 'Our van driver didn\'t like the look of the bridge. He\'s left us in a car park with all our things. Could you take us the rest of the way?'],
+    thanks: ['You can see the sea from the kitchen. You can see it from the bath! We didn\'t even know that when we bought it.', 'The clock\'s stopped. I was going to mend it, but I think I\'ll leave it for a while.'],
     folk: [
-      { body: 'p-clerk', name: 'Ms. Ishii', at: by('northhouse2', 0.8, 4.2, 0.1), hours: HOURS, doing: ['lookOut', 'drink', 'stretch'], says: [['My screen says there are forty-one people waiting for me. I can see one heron.'], ['I had a meeting on the veranda. Everybody asked whether the sea was a picture.']] },
-      { body: 'p-office', name: 'Mr. Ishii', at: by('northhouse2', -3.2, 4.8, -0.4), hours: [[7, 9], [16, 19]], doing: ['stretch', 'drink', 'idle'], says: [['I have bought a hoe. I do not know what you do with it. It was a very nice hoe.'], ['I ironed a shirt this morning, and then stood in a field in it.']] },
+      { body: 'p-clerk', name: 'Ms. Ishii', at: by('northhouse2', 0.8, 4.2, 0.1), hours: HOURS, doing: ['lookOut', 'drink', 'stretch'], says: [['I\'ve got forty-one emails waiting. There\'s a heron on the rocks, though, and I\'m watching that.'], ['I had a meeting out on the veranda, and everybody asked me if the sea was a picture.']] },
+      { body: 'p-office', name: 'Mr. Ishii', at: by('northhouse2', -3.2, 4.8, -0.4), hours: [[7, 9], [16, 19]], doing: ['stretch', 'drink', 'idle'], says: [['I\'ve bought a hoe. Tomoe\'s coming to show me how to hold it.'], ['I ironed a shirt this morning, and then I remembered I don\'t need to. I wore it to dig in.']] },
     ],
   },
   {
     id: 'tanabe', house: 'easthouse2', name: 'the Tanabes', jp: '田辺', bike: '#7a8a4a', from: 'depot', people: 2,
-    note: 'Home to the north-east, after thirty years away', news: 'The Tanabes are home, thirty years late for supper',
+    note: 'Home to the north-east, after thirty years away', news: 'The Tanabes are back in their old house, after thirty years',
     things: ['tansu', 'tansu', 'clock', 'futon', 'table', 'plantpot'],
-    hello: ['We left in the ferry days. We said a year or two.', 'He built that house. I held the ladder. If there is one scratch on that chest I will know, and so will you.'],
-    thanks: ['It is smaller. No. It is the same, and I am smaller.', 'He is in the garden already. He says somebody has moved his stone. Thirty years, and he went straight to the stone.'],
+    hello: ['We left when the ferry was still running. We said it would be for a year or two.', 'My husband built that house, and I held the ladder. Please be careful with the chest. It went out of that door, and I want to see it go back in.'],
+    thanks: ['It\'s smaller than I remember. No, it\'s just the same. The trees have grown.', 'He\'s in the garden already. Somebody had moved his big stone, and he went straight to it.'],
     folk: [
-      { body: 'p-gran', name: 'Grandma Tanabe', at: by('easthouse2', 0.9, 4.1, 0.2), hours: HOURS, doing: ['sweep', 'idle', 'lookOut'], says: [['I still wake up and listen for the ferry.'], ['Haru and I were at school together. She has not forgiven me for the thing with the frog. I did not do the thing with the frog.']] },
-      { body: 'p-gramps', name: 'Grandpa Tanabe', at: by('easthouse2', -3.3, 4.9, -0.3), hours: HOURS, doing: ['dig', 'stretch', 'idle'], says: [['It goes here. The stone. It always went here.'], ['Your grandfather sold me that truck once. Then he bought it back the same afternoon.']] },
+      { body: 'p-gran', name: 'Grandma Tanabe', at: by('easthouse2', 0.9, 4.1, 0.2), hours: HOURS, doing: ['sweep', 'idle', 'lookOut'], says: [['I still wake up early and listen for the ferry. Then I remember, and I go back to sleep.'], ['Haru and I were at school together. Somebody put a frog in her desk, and she\'s always thought it was me. It was Isamu.']] },
+      { body: 'p-gramps', name: 'Grandpa Tanabe', at: by('easthouse2', -3.3, 4.9, -0.3), hours: HOURS, doing: ['dig', 'stretch', 'idle'], says: [['The stone goes here. I\'ve been thinking about it for thirty years.'], ['Your grandfather sold me that truck once. He came back for it the same afternoon. He\'d walked home, and he hadn\'t liked it.']] },
     ],
   },
   {
     id: 'ueno', house: 'teahouse2', name: 'Ueno', jp: '上野', bike: '#a8562f', from: 'upstore', people: 1,
-    note: 'A potter, down from the mountains to the tea hills', news: 'There is smoke over the tea hills. It is a kiln. It is fine',
+    note: 'A potter, moving from the mountains to the tea hills', news: 'There\'s smoke over the tea hills. It\'s only the potter\'s new kiln',
     things: ['crate', 'crate', 'plantpot', 'table', 'futon', 'fridge'],
-    hello: ['Pots. Mostly pots. There is a bed under there somewhere.', 'They are packed in straw, and I have made my peace with losing six. Try not to let it be seven.'],
-    thanks: ['Listen. Nothing is rattling. I do not think I have ever heard that before.', 'The clay here is red. Have you seen it? You have driven through it. It is all up your truck.'],
-    folk: [{ body: 'p-beanie', name: 'Ueno', at: by('teahouse2', 0.8, 4.2, 0.2), hours: HOURS, doing: ['stretch', 'drink', 'write', 'idle'], says: [['First firing. Everything cracked but one. It is a very good one.'], ['Kiyo traded me tea for a teapot. Then came back for a second teapot. I think I am going to be all right here.']] }],
+    hello: ['It\'s nearly all pots. There\'s a bed in there somewhere as well.', 'They\'re packed in straw, but some always break. Last time I moved, I lost six. I\'d be very happy with fewer than that.'],
+    thanks: ['I can\'t hear anything rattling. You must have driven beautifully.', 'The clay\'s red here. I went down to the road and dug some up. It\'s good, and it\'s all over your truck.'],
+    folk: [{ body: 'p-beanie', name: 'Ueno', at: by('teahouse2', 0.8, 4.2, 0.2), hours: HOURS, doing: ['stretch', 'drink', 'write', 'idle'], says: [['I did my first firing, and everything cracked except one bowl. I had tea out of it. It\'s a start.'], ['Kiyo swapped me some tea for a teapot, and then she came back for another one, to send to a friend. I think I\'m going to like it here.']] }],
   },
 ];
 /** Furniture put out where it can be got at: metres between pieces. */
@@ -175,7 +175,7 @@ export class Moves {
       if (this.hush < 0) this.clink(i);
     }
   }
-  private clink(i: CargoItem) { this.hush = 8; this.onKnock(); this.onSay(TINK[i.kind] ?? 'Something back there said "crack"'); }
+  private clink(i: CargoItem) { this.hush = 8; this.onKnock(); this.onSay(TINK[i.kind] ?? 'Something cracked in the back'); }
   update(dt: number, eye: Vector3, hour: number, rain: number) {
     if (this.current !== this.hosting) this.restore();
     const f = this.hosting;
@@ -201,4 +201,4 @@ export class Moves {
     kit.build(group); this.scene.add(group); this.lamps.add(kit.lamps as Lamp[]); seating.add(kit.seats); this.shown.set(f.id, { group, kit, key });
   }
 }
-const TINK: Partial<Record<CargoKind, string>> = { tansu: 'Every drawer in the chest just opened and shut', fridge: 'Something in the fridge rolled from one end to the other', clock: 'The clock struck. It is not the hour', table: 'That was a table leg. It is probably still a table leg', futon: 'The futon did not mind that at all', plantpot: 'The little tree lost a leaf. One leaf', crate: 'A clink, from in among the straw' };
+const TINK: Partial<Record<CargoKind, string>> = { tansu: 'All the drawers in the chest slid open', fridge: 'Something rolled over inside the fridge', clock: 'The clock has started striking', table: 'A table leg has come loose', futon: 'The futon took that one without any trouble', plantpot: 'The little tree lost a leaf', crate: 'Something clinked in the straw' };

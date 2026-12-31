@@ -21,7 +21,7 @@ const HUT = { x: C.x - 3, z: C.z - 3.5, yaw: 0.75 }, DISH = { x: C.x + 1.9, z: C
 const PEN: { kind: BeastKind; home: [number, number, number]; mood: 'sit' | 'curl' }[] = [
   { kind: 'cat-ginger', home: [3.4, 2.6, 0.9], mood: 'sit' }, { kind: 'cat-tabby', home: [-0.6, 0.4, 1.4], mood: 'curl' }, { kind: 'cat-patch', home: [4.9, -2.6, 2.2], mood: 'curl' }, { kind: 'cat-grey', home: [-5.6, 3.1, 0.3], mood: 'sit' },
 ];
-const AFTER = ['They eat in order of seniority. It is not clear who decided that.', 'The ginger one walks you back to the water, a few steps ahead, as if showing you out.', 'The ginger one walks down to the skiff, gets in, and sits in the bow. That appears to be settled, then.'];
+const AFTER = ['They eat one at a time, the oldest first.', 'The ginger one walks you back to the water.', 'The ginger one follows you to the skiff, gets in, and sits at the front. It looks as if you\'ve got a cat.'];
 
 /** What there is on three small islands: a pine and somewhere to sit, a bell, and some cats. */
 export class Islets {

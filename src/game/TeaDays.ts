@@ -33,7 +33,7 @@ const SLOTS = [0, 1, 2].flatMap((k) => [1, -1].map((s) => new Vector3(s * 0.29, 
 /** Every pinch is the next note. Four lines, and it comes round again tomorrow. */
 const TUNE = [659, 659, 784, 659, 587, 523, 587, 440, 523, 523, 587, 659, 587, 440, 392, 440, 523, 587, 659, 784, 659, 587, 523, 523];
 export const NAMES = ['Slow Road', 'Morning Truck', 'Grandfather\'s Hill'];
-const GREET = ['Mind the bend. Everybody misses the bend.', 'Still wet. That is how you want it.', 'Two leaves and a bud. That is all there is to it.', 'I have done this hill sixty times. It has got steeper.', 'Is it always this early?', 'Better than fish. Do not tell anybody.'];
+const GREET = ['Careful on that bend, everybody takes it too fast.', 'The leaves are still wet. That\'s how she likes them.', 'You pick two leaves and a bud, and leave the rest.', 'I\'ve picked this hill every summer for sixty years. My knees know it.', 'Do you always start this early?', 'It\'s better than gutting fish. Don\'t tell my husband.'];
 
 interface Flight { mesh: Group; from: Vector3; to: () => Vector3; t: number; done: () => void }
 
@@ -73,7 +73,7 @@ export class TeaDays {
     this.ringed = new Mesh(new RingGeometry(0.62, 0.72, 40).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#fff6e0', transparent: true, opacity: 0.75, depthWrite: false })); this.ringed.renderOrder = 1; this.group.add(this.shoots, this.ringed);
     this.group.visible = false; scene.add(this.group);
     this.patch.forEach(({ stand }, k) => spots.add({ x: stand.x, z: stand.z, r: 1.5, prompt: () => (this.working && this.row === k ? (this.log.picked ? 'Pick' : 'Pick a row of your own') : null), use: () => this.pluck(), keen: () => true }));
-    this.at.forEach(({ who }, i) => spots.add({ x: who.who.at.x, z: who.who.at.z, r: 2, prompt: () => (who.indoors ? null : 'Say good morning'), use: () => this.onSay(who, this.log.taken.includes(i) ? GREET[i] : 'All full! Bring the truck alongside, and I will lift it up to you.') }));
+    this.at.forEach(({ who }, i) => spots.add({ x: who.who.at.x, z: who.who.at.z, r: 2, prompt: () => (who.indoors ? null : 'Say good morning'), use: () => this.onSay(who, this.log.taken.includes(i) ? GREET[i] : 'This one\'s full! Pull up next to me, and I\'ll lift it on.') }));
     const t = this.porch; spots.add({ x: t.x, z: t.z, r: 2.2, prompt: () => (this.minding ? 'Talk to Kiyo' : null), use: () => this.talk(), keen: () => true });
   }
   private get porch() { return by('teahouse', -2.4, 5.4, 0.25); }
@@ -107,10 +107,10 @@ export class TeaDays {
   answer() {
     if (this.home && this.aboard.length) { this.handing = 0.01; return; }
     const i = this.beside; if (i < 0) return; const { basket, who } = this.at[i], k = this.slot;
-    if (k < 0 || this.truck.soil > 0) { this.onSay(who, this.truck.soil > 0 ? 'On top of that? No, no. Tip it out first.' : 'There is no room in the back. I will keep it in the shade for you.'); return; }
+    if (k < 0 || this.truck.soil > 0) { this.onSay(who, this.truck.soil > 0 ? 'There\'s earth in there! Tip it out first, please.' : 'You\'re full. I\'ll keep this one in the shade for you.'); return; }
     this.log.taken.push(i); this.onSound('take', 1); who.act('wave'); const mesh = createCargoModel('basket'); mesh.quaternion.copy(basket.quaternion); this.group.add(mesh); basket.visible = false;
     this.flights.push({ mesh, from: basket.position.clone(), to: () => this.truck.toWorld(V2.copy(SLOTS[k]), V2), t: 0, done: () => { const it = this.cargo.create('basket', this.truck.toWorld(V2.copy(SLOTS[k]), V2).clone(), this.truck.rotation()); it.job = JOB; it.left = 1; this.cargo.own(it); this.physicsSnap(it); this.onSound('down', 1); this.onSay(who, GREET[i]); this.stale = true; this.onChange();
-      if (!this.hinted) { this.hinted = true; this.onNote('Fresh leaf warms up standing still. Keep it moving, but gently'); } } });
+      if (!this.hinted) { this.hinted = true; this.onNote('The leaves heat up if you stop for long. Keep moving, but go gently'); } } });
   }
   /** Warm if it stands, cool in a breeze, and gone if you're in a hurry. */
   private wilt(dt: number) {
@@ -130,7 +130,7 @@ export class TeaDays {
     for (let k = 0; k < 3; k++) this.onAir('leaf', V.set(p.x + (Math.random() - 0.5) * 0.5, p.y + 0.85, p.z + (Math.random() - 0.5) * 0.5));
     if (log.picked === MINE.each * 4) { const near = this.at[this.at.length - 1].who; if (!near.indoors) this.onSay(near, '...and round again, and round again...'); }
     if (log.picked < MINE.patches * MINE.each) return;
-    const { stand } = this.patch[MINE.patches - 1], it = this.cargo.spawn('basket', stand.x, stand.z, 0.4); it.job = JOB; this.onSound('full', 1); this.onNote('A basket of your own. Lift it on to the truck, or carry it up to Kiyo'); this.onChange();
+    const { stand } = this.patch[MINE.patches - 1], it = this.cargo.spawn('basket', stand.x, stand.z, 0.4); it.job = JOB; this.onSound('full', 1); this.onNote('Your own basket is full. Lift it on to the truck, or carry it up to Kiyo'); this.onChange();
   }
 
   // ---- at Kiyo's --------------------------------------------------------------------------
@@ -152,14 +152,14 @@ export class TeaDays {
   private pile(n: number) { const p = by('teahouse', -4.6 + (n % 4) * 0.56 + (n > 3 ? 0.28 : 0), 7.3 + (n > 3 ? 0 : 0)); return new Vector3(p.x, this.ground(p.x, p.z) + BH / 2 + (n > 3 ? BH - 0.06 : 0), p.z); }
   private counted() {
     const { log } = this, n = WANTED - log.in, fresh = log.good / log.in; this.onChange();
-    if (n > 0) { this.onSay(this.kiyo(), fresh > 0.8 ? 'Still cold in the middle. Lovely.' : fresh > 0.55 ? 'A little warm. It will do.' : 'Oh, you have made soup.'); this.onNote(`${log.in} in, and ${n} to go`); return; }
+    if (n > 0) { this.onSay(this.kiyo(), fresh > 0.8 ? 'This is still cool in the middle. That\'s exactly right.' : fresh > 0.55 ? 'It\'s a little warm. I can use it.' : 'Oh dear. These have cooked. I can\'t use them.'); this.onNote(`${log.in} in, and ${n} to go`); return; }
     this.finish();
   }
   private talk() {
     const { log } = this;
     if (log.in && (log.in >= WANTED || this.weather.hour >= NOON)) { this.finish(); return; }
-    if (this.weather.hour >= NOON) { this.onTalk('Kiyo', ['It has got too hot for it now. A leaf picked after noon tastes of noon.', 'There is always next year. That is the best thing about tea.']); return; }
-    this.onTalk('Kiyo', ['The whole hill comes ready at once. Two mornings, and then it is just a hedge.', `Six people are out along the lane, and every one of them has a full basket. That and one from you makes ${WANTED}, and I want them before noon.`, 'Listen, now. It cooks in the basket if it stands in the sun. Keep it moving and the wind looks after it. But if you race, it will all be in the paddies.', this.coaled ? 'I have got Kanbe\'s charcoal lit already. You can smell it.' : 'If I only had some of Kanbe\'s charcoal, it would be the best year yet.']);
+    if (this.weather.hour >= NOON) { this.onTalk('Kiyo', ['It\'s past noon, and the sun\'s been on them. We stop here for this year.', 'We\'ll do it again next summer. The hill will still be here.']); return; }
+    this.onTalk('Kiyo', ['The whole hill is ready at once. We have two mornings, and after that the leaves are too tough.', `There are six people picking along the lane, with a basket each. If you pick one yourself, that makes ${WANTED}. I need them here before noon.`, 'Leaves spoil if they get hot. Keep the truck moving, and the wind will cool them. But don\'t go fast, or they\'ll spill.', this.coaled ? 'I\'ve got Kanbe\'s charcoal lit already. It burns evenly. Nothing else does.' : 'I\'m short of charcoal this year. Kanbe\'s is the best, if anybody were coming from the sawmill.']);
   }
   private finish() {
     const { log } = this; if (log.done) return; log.done = true; this.earned = Math.round((log.good * PAY + (log.picked >= MINE.patches * MINE.each ? OWN : 0)) * (this.coaled ? 1.25 : 1) / 10) * 10; this.state.s.money += this.earned; this.onEnd();
@@ -173,7 +173,7 @@ export class TeaDays {
   tasks(): Task[] {
     const h = this.weather.hour, { log } = this; if (!this.today || log.done || h < OPEN - 1 || h >= NOON + 2) return [];
     const title = titleOf('tea'), d = PLACE.teahouse.drop, top = { x: d.x, z: d.z }, n = this.aboard.length, k = this.at.findIndex((_, i) => !log.taken.includes(i)), t = this.truck.model.group.position;
-    if (h >= NOON) return n || log.in ? [{ title, detail: n ? 'That is noon. Bring up what you have' : 'Kiyo has started without the rest', ready: true, ...top }] : [];
+    if (h >= NOON) return n || log.in ? [{ title, detail: n ? 'It\'s noon. Bring up what you have' : 'Kiyo has started without the rest', ready: true, ...top }] : [];
     if (n && (k < 0 || n >= SLOTS.length)) return [{ title, detail: `${n} aboard, ${this.mood}. Up to Kiyo's`, ready: true, ...top }];
     const near = this.at.map(({ p }, i) => ({ p, i, d: Math.hypot(p.x - t.x, p.z - t.z) })).filter(({ i }) => !log.taken.includes(i)).sort((a, b) => a.d - b.d)[0];
     if (near) return [{ title, detail: n ? `${n} aboard, ${this.mood}. The next is waiting by the lane` : log.in ? `${log.in} of ${WANTED} in. More baskets by the lane` : 'Baskets are waiting along the lane to the tea hills, until noon', ready: false, x: near.p.x, z: near.p.z }];

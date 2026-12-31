@@ -142,13 +142,13 @@ const QUALITY = [
   { pixelRatio: 0.75, grass: 0.25, shadow: 512, every: 3, light: true },
 ];
 
-const WASHED = ['Good as old', 'It was white all along', 'You found the number plate', 'Some of that was rust. It is still there'];
+const WASHED = ['Good as old', 'It was white all along', 'You found the number plate', 'Some of that was rust, so it\'s still there'];
 /** What Iwata says over the engine. */
 const IWATA = [
-  ['Thirty years I have been moving this hill. Do not tell the hill.', 'Pull up alongside and stop. I will do the rest.'],
-  ['You wave when you go past. I like that. Most people wave at the digger.'],
-  ['Take the corners easy with a full bed. Every bump you hit, that is somebody\'s cabbages gone over the side.'],
-  ['My wife asked what I wanted for my birthday. I said a bigger bucket. I got a cake. It was a good cake.'],
+  ['I\'ve been moving this hill for thirty years. My wife says I should give it a name.', 'Pull up alongside me, and I\'ll do the rest.'],
+  ['You always wave when you go past. Thank you. It\'s a quiet job, apart from the digger.'],
+  ['Take the corners slowly with a full bed. If it slides out, somebody\'s garden goes without.'],
+  ['My wife made me a cake in the shape of the digger. I didn\'t like to cut it.'],
 ];
 const LANDSLIP = { x: 541.4, z: -1364.9, r: 7 };
 const TRUCK_SPAWN = by('home', 6.4, 2.5);
@@ -157,7 +157,7 @@ const PLAYER_SPAWN = by('home', 3.2, 6.6, 0.9);
 const FIRST_VIEW = Math.PI * 0.68;
 
 /** What people call out when the island's only truck goes past. */
-const CALLS = ['Ah, the truck! Have you got a minute?', 'Over here! I was hoping you would come by.', 'Is that thing empty? I have an idea.', 'Just the person. Well, just the truck.'];
+const CALLS = ['Oh, the truck! Have you got a minute?', 'Over here! I was hoping you\'d come by.', 'Are you carrying anything? Could you help me with something?', 'Just the person I wanted to see.'];
 const MORNING = 6.5;
 /** What the note says when there's something to go and see. */
 const NEWS = 'Something new in Minato';
@@ -341,7 +341,7 @@ export class Game {
       // The first chapter shows you round; after that, what to follow is up to you
       if (this.story.chapter === 0 && this.state.s.following === q.title) this.follow(this.story.offers()[0]?.title ?? '');
       this.hud.toast(q.title, '済');
-      if (this.mailbox) { this.yard.post(true); if (!q.side && POSTCARDS.some((c) => c.done === this.story.ticked)) setTimeout(() => this.hud.toast('The postman has been. There is a card from Grandpa in the letterbox by the road'), 6000); }
+      if (this.mailbox) { this.yard.post(true); if (!q.side && POSTCARDS.some((c) => c.done === this.story.ticked)) setTimeout(() => this.hud.toast('There\'s a postcard from Grandpa in the letterbox by the road'), 6000); }
       this.yard.settle(this.story.chapter);
       this.sound.done();
       for (const id of new Set([q.from, ...q.steps.flatMap((s) => ('who' in s && s.who ? [s.who] : []))])) { this.friends.add(id, id === q.from ? 8 : 12); this.villagers.get(id)!.cheer(); }
@@ -363,7 +363,7 @@ export class Game {
     this.deliveries = new Deliveries(this.state, this.scene, this.cargo, this.truck, floor, fares);
     this.deliveries.short = () => this.market.short().filter((q) => q.line !== 'net' && q.line !== 'lumber' && q.line !== 'rice' && q.line !== 'tea').map(({ buyer, line }) => {
       const to = BUYERS[buyer].place, all = goodIds.filter((g) => GOODS[g].group === line && GOODS[g].box && g !== 'trout' && g !== 'yellowtail' && about(g, season.id)), kind = all[(this.state.s.day * 7 + buyer.length * 3) % all.length] as CargoKind;
-      return { to, kind, title: `${LINES[line][0].toUpperCase()}${LINES[line].slice(1)} for ${PLACE[to].name.replace(/^the /, '')}`, note: 'The shelf is empty, and people have started to notice.' };
+      return { to, kind, title: `${LINES[line][0].toUpperCase()}${LINES[line].slice(1)} for ${PLACE[to].name.replace(/^the /, '')}`, note: 'Your shelf\'s empty, and people have been asking.' };
     });
     this.mail = new Mail(this.state, (id) => this.story.isDone(id));
     this.deliveries.onBack = (job) => { if (!mailed(job.id)) return false; this.mail.refold(job.id); return true; };
@@ -389,8 +389,8 @@ export class Game {
     this.spots.add({ x: 82.8, z: 135.9, r: 3.2, prompt: () => (this.town.has('morning') && !this.town.hush && this.weather.hour >= 6 && this.weather.hour < 13 ? 'Look round the market' : null), use: () => this.panel.show(this.menus.trade('morning')) });
     this.spots.add({ x: 66.1, z: 136.6, r: 1.7, prompt: () => (this.town.has('noodles') && !this.town.hush && this.weather.hour >= 17 && this.weather.hour < 23.4 ? 'Have a bowl of noodles (¥400)' : null), use: () => this.noodles() });
     this.boat = new CoastBoat(this.physics, this.scene, this.truck, this.cargo, this.island.lamps, this.spots);
-    this.boat.onBell = () => { if (this.typhoon.raging) { this.hud.toast('Nobody is putting to sea in this'); return; } this.sound.bell(); this.panel.show(this.menus.boat); };
-    this.boat.onRing = (at) => { if (this.typhoon.raging) { this.hud.toast('Nobody is putting to sea in this'); return; } this.sound.bell(); this.transition(() => { this.boat.summon(at); this.state.s.boat = at; this.later(0.4); }); };
+    this.boat.onBell = () => { if (this.typhoon.raging) { this.hud.toast('It\'s too rough to go out'); return; } this.sound.bell(); this.panel.show(this.menus.boat); };
+    this.boat.onRing = (at) => { if (this.typhoon.raging) { this.hud.toast('It\'s too rough to go out'); return; } this.sound.bell(); this.transition(() => { this.boat.summon(at); this.state.s.boat = at; this.later(0.4); }); };
     this.grandpa = new Grandpa(this.scene, floor);
     this.grandpa.onSay = (text) => this.bubbles.say(this.grandpa, text);
     this.spots.add({ x: MEET.x, z: MEET.z, r: 2.4, prompt: () => (this.grandpa.whereabouts === 'landing' ? 'Talk to Grandpa' : null), use: () => this.meetGrandpa() });
@@ -426,10 +426,10 @@ export class Game {
     this.earth.onSlump = (near) => this.sound.slump(near); this.earth.onLand = (near) => this.sound.thud(3 * near);
     this.earth.onDust = (at, v) => this.dust.emit(at, v, '#8a6d50', 0.55, 0.3, 1.1);
     this.earth.onDone = (title, pay, much, thanks) => { this.hud.toast(`${title}: ${much > 0.93 ? 'a full bed, tipped out' : `${Math.round(much * 100)}% of a bed got here`}. ${yen(pay)}`, '済'); this.hud.toast(thanks); this.sound.done(); if (this.state.s.following === title) this.follow(''); this.save(); };
-    this.earth.onTalk = (r) => { r.talking = true; const lines = this.earth.fitted ? IWATA[this.state.s.day % IWATA.length] : ['Earth! Best there is. Black all the way down. And you have come for it in THAT.', 'Get Daigo to put a ram under the bed. Then you only have to stop, and pull a lever, and look pleased with yourself.']; this.dialogue.start('Iwata', lines, () => { r.talking = false; }, [{ label: 'Who wants earth?', act: () => this.panel.show(this.menus.earth) }, { label: 'Goodbye' }]); };
+    this.earth.onTalk = (r) => { r.talking = true; const lines = this.earth.fitted ? IWATA[this.state.s.day % IWATA.length] : ['Are you after some earth? This is good black stuff, all the way down. You\'ll be shovelling for a week with that bed, though.', 'Ask Daigo to fit a tipping bed. Then you only have to stop and pull a lever.']; this.dialogue.start('Iwata', lines, () => { r.talking = false; }, [{ label: 'Who wants earth?', act: () => this.panel.show(this.menus.earth) }, { label: 'Goodbye' }]); };
     this.book = new StampBook(this.state, this.physics, this.scene, this.spots, floor);
     this.book.onLook = () => this.panel.show(this.menus.stampBook);
-    this.book.onEmptyHanded = () => this.dialogue.start('A stamp on a chain', ['A little roof, an ink pad, and a fat wooden stamp with a picture cut into the bottom of it.', 'It is for a travelling book. You do not have a travelling book. Haru might know somebody who does.']);
+    this.book.onEmptyHanded = () => this.dialogue.start('A stamp on a chain', ['There\'s a little roof here, with an ink pad and a wooden stamp under it.', 'It\'s for a travelling stamp book, and you haven\'t got one. Haru might know something about it.']);
     this.only = new OnlyHere(this.state, this.cargo);
     this.list = this.works.list = this.only.list = new ShoppingList(this.cargo, () => [...this.works.demands, ...this.only.demands], () => this.state.s.following);
     this.only.hour = () => intoDay(this.weather.hour); this.only.onMade = (q) => this.made(q);
@@ -444,13 +444,13 @@ export class Game {
     this.counters.onTalk = (r, lines, shop) => { r.talking = true; this.dialogue.start(r.who.name, lines, () => { r.talking = false; }, [{ label: !buyerIds.some((b) => BUYERS[b].place === shop) ? 'Buy something' : SELLERS.some((s) => s.place === shop) ? 'Buy and sell' : 'Sell something', act: () => this.serve(shop) }, { label: 'Goodbye' }]); };
     this.counters.onBell = (shop) => { this.sound.bell(); this.serve(shop); };
     this.stand.onLook = () => { this.stand.natsue.talking = true; this.panel.show(this.menus.shavedIce); };
-    this.stand.onSign = () => this.dialogue.start('The ice stand', season.is('summer') ? ['"Half past nine until half past five. If it is raining sideways, I have gone home."'] : ['"Closed until the summer. The bottles are wrapped in newspaper, and so am I. Natsue."']);
+    this.stand.onSign = () => this.dialogue.start('The ice stand', season.is('summer') ? ['"Open half past nine until half past five. If it\'s pouring, I\'ve gone home."'] : ['"Closed until the summer. See you then! Natsue."']);
     this.stand.onSit = (at) => this.stay(at, 0.3, 0.16);
     this.stand.onUp = (to, yaw, f, done) => {
       this.getUp(to, yaw);
       if (!done) return;
       this.hud.toast(f.after, '氷');
-      if (f !== ISAMU && this.stand.flavours.includes(ISAMU) && !this.state.s.shaved!.tried.includes('isamu')) this.hud.toast('That is all four. Natsue is holding up a bigger bowl, and pointing at it');
+      if (f !== ISAMU && this.stand.flavours.includes(ISAMU) && !this.state.s.shaved!.tried.includes('isamu')) this.hud.toast('That\'s all four flavours. Natsue is pointing at a bigger bowl');
       this.save();
     };
     Villager.mended = (id) => (id.startsWith('quest:') ? this.story.open(id.slice(6)) : this.works.isDone(id));
@@ -468,7 +468,7 @@ export class Game {
       const log = this.state.s.goals!; if (log.day !== this.state.s.day) { log.day = this.state.s.day; this.friends.add('kenta', 4); }
       this.save();
     };
-    this.penalties.onNobody = () => this.hud.toast('No fun without somebody in goal. Kenta is here before school, from noon until four, and after tea');
+    this.penalties.onNobody = () => this.hud.toast('You need somebody in goal. Kenta\'s here before school, from noon until four, and after tea');
     this.rests = new Rests(this.state, this.scene, this.spots, this.player.model, this.dust, floor, () => this.weather.hour, (id) => this.works.isDone(id), () => this.typhoon.raging);
     this.rests.onChoose = (settle) => { if (!this.fading && !this.cargo.held) this.transition(settle); };
     this.rests.onSettle = (at, side, pitch) => this.stay(at, side, pitch);
@@ -476,8 +476,8 @@ export class Game {
     this.rests.onCoffee = (first) => {
       if (this.cargo.held) return false;
       const v = this.villagers.get('sachiko')!;
-      if (first) { this.friends.add('sachiko', 4); this.bubbles.say(v, 'Sit. Sit! It is on its way.'); return true; }
-      if (!this.state.pay(COFFEE)) { this.hud.toast('Not enough for a coffee just now'); return false; }
+      if (first) { this.friends.add('sachiko', 4); this.bubbles.say(v, 'Sit down! It\'s nearly ready.'); return true; }
+      if (!this.state.pay(COFFEE)) { this.hud.toast('You can\'t afford a coffee just now'); return false; }
       this.sound.coin(); return true;
     };
     this.rests.look = () => this.rig.yaw;
@@ -485,7 +485,7 @@ export class Game {
     this.rests.onMove = (at) => this.player.position.set(at.x, at.y + 0.1, at.z);
     this.rests.onCone = () => {
       if (this.cargo.held) return false;
-      if (!this.state.pay(CONE)) { this.hud.toast('Not enough for an ice cream just now'); return false; }
+      if (!this.state.pay(CONE)) { this.hud.toast('You can\'t afford an ice cream just now'); return false; }
       this.sound.coin(); return true;
     };
     const ono = this.villagers.get('ono')!;
@@ -493,7 +493,7 @@ export class Game {
     this.rests.glowing = () => this.island.fireflies > 0.3 && this.weather.now.rain < 0.2;
     this.fortunes = new Fortunes(this.state, this.spots, () => this.weather.hour, () => this.works.isDone('shrinelights') && !this.typhoon.raging);
     this.fortunes.onDraw = (title, lines) => { this.sound.coin(); this.dialogue.start(title, lines); };
-    this.fortunes.onShort = () => this.hud.toast(`A fortune is ${yen(FORTUNE)}, and you have not got it. That may be the fortune`);
+    this.fortunes.onShort = () => this.hud.toast(`A fortune is ${yen(FORTUNE)}, and you can't afford one just now`);
     this.deliveries.bonus = () => (this.fortunes.has('road') ? 1.1 : 1);
     this.friends.warm = () => this.fortunes.has('people');
     this.squid = new Squid(this.scene);
@@ -519,8 +519,8 @@ export class Game {
     this.potato = new SweetPotato(this.state, t, this.truck, this.cargo, this.life.walkers, this.scene, this.spots, floor);
     this.potato.onSay = (who, text) => this.bubbles.say(who, text);
     this.potato.onSold = () => this.sound.coin();
-    this.potato.onOut = (took) => { this.hud.toast(`Sold out. ${yen(took)} today, and the whole truck smells of it`, '芋'); this.sound.done(); if (this.state.s.following === ROUND) this.follow(''); this.save(); };
-    this.potato.onVillager = (v) => { this.friends.add(v.def.id, 2); this.bubbles.say(v, 'One for me, please. Hot, hot, hot.'); };
+    this.potato.onOut = (took) => { this.hud.toast(`Sold out. ${yen(took)} today`, '芋'); this.sound.done(); if (this.state.s.following === ROUND) this.follow(''); this.save(); };
+    this.potato.onVillager = (v) => { this.friends.add(v.def.id, 2); this.bubbles.say(v, 'Could I have one, please? A big one!'); };
     this.potato.onSmoke = (at) => this.dust.emit(at, new Vector3((Math.random() - 0.5) * 0.15, 0.55, (Math.random() - 0.5) * 0.15), '#d9d9d6', 0.17, 0.2, 2.2);
     this.potato.crowd = () => this.snow.crowd && Math.hypot(this.truck.model.group.position.x - PLACE.upstore.drop.x, this.truck.model.group.position.z - PLACE.upstore.drop.z) < 90;
     this.potato.onFit = () => { this.applyTruck(); this.sound.thud(2.2); this.save(); };
@@ -548,7 +548,7 @@ export class Game {
     this.typhoon = new Typhoon(this.state, this.physics, t, this.truck, this.cargo, this.weather, this.scene, this.spots, floor);
     this.typhoon.onSay = (text) => this.hud.toast(text);
     this.typhoon.onKnot = () => this.sound.thud(1.2);
-    this.typhoon.onTied = (l) => { this.hud.toast(`Tied down ${l.name}: ${yen(TIED)}`, '済'); this.sound.done(); this.friends.add(l.who, 8); if (!this.typhoon.tasks().length) { this.hud.toast('That is everything. Home, before it lands'); if (this.state.s.following === BEFORE) this.follow(''); } this.save(); };
+    this.typhoon.onTied = (l) => { this.hud.toast(`Tied down ${l.name}: ${yen(TIED)}`, '済'); this.sound.done(); this.friends.add(l.who, 8); if (!this.typhoon.tasks().length) { this.hud.toast('That\'s everything. Get home before the typhoon arrives'); if (this.state.s.following === BEFORE) this.follow(''); } this.save(); };
     this.typhoon.onCleared = (left) => { this.hud.toast(`Off the road: ${yen(CLEARED)}`, '済'); this.sound.done(); this.friends.add('riku', 4); if (!left) { this.hud.toast('Every road on the island is open again'); if (this.state.s.following === AFTER) this.follow(''); } this.save(); };
     this.scene.add((this.seasonal = new Seasonal(t)).group);
     for (const p of PICNICS) this.spots.add({ ...p, r: 2.2, prompt: () => (year.uBloom.value > 0.5 ? 'Sit a while under the blossom' : null), use: () => this.hanami() });
@@ -636,7 +636,7 @@ export class Game {
         if (this.state.s.found.includes(f.id)) return;
         this.state.s.found.push(f.id); this.sound.paper();
         const n = this.state.s.found.length;
-        this.hud.toast(n === FINDS.length ? 'That is all of them. You have stopped everywhere worth stopping' : `Found along the way: ${n} of ${FINDS.length}`);
+        this.hud.toast(n === FINDS.length ? 'That was the last page. You\'ve stopped at all of them' : `Found along the way: ${n} of ${FINDS.length}`);
       } });
     }
     this.spots.add({ ...by('station', 11.6, -1.8), r: 2.2, prompt: () => (this.state.s.stall.cash ? 'See how your stall has done' : 'Set up your stall'), use: () => this.panel.show(this.menus.stall()) });
@@ -786,16 +786,16 @@ export class Game {
   /** Whatever has to be fetched, the board has something going the same way. */
   sendAlong(tell = false) {
     const to = this.deliveries.errands(this.list.seeking.map((q) => q.place));
-    if (tell && to.length) this.hud.toast(`On the board: something going to ${PLACE[to[0]].name}, if you are going that way`, '荷');
+    if (tell && to.length) this.hud.toast(`On the board: something for ${PLACE[to[0]].name}, if you're going that way`, '荷');
   }
   /** Stand and look at something that wants doing. */
   private lookAt(f: Fix) {
     const { missing } = this.works.here(f);
     if (this.works.status(f) === 'on') {
       const { cost } = this.works.stage(f), short = this.works.short(f), later = this.list.of(f.title)?.later ?? [];
-      if (short && !missing.length) { this.dialogue.start(f.title, [`This round takes ${yen(cost!)}, and you have ${yen(this.state.s.money)}. There is no hurry. She has waited this long.`]); return; }
+      if (short && !missing.length) { this.dialogue.start(f.title, [`This round takes ${yen(cost!)}, and you have ${yen(this.state.s.money)}. There's no hurry. She's waited this long.`]); return; }
       const where = missing.map((m) => `${CARGO[m.kind].label.replace(/^\w+ of /, '')} from ${PLACE[nearestSeller(m.kind, [f.at.x, f.at.z], (p) => PLACE[p].drop).place].name}`);
-      this.dialogue.start(f.title, [`Still wants ${Works.list(missing)}. Set ${missing.reduce((n, m) => n + m.n, 0) > 1 ? 'them' : 'it'} down inside the chalk, and then get to work.${cost ? ` You will need ${yen(cost)} as well.` : ''}`, `${where.join(', ').replace(/^./, (c) => c.toUpperCase())}.`, ...(later.length ? [`After that it will want ${listed(later)}. You can bring that at the same time, if there is room.`] : [])]);
+      this.dialogue.start(f.title, [`It still needs ${Works.list(missing)}. Set ${missing.reduce((n, m) => n + m.n, 0) > 1 ? 'them' : 'it'} down inside the chalk, and then get to work.${cost ? ` You'll need ${yen(cost)} as well.` : ''}`, `${where.join(', ').replace(/^./, (c) => c.toUpperCase())}.`, ...(later.length ? [`After that it'll need ${listed(later)}. You can bring that on the same trip, if there's room.`] : [])]);
       return;
     }
     this.dialogue.start(f.title, [...f.notice, this.works.terms(f)], undefined, [
@@ -826,7 +826,7 @@ export class Game {
     const word = s.clothes?.owned.includes('winter') ? 'coat' : 'cold';
     if (this.chilled < 3 || s.learned.includes(word)) return;
     s.learned.push(word);
-    this.hud.toast(word === 'coat' ? 'Cold. Your winter jacket is in the wardrobe at home' : 'Cold feet make for slow walking. The Minato shop sells a proper winter jacket');
+    this.hud.toast(word === 'coat' ? 'You\'re cold. Your winter jacket is in the wardrobe at home' : 'You walk slowly when you\'re cold. The Minato shop sells a winter jacket');
   }
 
   private save() {
@@ -927,12 +927,12 @@ export class Game {
   private get clearNight() { return this.weather.night > 0.6 && this.weather.now.cover < 0.68 && this.weather.now.rain < 0.05 && this.weather.now.mist < 0.3; }
   /** One eye shut. */
   private stargaze() {
-    if (!this.only.has('glass')) { this.dialogue.start('The telescope', ['There is a label on it, in very small neat writing.', '"NOT YET. Waiting for red lamps and a swallow net. Dr. Hoshino, observatory, nights."'], undefined, [{ label: 'I can help with that', act: () => this.panel.show(this.menus.trade('observatory')) }, { label: 'Leave it' }]); return; }
+    if (!this.only.has('glass')) { this.dialogue.start('The telescope', ['There\'s a label on it, in small, neat writing.', '"NOT READY YET, sorry! I still need red lamps and a net for the swallows. I\'m here every night. Dr. Hoshino"'], undefined, [{ label: 'I can help with that', act: () => this.panel.show(this.menus.trade('observatory')) }, { label: 'Leave it' }]); return; }
     const { sight, fresh, all } = this.only.look();
     this.card.show({ jp: '', title: sight.name, lines: sight.says, dark: true, button: 'Open the other eye', print: eyepiece(sight.id, 300) }, () => {
       if (all) {
         this.state.s.owned.push('cab-stars'); this.state.s.worn.push('cab-stars'); this.applyTruck(); this.friends.add('hoshino', 15);
-        this.dialogue.start('Dr. Hoshino', ['That is all of them. The whole year, through one small hole.', 'Here. They stick on, and they glow. I have marked which way is north. Put them on the ceiling of the truck.']); this.hud.toast('Stars on the ceiling of the cab', '済');
+        this.dialogue.start('Dr. Hoshino', ['That\'s all of them! Every season! Nobody\'s ever stayed for the whole year!', 'Here, these are for you. They\'re stars, and they glow! I\'ve marked which way is north. They go on the ceiling of the truck.']); this.hud.toast('Stars on the ceiling of the cab', '済');
       } else this.input.lockPointer();
     });
     if (fresh) this.sound.paper();
@@ -941,17 +941,17 @@ export class Game {
   private pourFor(id: VillagerId) {
     this.only.pour(id); this.friends.add(id, 5); this.sound.pour();
     const v = this.villagers.get(id)!; this.speaker = v; v.talking = true;
-    const said = ['Tea? Out here? ...Oh, that is Kiyo\'s. I would know it anywhere.', 'You sit on the edge of the truck, and neither of you says anything for a bit.', 'It is still hot. How is it still hot?', 'I will wash the cup. No, I will. Sit.', 'That is the hills, that is. You can taste the fog.'];
+    const said = ['Tea? Out here? Oh, that\'s Kiyo\'s, isn\'t it? I\'d know it anywhere.', 'You sit on the edge of the truck together and drink it.', 'It\'s still hot! How long have you had that?', 'Thank you. I needed that. Let me rinse the cup.', 'That\'s from the tea hills. You can\'t get that in a packet.'];
     this.speak(v, [said[(this.state.s.day + id.length * 2 + this.only.cups) % said.length]]);
   }
   /** Something off the hot shelf. */
-  haveHot(says: string) { this.panel.close(); this.only.cheer(6); this.dialogue.start('Something hot', [says, this.weather.snow > 0.2 ? 'You could walk to Okuyama. The cold can do as it likes for a while.' : 'There is a spring in your step. It will last until you forget about it.']); this.save(); }
+  haveHot(says: string) { this.panel.close(); this.only.cheer(6); this.dialogue.start('Something hot', [says, this.weather.snow > 0.2 ? 'You\'re warm right through. The cold won\'t bother you for a while.' : 'You feel wide awake. You\'ll walk faster for a while.']); this.save(); }
   private capsule() {
-    if (!this.only.turns) { this.dialogue.start('The toy machine', ['It has a little card in the window: "Two turns each, please. There are children. Back tomorrow."']); return; }
+    if (!this.only.turns) { this.dialogue.start('The toy machine', ['There\'s a card in the window. "Two turns each, please, so there are enough for the children. Back tomorrow."']); return; }
     if (!this.state.pay(TURN)) { this.hud.toast(`It takes ${yen(TURN)}, in coins`); return; }
     const { toy, fresh, all } = this.only.turn();
     this.sound.coin(); setTimeout(() => this.sound.knock(), 420);
-    this.dialogue.start(toy.name, fresh ? [`Clunk. ${toy.note}.`, all ? 'And that is all six of them. They take up the whole dashboard. It is perfect.' : `On the dashboard, with ${this.only.toys.length > 1 ? 'the others' : 'plenty of room for more'}. ${this.only.toys.length} of ${TOYS.length}.`] : [`Clunk. You have this one already.`, 'You leave it on top of the machine, for whoever is next.']);
+    this.dialogue.start(toy.name, fresh ? [`Clunk. ${toy.note}.`, all ? 'That\'s all six. They fill the whole dashboard.' : `On the dashboard, with ${this.only.toys.length > 1 ? 'the others' : 'plenty of room for more'}. ${this.only.toys.length} of ${TOYS.length}.`] : [`You've got this one already.`, 'You\'ve got that one, so you leave it on the machine for somebody else.']);
     if (fresh) this.applyTruck();
     this.save();
   }
@@ -980,7 +980,7 @@ export class Game {
     const { s } = this.state;
     if (!s.owned.includes(STAMPS_LABEL)) s.owned.push(STAMPS_LABEL);
     s.worn = [...s.worn.filter((w) => COSMETICS.find((c) => c.id === w)?.slot !== 'side'), STAMPS_LABEL]; this.applyTruck();
-    this.card.show({ jp: '', title: 'The last page', letter: true, button: 'Close the book', lines: ['To whoever got this far,', 'If you are reading this then the book is full, and I did not fill it. I know what I am like.', 'I always thought the point of the truck was getting there. Then I would get there, and turn round.', 'There is an envelope in the back. A label for every page, for the side of the truck. I had them printed in 1989. I was being optimistic.', 'Go round again some time. Take somebody.', 'Isamu'] }, () => {
+    this.card.show({ jp: '', title: 'The last page', letter: true, button: 'Close the book', lines: ['To whoever got this far,', 'If you\'re reading this, then the book is full, and it wasn\'t me who filled it.', 'I always had something in the back that somebody was waiting for. So I\'d stamp my foot, and drive on, and tell myself next week.', 'There\'s an envelope at the back of the book, with a label for every page. They go on the side of the truck. I had them printed in 1989. I thought I\'d be quicker.', 'Go round again some time. Take somebody with you.', 'Isamu'] }, () => {
       this.hud.toast('Labels from everywhere, down both sides of the truck. Daigo can take them off again', '済'); this.sound.done(); this.input.lockPointer();
     });
     this.sound.paper(); this.save();
@@ -988,7 +988,7 @@ export class Game {
   /** Not a card this time: somebody wants something, and not the sort of thing that goes on a board. */
   private readLetter() {
     const l = this.mail.waiting; if (!l) return;
-    this.card.show({ jp: l.jp, title: l.from, over: 'A letter', lines: l.lines, letter: true, button: 'I will see to it' }, () => {
+    this.card.show({ jp: l.jp, title: l.from, over: 'A letter', lines: l.lines, letter: true, button: 'I\'ll see to it' }, () => {
       const job = this.deliveries.take(this.mail.open(l));
       this.follow(job.title); this.hud.toast(job.title, '受'); this.yard.post(this.mailbox); this.save(); this.input.lockPointer();
     });
@@ -997,7 +997,7 @@ export class Game {
   private finale() {
     this.card.show({ jp: ENDING.jp, title: ENDING.title, lines: ENDING.opening, button: 'Take the pencil' }, () => {
       this.hud.announce('おかえり', 'Welcome home');
-      this.hud.toast('The board will have new notes in the morning. It always does.');
+      this.hud.toast('There\'ll be new notes on the board in the morning.');
       for (const v of this.villagers.values()) v.cheer();
       this.input.lockPointer();
     });
@@ -1010,7 +1010,7 @@ export class Game {
   private bedtime() {
     const h = this.weather.hour, early = this.settings.now.day === 'short' ? 3 : 4, away = h < 5 ? h < early : h >= HAMMER;
     if (!falls('auction', this.state, 1) || !away) { this.sleep(); return; }
-    this.dialogue.start('The alarm clock', ['It is the fish auction in Hamasaki tomorrow, at five in the morning. That is a real time, apparently.'], undefined, [
+    this.dialogue.start('The alarm clock', ['It\'s the fish auction in Hamasaki tomorrow, from five in the morning.'], undefined, [
       { label: `Up at ${early === 3 ? 'three' : 'four'}`, act: () => this.transition(() => { this.pass(early); this.story.deed('sleep'); this.follow(titleOf('auction')); this.hud.toast(`${early === 3 ? 'Three' : 'Four'} in the morning. Even the birds are asleep`, '朝'); }) }, { label: 'Sleep in', act: () => this.sleep() }]);
   }
   /** Shut your eyes until a certain hour, wherever you are. */
@@ -1069,8 +1069,8 @@ export class Game {
     if (this.told !== season.id) this.turnOver(slept); else this.hud.announce(`${s.day}日目`, `Day ${s.day}`);
     const fresh = this.town.dawn();
     if (fresh) { this.hud.toast(`${fresh.news}.`, '新'); if (!s.following) this.follow(NEWS); }
-    if (s.owedVeg === s.day - 1) { const c = cropIds[s.day % cropIds.length]; if (this.state.add(c, 3)) this.hud.toast(`Tomoe has left you 3 ${GOODS[c].many}. The label says "for the pig person"`); }
-    if (this.mailbox) { this.yard.post(true); if (this.mail.waiting) this.hud.toast('A letter has come for you. It is in the box by the road', '〒'); }
+    if (s.owedVeg === s.day - 1) { const c = cropIds[s.day % cropIds.length]; if (this.state.add(c, 3)) this.hud.toast(`Tomoe has left you 3 ${GOODS[c].many}. The label says "thanks for the boar"`); }
+    if (this.mailbox) { this.yard.post(true); if (this.mail.waiting) this.hud.toast('There\'s a letter for you in the box by the road', '〒'); }
     const blow = this.typhoon.dawn();
     if (blow) this.stormNews(blow, slept);
     const saved = this.save(), news = ready.length ? `Ready to harvest: ${ready.map((c) => GOODS[c].many).join(', ')}` : `${s.board.length} new notes on the board`;
@@ -1132,7 +1132,7 @@ export class Game {
     if (!log?.down) { this.hud.announce('台風', 'Typhoon tonight'); this.hud.toast(text, '台'); this.follow(BEFORE); return; }
     if (!log.trees.length) { this.hud.toast(text); return; }
     this.follow(AFTER);
-    const lines = [text + ', and there is not a cloud in the sky.', ...this.typhoon.news()];
+    const lines = [text + ', and it\'s going to be a clear night.', ...this.typhoon.news()];
     if (slept) setTimeout(() => this.card.show({ jp: '台風一過', title: 'After the typhoon', over: 'The morning after', lines, button: 'Fetch the rope' }, () => this.input.lockPointer()), 900); else this.hud.toast(text, '台');
   }
   private ice!: IceRun;
@@ -1168,7 +1168,7 @@ export class Game {
     a.onSay = (who, text) => this.bubbles.say(who, text);
     a.onNote = (text, stamp) => this.hud.toast(text, stamp);
     a.onSound = (what) => { if (what === 'tick') this.sound.key(392, 0.7); else if (what === 'hand') this.sound.rustle(); else if (what === 'hammer') { this.sound.knock(); } else if (what === 'coin') this.sound.coin(); else this.sound.done(); };
-    a.onWon = (kind, n) => { for (let i = 0; i < n; i++) this.setOut(kind, 'fishhall'); this.hud.toast(kind === 'tuna' ? 'One whole tuna, set down outside. It will need the length of the bed' : 'Set down outside for you', '魚'); };
+    a.onWon = (kind, n) => { for (let i = 0; i < n; i++) this.setOut(kind, 'fishhall'); this.hud.toast(kind === 'tuna' ? 'One whole tuna, set down outside. It takes up the whole length of the bed' : 'Set down outside for you', '魚'); };
     this.meteors = new Meteors(this.scene);
     const m = (this.stars = new MeteorNight(state, this.scene, this.physics, this.spots, this.meteors, this.weather, this.player.model, (x, z) => t.heightAt(x, z), () => this.typhoon.raging || this.festival.visible));
     this.tally.id = 'tally'; document.body.append(this.tally);
@@ -1176,7 +1176,7 @@ export class Game {
     m.onSit = (go) => { if (!this.fading && !this.cargo.held) this.transition(() => { go(); this.tally.textContent = ''; if (!state.s.learned.includes('stars')) { state.s.learned.push('stars'); this.hud.toast(this.input.touch ? 'When you see one, tap There. Drag to look about' : 'When you see one, press E. Move the mouse to look about', '星'); } }); };
     m.onSeat = (at) => this.stay(at, 0, 0);
     m.onUp = up;
-    m.onLook = () => this.dialogue.start('An empty chair', ['There is a note on it, held down with a stone.', '"Reserved: whoever has the little truck. From half past seven. H."']);
+    m.onLook = () => this.dialogue.start('An empty chair', ['There\'s a note on it, held down with a stone.', '"Reserved for whoever drives the little truck! From half past seven. H."']);
     m.onSay = (who, text) => this.bubbles.say(who, text);
     m.onSee = (n, great) => { this.tally.textContent = n === 1 ? 'One' : `${n} so far`; this.tally.classList.remove('up'); void this.tally.offsetWidth; this.tally.classList.add('up'); this.sound.key([523, 587, 659, 784, 880][n % 5], great ? 1.6 : 1); if (great) this.sound.done(); };
     m.onMiss = () => this.sound.key(196, 0.5);
@@ -1209,20 +1209,20 @@ export class Game {
   private teaIn() {
     const s = this.state.s, t = this.tea, g = t.grade, named = !!t.name, face = this.portraits.of('kiyo'), first = !s.owned.includes('tea-tin');
     this.sound.coin(); this.friends.add('kiyo', first ? 14 : 8); if (s.flask) s.flask.cups = FLASK.cups;
-    const taste = g === 3 ? 'Oh. Oh, that is the one. That is what it is supposed to be. I had forgotten.' : g === 2 ? 'That is good. That is honest tea. Nobody will leave any in the cup.' : 'Well. It is brown. Some people like it brown. We shall tell them it is roasted.';
-    const paid = () => { this.sound.done(); this.hud.toast(`${yen(t.earned)} for the leaf${t.coaled ? ', and a bit over for the charcoal' : ''}`, '済'); this.save(); };
-    if (named) { this.dialogue.start('Kiyo', ['Steamed, rolled, and dried. Try that.', taste, `More ${t.name}. There is never enough of the first morning's.`], paid, [], face); return; }
+    const taste = g === 3 ? 'Oh. That\'s it. That\'s how it\'s supposed to taste. I haven\'t made one like that for years.' : g === 2 ? 'That\'s a good, honest tea. People will be glad of it.' : 'It\'s a bit brown. We\'ll call it roasted. Some people like it better that way.';
+    const paid = () => { this.sound.done(); this.hud.toast(`${yen(t.earned)} for the leaf${t.coaled ? ', and a bit extra for the charcoal' : ''}`, '済'); this.save(); };
+    if (named) { this.dialogue.start('Kiyo', ['I\'ve steamed it, rolled it and dried it. Here, you try it first.', taste, `More ${t.name}. We never get enough on the first morning.`], paid, [], face); return; }
     const pick = (n: string) => ({ label: n, act: () => { t.christen(n); if (first) { s.owned.push('tea-tin'); s.worn.push('tea-tin'); this.applyTruck(); }
-      this.later2(() => this.dialogue.start('Kiyo', [n === 'Slow Road' ? 'Slow Road. Yes. That is just how it came up here.' : n === 'Morning Truck' ? 'Morning Truck. I will hear you every time I open the tin.' : 'He would pretend not to be pleased. He would have three cups.', `So that is what it says on the box, until next summer. Half price to whoever named it.${first ? ' And the first tin is yours. For the dashboard. He kept one there.' : ''}`], paid, [], face)); } });
-    this.dialogue.start('Kiyo', ['Steamed, rolled, and dried. Try that.', taste, 'It wants a name. Every year has one. Go on, you brought it up the hill.'], undefined, NAMES.map(pick), face);
+      this.later2(() => this.dialogue.start('Kiyo', [n === 'Slow Road' ? 'Slow Road. Yes. That\'s how you brought it up here.' : n === 'Morning Truck' ? 'Morning Truck. I\'ll think of you every time I open the tin.' : 'He\'d say it was too much fuss, and then he\'d have three cups.', `I'll write that on the box, then, until next summer. It's half price for you.${first ? ' The first tin\'s for you. Keep it on the dashboard. Your grandfather did.' : ''}`], paid, [], face)); } });
+    this.dialogue.start('Kiyo', ['I\'ve steamed it, rolled it and dried it. Here, you try it first.', taste, 'We give it a name every year. Would you like to choose? You brought it up the hill.'], undefined, NAMES.map(pick), face);
   }
   get timberHalf() { return this.logs.cheap; }
   /** Whatever he has to say, he says it all at once. */
   private logsIn() {
     const s = this.state.s, l = this.logs, first = !s.owned.includes('cedar-bed'); this.sound.coin(); this.friends.add('kanbe', first ? 14 : 8);
-    this.dialogue.start('Kanbe', ['...Look at that.', first ? '...Hundred and forty rings. I counted the stump.' : '...Hundred and twelve, this one.', first ? '...Your grandfather brought the one next to it down. Thirty years back. Same truck. That was a bridge, that one.' : '...You drive slower than last year. Good.', first ? '...These are for the bed. The boards in it were mine as well. They were tired.' : '...Timber is half price till the snow comes. For you.', ...(first ? ['...Timber is half price till the snow comes. For you.'] : [])], () => {
+    this.dialogue.start('Kanbe', ['...Look at that.', first ? '...A hundred and forty rings. I counted.' : '...A hundred and twelve rings. This one.', first ? '...Your grandfather brought down the one next to it. Thirty years ago. Same truck.' : '...You drove slower than last year. Good.', first ? '...New boards. For your bed. I made the old ones, too. They\'d worn thin.' : '...Timber\'s half price for you. Until it snows.', ...(first ? ['...Timber\'s half price for you. Until it snows.'] : [])], () => {
       if (first) { s.owned.push('cedar-bed'); s.worn.push('cedar-bed'); this.applyTruck(); this.hud.toast('New cedar boards for the truck bed', '杉'); }
-      this.sound.done(); this.hud.toast(`${yen(l.bonus)} from Kanbe${l.clean ? ', and not one dropped on the road' : ''}`, '済'); this.transition(() => l.leave()); this.save();
+      this.sound.done(); this.hud.toast(`${yen(l.bonus)} from Kanbe${l.clean ? ', and you didn\'t drop one' : ''}`, '済'); this.transition(() => l.leave()); this.save();
     }, [], this.portraits.of('kanbe'));
   }
   /** Out of the truck and standing somewhere, without having to open the door. */
@@ -1231,23 +1231,23 @@ export class Game {
   private lastLight() {
     const s = this.state.s, home = s.quests.homecoming === 'done', make = (label: string, who: For, says: string) => ({ label, act: () => {
       this.snow.finish(who); this.only.cheer(8);
-      this.later2(() => this.dialogue.start('Mrs. Sugi', [says, 'Drink this. It is only sweet rice. Mostly. You will not feel the cold again tonight.', ...(s.owned.includes('snow-light') ? [] : ['And this is for the truck. My husband blew glass, and he hated the thaw. Nobody has ever got one of these to melt.'])], () => {
+      this.later2(() => this.dialogue.start('Mrs. Sugi', [says, 'Here, drink this. It\'s sweet rice, and it\'s hot. You won\'t feel the cold for the rest of the night.', ...(s.owned.includes('snow-light') ? [] : ['And this is for your truck. My husband blew glass. He was always sad when the lanterns melted, so he made some that wouldn\'t.'])], () => {
         if (s.owned.includes('snow-light')) return; s.owned.push('snow-light'); s.worn.push('snow-light'); this.applyTruck(); this.sound.done(); this.hud.toast('A glass snow lantern, for the dashboard', '灯'); this.save();
       }));
     } });
-    this.dialogue.start('Mrs. Sugi', ['There. That is what the dark is for.', 'There is one left, by the shop. There is always one left. It is for somebody who is not here. You choose.'], undefined, [
-      make('For Grandpa', 'grandpa', home ? 'Then he will have to be told about it, and he will say it was better in his day. It was not. It was the same.' : 'He lit that one himself, the winter before he went off. He said it was for the truck.'),
-      make('For the people back in the city', 'folks', 'They will not see it from there. But you will know, and you will ring them up, and that is how it gets there.'),
-      make('For whoever comes next', 'next', 'Oh, I like that. Somebody said that the year I came. I did not find out for a long time.')]);
+    this.dialogue.start('Mrs. Sugi', ['There. Isn\'t that lovely?', 'There\'s one left, by the shop. We always leave one, for somebody who couldn\'t be here. Who would you like it to be for?'], undefined, [
+      make('For Grandpa', 'grandpa', home ? 'Oh, he\'ll want to hear all about it. Write to him tomorrow, while you remember it.' : 'Your grandfather lit that one himself, the winter before he left. He said it was for the truck.'),
+      make('For the people back in the city', 'folks', 'They\'d like that. You should ring them up and tell them. It\'s not too late.'),
+      make('For whoever comes next', 'next', 'That\'s a kind thought. Somebody lit it for me, the year I came here. I didn\'t find out for a long time.')]);
   }
   private wish(seen: number, best: boolean, first: boolean) {
-    const s = this.state.s, say = seen === 0 ? 'None at all? You were resting your eyes. It is allowed.' : seen < 8 ? `${seen}. The first ones are the hardest.` : seen < 17 ? `${seen}! That is a proper night's counting.` : `${seen}! I must check that. I shall not check that. ${seen}!`;
+    const s = this.state.s, say = seen === 0 ? 'You didn\'t see any? Never mind! They\'re very quick. Come back next season!' : seen < 8 ? `${seen}. The first ones are the hardest.` : seen < 17 ? `${seen}! That's a proper count! Well done!` : `${seen}! I must check that. I shall not check that. ${seen}!`;
     const make = (luck: Luck, says: string) => ({ label: luck === 'sea' ? 'Good fishing' : luck === 'road' ? 'A good road' : 'Good company', act: () => {
       s.wish = { day: s.day, luck }; this.friends.add('hoshino', first ? 12 : 5); this.sound.done(); this.hud.toast(says, '願');
-      if (Object.keys(s.showers!.best).length === 4 && !s.owned.includes('star-stone')) { s.owned.push('star-stone'); s.worn.push('star-stone'); this.applyTruck(); this.later2(() => { this.dialogue.start('Dr. Hoshino', ['That is all four. The whole year of them. I have only ever known one other person who did that, and he had a truck like yours.', 'Hold out your hand. It is heavy, is it not? It is a piece of one. It should be with somebody who gets about.']); }); }
+      if (Object.keys(s.showers!.best).length === 4 && !s.owned.includes('star-stone')) { s.owned.push('star-stone'); s.worn.push('star-stone'); this.applyTruck(); this.later2(() => { this.dialogue.start('Dr. Hoshino', ['That\'s all four showers! The whole year! The only other person I know who\'s done that is me!', 'Hold out your hand. Heavy, isn\'t it? It\'s a piece of one! It fell in 1922. I\'d like you to have it.']); }); }
       this.save();
     } });
-    this.dialogue.start('Dr. Hoshino', [`${say}${best ? ' And that is your best yet.' : ''}`, `${SHOWERS[season.id].about}.`, 'You are supposed to wish. I am a scientist, so I did not say so.'], undefined, [make('sea', 'Fish will bite sooner, until tomorrow night'), make('road', 'Deliveries will pay a tenth more, until tomorrow night'), make('people', 'People will warm to you quicker, until tomorrow night')]);
+    this.dialogue.start('Dr. Hoshino', [`${say}${best ? ' That\'s your best yet!' : ''}`, `${SHOWERS[season.id].about}.`, 'Did you make a wish? I\'m a scientist, so I\'m not supposed to ask. Did you?'], undefined, [make('sea', 'Fish will bite sooner, until tomorrow night'), make('road', 'Deliveries will pay a tenth more, until tomorrow night'), make('people', 'People will warm to you more quickly, until tomorrow night')]);
   }
   private later2(go: () => void) { setTimeout(go, 900); }
   /** The hall on film nights, and the two animals who come and see what you've mended. */
@@ -1271,8 +1271,8 @@ export class Game {
       this.hud.toast(film.after, '映'); this.save();
     };
     this.fox = new Fox(state, scene, spots, ground, () => this.works.isDone('foxgate'));
-    this.fox.onLeave = (g) => { this.sound.rustle(); this.hud.toast(`You leave the ${GOODS[g].name} on the stone. It might be worth standing well back, around dusk`, '狐'); this.save(); };
-    this.fox.onLook = () => this.dialogue.start('A flat stone', ['Clean as a plate. Something has been licking it.', 'Fish, probably. Or mushrooms, or fruit. You have nothing on you that it would like.']);
+    this.fox.onLeave = (g) => { this.sound.rustle(); this.hud.toast(`You leave the ${GOODS[g].name} on the stone. Come back around dusk, and stand well away from it`, '狐'); this.save(); };
+    this.fox.onLook = () => this.dialogue.start('A flat stone', ['It\'s been licked clean.', 'It would probably like some fish. Or mushrooms, or fruit. You haven\'t got any with you.']);
     this.fox.onEat = (says) => { this.hud.toast(says, '狐'); this.save(); };
     this.fox.onYip = () => this.sound.yip();
     this.fox.onTake = (gift, text) => {
@@ -1282,10 +1282,10 @@ export class Game {
     this.boar = new Boar(state, scene, spots, this.dust, ground, () => this.works.isDone('farmfence'));
     this.boar.onThud = (at) => { const k = clamp(1 - at.distanceTo(this.player.position) / 60, 0, 1); this.sound.thud(3.2 * k); this.rig.kick(0.25 * k); };
     this.boar.onGrunt = () => this.sound.grunt();
-    this.boar.onShoo = (times) => { this.friends.add('tomoe', 3); state.s.owedVeg = state.s.day; this.hud.toast(['Off he goes, with some dignity.', 'He looked back this time. You would swear he was counting.', 'He stopped at the trees, and grunted at something behind him. Something small grunted back.'][Math.min(times, 3) - 1], '猪'); this.save(); };
-    this.boar.onGiveUp = () => this.hud.toast('The fence is still standing. He gives it a long look, and goes home', '猪');
-    this.boar.onYoung = () => { this.hud.toast('He has brought three little ones. So that is what he wanted in for', '猪'); this.save(); };
-    this.boar.onFeed = (c) => { this.sound.rustle(); this.friends.add('tomoe', 2); this.hud.toast(`The ${GOODS[c].name} lasts about four seconds. Tomoe did not see that. Tomoe is at the window, not seeing it`, '猪'); this.save(); };
+    this.boar.onShoo = (times) => { this.friends.add('tomoe', 3); state.s.owedVeg = state.s.day; this.hud.toast(['He trots off into the trees.', 'He stopped and looked back at you this time.', 'He stopped at the trees and grunted, and something small grunted back.'][Math.min(times, 3) - 1], '猪'); this.save(); };
+    this.boar.onGiveUp = () => this.hud.toast('The fence is still standing. He looks at it for a while, and goes home', '猪');
+    this.boar.onYoung = () => { this.hud.toast('He\'s brought three little ones with him', '猪'); this.save(); };
+    this.boar.onFeed = (c) => { this.sound.rustle(); this.friends.add('tomoe', 2); this.hud.toast(`The ${GOODS[c].name} is gone in about four seconds. Tomoe is watching from the window`, '猪'); this.save(); };
   }
   private hour0 = 0;
 
@@ -1296,37 +1296,37 @@ export class Game {
   private waterside() {
     const { state } = this, t = this.island.terrain, out = () => this.works.isDone('skiff');
     this.skiff = new Skiff(state, this.scene, this.spots, this.physics, t, this.player, this.dust, out);
-    this.skiff.refuses = () => (this.typhoon.raging ? 'Nobody is putting to sea in this' : null);
+    this.skiff.refuses = () => (this.typhoon.raging ? 'It\'s too rough to go out' : null);
     this.skiff.onRefuse = (why) => this.hud.toast(why);
     this.skiff.taken = (p) => this.boat.carries(p);
     this.skiff.onBoard = () => this.transition(() => {
       this.skiff.board(); this.rig.cut(this.skiff.yaw, false); this.rig.pitch = 0.26; this.sound.splash(false);
       if (state.s.learned.includes('skiff')) return;
       state.s.learned.push('skiff');
-      this.hud.toast(this.input.touch ? 'Push the stick up to row, and to the side to turn' : 'W rows, A and D turn. She takes a moment to get going, and another to stop', '舟');
-      this.hud.toast('Birds going round over the water? There are fish under them', '舟');
+      this.hud.toast(this.input.touch ? 'Push the stick up to row, and to the side to turn' : 'W rows, and A and D turn. She\'s slow to get going, and slow to stop', '舟');
+      this.hud.toast('The birds are circling over there. That means fish', '舟');
     });
     this.skiff.onStroke = (hard) => this.sound.oar(hard);
     this.skiff.onBump = (v) => { this.sound.thud(0.7 + v * 0.3); this.rig.kick(0.08 * v); };
-    this.skiff.onFar = () => this.hud.toast('The current is strong out here. It turns the skiff round, quite gently', '舟');
-    this.skiff.onFetch = () => this.transition(() => { this.later(0.5); this.skiff.moor(); this.hud.toast('One of Nagi\'s cousins fetches her back. He will not take anything for it', '舟'); this.save(); });
+    this.skiff.onFar = () => this.hud.toast('There\'s a strong current out here, and it\'s turning the skiff round', '舟');
+    this.skiff.onFetch = () => this.transition(() => { this.later(0.5); this.skiff.moor(); this.hud.toast('One of Nagi\'s cousins has fetched her back. He won\'t take any money for it', '舟'); this.save(); });
     this.gulls = new Gulls(state, this.scene, this.dust);
     this.gulls.onCry = (near) => this.sound.gull(near);
-    this.gulls.onMove = () => { if (this.skiff.aboard) this.hud.toast('The birds have moved on. So have the fish', '鴎'); };
+    this.gulls.onMove = () => { if (this.skiff.aboard) this.hud.toast('The birds have moved on, and so have the fish', '鴎'); };
     this.islets = new Islets(state, this.scene, this.spots, this.physics, (x, z) => t.heightAt(x, z));
     this.islets.onFeed = (line, crew) => { this.sound.rustle(); this.hud.toast(line, '猫'); if (crew) this.sound.done(); this.save(); };
-    this.islets.onNothing = () => this.dialogue.start('A dish', ['Clean. Extremely clean.', 'Several cats are looking at it, and then at you, and then at it. They would like a fish.']);
+    this.islets.onNothing = () => this.dialogue.start('A dish', ['Clean. Extremely clean.', 'Several cats are looking at it. They\'d like a fish.']);
     this.islets.onMew = () => this.sound.mew();
     this.islets.onRing = (first) => {
       this.sound.gong(); this.gulls.call(this.player.position);
-      if (first) this.hud.toast(this.gulls.over ? 'It goes out over the water, and comes back. A minute later, so do the birds' : 'It goes out over the water, and you listen until there is nothing left of it', '鐘');
+      if (first) this.hud.toast(this.gulls.over ? 'It goes out over the water. A minute later, a lot of birds come back' : 'You can hear it going out across the water for a long time', '鐘');
       this.save();
     };
   }
   private boating(dt: number) {
     const { skiff, input } = this, idle = !this.playing || this.dialogue.open || this.panel.open || this.card.open || this.fishing.busy || this.fading, eye = this.rig.camera.position;
     skiff.update(dt, { x: idle ? 0 : input.moveX, y: idle ? 0 : input.moveY, hard: input.sprint }, eye, Math.min(1.5, shared.uGust.value), this.fishing.busy ? this.player.yaw : null);
-    if (skiff.aboard && this.typhoon.raging && !this.fading) this.transition(() => { this.fishing.stop(); skiff.recall(); this.rig.cut(this.player.yaw, false); this.hud.toast('A horn from the quay, over and over, until you come in. Nagi ties her up twice', '嵐'); this.save(); });
+    if (skiff.aboard && this.typhoon.raging && !this.fading) this.transition(() => { this.fishing.stop(); skiff.recall(); this.rig.cut(this.player.yaw, false); this.hud.toast('Somebody sounds a horn on the quay until you come in. Nagi ties the skiff up twice', '嵐'); this.save(); });
     this.fishing.afloat = skiff.aboard ? { yaw: this.fishing.busy ? this.player.yaw : this.rig.yaw, birds: this.gulls.above(skiff.at) } : null;
     this.gulls.update(dt, this.weather.hour, this.weather.now.rain < 0.6 && !this.typhoon.raging, eye);
     const bow = skiff.afloat && Math.hypot(skiff.at.x - eye.x, skiff.at.z - eye.z) < 150 ? skiff.bow() : null;
@@ -1355,8 +1355,8 @@ export class Game {
   private potato!: SweetPotato;
   /** What there is to see through the ice house door. */
   private iceHouse() {
-    if (!season.is('summer')) { this.dialogue.start('The ice house', season.is('winter') ? ['Half full of snow already, stamped down hard and covered in straw.', 'It will still be here in August. That is the whole idea.'] : ['Dark, and colder than it has any right to be. Straw up to the rafters, and under it last winter.', 'Nobody needs it yet. When it gets hot, they will.']); return; }
-    if (!this.ice.fitted) { this.dialogue.start('The ice house', ['Dark, and cold enough to make your teeth hurt. Blocks of it, under the straw, and a slate by the door with the day\'s orders on.', 'In a bare truck bed it would be soup before the first bend. Daigo fits a tray and quilts for exactly this.']); return; }
+    if (!season.is('summer')) { this.dialogue.start('The ice house', season.is('winter') ? ['It\'s half full of snow already, packed down hard and covered in straw.', 'It\'ll still be frozen in August.'] : ['It\'s dark, and very cold. There\'s straw piled up to the rafters, and last winter\'s ice underneath it.', 'Nobody needs it yet. They will when it gets hot.']); return; }
+    if (!this.ice.fitted) { this.dialogue.start('The ice house', ['It\'s dark, and so cold that your teeth hurt. There are blocks of ice under the straw, and a slate by the door with today\'s orders on it.', 'It would melt before you got to the first bend. Daigo can fit a tray and quilts to keep it cold.']); return; }
     this.panel.show(this.menus.ice);
   }
   takeIce(i: number) { this.panel.close(); this.ice.take(i); const w = this.ice.current; if (w) this.follow(w.title); this.sound.thud(1.6); this.save(); }
@@ -1389,7 +1389,7 @@ export class Game {
   private seasonal!: Seasonal;
   /** An hour well spent. */
   private hanami() {
-    const n = this.state.s.day % 3, [who, says] = ([['haru', 'Haru sat down too, with rice balls. Petals in the tea. Nobody minded.'], ['hayashi', 'Mrs. Hayashi sat down too, "for one minute", and stayed the hour.'], ['riku', 'Riku came by on patrol and was made to eat something.']] as const)[n];
+    const n = this.state.s.day % 3, [who, says] = ([['haru', 'Haru came and sat with you, and made you eat three rice balls.'], ['hayashi', 'Mrs. Hayashi sat down for a minute, and stayed for an hour.'], ['riku', 'Riku came by to count the visitors, and somebody gave him a plate.']] as const)[n];
     this.transition(() => { this.pass((this.weather.hour + 1) % 24); if (this.sat !== this.state.s.day) { this.sat = this.state.s.day; this.friends.add(who, 4); this.hud.toast(says, '花'); } });
   }
   private sat = 0;
@@ -1724,11 +1724,11 @@ export class Game {
 
   /** The third stool. */
   private noodles() {
-    if (this.supped === this.state.s.day) { this.dialogue.start('Ren', ['A second bowl? I admire you. But there are only so many eggs.']); return; }
-    if (!this.state.pay(400)) { this.dialogue.start('Ren', ['Four hundred. Or tomorrow. Tomorrow is also fine.']); return; }
+    if (this.supped === this.state.s.day) { this.dialogue.start('Ren', ['A second bowl? I\'m flattered, but I\'ve only got so many eggs. Leave some for the others.']); return; }
+    if (!this.state.pay(400)) { this.dialogue.start('Ren', ['It\'s four hundred yen. You can pay me tomorrow, if you\'re short.']); return; }
     const beside = (['genzo', 'daigo', 'umeda', 'riku', 'sachiko', 'mika'] as const)[this.state.s.day % 6], { name } = this.villagers.get(beside)!.def;
     this.supped = this.state.s.day; this.sound.coin();
-    this.transition(() => { this.later(0.75); this.friends.add(beside, 6); this.hud.toast(`${name} had the next stool. You talked about nothing at all, for the best part of an hour`, '麺'); });
+    this.transition(() => { this.later(0.75); this.friends.add(beside, 6); this.hud.toast(`${name} had the next stool. You talked for the best part of an hour`, '麺'); });
   }
   private supped = 0;
 
@@ -1806,15 +1806,15 @@ export class Game {
     g.update(dt, { eye: this.rig.camera.position, hour: this.weather.hour, landing: MEET, truck: this.truck, driving: this.driving, horn: this.driving && this.input.held('KeyH'), bench: boat.voyage ? (who) => boat.sit(who, -0.42) : null });
     const { drop } = PLACE.home;
     if (g.whereabouts === 'riding' && this.driving && !this.fading && !this.dialogue.open && Math.hypot(truck.x - drop.x, truck.z - drop.z) < 13 && Math.abs(this.truck.speed) < 0.5) {
-      this.dialogue.start('Grandpa', ['...Well. Look at that. You painted nothing, you moved nothing, and it looks like somebody lives here.', 'Help me down. No, I can do it. No. Help me down.'], () => this.transition(() => { this.story.deed('home'); this.sound.door(); }));
+      this.dialogue.start('Grandpa', ['...Well. Look at that. It\'s still my house, and it looks as if somebody lives in it.', 'Help me down. No, I can do it. ...No. Help me down.'], () => this.transition(() => { this.story.deed('home'); this.sound.door(); }));
     }
   }
   private meetGrandpa() {
     const near = this.truck.model.group.position.distanceTo(this.player.position) < 60;
     this.grandpa.talking = true;
     const done = () => { this.grandpa.talking = false; };
-    if (!near) { this.dialogue.start('Grandpa', ['You came! ...Where is she? You did not WALK here? That is my trick.', 'Go and get the truck. I am not in a hurry. I have learned not to be.'], done); return; }
-    this.dialogue.start('Grandpa', ['There she is. No, not you. Her. ...Hello, old girl.', 'And you. Let me look at you. You have got brown. And what have you done to those shoes?', 'I had a speech. I had eleven hundred kilometres to think of one. It has gone.', '...Is that seat taken?'], () => { done(); this.transition(() => { this.story.deed('meet'); this.sound.door(); if (!this.driving) this.takeSeat(); this.seatBlend = 1; this.rig.cut(this.truck.yaw, true); }); });
+    if (!near) { this.dialogue.start('Grandpa', ['You came! ...Where is she? You didn\'t WALK here? That\'s what I do.', 'Go and get the truck. I\'ll wait. I\'ve got quite good at it.'], done); return; }
+    this.dialogue.start('Grandpa', ['There she is! No, not you. Her. ...Hello, old girl.', 'And you. Let me look at you. You\'ve gone brown. And what have you done to those shoes?', 'I had a speech ready. I had eleven hundred kilometres to think of it, and it\'s gone.', '...Is that seat taken?'], () => { done(); this.transition(() => { this.story.deed('meet'); this.sound.door(); if (!this.driving) this.takeSeat(); this.seatBlend = 1; this.rig.cut(this.truck.yaw, true); }); });
   }
 
   private castLine() { this.fishing.use(this.weather.hour, this.weather.now.rain > 0.2); }
@@ -1878,7 +1878,7 @@ export class Game {
     if (part && !part.idle) { this.speak(v, part.lines, part.after); return; }
     const ask = this.refused.has(id) ? undefined : this.deliveries.askFrom(id);
     if (ask) {
-      this.speak(v, [ask.note, `So I thought of you, and the truck. ${Deliveries.needs(ask).replace(/^a/, 'A')}, whenever you have one. I would pay you ${yen(ask.reward)}.`], undefined, [
+      this.speak(v, [ask.note, `So I thought of you, and the truck. ${Deliveries.needs(ask).replace(/^a/, 'A')}, whenever you've got one. I'd pay you ${yen(ask.reward)}.`], undefined, [
         { label: 'Happy to', act: () => { this.deliveries.accept(ask.id); this.sound.paper(); this.follow(ask.title); this.hud.toast(ask.title, '受'); } },
         { label: 'Not today', act: () => { this.refused.add(id); } },
       ]);
@@ -1887,7 +1887,7 @@ export class Game {
     const fix = this.refused.has(id) ? undefined : this.works.askFrom(id, this.friends.tier(id));
     if (fix) {
       this.works.notice(fix);
-      this.speak(v, [...fix.ask!, this.works.stage(fix).cost || fix.stages.length > 1 ? this.works.terms(fix) : `It takes ${Works.list(this.works.stage(fix).need)}, and I would pay you ${yen(this.works.pay(fix))} for the lot.`], undefined, [
+      this.speak(v, [...fix.ask!, this.works.stage(fix).cost || fix.stages.length > 1 ? this.works.terms(fix) : `It takes ${Works.list(this.works.stage(fix).need)}, and I'd pay you ${yen(this.works.pay(fix))} for the lot.`], undefined, [
         { label: 'Leave it with me', act: () => { this.takeOn(fix); this.hud.toast(fix.title, '受'); this.refused.add(id); } },
         { label: 'Another time', act: () => { this.refused.add(id); } },
       ]);
@@ -1895,7 +1895,7 @@ export class Game {
     }
     const order = this.refused.has(id) ? null : this.market.offer(id);
     if (order) {
-      this.speak(v, ['I have been thinking. You turn up when you say you will. That is worth something.', `Could you bring me ${order.n} boxes of ${LINES[order.line]}, every third day or so? I would pay a little over the usual. If you miss one, you miss one.`], undefined, [
+      this.speak(v, ['You turn up when you say you will. I\'ve been meaning to thank you for that.', `Could you bring me ${order.n} boxes of ${LINES[order.line]}, every third day or so? I'd pay a bit over the usual. It doesn't matter if you miss one.`], undefined, [
         { label: 'You can count on it', act: () => { this.state.s.orders.push(order); this.friends.add(id, 6); this.sound.paper(); this.hud.toast(`Regular order: ${BUYERS[order.buyer].title}`, '受'); } },
         { label: 'Let me think', act: () => { this.refused.add(id); } },
       ]);
@@ -1926,9 +1926,9 @@ export class Game {
     if (b.talked === this.state.s.day && (this.state.s.day + id.length) % 2 && this.story.isDone('line')) return this.only.word(id);
     if (b.talked !== this.state.s.day || !short.length || (this.state.s.day + id.length) % 2) return null; // the first chat of the day is their own
     const own = short.find((q) => BUYERS[q.buyer].who === id);
-    if (own) return `We have no ${LINES[own.line]} left at all. Whoever turns up with a box can more or less name their price.`;
+    if (own) return `We've run out of ${LINES[own.line]}. I'd pay a lot for a box, if you can get one.`;
     const q = short[(this.state.s.day + id.length * 3) % Math.min(3, short.length)];
-    return `I hear they have run out of ${LINES[q.line]} at ${PLACE[BUYERS[q.buyer].place].name}. If you happen to be going that way.`;
+    return `They've run out of ${LINES[q.line]} at ${PLACE[BUYERS[q.buyer].place].name}, I heard, if you're going that way.`;
   }
 
   /** Near the ring this box is meant for, but not in it. */
@@ -2153,7 +2153,7 @@ export class Game {
     this.book.update(this.rig.camera.position);
     this.wash.update(dt, this.driving ? this.weather.raining : 0);
     if (!this.driving || t.mire < 0.05) { this.inHole = 0; return; }
-    if (t.mire > 0.45 && this.inHole < 0.3) { if (v > 1.5) this.sound.squelch(clamp(v / 9, 0.3, 1)); if (!s.learned.includes('mud')) { s.learned.push('mud'); this.hud.toast(t.lugged ? 'Deep mud. The new tyres just walk through it' : 'Deep mud. Keep her straight and ease through, or steer for the firm side'); if (!t.lugged) this.hud.toast('Daigo has tyres for this, at the garage'); } }
+    if (t.mire > 0.45 && this.inHole < 0.3) { if (v > 1.5) this.sound.squelch(clamp(v / 9, 0.3, 1)); if (!s.learned.includes('mud')) { s.learned.push('mud'); this.hud.toast(t.lugged ? 'This is deep mud, but the new tyres can manage it' : 'This is deep mud. Keep straight and go gently, or steer for the firm side'); if (!t.lugged) this.hud.toast('Daigo sells tyres for this, at the garage'); } }
     this.inHole = t.mire;
     if (v < 1.8) return;
     const back = new Vector3(0, 0, -Math.sign(t.speed)).applyQuaternion(t.model.group.quaternion), out = new Vector3(1, 0, 0).applyQuaternion(t.model.group.quaternion);

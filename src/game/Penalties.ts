@@ -14,12 +14,12 @@ const FACING = at(0, 0).yaw;
 
 type Result = 'goal' | 'save' | 'post' | 'wide';
 const SAYS: Record<Result, string[]> = {
-  goal: ['That one was WINDY.', 'I let you have it.', 'I was looking at a bird!', 'Do that again. No. Do not.', 'Okay. That was good.'],
-  save: ['SAVED!', 'I did not even use my hands. I used my face.', 'Kenta! Kenta! Kenta!', 'I am a WALL.', 'Did you see? Did you SEE?'],
-  post: ['The post is on my team.', 'DONG.', 'That does not count. I checked.'],
-  wide: ['I will get it. I will get it. You get it.', 'That is somebody\'s garden.', 'The goal is over HERE.'],
+  goal: ['That one was WINDY.', 'I let you have that one.', 'That\'s not fair, I was looking at a bird!', 'How did you do that? Do it again!', 'Okay. That was good.'],
+  save: ['SAVED!', 'I saved it with my FACE! It didn\'t even hurt!', 'Kenta! Kenta! Kenta!', 'I\'m a WALL!', 'Did you see that? Did you SEE?'],
+  post: ['The post is on my team.', 'DONG.', 'That one doesn\'t count. I wasn\'t ready.'],
+  wide: ['I\'ll get it! ...Can you get it?', 'That\'s gone in somebody\'s garden.', 'The goal is over HERE.'],
 };
-const ENDS = ['None! I am the best in the world. You can have another go.', 'One. My gran got two.', 'Two. That is what my gran got.', 'Three out of five. That is more than half. I did it in my head.', 'FOUR. I am telling Miss Aoi.', 'Five. FIVE. Are you a professional? Is that why you came here?'];
+const ENDS = ['None! I saved ALL of them! Do you want another go?', 'One. My gran got two.', 'Two. My gran got two.', 'Three out of five. That\'s more than half!', 'FOUR! I\'m telling Miss Aoi!', 'FIVE! You got FIVE! Can you teach me? Can you teach me now?'];
 
 /**
  * Five kicks at a goal with a small boy in it. A ring wanders over the goalmouth and overshoots;
@@ -63,7 +63,7 @@ export class Penalties {
     this.taken = this.goals = 0; this.clock = Math.random() * 6;
     const p = at(EYE.x, EYE.z);
     this.onStart({ x: p.x, y: this.ground(p.x, p.z), z: p.z, yaw: FACING });
-    this.onSay('I am in goal. I am ALWAYS in goal.');
+    this.onSay('I\'m in goal! I\'m always in goal!');
     this.ready();
   }
   private ready() { this.phase = 'aim'; this.t = 0; this.rest(); this.keep(0, 0, 0, false); }

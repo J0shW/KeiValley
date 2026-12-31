@@ -44,149 +44,149 @@ const now = (r: Rng, from: readonly CargoKind[]) => pick(r, from.filter((k) => a
 
 /** Standing orders from local businesses. */
 const STANDING: Template[] = [
-  (r) => ({ kind: 'standing', title: 'Café vegetables', note: 'For the lunch menu. Whatever is freshest, so long as it is this.', need: { [now(r, VEG)]: 1 }, to: 'cafe' }),
-  (r) => ({ kind: 'standing', title: 'Catch of the day', note: 'Chef Umeda writes the menu after the box arrives.', need: { [pick(r, SEA)]: 1 }, to: 'restaurant' }),
-  () => ({ kind: 'standing', title: 'Stock for the shop', note: 'The county van got as far as the quay and gave up. The shop is up the hill. Someone has to.', need: { crate: 2 }, from: 'market', to: 'shop' }),
-  (r) => ({ kind: 'standing', title: 'Vegetables for the shop', note: 'The stand out front is looking thin.', need: { [now(r, VEG)]: 1 }, to: 'shop' }),
-  () => ({ kind: 'standing', title: 'Rice for the café', note: 'One sack from the farm. Lift with your knees.', need: { rice: 1 }, from: 'farm', to: 'cafe' }),
-  () => ({ kind: 'standing', title: 'Rice for the restaurant', note: 'They get through a sack in a week.', need: { rice: 1 }, from: 'farm', to: 'restaurant' }),
-  (r) => ({ kind: 'standing', title: 'Vegetables for the inn', note: 'Setsu cooks what the season says. The season says this.', need: { [now(r, VEG)]: 1 }, to: 'onsen' }),
-  () => ({ kind: 'standing', title: 'Rice for the inn', note: 'For guests. There may even be guests.', need: { rice: 1 }, from: 'farm', to: 'onsen' }),
-  (r) => ({ kind: 'standing', title: 'School lunch', note: 'Nine children. Eight of them eat vegetables.', need: { [now(r, VEG)]: 1 }, to: 'school' }),
-  (r) => { const wild = now(r, ['mushroom', 'herb', 'shoot', 'chestnut', 'yuzu']); return { kind: 'standing', title: 'Mountain garnish', note: 'Wild things from the woods, for the kitchen.', need: { [wild]: 1 }, to: 'restaurant' }; },
+  (r) => ({ kind: 'standing', title: 'Café vegetables', note: 'We\'re out for the lunch menu. Anything you picked this morning would be perfect.', need: { [now(r, VEG)]: 1 }, to: 'cafe' }),
+  (r) => ({ kind: 'standing', title: 'Catch of the day', note: 'I\'ll write tonight\'s menu when I see what you\'ve got. Fresh, please!', need: { [pick(r, SEA)]: 1 }, to: 'restaurant' }),
+  () => ({ kind: 'standing', title: 'Stock for the shop', note: 'The county van leaves it at the quay, and I can\'t push it up the hill. Two crates, please.', need: { crate: 2 }, from: 'market', to: 'shop' }),
+  (r) => ({ kind: 'standing', title: 'Vegetables for the shop', note: 'I\'ve nearly sold out, and people ask for these first.', need: { [now(r, VEG)]: 1 }, to: 'shop' }),
+  () => ({ kind: 'standing', title: 'Rice for the café', note: 'One sack from Tomoe\'s farm. It\'s heavy, so park close.', need: { rice: 1 }, from: 'farm', to: 'cafe' }),
+  () => ({ kind: 'standing', title: 'Rice for the restaurant', note: 'We\'ve got one day\'s worth left. One sack from the farm, please.', need: { rice: 1 }, from: 'farm', to: 'restaurant' }),
+  (r) => ({ kind: 'standing', title: 'Vegetables for the inn', note: 'I\'m planning this week\'s dinners, and I\'d like to use what\'s in season.', need: { [now(r, VEG)]: 1 }, to: 'onsen' }),
+  () => ({ kind: 'standing', title: 'Rice for the inn', note: 'I like to have enough in, in case guests come. One sack from the farm, please.', need: { rice: 1 }, from: 'farm', to: 'onsen' }),
+  (r) => ({ kind: 'standing', title: 'School lunch', note: 'Lunch for nine children. Eight of them eat vegetables.', need: { [now(r, VEG)]: 1 }, to: 'school' }),
+  (r) => { const wild = now(r, ['mushroom', 'herb', 'shoot', 'chestnut', 'yuzu']); return { kind: 'standing', title: 'Mountain garnish', note: 'I need something from the woods for tonight\'s dish. Look along the lanes.', need: { [wild]: 1 }, to: 'restaurant' }; },
 ];
 
 /** Parcels: the goods are waiting, you bring the truck. */
 const PARCELS: Template[] = [
-  (r) => { const to = pick(r, ['lighthouse', 'farm', 'beach', 'lookout'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'Came over the bridge this morning, as far as the hall.', need: { [pick(r, ['parcel', 'parcelSmall'] as const)]: 1 }, from: 'hall', to }; },
+  (r) => { const to = pick(r, ['lighthouse', 'farm', 'beach', 'lookout'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'It came over the bridge this morning. I can only take it as far as the hall.', need: { [pick(r, ['parcel', 'parcelSmall'] as const)]: 1 }, from: 'hall', to }; },
   (r) => { const to = pick(r, ['haru', 'northhouse', 'easthouse'] as const); return { kind: 'parcel', title: 'Round the village', note: `Two parcels for ${PLACE[to].name}.`, need: { parcel: 1, parcelSmall: 1 }, from: 'hall', to }; },
-  () => ({ kind: 'parcel', title: 'Parts for the garage', note: 'Heavy, oily and overdue, says Daigo.', need: { crate: 1 }, from: 'market', to: 'garage' }),
-  () => ({ kind: 'parcel', title: 'Timber for the farm', note: 'Long crate. Sits best across the bed, against the cab.', need: { longCrate: 1 }, from: 'market', to: 'farm' }),
-  () => ({ kind: 'parcel', title: 'Supplies for the cape', note: 'A crate and a parcel for Mr. Shimizu. The gravel is rough past the turning.', need: { crate: 1, parcel: 1 }, from: 'shop', to: 'lighthouse' }),
-  (r) => { const to = pick(r, ['school', 'observatory', 'boatyard', 'sawmill'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'A long way round. Take a drink with you.', need: { [pick(r, ['parcel', 'parcelSmall'] as const)]: 1 }, from: 'hall', to }; },
-  () => ({ kind: 'parcel', title: 'Cedar for the boatyard', note: 'Two long ones. Kanbe says they are straight. Kanbe says that is all.', need: { longCrate: 2 }, from: 'sawmill', to: 'boatyard' }),
-  () => ({ kind: 'parcel', title: 'Tea for the valley', note: 'Kiyo\'s best, for the roadside station at Nogawa. They keep it by the till and pretend it is for customers.', need: { crate: 2 }, from: 'teahouse', to: 'station' }),
-  () => ({ kind: 'parcel', title: 'Laundry for the inn', note: 'Forty towels. They weigh nothing until you stack them.', need: { parcel: 2 }, from: 'market', to: 'onsen' }),
-  () => ({ kind: 'parcel', title: 'School supplies', note: 'Chalk, paper, and one football. The football is not on the invoice.', need: { crate: 1, parcelSmall: 1 }, from: 'shop', to: 'school' }),
-  () => ({ kind: 'parcel', title: 'Rice for the market', note: 'Two sacks from Tomoe, for Hamasaki. They sell it by the cup.', need: { rice: 2 }, from: 'farm', to: 'fishhall' }),
-  () => ({ kind: 'parcel', title: 'Ice boxes for the mountains', note: 'Okuyama is a long way from the sea and would like to be reminded of it.', need: { fish: 2 }, from: 'fishhall', to: 'upstore' }),
-  () => ({ kind: 'parcel', title: 'Timber for the valley', note: 'A new roof on somebody\'s barn. Lay it across the bed.', need: { longCrate: 1 }, from: 'depot', to: 'station' }),
-  (r) => { const to = pick(r, ['upstore', 'station', 'fishhall'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'Across the bridge. Riku has written the way on the back.', need: { parcel: 1, parcelSmall: 1 }, from: 'hall', to }; },
-  () => ({ kind: 'parcel', title: 'Shrine offerings', note: 'Small parcel. Large number of steps.', need: { parcelSmall: 1 }, from: 'cafe', to: 'shrine' }),
+  () => ({ kind: 'parcel', title: 'Parts for the garage', note: 'I\'m waiting for these to finish a job. They\'re heavy, and the crate leaks oil.', need: { crate: 1 }, from: 'market', to: 'garage' }),
+  () => ({ kind: 'parcel', title: 'Timber for the farm', note: 'A long crate. Lay it across the bed, right up against the cab.', need: { longCrate: 1 }, from: 'market', to: 'farm' }),
+  () => ({ kind: 'parcel', title: 'Supplies for the cape', note: 'A crate and a parcel for Mr. Shimizu. The road\'s rough after the turning, so go slowly there.', need: { crate: 1, parcel: 1 }, from: 'shop', to: 'lighthouse' }),
+  (r) => { const to = pick(r, ['school', 'observatory', 'boatyard', 'sawmill'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'This one\'s a long drive. Leave plenty of time, and check your load at the top of the hill.', need: { [pick(r, ['parcel', 'parcelSmall'] as const)]: 1 }, from: 'hall', to }; },
+  () => ({ kind: 'parcel', title: 'Cedar for the boatyard', note: 'Two long ones. ...They\'re straight. Tie them down.', need: { longCrate: 2 }, from: 'sawmill', to: 'boatyard' }),
+  () => ({ kind: 'parcel', title: 'Tea for the valley', note: 'Two crates of Kiyo\'s tea, for the roadside station at Nogawa. They sell out by the weekend.', need: { crate: 2 }, from: 'teahouse', to: 'station' }),
+  () => ({ kind: 'parcel', title: 'Laundry for the inn', note: 'Forty clean towels for the bath. Please keep them dry.', need: { parcel: 2 }, from: 'market', to: 'onsen' }),
+  () => ({ kind: 'parcel', title: 'School supplies', note: 'Chalk, paper and a football. The football is from me, so don\'t tell Aoi until she opens it.', need: { crate: 1, parcelSmall: 1 }, from: 'shop', to: 'school' }),
+  () => ({ kind: 'parcel', title: 'Rice for the market', note: 'Two sacks from Tomoe, for the market in Hamasaki. They\'re down to their last bag.', need: { rice: 2 }, from: 'farm', to: 'fishhall' }),
+  () => ({ kind: 'parcel', title: 'Ice boxes for the mountains', note: 'The store in Okuyama can\'t get fresh fish in the mountains. Two boxes, and keep them level.', need: { fish: 2 }, from: 'fishhall', to: 'upstore' }),
+  () => ({ kind: 'parcel', title: 'Timber for the valley', note: 'It\'s for a new barn roof in Nogawa. Lay it across the bed.', need: { longCrate: 1 }, from: 'depot', to: 'station' }),
+  (r) => { const to = pick(r, ['upstore', 'station', 'fishhall'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'It\'s over the bridge. I\'ve written the directions on the back.', need: { parcel: 1, parcelSmall: 1 }, from: 'hall', to }; },
+  () => ({ kind: 'parcel', title: 'Shrine offerings', note: 'Something for Father Asahi from the café. You\'ll have to carry it up the steps.', need: { parcelSmall: 1 }, from: 'cafe', to: 'shrine' }),
 ];
 
 /** Things that hang over the sides or off the back. Pays for the trouble. */
 const BIG: Partial<Record<CargoKind, number>> = { beam: 2.5, tank: 2.5, dinghy: 3.5 };
 const OUTSIZE: Template[] = [
-  (r) => { const to = pick(r, ['onsen', 'boatyard', 'farm'] as const); return { kind: 'parcel', title: { onsen: 'A new beam for the inn', boatyard: 'A keel for Nagi', farm: 'A beam for the barn' }[to], note: 'One piece of cedar, two metres seventy. Kanbe will not cut it. Let the tailgate down and it will lie along the bed.', need: { beam: 1 }, from: 'sawmill', to }; },
-  (r) => { const to = pick(r, ['farm', 'school', 'observatory'] as const); return { kind: 'parcel', title: `A water tank for ${PLACE[to].name}`, note: 'It is mostly air. It is also wider than the truck. Let a side down before you load it.', need: { tank: 1 }, from: 'depot', to }; },
-  () => ({ kind: 'parcel', title: 'A rowing boat for West Beach', note: 'Ono has bought a boat. He has not told his wife it is a boat. A side and the tailgate will have to come down.', need: { dinghy: 1 }, from: 'boatyard', to: 'beach' }),
+  (r) => { const to = pick(r, ['onsen', 'boatyard', 'farm'] as const); return { kind: 'parcel', title: { onsen: 'A new beam for the inn', boatyard: 'A keel for Nagi', farm: 'A beam for the barn' }[to], note: 'One cedar beam, two metres seventy. ...Tailgate down. It lies along the bed.', need: { beam: 1 }, from: 'sawmill', to }; },
+  (r) => { const to = pick(r, ['farm', 'school', 'observatory'] as const); return { kind: 'parcel', title: `A water tank for ${PLACE[to].name}`, note: 'A water tank. It isn\'t heavy, but it\'s wider than your truck. Let one side down before you load it.', need: { tank: 1 }, from: 'depot', to }; },
+  () => ({ kind: 'parcel', title: 'A rowing boat for West Beach', note: 'Ono\'s bought a rowing boat, so he can see the beach from the water. Let one side and the tailgate down to load it.', need: { dinghy: 1 }, from: 'boatyard', to: 'beach' }),
 ];
 
 /** Work there wasn't, before there was anybody to want it. */
 const GROWN: { needs: ChangeId; make: Template }[] = [
-  { needs: 'boats', make: () => ({ kind: 'parcel', title: 'Nets for Captain Mori', note: 'New ones, from Nagi. The old ones have more hole than net, he says, and it was the net he was paying for.', need: { net: 1 }, from: 'boatyard', to: 'quay' }) },
-  { needs: 'kubo', make: () => ({ kind: 'parcel', title: 'A desk for Mr. Kubo', note: 'It comes flat. He says he can put it together. His wife has asked for the number of somebody else.', need: { longCrate: 1, parcel: 1 }, from: 'depot', to: 'kubo' }) },
-  { needs: 'kubo', make: () => ({ kind: 'parcel', title: 'Books for Yui', note: 'Two boxes. She has finished the ones she brought, and the ones at the school, and the ones about engines at the garage.', need: { parcel: 2 }, from: 'school', to: 'kubo' }) },
-  { needs: 'morning', make: () => ({ kind: 'parcel', title: 'Pickles for the market', note: 'Mrs. Doi\'s cousin makes them in Nogawa. You will know the crate. Everybody downwind will know the crate.', need: { crate: 2 }, from: 'station', to: 'morning' }) },
-  { needs: 'bus', make: () => ({ kind: 'parcel', title: 'Left on the bus', note: 'One suitcase, one umbrella, one tuba. The visitor is at the inn, and would like the tuba first.', need: { crate: 1, parcelSmall: 1 }, from: 'hall', to: 'onsen' }) },
-  { needs: 'noodles', make: () => ({ kind: 'parcel', title: 'Flour for the noodle cart', note: 'Two sacks. Ren will tell you it is all in the kneading. Do not offer to help. It is two hours of kneading.', need: { rice: 2 }, from: 'station', to: 'noodles' }) },
+  { needs: 'boats', make: () => ({ kind: 'parcel', title: 'Nets for Captain Mori', note: 'Nagi\'s made us new nets. We can\'t go out again until they\'re here.', need: { net: 1 }, from: 'boatyard', to: 'quay' }) },
+  { needs: 'kubo', make: () => ({ kind: 'parcel', title: 'A desk for Mr. Kubo', note: 'It\'s flat-packed, with one parcel of fittings. I\'d like it up before Monday, when I start work.', need: { longCrate: 1, parcel: 1 }, from: 'depot', to: 'kubo' }) },
+  { needs: 'kubo', make: () => ({ kind: 'parcel', title: 'Books for Yui', note: 'Two boxes. I\'ve read all of mine, and Miss Aoi says I can borrow these.', need: { parcel: 2 }, from: 'school', to: 'kubo' }) },
+  { needs: 'morning', make: () => ({ kind: 'parcel', title: 'Pickles for the market', note: 'Two crates of pickles from my cousin in Nogawa. They smell strong, so keep a window open.', need: { crate: 2 }, from: 'station', to: 'morning' }) },
+  { needs: 'bus', make: () => ({ kind: 'parcel', title: 'Left on the bus', note: 'A visitor left these on the bus. They\'re staying at the inn, and there\'s a concert tonight.', need: { crate: 1, parcelSmall: 1 }, from: 'hall', to: 'onsen' }) },
+  { needs: 'noodles', make: () => ({ kind: 'parcel', title: 'Flour for the noodle cart', note: 'Two sacks of flour. I make the noodles before dawn, so I need them today.', need: { rice: 2 }, from: 'station', to: 'noodles' }) },
 ];
 
 /** Work that only comes round once a year. */
 const SEASONAL: Record<SeasonId, Template[]> = {
   spring: [
-    () => ({ kind: 'parcel', title: 'Lunch under the blossom', note: 'Boxes for the whole neighbourhood, up at the lookout. They will be singing. Do not stay for the singing.', need: { parcel: 2 }, from: 'cafe', to: 'lookout' }),
-    () => ({ kind: 'parcel', title: 'The new school year', note: 'Nine yellow hats, and one spare for Kenta.', need: { parcelSmall: 1, crate: 1 }, from: 'hall', to: 'school' }),
-    () => ({ kind: 'parcel', title: 'Planting week', note: 'The whole of Nogawa is planting rice. Forty people in the mud, all of them hungry.', need: { rice: 2 }, from: 'farm', to: 'station' }),
+    () => ({ kind: 'parcel', title: 'Lunch under the blossom', note: 'Packed lunches for everybody at the lookout. We\'re all going up to see the blossom.', need: { parcel: 2 }, from: 'cafe', to: 'lookout' }),
+    () => ({ kind: 'parcel', title: 'The new school year', note: 'It\'s the first day of school. Nine yellow hats, and all the new books.', need: { parcelSmall: 1, crate: 1 }, from: 'hall', to: 'school' }),
+    () => ({ kind: 'parcel', title: 'Planting week', note: 'The whole of Nogawa\'s out planting rice this week, and I promised to feed them. Two sacks.', need: { rice: 2 }, from: 'farm', to: 'station' }),
   ],
   summer: [
-    () => ({ kind: 'parcel', title: 'Syrup for the beach', note: 'Ono has a shaved ice machine now. Nobody knows how. Red, green, and a blue one nobody asked for.', need: { parcelSmall: 2 }, from: 'market', to: 'beach' }),
-    () => ({ kind: 'parcel', title: 'Fireworks, probably', note: 'It says STATIONERY on the side in Genzo\'s handwriting. Keep it level.', need: { crate: 1, parcel: 1 }, from: 'fishhall', to: 'market' }),
-    () => ({ kind: 'parcel', title: 'Fans for the inn', note: 'Every one they have at Hamasaki. Setsu says the guests are melting into the good cushions.', need: { crate: 2 }, from: 'depot', to: 'onsen' }),
+    () => ({ kind: 'parcel', title: 'Syrup for the beach', note: 'Syrup for the shaved ice. Strawberry and melon. It\'ll be hot by noon.', need: { parcelSmall: 2 }, from: 'market', to: 'beach' }),
+    () => ({ kind: 'parcel', title: 'Fireworks for the harbour', note: 'It says STATIONERY on the crate. It\'s fireworks. Keep it level, and don\'t park in the sun.', need: { crate: 1, parcel: 1 }, from: 'fishhall', to: 'market' }),
+    () => ({ kind: 'parcel', title: 'Fans for the inn', note: 'The rooms get very hot in the afternoon. I\'ve bought every fan they had in Hamasaki.', need: { crate: 2 }, from: 'depot', to: 'onsen' }),
   ],
   autumn: [
-    () => ({ kind: 'parcel', title: 'New rice', note: 'This year\'s. Everybody at the market has been told, so there will be a queue.', need: { rice: 3 }, from: 'farm', to: 'fishhall' }),
-    () => ({ kind: 'parcel', title: 'New rice for the pass', note: 'It does not grow up there. They would like to be reminded what they are missing.', need: { rice: 2 }, from: 'farm', to: 'upstore' }),
-    () => ({ kind: 'parcel', title: 'Moon viewing', note: 'Dumplings for the observatory. Dr. Hoshino will explain that it is not a rabbit. Let them.', need: { parcelSmall: 2 }, from: 'cafe', to: 'observatory' }),
+    () => ({ kind: 'parcel', title: 'New rice', note: 'The first of this year\'s rice. There\'s a queue at the market already, so don\'t hang about.', need: { rice: 3 }, from: 'farm', to: 'fishhall' }),
+    () => ({ kind: 'parcel', title: 'New rice for the pass', note: 'They can\'t grow rice up at Okuyama. I send them two sacks of the new harvest every year.', need: { rice: 2 }, from: 'farm', to: 'upstore' }),
+    () => ({ kind: 'parcel', title: 'Moon viewing', note: 'Dumplings for Dr. Hoshino, for the full moon. He won\'t come down tonight, so they\'ll have to go up.', need: { parcelSmall: 2 }, from: 'cafe', to: 'observatory' }),
   ],
   winter: [
-    () => ({ kind: 'parcel', title: 'Paraffin for the cape', note: 'It is very cold in a lighthouse. Gently round the corners.', need: { crate: 2 }, from: 'shop', to: 'lighthouse' }),
-    () => ({ kind: 'parcel', title: 'New Year noodles', note: 'Buckwheat, from the pass. Long noodles, long life. Short notice.', need: { parcel: 2 }, from: 'upstore', to: 'hall' }),
-    () => ({ kind: 'parcel', title: 'Blankets for the school', note: 'The stove is on, and nine children are sitting on it.', need: { parcel: 2 }, from: 'shop', to: 'school' }),
+    () => ({ kind: 'parcel', title: 'Paraffin for the cape', note: 'Paraffin for the lighthouse stove. Mr. Shimizu\'s nearly out, and it\'s bitter up there.', need: { crate: 2 }, from: 'shop', to: 'lighthouse' }),
+    () => ({ kind: 'parcel', title: 'New Year noodles', note: 'Buckwheat noodles from Okuyama, for New Year\'s Eve. We cook them for the whole village at the hall.', need: { parcel: 2 }, from: 'upstore', to: 'hall' }),
+    () => ({ kind: 'parcel', title: 'Blankets for the school', note: 'The classroom\'s freezing first thing. These are for the children to put over their knees.', need: { parcel: 2 }, from: 'shop', to: 'school' }),
   ],
 };
 
 interface Ask { /** Only at this time of year. */ when?: SeasonId[]; who: VillagerId; to: PlaceId; need: CargoKind; note: string; thanks: string }
 /** Personal requests: less money, more friendship. */
 const ASKS: Ask[] = [
-  { who: 'haru', to: 'haru', need: 'daikon', note: 'I want to pickle something. Anything that holds still long enough.', thanks: 'Look at these! Come back in a month. Bring rice.' },
-  { who: 'haru', to: 'haru', need: 'flower', note: 'It is an anniversary. Not a sad one. Just one that likes flowers.', thanks: 'He always brought the blue ones. Thank you, dear.' },
-  { who: 'genzo', to: 'market', need: 'tomato', note: 'Fish every day. Every day. Bring me a tomato.', thanks: 'Now that is a tomato. Do not tell the fish.' },
-  { who: 'genzo', to: 'market', need: 'negi', note: 'Mackerel without green onion is just an argument.', thanks: 'Good. Now it is dinner.' },
-  { who: 'mika', to: 'lookout', need: 'flower', note: 'I need something to paint that is not the sea. The sea is getting smug.', thanks: 'Oh, these are perfect. Hold still. No, not you.' },
-  { when: ['summer'], who: 'mika', to: 'lookout', need: 'loquat', note: 'Still life. It will be a still life for about an hour, then lunch.', thanks: 'That orange! I have been trying to mix that orange since May.' },
-  { who: 'tomoe', to: 'farm', need: 'sardine', note: 'My cat has opinions about the last delivery. She would like to give it another chance.', thanks: 'She approves. You have no idea how rare that is.' },
-  { who: 'keeper', to: 'lighthouse', need: 'mackerel', note: 'I can see the whole sea from here and not one fish will come up the stairs.', thanks: 'Grilled, with salt, at the top, at sunset. That is the plan.' },
-  { when: ['summer'], who: 'ono', to: 'beach', need: 'cucumber', note: 'Cold cucumber, warm bench. That is a summer.', thanks: 'There. Now I have everything. Sit down, you are blocking the sea.' },
-  { who: 'priest', to: 'shrine', need: 'herb', note: 'For tea. The kind you drink slowly on purpose.', thanks: 'I will brew it this evening. The cedar may have a little too.' },
-  { who: 'sachiko', to: 'cafe', need: 'loquat', note: 'Loquat cake. I have told people already, so now it has to happen.', thanks: 'You have saved my reputation. There will be a slice with your name on it.' },
-  { who: 'umeda', to: 'restaurant', need: 'seabream', note: 'A wedding party, driving over from Hamasaki. They asked for bream. I said of course. I do not have bream.', thanks: 'Beautiful. Look at the eye on it. You have a talent for this.' },
-  { who: 'daigo', to: 'garage', need: 'eggplant', note: 'I can fix anything on wheels and cook one thing. It needs aubergines.', thanks: 'Great. If you smell smoke later, that is on purpose.' },
-  { who: 'hayashi', to: 'shop', need: 'mushroom', note: 'The dried ones come in a packet with a picture of a forest. I would like some from the forest.', thanks: 'Smell that! You cannot put that in a packet.' },
-  { who: 'kiyo', to: 'teahouse', need: 'mackerel', note: 'I live on a hill. A beautiful hill. There are no mackerel on it.', thanks: 'Salt, charcoal, second flush. You may stay for that.' },
-  { who: 'nagi', to: 'boatyard', need: 'squid', note: 'Launch day is coming and I would like to eat something that is not a sandwich.', thanks: 'Perfect. Sit on the good sawhorse.' },
+  { who: 'haru', to: 'haru', need: 'daikon', note: 'I\'m making pickles for the winter, and mine haven\'t come up. Could you spare a box?', thanks: 'Oh, these are lovely and firm. Come back in a month and you can try them.' },
+  { who: 'haru', to: 'haru', need: 'flower', note: 'It\'s my wedding anniversary. I like to have flowers in the house for it.', thanks: 'He always brought me the blue ones. Thank you, dear. Will you stay for tea?' },
+  { who: 'genzo', to: 'market', need: 'tomato', note: 'I\'ve had fish every day this month. Bring me tomatoes.', thanks: 'Hm. Good. I\'ll have one now.' },
+  { who: 'genzo', to: 'market', need: 'negi', note: 'Green onions. I\'ve got mackerel on the grill, and it\'s no good without.', thanks: 'That\'s what it needed. Pull up a crate, there\'s enough for two.' },
+  { who: 'mika', to: 'lookout', need: 'flower', note: 'I want to paint something close up for a change. I\'ve been getting the sea wrong all week.', thanks: 'Oh, look at the shadows on them. Sorry. Thank you! I need to start before they move.' },
+  { when: ['summer'], who: 'mika', to: 'lookout', need: 'loquat', note: 'Could you bring some loquats? I need to see that orange next to the blue.', thanks: 'That\'s it! That\'s the orange! I\'ve been mixing the wrong yellow since May.' },
+  { who: 'tomoe', to: 'farm', need: 'sardine', note: 'Sardines for the cat. She\'s earned them. She\'s kept the mice out of the seed store.', thanks: 'She\'s eaten one already. I\'d better hide the box.' },
+  { who: 'keeper', to: 'lighthouse', need: 'mackerel', note: 'I should like some mackerel, if you are coming this way. I can see the boats from here, but they don\'t stop.', thanks: 'Thank you. I\'ll grill one tonight, before I go up. That will be a proper supper.' },
+  { when: ['summer'], who: 'ono', to: 'beach', need: 'cucumber', note: 'Cucumbers, if you\'ve got any cold ones. It\'s a long wait in this heat.', thanks: 'Lovely. Have one before you go. The bus isn\'t due yet.' },
+  { who: 'priest', to: 'shrine', need: 'herb', note: 'I give visitors herb tea when they reach the top. A hundred and sixty cups last month. I\'ve run out of herbs.', thanks: 'That should last until the end of the month. I\'ll put a cup aside for you.' },
+  { who: 'sachiko', to: 'cafe', need: 'loquat', note: 'I\'ve promised everybody loquat cake for Saturday, and I haven\'t got any loquats! Can you help?', thanks: 'You\'ve saved me! I\'ll keep you a slice. Come early, or Genzo will have it.' },
+  { who: 'umeda', to: 'restaurant', need: 'seabream', note: 'A wedding party! Forty people! They want sea bream, and I have none. Not one! Please!', thanks: 'Look at the eyes. Look how clear! These are perfect. Tell Genzo I love him. No, don\'t.' },
+  { who: 'daigo', to: 'garage', need: 'eggplant', note: 'I can cook one thing, and it\'s aubergine. I\'ve been working late, and I\'m starving.', thanks: 'Brilliant. I\'ll do them on the welding bench. Don\'t tell Mrs. Hayashi.' },
+  { who: 'hayashi', to: 'shop', need: 'mushroom', note: 'I only get dried mushrooms in packets, and people are asking for fresh. Bring me whatever you find.', thanks: 'These will be gone by lunch. I know exactly who\'ll be in first.' },
+  { who: 'kiyo', to: 'teahouse', need: 'mackerel', note: 'I\'ve lived on a hill all my life, and I still miss fish. A box of mackerel would be very welcome.', thanks: 'I\'ll grill these over charcoal. There\'s tea ready, if you can wait.' },
+  { who: 'nagi', to: 'boatyard', need: 'squid', note: 'I\'ve been eating sandwiches for a month, so I don\'t have to stop work. Could I have some squid?', thanks: 'Thank you. I\'ll light the stove. You can sit there. Not there, that\'s varnished.' },
   { who: 'setsu', to: 'onsen', need: 'flower', note: 'Could you bring me some blue flowers? They\'re for the entrance hall. Guests see it first, and it\'s been bare all week.', thanks: 'Oh, these are lovely. I\'ll put them in water straight away. Thank you.' },
-  { who: 'hoshino', to: 'observatory', need: 'loquat', note: 'I have been looking at small round orange things all night and they have made me hungry.', thanks: 'Io, Europa, Ganymede. And this one is lunch.' },
-  { who: 'kanbe', to: 'sawmill', need: 'eggplant', note: '...Aubergines. If you see any.', thanks: '...Good.' },
-  { when: ['summer'], who: 'aoi', to: 'school', need: 'cucumber', note: 'It is thirty-one degrees and I have nine children. Please send anything cold.', thanks: 'Silence. Crunching, and silence. You are a miracle.' },
-  { who: 'haru', to: 'haru', need: 'shoot', note: 'Bamboo shoots. Dug this morning, please, not yesterday morning. They know.', thanks: 'Still cold from the ground! Rice and shoots tonight, then. There is always too much.' },
-  { who: 'umeda', to: 'restaurant', need: 'shoot', note: 'Four days a year I can put this on the menu. This is one of the days.', thanks: 'Look at the size of it. I am going to grill it whole and say nothing.' },
-  { who: 'hayashi', to: 'shop', need: 'persimmon', note: 'I hang them under the eaves and wait. It is the only thing I am patient about.', thanks: 'Forty days. I will count them on the calendar in the shop.' },
-  { who: 'aoi', to: 'school', need: 'chestnut', note: 'We are learning to count to a hundred. I would like something to count.', thanks: 'We got to sixty-one. Somebody ate the evidence.' },
-  { who: 'tomoe', to: 'farm', need: 'chestnut', note: 'Chestnut rice. The boar has been getting them all, and he does not even cook.', thanks: 'One for the pot, one for the pot, one for the boar. Fair is fair.' },
-  { who: 'setsu', to: 'onsen', need: 'yuzu', note: 'For the bath, at midwinter. One each, floating. It keeps colds away, and gives people something to talk to.', thanks: 'Come at dusk. You will smell it from the bridge.' },
-  { who: 'ono', to: 'beach', need: 'yuzu', note: 'Hot water, honey, yuzu. My wife\'s cure for everything, including me.', thanks: 'That is it. That is exactly the smell.' },
-  { when: ['winter'], who: 'keeper', to: 'lighthouse', need: 'daikon', note: 'I have a pot, a stove and nine hours of darkness. I am missing a daikon.', thanks: 'It will be ready at about four in the morning. So will I.' },
-  { who: 'riku', to: 'hall', need: 'carrot', note: 'The school is making curry on Friday. There are nine children. They count the carrots.', thanks: 'Nine happy children. Well, eight. Kenta does not like carrots.' },
+  { who: 'hoshino', to: 'observatory', need: 'loquat', note: 'I\'ve been looking at Jupiter\'s moons all night, and now I really want some fruit!', thanks: 'Wonderful! Look, if this one\'s Jupiter, then the little one\'s Io. And now I\'m going to eat Io.' },
+  { who: 'kanbe', to: 'sawmill', need: 'eggplant', note: '...Aubergines. If you\'ve got some.', thanks: '...Good ones. Thanks.' },
+  { when: ['summer'], who: 'aoi', to: 'school', need: 'cucumber', note: 'It\'s thirty-one degrees in here, and I\'ve got the whole school in one room. Could you bring something cold for them to eat?', thanks: 'Oh, thank you. Listen. That\'s the first time it\'s been quiet since nine o\'clock.' },
+  { who: 'haru', to: 'haru', need: 'shoot', note: 'Could you find me some bamboo shoots? It has to be today\'s. They go bitter by tomorrow.', thanks: 'These are just right. I\'ll cook them with rice, and I\'ll leave a bowl on your step.' },
+  { who: 'umeda', to: 'restaurant', need: 'shoot', note: 'Bamboo shoots! There are four good days in the whole year, and this is one! Hurry!', thanks: 'Still wet from the ground! I\'ll grill them whole. No sauce. Nothing. You\'ll see.' },
+  { who: 'hayashi', to: 'shop', need: 'persimmon', note: 'I dry persimmons under the eaves every year. People start asking for them in November.', thanks: 'I\'ll peel these tonight. They take forty days. I\'ll put two by for you.' },
+  { who: 'aoi', to: 'school', need: 'chestnut', note: 'We\'re counting to a hundred this week, and I\'ve run out of things to count.', thanks: 'Perfect. We\'ll count them first, and then we\'ll roast them. That\'ll keep everybody honest.' },
+  { who: 'tomoe', to: 'farm', need: 'chestnut', note: 'Chestnuts. I want to make chestnut rice, and the boar\'s had every one on my side of the hill.', thanks: 'Good. I\'ll cook these tonight, with the door shut.' },
+  { who: 'setsu', to: 'onsen', need: 'yuzu', note: 'We float yuzu in the bath at midwinter. Guests come back for it, so I\'d hate to go without.', thanks: 'They smell wonderful. Come up this evening, if you can. You should have the first bath.' },
+  { who: 'ono', to: 'beach', need: 'yuzu', note: 'Could you get me some yuzu? My wife used to put it in hot water with honey, for a cold.', thanks: 'That\'s the smell. Thank you. I\'ll make two cups. You\'ve got time.' },
+  { when: ['winter'], who: 'keeper', to: 'lighthouse', need: 'daikon', note: 'I should like a daikon for a stew. It is a long night at this time of year, and it\'s good to have something on the stove.', thanks: 'Thank you. It will be ready at about four in the morning. You are welcome, if you happen to be up.' },
+  { who: 'riku', to: 'hall', need: 'carrot', note: 'The school\'s having curry on Friday, and I said I\'d get the carrots. I\'ve told all the children now, so I can\'t let them down.', thanks: 'That\'s the last thing on my list! Thank you. I\'m going to go and tick it off.' },
 ];
 
 /** The school had nine children until the Kubos came. */
 const TENTH = GROWTH.findIndex((c) => c.id === 'kubo');
 const ten = (note: string) => note.replace(/\bnine (children|yellow)/, 'ten $1').replace(/\bNine (children|yellow)/, 'Ten $1').replace('Eight of them', 'Nine of them');
 
-const FIRST: Draft = { kind: 'parcel', title: 'Out past the paddies', note: 'A parcel for Tomoe\'s farm. West along the coast, then up between the rice. The farm road brings you home round the back.', need: { parcel: 1 }, from: 'hall', to: 'farm' };
+const FIRST: Draft = { kind: 'parcel', title: 'Out past the paddies', note: 'A parcel for Tomoe\'s farm. Go west along the coast, then up between the paddies. If you carry on past the farm, the road brings you back home.', need: { parcel: 1 }, from: 'hall', to: 'farm' };
 /** For the snow lanterns. */
 export const CANDLES = 'Candles for Okuyama';
-const LIGHTS: Draft = { kind: 'parcel', title: CANDLES, note: 'Every candle in the shop, for the snow lanterns. The more there are, the more of the street gets lit. Before dark on the night, or it is only wax.', need: { parcelSmall: 2 }, from: 'shop', to: 'upstore' };
+const LIGHTS: Draft = { kind: 'parcel', title: CANDLES, note: 'All the candles we have, for the snow lanterns. The more they get, the more of the street they can light. They need them before dark.', need: { parcelSmall: 2 }, from: 'shop', to: 'upstore' };
 /** For the crew above the sawmill. */
 export const LUNCHES = 'Lunch for the woodcutters';
-const LUNCH: Draft = { kind: 'parcel', title: LUNCHES, note: 'Rice balls, pickles, and something fried, for the men bringing the cedars down. They work a good deal faster with it than without.', need: { parcelSmall: 2 }, from: 'shop', to: 'sawmill' };
+const LUNCH: Draft = { kind: 'parcel', title: LUNCHES, note: 'Lunch for the men bringing the cedars down. They\'ll work faster once they\'ve eaten.', need: { parcelSmall: 2 }, from: 'shop', to: 'sawmill' };
 /** For firing the tea. */
 export const CHARCOAL = 'Charcoal for the tea';
-const COAL: Draft = { kind: 'parcel', title: CHARCOAL, note: 'From Kanbe\'s kiln, for Kiyo to dry the new leaf over. It makes all the difference, she says, and he says "...Hm", which is the same thing.', need: { crate: 2 }, from: 'sawmill', to: 'teahouse' };
+const COAL: Draft = { kind: 'parcel', title: CHARCOAL, note: 'Charcoal from Kanbe\'s kiln. Kiyo dries the new leaf over it, and it has to be his.', need: { crate: 2 }, from: 'sawmill', to: 'teahouse' };
 const MAX_JOBS = 4;
 /** Somewhere you're going anyway, for something of your own. Nobody should have to drive there with an empty bed. */
 const ERRANDS: Partial<Record<PlaceId, Omit<Draft, 'kind' | 'to'>[]>> = {
   depot: [
-    { title: 'Broken shutters', note: 'A crate of hinges and one very old shutter. Mr. Hamada will know what they are. He always knows.', need: { crate: 1, parcel: 1 }, from: 'hall' },
-    { title: 'Lunch for Mr. Hamada', note: 'Two parcels from Sachiko. He built her counter in 1994 and has eaten free ever since.', need: { parcel: 2 }, from: 'cafe' },
+    { title: 'Broken shutters', note: 'A crate of hinges and one old shutter from the hall. Mr. Hamada says he can mend them if he can see them.', need: { crate: 1, parcel: 1 }, from: 'hall' },
+    { title: 'Lunch for Mr. Hamada', note: 'Two lunches from the café. He built my counter in 1994, and I\'ve fed him ever since.', need: { parcel: 2 }, from: 'cafe' },
   ],
   boatyard: [
-    { title: 'Genzo\'s spare anchor', note: 'In a crate, for the boatyard. He says Nagi may have it. He says it as if it were nothing. He polished it.', need: { crate: 1 }, from: 'market' },
-    { title: 'Paper for Nagi', note: 'Drawing paper, and pencils, and a bag of sweets not on the list. For the boatyard.', need: { parcel: 1, parcelSmall: 1 }, from: 'shop' },
+    { title: 'Genzo\'s spare anchor', note: 'Nagi needs an anchor for her boat. This was my spare. I\'ve cleaned it up.', need: { crate: 1 }, from: 'market' },
+    { title: 'Paper for Nagi', note: 'Drawing paper and pencils. I\'ve put some sweets in, because she forgets to stop.', need: { parcel: 1, parcelSmall: 1 }, from: 'shop' },
   ],
   teahouse: [
-    { title: 'Cups for the tea hills', note: 'Two small boxes, and all of it rattles already. Kiyo asked for twelve cups. There are fourteen, to be realistic.', need: { parcelSmall: 2 }, from: 'shop' },
-    { title: 'Kiyo\'s kettle', note: 'Daigo has had it since spring. It whistles again. It whistles rather a lot.', need: { crate: 1 }, from: 'garage' },
+    { title: 'Cups for the tea hills', note: 'Kiyo\'s order. Twelve cups, and I\'ve added two in case any break on the way.', need: { parcelSmall: 2 }, from: 'shop' },
+    { title: 'Kiyo\'s kettle', note: 'Daigo\'s mended the kettle. It only needed a new seal, so there\'s no charge.', need: { crate: 1 }, from: 'garage' },
   ],
   sawmill: [
-    { title: 'Kanbe\'s saw blades', note: 'Sharpened, wrapped, and wrapped again. All the way up to the mill, flat on the bed.', need: { longCrate: 1 }, from: 'garage' },
-    { title: 'Dried fish for the mill', note: 'Kanbe never asks. Genzo never says why he sends it. Two boxes, every few months.', need: { parcel: 2 }, from: 'market' },
+    { title: 'Kanbe\'s saw blades', note: 'Sharpened and wrapped. Lay them flat, and don\'t put anything on top.', need: { longCrate: 1 }, from: 'garage' },
+    { title: 'Dried fish for the mill', note: 'Two boxes of dried fish, for Kanbe. He won\'t ask, so I just send it.', need: { parcel: 2 }, from: 'market' },
   ],
   pit: [
-    { title: 'Tea for the earth yard', note: 'Mrs. Iwata bakes tiles and Iwata digs, and neither of them ever remembers to buy tea.', need: { parcelSmall: 2 }, from: 'shop' },
-    { title: 'Broken pots', note: 'A crate of them. Mrs. Iwata grinds them up and puts them back in the clay. Nothing is wasted but the crate.', need: { crate: 1 }, from: 'cafe' },
+    { title: 'Tea for the earth yard', note: 'Tea for the Iwatas. They were in last week, and they both forgot to buy any.', need: { parcelSmall: 2 }, from: 'shop' },
+    { title: 'Broken pots', note: 'A crate of broken cups. Mrs. Iwata grinds them up and mixes them into her clay.', need: { crate: 1 }, from: 'cafe' },
   ],
 };
 /** Close enough to be the same trip. */

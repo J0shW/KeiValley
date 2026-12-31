@@ -17,15 +17,15 @@ import { Resident } from './Town';
 interface Wish { to: PlaceId; title: string; note: string; thanks: string }
 /** Who has a hole, or wants a bump. */
 const WISHES: Wish[] = [
-  { to: 'farm', title: 'New beds at the farm', note: 'Tomoe is building the top beds up. Good black earth, as much of it as will fit.', thanks: 'Tomoe had a handful of it before you had the bed down.' },
-  { to: 'school', title: 'The school garden', note: 'Thirty sweet potato plants, thirty children, and nothing to put either of them in.', thanks: 'They were all standing in it by the time you drove off.' },
-  { to: 'shrine', title: 'The path at the shrine', note: 'The last rain took a bite out of it. Asahi has been telling people to step over.', thanks: 'Asahi says the path thanks you. Asahi was quite serious.' },
-  { to: 'lighthouse', title: 'Ground for the lighthouse', note: 'The wind takes the grass away, and then it takes what the grass was in. All the way out on the cape.', thanks: 'The keeper is going to try clover this time.' },
-  { to: 'teahouse', title: 'A terrace for the tea', note: 'Kiyo wants one more row. The hill says there is no room. The hill can be argued with.', thanks: 'Kiyo has already put sticks in where the bushes will go.' },
-  { to: 'onsen', title: 'The bank by the bath', note: 'It has slipped a little. Setsu would like it back before a guest notices the view goes both ways.', thanks: 'Setsu bowed so low you nearly tipped another load.' },
-  { to: 'station', title: 'Flowers at the roadside station', note: 'Six long planters, all empty. Coaches stop here. It is a matter of pride.', thanks: 'Mrs. Ogawa has bulbs waiting under the counter.' },
-  { to: 'observatory', title: 'A flat spot for a telescope', note: 'Hoshino needs one level place on top of a mountain. There are none. Bring one.', thanks: 'Hoshino put a marble on it. It stayed.' },
-  { to: 'beach', title: 'The bus stop at the beach', note: 'The sand has blown out from under the bench, and it rocks. People have been seasick waiting for a bus.', thanks: 'Ono sat on the bench. Nothing happened. A triumph.' },
+  { to: 'farm', title: 'New beds at the farm', note: 'Tomoe is building up her top beds, and wants as much good black earth as you can bring.', thanks: 'Tomoe had her hands in it before you\'d lowered the bed.' },
+  { to: 'school', title: 'The school garden', note: 'The school has thirty sweet potato plants to put in, and no soil for them.', thanks: 'The children were all standing in it by the time you drove off.' },
+  { to: 'shrine', title: 'The path at the shrine', note: 'The rain washed a hole in the shrine path. Father Asahi has put a sign up, but somebody will trip.', thanks: 'Father Asahi wrote the load down in his accounts, under "gifts".' },
+  { to: 'lighthouse', title: 'Ground for the lighthouse', note: 'The wind on the cape has blown the soil away, and the grass won\'t grow back.', thanks: 'Mr. Shimizu is going to try clover this time.' },
+  { to: 'teahouse', title: 'A terrace for the tea', note: 'Kiyo wants to plant one more row of tea, but there isn\'t enough soil at the edge of the hill.', thanks: 'Kiyo has already marked where the new bushes will go.' },
+  { to: 'onsen', title: 'The bank by the bath', note: 'The bank by the bath has slipped, and people can see in from the road. Setsu would like it built back up.', thanks: 'Setsu thanked you three times, and went to put the bath sign back out.' },
+  { to: 'station', title: 'Flowers at the roadside station', note: 'There are six long planters outside, all empty, and the coaches start coming next week.', thanks: 'Mrs. Ogawa has bulbs ready to plant this afternoon.' },
+  { to: 'observatory', title: 'A flat spot for a telescope', note: 'Dr. Hoshino needs a level patch for a second telescope, and there isn\'t one on the whole mountain.', thanks: 'Dr. Hoshino put a marble on it, and it didn\'t roll.' },
+  { to: 'beach', title: 'The bus stop at the beach', note: 'The sand has blown out from under the bench, so it rocks when anybody sits down.', thanks: 'Ono sat down on it, and it didn\'t move.' },
 ];
 const OPEN = 7, SHUT = 18, NAME = 'Earth run';
 /** Where the digger stands on its plot, the heap it digs from, and where the back of the truck has to be. */
@@ -188,8 +188,8 @@ export class EarthRun {
     const { truck, pose } = this, here = this.inBay && Math.abs(truck.speed) < 0.25;
     if (!this.inBay) this.told = '';
     if (this.filling === null && here && this.current && this.open && truck.soil < 0.9) {
-      const why = !this.fitted ? null : truck.lift > 0 || truck.raised ? 'Iwata is waiting for the bed to come down' : this.cargo.loaded().length ? 'Iwata points at the bed. It wants to be empty first'
-        : GATES.some((g) => truck.gates[g]) ? 'Iwata points at the gates. They want to be up first' : '';
+      const why = !this.fitted ? null : truck.lift > 0 || truck.raised ? 'Iwata is waiting for the bed to come down' : this.cargo.loaded().length ? 'Iwata points at the bed. It needs to be empty first'
+        : GATES.some((g) => truck.gates[g]) ? 'Iwata points at the sides. They need to be up first' : '';
       if (why) this.say(why); else if (why === '') { this.filling = 0; this.had = truck.soil; }
     }
     if (this.filling !== null && (!here || truck.lift > 0)) this.filling = null; // driven off with what there is
@@ -208,7 +208,7 @@ export class EarthRun {
         truck.setSoil(this.had + (1 - this.had) * Math.min(1, (n + 1) / SCOOPS)); this.onScoop('drop', near);
         for (let i = 0; i < 9; i++) this.throw(this.bed.clone().add(new Vector3((Math.random() - 0.5) * 0.7, 1.05, (Math.random() - 0.5) * 0.7)), new Vector3(0, -1, 0), this.bed.y + 0.1);
       }
-      if (n >= SCOOPS) { this.filling = null; this.say(`Iwata raps on the bucket. That is a full bed, for ${PLACE[this.current!.to].name}`); }
+      if (n >= SCOOPS) { this.filling = null; this.say(`Iwata raps on the bucket. That's a full bed, for ${PLACE[this.current!.to].name}`); }
     }
     const e = 1 - Math.exp(-dt * quick), turn = Math.atan2(Math.sin(to.yaw - pose.yaw), Math.cos(to.yaw - pose.yaw));
     pose.yaw += turn * e; pose.out = lerp(pose.out, to.out, e); pose.up = lerp(pose.up, to.up, e); pose.curl = lerp(pose.curl, to.curl, e);
@@ -296,7 +296,7 @@ export class EarthRun {
     const w = this.current;
     if (!w || this.truck.soil > 0) return;
     const { drop } = PLACE[w.to], there = this.heaps.filter((h) => Math.hypot(h.x - drop.x, h.z - drop.z) < drop.r + 0.5), much = Math.min(1, there.reduce((n, h) => n + h.much, 0));
-    if (much < 0.05) { this.onSay('Not where it was wanted. Iwata has plenty more, and will not ask'); return; }
+    if (much < 0.05) { this.onSay('That\'s the wrong place. Iwata has more, if you go back for it'); return; }
     const pay = tidy(w.pay * much * (much > 0.93 ? 1.1 : 1));
     this.log.done.push(w.i); this.log.on = null; this.lay();
     this.state.s.money += pay;

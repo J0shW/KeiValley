@@ -83,7 +83,7 @@ export class Story {
     for (const q of this.active()) {
       const s = this.step(q);
       if (s.kind === 'carry' && (s.remind && this.handsOver(q) === id)) { this.supply(q, s); return { lines: [s.remind], idle: true }; }
-      if (q.from === id && s.kind !== 'carry') return { lines: [`${s.task}, and I will be here.`], idle: true };
+      if (q.from === id && s.kind !== 'carry') return { lines: [`${s.task}, and I'll be here.`], idle: true };
     }
     return null;
   }

@@ -38,12 +38,12 @@ const ROOM = 2.1;
 interface Loose { id: string; name: string; at: { x: number; z: number; yaw: number }; look: LooseLook; who: VillagerId; thanks: string; lost: string }
 /** Things that will not be there in the morning unless somebody does something about it. */
 export const LOOSE: Loose[] = [
-  { id: 'cafe', name: 'the café parasols', at: by('cafe', 6, 4.4), look: 'parasols', who: 'sachiko', thanks: 'Sachiko found her parasols exactly where she left them', lost: 'The café parasols are in the harbour. Both of them' },
-  { id: 'quay', name: 'the skiff on the quay', at: { x: 50, z: 139.5, yaw: 0.3 }, look: 'skiff', who: 'genzo', thanks: 'Genzo tapped the skiff twice, and then tapped you', lost: 'The skiff went for a walk along the quay in the night' },
-  { id: 'farm', name: "Tomoe's seedlings", at: by('farm', 5, 8), look: 'frames', who: 'tomoe', thanks: 'Tomoe has not lost one seedling. She counted', lost: "Tomoe's seedlings are now everybody's seedlings" },
-  { id: 'beach', name: "Ono's ice stand", at: { x: -202.4, z: 29, yaw: Math.PI / 2 }, look: 'stand', who: 'ono', thanks: "Ono's stand did not move. Ono did a small dance", lost: "Ono's stand is upside down. He says it has never been so clean underneath" },
-  { id: 'school', name: 'the football goal', at: by('playground', -6, 9.4), look: 'goal', who: 'aoi', thanks: 'The goal is still a goal. Aoi says ten thank-you letters are on the way', lost: 'The football goal has gone to sit in the hedge' },
-  { id: 'yard', name: 'the timber at the ice house', at: { x: 14.5, z: -212.5, yaw: 0.2 }, look: 'planks', who: 'nagi', thanks: "Nagi's timber stayed in its pile. Nagi was impressed. Nagi is never impressed", lost: "Nagi's timber is all over the north road's verge" },
+  { id: 'cafe', name: 'the café parasols', at: by('cafe', 6, 4.4), look: 'parasols', who: 'sachiko', thanks: 'Sachiko\'s parasols are safe. She\'s putting them up again already', lost: 'Both the café parasols blew into the harbour' },
+  { id: 'quay', name: 'the skiff on the quay', at: { x: 50, z: 139.5, yaw: 0.3 }, look: 'skiff', who: 'genzo', thanks: 'Genzo checked your knots. He didn\'t have to redo any', lost: 'The skiff was blown right along the quay' },
+  { id: 'farm', name: "Tomoe's seedlings", at: by('farm', 5, 8), look: 'frames', who: 'tomoe', thanks: 'Tomoe didn\'t lose a single seedling. She\'s counted them', lost: "Tomoe's seedlings have blown all over the village" },
+  { id: 'beach', name: "Ono's ice stand", at: { x: -202.4, z: 29, yaw: Math.PI / 2 }, look: 'stand', who: 'ono', thanks: "Ono's stand didn't move an inch", lost: "Ono's stand is upside down on the sand" },
+  { id: 'school', name: 'the football goal', at: by('playground', -6, 9.4), look: 'goal', who: 'aoi', thanks: 'The goal is still standing. The children are writing you letters', lost: 'The football goal is in the hedge' },
+  { id: 'yard', name: 'the timber at the ice house', at: { x: 14.5, z: -212.5, yaw: 0.2 }, look: 'planks', who: 'nagi', thanks: "Nagi's timber is dry, and still in its pile", lost: "Nagi's timber is all over the north road's verge" },
 ];
 
 /** Where the woods lean over the road. A few of them come down each time. */
@@ -157,7 +157,7 @@ export class Typhoon {
   private tie(l: Loose) {
     const bag = this.bag(l), log = this.log;
     if (!log) return;
-    if (!bag) { this.onSay('A rope on its own will not hold it. Set a sandbag down inside the chalk'); return; }
+    if (!bag) { this.onSay('A rope won\'t hold it on its own. Set a sandbag down inside the chalk'); return; }
     const k = (this.knots.get(l.id) ?? 0) + 1;
     this.onKnot(new Vector3(l.at.x, this.ground(l.at.x, l.at.z) + 0.6, l.at.z));
     if (k < KNOTS) { this.knots.set(l.id, k); return; }
@@ -217,7 +217,7 @@ export class Typhoon {
     if (this.tow) { this.untie(); return; }
     if (!this.near) return;
     const { tree, end } = this.near, far = this.reach();
-    if (far > ROPE) { this.onSay('Too heavy to shift by hand. Back the truck up to it, and there is a rope behind the seat'); return; }
+    if (far > ROPE) { this.onSay('It\'s too heavy to move by hand. Back the truck up to it, and use the rope behind the seat'); return; }
     const long = Math.max(3.6, far + 0.25), at = { x: 0, y: 0, z: end * (LONG / 2 - 0.4) };
     const joint = this.physics.world.createImpulseJoint(RAPIER.JointData.rope(long, { x: HITCH.x, y: HITCH.y, z: HITCH.z }, at), this.truck.body, tree.body, true);
     this.tow = { tree, end, long, joint };

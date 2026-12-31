@@ -28,51 +28,51 @@ export interface Special {
 export const SPECIALS: Special[] = [
   {
     id: 'boards', name: 'Tall side boards', note: 'Doubles the height of the bed, so you can stack', place: 'sawmill', maker: 'Kanbe', who: 'kanbe', cost: 2000,
-    wants: [{ of: 'paint', why: '"Bare cedar goes grey. Paint."' }, { of: 'tea', why: '"...And tea. Good tea. It is a long job."' }], verb: 'Fit them',
-    thanks: ['...There. Cedar. Pegged, not nailed.', 'Stack what you like. ...Within reason.'],
-    word: 'Kanbe makes side boards for trucks, up at the sawmill. He will not mention it. You have to look at his counter.',
+    wants: [{ of: 'paint', why: '"The cedar needs paint. Or it goes grey."' }, { of: 'tea', why: '"...And some tea. It\'s a long job."' }], verb: 'Fit them',
+    thanks: ['...Done. Pegged, not nailed. They\'ll outlast the truck.', 'You can stack higher now. ...Drive the same.'],
+    word: 'Kanbe makes side boards for trucks, up at the sawmill. He won\'t bring it up himself, so have a look at his counter.',
   },
   {
     id: 'net', name: 'Cargo net', note: 'Holds the load down through corners and bumps', place: 'boatyard', maker: 'Nagi', who: 'nagi', cost: 700,
-    wants: [{ of: 'lumber', why: '"I tie it on a frame, and I have used the frame for something else. Twice."' }, { of: 'fish', why: '"It takes all evening, and I live by the sea, and I cannot fish. Do not tell anyone."' }], verb: 'Hang it up',
-    thanks: ['Four hundred and twelve knots! I counted. I had to start again at three hundred.', 'Throw what you like in the back. It is not going anywhere now.'],
-    word: 'Nagi ties nets that hold a load down like a hand. She only does it for people who turn up at the boatyard.',
+    wants: [{ of: 'lumber', why: '"I need timber for the frame I tie it on. I used the last one to mend a door."' }, { of: 'fish', why: '"Could you bring some fish, too? It takes me all evening, and I forget to eat."' }], verb: 'Hang it up',
+    thanks: ['I got four hundred knots in, and one was wrong, so I started again. They\'re all right now. You can check.', 'It\'ll hold anything you can lift. I tested it on my workbench.'],
+    word: 'Nagi ties nets for truck beds, over at the boatyard. She\'s shy about selling them, so you\'d have to go and ask.',
   },
   {
-    id: 'winter', name: 'Winter tyres', note: 'Snow and ice hardly matter. Stays on all year', place: 'upstore', maker: 'Mr. Okuyama', cost: 1200,
-    wants: [{ of: 'fish', why: '"Nothing swims up here. I dream about mackerel."' }, { of: 'veg', why: '"And something green. It has been pickles since October."' }], verb: 'Fit them',
-    thanks: ['Nobody knows snow like Okuyama. We get everybody else\'s.', 'Those will hold on a frozen roof. Do not ask how I know.'],
-    word: 'If you want tyres for the snow, ask where they get the most of it. The store in Okuyama.',
+    id: 'winter', name: 'Winter tyres', note: 'Keeps its grip on snow and ice. Stays on all year', place: 'upstore', maker: 'Mr. Okuyama', cost: 1200,
+    wants: [{ of: 'fish', why: '"We don\'t see fresh fish up here from one month to the next."' }, { of: 'veg', why: '"And something green, please. We\'ve had pickles since October."' }], verb: 'Fit them',
+    thanks: ['We had two metres of snow last year, and I never missed a delivery on these.', 'They\'ll hold on ice. Still, go down the hill in second.'],
+    word: 'If you want snow tyres, go to the store in Okuyama. They get more snow than anybody, and Mr. Okuyama fits them himself.',
   },
   {
-    id: 'glass', name: 'The big telescope', note: 'Look through it on any clear night. What is up there changes with the seasons', place: 'observatory', maker: 'Dr. Hoshino', who: 'hoshino', cost: 0,
-    wants: [{ of: 'bulbs', why: '"Small lamps, to paint red. A white one spoils your eyes for half an hour."' }, { of: 'net', why: '"And a net for the dome. The swallows have views about astronomy."' }], verb: 'Hang the net, and look',
-    thanks: ['Red light, and no swallows! It is a proper observatory again.', 'The glass outside is yours, any clear night after dark. I will tell you what you are looking at. You will not be able to stop me.'],
-    word: 'You can look at the rings of Saturn from the top of the mountain. If Dr. Hoshino ever gets that telescope sorted out.',
+    id: 'glass', name: 'The big telescope', note: 'Look through it on any clear night. There\'s something different to see each season', place: 'observatory', maker: 'Dr. Hoshino', who: 'hoshino', cost: 0,
+    wants: [{ of: 'bulbs', why: '"I need some small lamps, to paint red! White light spoils your eyes for half an hour."' }, { of: 'net', why: '"And a net for the dome, please. The swallows keep getting in, and I don\'t like to shout at them."' }], verb: 'Hang the net, and look',
+    thanks: ['Red light, and no swallows! I can leave it open all night now!', 'Use the telescope outside whenever it\'s clear. Come and find me, and I\'ll show you where to point it. Please do. I love showing people!'],
+    word: 'Dr. Hoshino\'s got a big telescope up there that you can see Saturn with. It needs a few things before anybody can use it.',
   },
   {
-    id: 'flask', name: 'A flask of mountain tea', note: 'Five cups, filled again at the teahouse whenever you pass. Pour one for anybody you meet', place: 'teahouse', maker: 'Kiyo', who: 'kiyo', cost: 400,
-    wants: [{ of: 'wild', why: '"Whatever is out on the lanes. I like to put something sweet beside a cup."' }, { of: 'rice', why: '"And rice, for the crackers. Tea on its own is only medicine."' }], verb: 'Take the flask',
-    thanks: ['It was my husband\'s. It has been up every hill you can see from here, and it has never once been full by the top.', 'Do not drink it alone. That is the only rule.'],
-    word: 'Kiyo has an old flask up at the tea hills that keeps hot all day. Nobody turns down a cup of that.',
+    id: 'flask', name: 'A flask of mountain tea', note: 'Five cups. Kiyo fills it again whenever you pass the teahouse. You can pour one for anybody you meet', place: 'teahouse', maker: 'Kiyo', who: 'kiyo', cost: 400,
+    wants: [{ of: 'wild', why: '"Bring me something wild, from the lanes. I like to put it out with the tea."' }, { of: 'rice', why: '"And some rice, for crackers. You shouldn\'t drink tea on an empty stomach."' }], verb: 'Take the flask',
+    thanks: ['This was my husband\'s. He carried it up here every morning, and we shared it at the top.', 'It holds five cups. Share it with people. He always did.'],
+    word: 'Kiyo has an old flask up at the tea hills that keeps tea hot all day. She might let you have it, if you asked.',
   },
   {
-    id: 'hotshelf', name: 'The hot shelf', note: 'Pork buns, fried chicken and rice balls, all day and all night. Puts a spring in your step, and keeps the cold out', place: 'konbini', maker: 'Sota', cost: 0,
-    wants: [{ of: 'rice', why: '"The lorry only comes on Fridays. I have been selling people the picture of a rice ball."' }, { of: 'fish', why: '"And something to go in the middle."' }], verb: 'Switch it on',
-    thanks: ['It lights up! It is lovely and warm. I might stand here all night.', 'I do stand here all night. But now I will enjoy it.'],
-    word: 'The convenience store in Hamasaki never shuts. There is a machine outside with little toys in it, too. Not that I have any.',
+    id: 'hotshelf', name: 'The hot shelf', note: 'Pork buns, fried chicken and rice balls, day and night. You walk faster for a while, and don\'t feel the cold', place: 'konbini', maker: 'Sota', cost: 0,
+    wants: [{ of: 'rice', why: '"The lorry only comes on Fridays, and we run out of rice balls by Saturday."' }, { of: 'fish', why: '"And some fish, for the filling. Please. People keep asking me."' }], verb: 'Switch it on',
+    thanks: ['It\'s working! Would you like the first pork bun? Careful, they come out really hot.', 'I\'m on nights, so I\'m always here. It\'s nice when somebody comes in.'],
+    word: 'The convenience store in Hamasaki never shuts. Sota\'s on his own there all night. There\'s a toy machine outside, too.',
   },
   {
     id: 'spots', name: 'Roof lamps', note: 'Lights up the whole road at night', place: 'petrol', maker: 'Mr. Endo', cost: 900,
-    wants: [{ of: 'bulbs', why: '"I have the brackets. I have had the brackets for nine years."' }, { of: 'veg', why: '"And greens. My wife says if I eat one more pork bun she is telling the doctor."' }], verb: 'Fit them',
-    thanks: ['Try them on the cape road, after dark. You will see tomorrow coming.', 'Dip them when you pass the observatory. He writes letters.'],
-    word: 'Endo at the petrol station has roof lamps for a truck like yours. He was saving them for somebody who drives at night.',
+    wants: [{ of: 'bulbs', why: '"I need the lamps. I bought the brackets nine years ago, for a customer who sold his truck."' }, { of: 'veg', why: '"And some greens. The doctor says I have to, and so does my wife."' }], verb: 'Fit them',
+    thanks: ['They\'re bright, so try them on the cape road tonight. You\'ll see the bends in good time.', 'Dip them near the observatory, would you? He telephones me.'],
+    word: 'Mr. Endo at the petrol station has roof lamps that would fit your truck. He\'s had the brackets for years.',
   },
   {
-    id: 'rod', name: 'A very good rod', note: 'All the time in the world to pull, and the biggest fish there are', place: 'fishhall', maker: 'Shinji', cost: 2200,
-    wants: [{ of: 'lumber', why: '"For the butt. It has to be Kanbe\'s cedar, or it has no soul. I read that somewhere."' }, { of: 'net', why: '"And a net, for landing what you catch with it. You will see."' }], verb: 'Take the rod',
-    thanks: ['Look at it bend! It is a beautiful thing. Take it away before I keep it.', 'Bring me whatever you catch. Me first. We shook on it. We did, just now, in my head.'],
-    word: 'The best rod on the coast is behind the counter at the market in Hamasaki. Genzo went to look at it, and said nothing all the way home.',
+    id: 'rod', name: 'A very good rod', note: 'Gives you longer to pull, and catches the biggest fish', place: 'fishhall', maker: 'Shinji', cost: 2200,
+    wants: [{ of: 'lumber', why: '"I need a piece of cedar for the handle. Kanbe\'s, if you can. Nothing else bends right."' }, { of: 'net', why: '"And a net. With this rod you\'ll catch things you can\'t lift."' }], verb: 'Take the rod',
+    thanks: ['Look at that bend! I\'ve had that blank for six years, and I was waiting for somebody who\'d use it.', 'Come and show me what you catch. I mean it. I want to see the first big one!'],
+    word: 'Shinji at the market in Hamasaki makes fishing rods. Genzo went to look at one, and he\'s been back twice since.',
   },
 ];
 export const atPlace = (p: PlaceId) => SPECIALS.find((q) => q.place === p);
@@ -87,14 +87,14 @@ export const WANTS: Record<Want, { box: string; from: string }> = {
 export interface Toy { id: string; name: string; note: string }
 /** What comes out of the machine at the convenience store. They all fit along the dashboard. */
 export const TOYS: Toy[] = [
-  { id: 'toy-daruma', name: 'Small daruma', note: 'Falls over on corners. Gets up again' }, { id: 'toy-frog', name: 'Green frog', note: 'For getting home safely. It is a pun, and an old one' },
-  { id: 'toy-truck', name: 'Very small truck', note: 'White, with a green stripe. You check it for rust' }, { id: 'toy-onigiri', name: 'Rice ball with a face', note: 'It looks pleased about something' },
-  { id: 'toy-squid', name: 'Little squid', note: 'Its arms wobble over gravel' }, { id: 'toy-duck', name: 'Yellow duck', note: 'It has seen the sea. It is not impressed' },
+  { id: 'toy-daruma', name: 'Small daruma', note: 'Wobbles on corners, and stands up again' }, { id: 'toy-frog', name: 'Green frog', note: 'The word for frog sounds like "come home". People carry one for a safe journey' },
+  { id: 'toy-truck', name: 'Very small truck', note: 'White, with a green stripe, like yours' }, { id: 'toy-onigiri', name: 'Rice ball with a face', note: 'It\'s smiling' },
+  { id: 'toy-squid', name: 'Little squid', note: 'Its arms wobble on gravel' }, { id: 'toy-duck', name: 'Yellow duck', note: 'Squeaks if you brake hard' },
 ];
 export const TURN = 300, TURNS_A_DAY = 2;
 export const SNACKS = [
-  { id: 'bun', name: 'Pork bun', price: 160, color: '#f1e6cf', says: 'Hot all the way through. You burn your tongue, exactly as you knew you would.' },
-  { id: 'chicken', name: 'Fried chicken', price: 200, color: '#c98436', says: 'It comes in a paper bag, and then for a while everything you touch shines.' },
-  { id: 'riceball', name: 'Rice ball', price: 120, color: '#33402f', says: 'There is a way to open the wrapper. There are three little numbers. You tear it in half.' },
+  { id: 'bun', name: 'Pork bun', price: 160, color: '#f1e6cf', says: 'It\'s hot all the way through, and you burn your tongue.' },
+  { id: 'chicken', name: 'Fried chicken', price: 200, color: '#c98436', says: 'Crisp and salty. You eat it standing up, and wipe your hands on the bag.' },
+  { id: 'riceball', name: 'Rice ball', price: 120, color: '#33402f', says: 'Salmon. The seaweed\'s still crisp. You open the wrapper in the wrong order, as usual.' },
 ];
 export const FLASK = { cups: 5, fill: 100 };

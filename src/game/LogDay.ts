@@ -36,7 +36,7 @@ const CREAK = 3.3, SLIP = 4.7;
 const BAY = { x: DECK.x - 1.05, z: DECK.z };
 /** The saw, where you stand to work it, and how far a log goes through. */
 const SAW = { x: -1.6, z: -3.5 }, LEVER = { x: 0.55, z: -1.1 }, FROM = -1.05, TO = -5.3, CUT = 5;
-const RIDE = ['...', '...Second gear. For this bit.', '...Your grandfather talked the whole way.', '...Good truck.', '...'];
+const RIDE = ['...', '...Second gear for this bit.', '...Your grandfather used to talk all the way up. I miss it.', '...Good truck.', '...'];
 
 interface Rolling { mesh: Group; from: Vector3; q: Quaternion; to: Vector3; t: number; big: boolean; side: number }
 
@@ -123,11 +123,11 @@ export class LogDay {
   /** What's stopping it, if anything. */
   private get why() {
     const { truck } = this;
-    if (truck.soil > 0) return 'Not on top of that. Tip the earth out first';
+    if (truck.soil > 0) return 'There\'s earth in the bed. Tip it out first';
     if (truck.lift > 0 || truck.raised) return 'Bed down first, please';
-    if (truck.gates.left || truck.gates.right) return 'Sides up, or they will all be in the ditch';
+    if (truck.gates.left || truck.gates.right) return 'Put the sides up, or the logs will roll off';
     if (this.log.big === 'ride' && this.aboard.some((i) => i.kind === 'log')) return 'Not with those on. The big one wants the bed to itself';
-    return this.cargo.loaded().some((i) => i.job !== JOB) ? 'That bed wants to be empty first' : '';
+    return this.cargo.loaded().some((i) => i.job !== JOB) ? 'Empty the bed first' : '';
   }
   /** The next place in the bed with nothing in it. */
   private get free() {
@@ -141,8 +141,8 @@ export class LogDay {
     if (this.log.big !== 'ride' && (!this.working || this.left <= 0)) return;
     if (this.trunk || this.aboard.length === FULL) return;
     const facing = l.turn > 0.5, why = this.why;
-    const say = why && facing ? why : !facing ? (Math.abs(truck.speed) < 1 ? 'Other way round! Back end to the chute!' : '') : l.ok ? (Math.abs(truck.speed) < 0.3 ? '' : 'Whoa, whoa! That will do!') : l.gap < 0.7 ? 'Too far! Forward a bit!'
-      : l.x > 0.24 ? 'Your left! Left a bit!' : l.x < -0.24 ? 'Your right! Right a bit!' : l.turn < 0.987 ? 'Straighten up!' : truck.speed < -0.2 ? 'Good! Keep coming!' : '';
+    const say = why && facing ? why : !facing ? (Math.abs(truck.speed) < 1 ? 'You\'re the wrong way round! Back her up to the chute!' : '') : l.ok ? (Math.abs(truck.speed) < 0.3 ? '' : 'Stop, stop! That\'s it!') : l.gap < 0.7 ? 'Too far! Forward a bit!'
+      : l.x > 0.24 ? 'Your left! Left a bit!' : l.x < -0.24 ? 'Go right! Bit more right!' : l.turn < 0.987 ? 'Straighten up!' : truck.speed < -0.2 ? 'Good! Keep coming!' : '';
     if (say && say !== this.told) this.crewSays(say, 1.6);
   }
   /** Down the hill, along the flat, and up onto the bed. */
@@ -150,7 +150,7 @@ export class LogDay {
     const c = this.coming; if (!c) return;
     const { far, truck } = this, long = far[far.length - 1], stop = long - LONG / 2 - 0.1, slot = c.kind === 'trunk' ? V2.set(0, TRUCK.bed.floor + BH / 2 + 0.012, REST) : V2.copy(SLOTS[c.slot]);
     if (!this.lined.ok || truck.gates.left || truck.gates.right) { // driven off from under it
-      if (c.s > stop - 1) { c.mesh.removeFromParent(); this.coming = null; this.wait = 2; this.crewSays('HEY! Come back! ...He has gone.'); return; }
+      if (c.s > stop - 1) { c.mesh.removeFromParent(); this.coming = null; this.wait = 2; this.crewSays('Hey! Come back! ...He\'s gone.'); return; }
     }
     truck.toWorld(slot, V2); const run = V2.distanceTo(this.along(stop, V3)), end = stop + run;
     const k = clamp(c.s / stop, 0, 1), drop = this.along(Math.min(stop, c.s) - 0.5, V).y - this.along(Math.min(stop, c.s) + 0.5, V3).y;
@@ -169,11 +169,11 @@ export class LogDay {
     const item = this.cargo.create(c.kind, V2.clone(), truck.rotation()); item.job = JOB; this.cargo.own(item); this.physics.snap(item.body);
     this.count(); this.onSound('land', c.kind === 'trunk' ? 1.6 : 1); this.wait = this.log.fed ? 0.25 : 1.9; this.stale = true;
     const n = this.aboard.length;
-    if (c.kind === 'trunk') { this.crewSays('That is all of her. GENTLY, now.', 5); this.onNote('The big cedar is aboard. Take it down to the mill'); }
-    else if (!this.left) this.crewSays('That is the last of them! Go on!', 4);
-    else if (n === FULL) this.crewSays('No more! She is sitting on her tail!', 4);
-    else if (n === 4) this.crewSays('Four is sensible. More if you are brave.', 4);
-    else if (n > 4) this.crewSays('Slow on the bends with that lot.', 3);
+    if (c.kind === 'trunk') { this.crewSays('That\'s the big one on. Gently now!', 5); this.onNote('The big cedar is aboard. Take it down to the mill'); }
+    else if (!this.left) this.crewSays('That\'s the last one! Off you go!', 4);
+    else if (n === FULL) this.crewSays('She\'s full! Look at her back end!', 4);
+    else if (n === 4) this.crewSays('Four\'s plenty. You can take more, but go slowly.', 4);
+    else if (n > 4) this.crewSays('Slow on the bends!', 3);
     this.onChange();
   }
 
@@ -191,7 +191,7 @@ export class LogDay {
     const out = -Math.sign(push), it = up.reduce((a, b) => (truck.toLocal(V.copy(a.body.translation()), V).x * out > truck.toLocal(V3.copy(b.body.translation()), V3).x * out ? a : b));
     it.loose = true; const v = truck.body.linvel(), side = V.set(out, 0, 0).applyQuaternion(truck.rotation());
     it.body.setLinvel({ x: v.x * 0.9 + side.x * 2.6, y: v.y + 1.7, z: v.z * 0.9 + side.z * 2.6 }, true); it.body.setAngvel({ x: 0, y: out * 0.8, z: 0 }, true);
-    this.lost++; this.log.dropped = (this.log.dropped ?? 0) + 1; this.onSound('roll', 1); this.onNote('One has gone over the side. Go back for it, or let Tetsu send another');
+    this.lost++; this.log.dropped = (this.log.dropped ?? 0) + 1; this.onSound('roll', 1); this.onNote('A log has gone over the side. Go back for it, or Tetsu will send another');
   }
   private count() { this.riders = this.cargo.loaded().filter((i) => i.job === JOB && !i.loose); }
 
@@ -240,7 +240,7 @@ export class LogDay {
   }
   /** Twelve in. There is one more, and it isn't like the others. */
   private offer() {
-    this.onTalk('Kanbe', ['...Twelve.', `...${this.log.dropped ? 'I counted the ones on the road, too.' : 'None on the road. Hm.'}`, '...One more. The big one, at the top. It came down by itself. In the wind.', '...I will come.'], [{ label: 'Get in, then', act: () => this.ride() }, { label: 'In a minute' }]);
+    this.onTalk('Kanbe', ['...Twelve.', `...${this.log.dropped ? 'And I counted the ones in the road.' : 'None in the road. Good.'}`, '...There\'s one more. The big one, at the top. The wind brought it down.', '...I\'ll come.'], [{ label: 'Get in, then', act: () => this.ride() }, { label: 'In a minute' }]);
   }
   /** Asked at the counter, with the big one still up there. */
   get waiting() { return this.today && this.log.big === 'offered' && this.weather.hour < LATE - 1; }
@@ -301,10 +301,10 @@ export class LogDay {
 
   private talk() {
     const { log } = this, n = WANTED - log.in;
-    if (log.big === 'ride') { this.onTalk('Tetsu', ['So he came up himself. He has not come up himself in nine years.', 'Same as before. Back up to the chute, and shout.']); return; }
-    if (log.done || n <= 0) { this.onTalk('Tetsu', ['Every one of them down before dark. My back would like to thank you personally.']); return; }
-    this.onTalk('Tetsu', [...(log.in || log.years ? [] : ['You are the truck! I am Tetsu. We cut, Kanbe saws, and in between there is a road.']), `${n === WANTED ? 'Twelve logs' : n === 1 ? 'One more log' : `${n} more logs`} to get down to the mill by six. Back up to the end of the chute, and I will send you as many as you like.`,
-      'Four lie flat in the bed. Three more will sit on top, but nothing is holding those except good manners. Take the bends slowly.', log.fed ? 'And thank whoever made that lunch.' : 'We would be quicker with some lunch in us.']);
+    if (log.big === 'ride') { this.onTalk('Tetsu', ['Kanbe came up himself? He hasn\'t done that in nine years.', 'Same again. Back up to the chute, and shout when you\'re ready.']); return; }
+    if (log.done || n <= 0) { this.onTalk('Tetsu', ['All down, and it\'s still light! I usually have to carry on by torch. Thank you!']); return; }
+    this.onTalk('Tetsu', [...(log.in || log.years ? [] : ['You\'re the driver? I\'m Tetsu. My lot cut them, and Kanbe saws them. You\'re the bit in the middle!']), `${n === WANTED ? 'Twelve logs' : n === 1 ? 'One more log' : `${n} more logs`} to get down to the mill by six. Back up to the end of the chute, and I'll send you as many as you want.`,
+      'Four will lie flat in the bed. You can put three more on top, but nothing\'s holding those. Take the bends slowly.', log.fed ? 'And tell whoever made that lunch that it was the best we\'ve had all year.' : 'We could do with some lunch up here, if you know anybody who\'d send it.']);
   }
 
   tasks(): Task[] {
@@ -314,7 +314,7 @@ export class LogDay {
     if (log.big === 'ride') return [{ title, detail: this.trunk ? (this.near(down, 30) ? 'Pull in beside the log deck' : 'The big cedar, down to the mill. Gently') : this.near(up, 40) ? 'Back up to the end of the chute' : 'Take Kanbe up to the clearing for the big one', ready: !!this.trunk, ...(this.trunk ? down : up) }];
     if (log.big) return [];
     const here = this.near(up, 40), left = this.left;
-    if (n && (!here || !left || this.free < 0 || h >= SHUT)) return [{ title, detail: this.near(down, 30) ? 'Pull in beside the log deck, either way round' : `${n} aboard, down to the mill. Slow on the bends${n > 4 ? ', with that top row' : ''}`, ready: true, ...down }];
+    if (n && (!here || !left || this.free < 0 || h >= SHUT)) return [{ title, detail: this.near(down, 30) ? 'Pull in beside the log deck, either way round' : `${n} aboard, down to the mill. Slow on the bends${n > 4 ? ', there\'s nothing holding the top ones' : ''}`, ready: true, ...down }];
     if (h >= SHUT) return [];
     return [{ title, detail: here ? (n ? `${n} aboard. Take more, or take them down to the mill` : 'Back up to the end of the chute') : `${log.in ? `${log.in} in, ${left} to go` : `${WANTED} logs`} from the clearing above the mill, by six`, ready: false, ...up }];
   }
@@ -357,7 +357,7 @@ export class LogDay {
     if (!t || this.off < 3.5 || this.truck.upright < 0.9 || Math.abs(this.truck.speed) > 0.4 || !this.near({ x: t.body.translation().x, z: t.body.translation().z }, 25)) return;
     this.off = -6; this.log.dropped = (this.log.dropped ?? 0) + 1;
     this.onCut(() => { t.loose = false; this.truck.toWorld(V.set(0, TRUCK.bed.floor + BH / 2 + 0.02, REST), V); t.body.setTranslation(V, true); t.body.setRotation(this.truck.rotation(), true); t.body.setLinvel({ x: 0, y: 0, z: 0 }, true); t.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.cargo.own(t); this.physics.snap(t.body); this.onSay(this.kanbe(), '...Again. Slower.'); });
-    this.onNote('Four men come down from the clearing, and put it back. Nobody says anything');
+    this.onNote('Four of the crew carry it back and set it upright');
   }
   private off = 0;
 

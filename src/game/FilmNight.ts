@@ -50,7 +50,7 @@ export class FilmNight {
 
   private poster() {
     const wait = this.tonight && this.hour() < SHUT && this.hour() >= 4 ? 0 : EVERY - (this.state.s.day % EVERY), when = wait === 0 ? 'Tonight' : wait === 1 ? 'Tomorrow night' : `In ${wait} days`;
-    this.onPoster([`"FILM NIGHT. ${when}, from seven until half past eight. ${this.film.title}."`, '"No charge. Bring a cushion if you do not trust ours. The roof does not leak any more, so there is no excuse. Riku."']);
+    this.onPoster([`"FILM NIGHT. ${when}, from seven until half past eight. ${this.film.title}."`, '"No charge. Bring a cushion, as the chairs are hard. The roof\'s mended, so it\'s on whatever the weather. Riku."']);
   }
 
   private build() {

@@ -41,7 +41,7 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** One of each, for quoting a price. */
 const SAMPLE: Record<Line, CargoKind> = { veg: 'tomato', fish: 'mackerel', wild: 'mushroom', rice: 'rice', tea: 'tea', lumber: 'lumber', net: 'net' };
 const WARE_COLOR: Record<Ware, string> = { rice: '#e8dcbc', tea: '#3f6b46', lumber: '#d9b27c', beam: '#b5714a', bamboo: '#a8ad5c', rope: '#d8c79c', net: '#4f7d72', tiles: '#636e76', paint: '#c7392c', bulbs: '#f2d48a', diesel: '#4f7a5c', tuna: '#22374f' };
-const WARE_NOTE: Record<Ware, string> = { rice: 'New rice. Hamasaki and the mountains pay well for it.', tea: 'Second flush, straight off the hill.', lumber: 'For building with. Lay it along the bed.', beam: 'The good stuff, and long with it. Let the tailgate down before you load.', bamboo: 'For fences, frames and posts. Light, and it bends before it breaks.', rope: 'For lashing things to other things.', net: 'For fishing, or for goals.', tiles: 'For roofs. Heavy.', tuna: 'All of it.', paint: 'Six colours to a tray.', bulbs: 'For anything that ought to shine. Drive gently.', diesel: 'Three cylinders, second-hand, and heavier than you are. Goes in a boat.' };
+const WARE_NOTE: Record<Ware, string> = { rice: 'New rice. Hamasaki and the mountains pay well for it.', tea: 'Second flush, straight off the hill.', lumber: 'For building. Lay it along the bed.', beam: 'The best timber, and very long. Let the tailgate down before you load.', bamboo: 'For fences, frames and posts. Light, and it bends before it breaks.', rope: 'For lashing things to other things.', net: 'For fishing, or for goals.', tiles: 'For roofs. Heavy.', tuna: 'All of it.', paint: 'Six colours to a tray.', bulbs: 'For anything that needs lighting. They break, so drive gently.', diesel: 'A second-hand boat engine. It\'s very heavy.' };
 const SOLD_FROM = 16; // metres: near enough to carry in
 
 /** What's written on every counter, board and notebook page. Pure descriptions; Panel draws them. */
@@ -139,7 +139,7 @@ export class Menus {
       return [{ title, detail: `${cap(list.map((q) => howMany(q.ware, q.n)).join(', '))}, ${why}`, buttons: [{ label: `Buy ${yen(sum)}`, off: this.s.money < sum, act: () => this.buy(sum, () => { for (const q of list) for (let i = 0; i < q.n; i++) this.g.setOut(q.ware, place); }) }] }];
     };
     const now = this.g.list.sold(place), later = this.g.list.sold(place, 'later');
-    return [...(now.reduce((n, q) => n + q.n, 0) > 1 ? row(now, 'Everything on your list', 'for every job you have said you will do.') : []), ...(later.length ? row(later, 'And for later on', 'for the rounds after this one. It saves a trip.') : [])];
+    return [...(now.reduce((n, q) => n + q.n, 0) > 1 ? row(now, 'Everything on your list', 'for every job you\'ve taken.') : []), ...(later.length ? row(later, 'And for later on', 'for the rounds after this one. It saves a trip.') : [])];
   }
   private at: PlaceId | null = null;
   /** Walking away from a counter that has something else you need. */
@@ -165,7 +165,7 @@ export class Menus {
       title: 'The Shiomi-maru', aside: `At ${LANDINGS[boat.at].name}`,
       rows: [
         ...landingIds.filter((id) => id !== boat.at).map((id) => ({ title: LANDINGS[id].name, detail: ready ? `${LANDINGS[id].says}.` : 'Drive the truck aboard first, and stop in the middle.', buttons: [{ label: 'Cast off', off: !ready, act: () => this.g.castOff(id) }] })),
-        ...(driving ? [{ title: 'Stretch your legs', detail: 'She is not going anywhere without you.', buttons: [{ label: 'Get out', act: () => { this.g.panel.close(); this.g.exitTruck(); } }] }] : []),
+        ...(driving ? [{ title: 'Stretch your legs', detail: 'She won\'t leave without you.', buttons: [{ label: 'Get out', act: () => { this.g.panel.close(); this.g.exitTruck(); } }] }] : []),
       ],
     };
   };
@@ -186,8 +186,8 @@ export class Menus {
     if (!q || (q.id === 'hotshelf' && only.has(q))) return [];
     const have = only.has(q), left = only.left(q), cost = this.price(q);
     return [{ title: 'Only made here', head: true },
-      { title: q.name, detail: `${q.note}.${have || left.length === q.wants.length ? '' : left.length ? ' Half of it is here already.' : ' Everything is here.'}`,
-        ...(have ? { stamp: '済' } : { right: cost ? yen(cost) : undefined, buttons: [left.length ? { label: only.asked(q) ? 'In your notebook' : 'I will find them', off: only.asked(q), act: () => { only.ask(q); this.g.follow(q.name); this.g.sound.paper(); this.g.sendAlong(true); } } : { label: q.verb, off: this.s.money < cost, act: () => { if (only.make(q, cost) && cost) this.g.sound.coin(); } }] }) },
+      { title: q.name, detail: `${q.note}.${have || left.length === q.wants.length ? '' : left.length ? ' Half of it\'s here already.' : ' Everything\'s here.'}`,
+        ...(have ? { stamp: '済' } : { right: cost ? yen(cost) : undefined, buttons: [left.length ? { label: only.asked(q) ? 'In your notebook' : 'Find what they need', off: only.asked(q), act: () => { only.ask(q); this.g.follow(q.name); this.g.sound.paper(); this.g.sendAlong(true); } } : { label: q.verb, off: this.s.money < cost, act: () => { if (only.make(q, cost) && cost) this.g.sound.coin(); } }] }) },
       ...(have ? [] : q.wants.map((w): Row => {
         const need = left.includes(w), near = need && only.find(q, w.of);
         return { title: `${need ? 'Wanted: ' : ''}${need ? WANTS[w.of].box.toLowerCase() : WANTS[w.of].box}`, quiet: !need, detail: need ? `${w.why}\n${WANTS[w.of].from}.` : 'Handed over', buttons: need ? [{ label: 'Hand it over', off: !near, act: () => { if (only.hand(q, w.of)) this.g.sound.thud(1.1); } }] : [] };
@@ -207,7 +207,7 @@ export class Menus {
   worthTheDrive = (): View => {
     const { g } = this, { only } = g, row = (q: Special): Row => {
       const left = only.left(q), on = this.s.following === q.name;
-      return { title: q.name, on, detail: `${cap(PLACE[q.place].name)}. ${only.has(q) ? `${q.note}.` : `${q.maker} still needs ${left.length ? left.map((w) => WANTS[w.of].box.toLowerCase()).join(' and ') : 'nothing. It is ready'}.`}`,
+      return { title: q.name, on, detail: `${cap(PLACE[q.place].name)}. ${only.has(q) ? `${q.note}.` : `${q.maker} still needs ${left.length ? left.map((w) => WANTS[w.of].box.toLowerCase()).join(' and ') : 'nothing. It\'s ready'}.`}`,
         ...(only.has(q) ? { stamp: '済' } : { buttons: [{ label: on ? 'Stop following' : 'Follow', act: () => { only.ask(q); g.follow(on ? '' : q.name); g.sound.paper(); if (!on) g.sendAlong(true); } }] }) };
     };
     const mine = SPECIALS.filter((q) => only.has(q)), rest = SPECIALS.filter((q) => !only.has(q)), sky = this.s.sky ?? [];
@@ -227,25 +227,25 @@ export class Menus {
     return {
       title, aside: `${own.boxes.length} of ${room}`,
       rows: [
-        ...(own.cash ? [{ title: 'In the honesty box', detail: up ? this.uphill() : 'Everybody has paid. Somebody has also left a sweet.', buttons: [{ label: `Take ${yen(own.cash)}`, act: collect }] }] : []),
-        ...(up ? [{ title: `Asked for: ${LINES[market.asked]}`, detail: 'Somebody has written it on the slate by the door. It sells first, and for a third more.' }] : []),
+        ...(own.cash ? [{ title: 'In the honesty box', detail: up ? this.uphill() : 'Everybody has paid. Somebody left a sweet, too.', buttons: [{ label: `Take ${yen(own.cash)}`, act: collect }] }] : []),
+        ...(up ? [{ title: `Asked for: ${LINES[market.asked]}`, detail: 'It\'s written on the slate by the door. It sells first, and for a third more.' }] : []),
         ...(near.length || loose.length ? [{ title: 'Set out', head: true }] : []),
         ...near.map((i) => ({ title: cap(cargo.label(i)), color: color(i.kind), detail: `Sells for ${price(i.kind)}`, buttons: [{ label: 'Set out', off: full, act: () => { own.boxes.push(i.kind); cargo.remove(i); this.g.sound.step(true); } }] })),
         ...loose.map((g) => ({ title: `${GOODS[g].box} ${GOODS[g].many}, from your bag`, color: GOODS[g].color, detail: `Sells for ${price(g as CargoKind)}`, buttons: [{ label: 'Set out', off: full, act: () => { if (!this.g.state.take(g, GOODS[g].box!)) return; own.boxes.push(g as CargoKind); this.g.sound.rustle(); } }] })),
         ...(own.boxes.length ? [{ title: up ? 'On the shelf' : 'On the table', head: true }, ...own.boxes.map((k, n) => ({ title: cap(CARGO[k].label), detail: price(k), buttons: [{ label: 'Take back', off: !this.g.canPack, act: () => { own.boxes.splice(n, 1); this.g.pack(k); } }] }))] : []),
       ],
-      empty: 'A table, some shade and an honesty box. Bring anything you have boxed up, set it out, and come back later for the money. A box sells every couple of hours.',
+      empty: 'A table, some shade and an honesty box. Bring anything you\'ve boxed up, set it out, and come back later for the money. A box sells every couple of hours.',
     };
   };
   /** The note in the honesty box. Whoever keeps the store has never been seen, but has opinions. */
   private uphill() {
     const { gone, sold } = this.s.shelf!, first = gone[0] && lineOf(gone[0]), what = gone[0] && isGood(gone[0]) ? GOODS[gone[0]].many : 'rice';
-    if (sold >= 9 && sold - gone.length < 9) return 'There is a note: "Mrs. Arai has stopped going down to the valley on Thursdays. She says there is no need to now."';
-    if (sold >= 30 && sold - gone.length < 30) return 'There is a note: "The slate used to say what we were out of. Now people write down what they would like. Thank you for that."';
-    if (first === 'fish') return `There is a note: "The ${what} lasted eleven minutes. Two people are not speaking."`;
-    if (first === 'wild') return `There is a note: "Whoever picked the ${what} knows where to look. We are not asking where."`;
-    if (first === 'veg') return `There is a note: "The ${what} went first. Not much grows this high up, you understand."`;
-    return 'There is a note: "All gone. The roof is still not leaking."';
+    if (sold >= 9 && sold - gone.length < 9) return 'There\'s a note: "Mrs. Arai used to go down to the valley every Thursday for her shopping. Now she gets it here. Okuyama"';
+    if (sold >= 30 && sold - gone.length < 30) return 'There\'s a note: "People have started writing down what they\'d like. Somebody\'s asked for squid, if you can get any. Okuyama"';
+    if (first === 'fish') return `There's a note: "The ${what} went in eleven minutes. If you can get any more, please bring it. Okuyama"`;
+    if (first === 'wild') return `There's a note: "Everybody liked the ${what}. Mrs. Arai wants to know where you found it. Okuyama"`;
+    if (first === 'veg') return `There's a note: "The ${what} sold first. We can't grow much up here. Okuyama"`;
+    return 'There\'s a note: "Everything sold. The roof\'s still dry. Thank you. Okuyama"';
   }
 
   private seedRows(from: VillagerId): Row[] {
@@ -282,7 +282,7 @@ export class Menus {
   earth = (): View => {
     const run = this.g.earthRun, on = run.current;
     return {
-      title: "Iwata's earth yard", aside: 'The earth is free. You are paid for getting it there',
+      title: "Iwata's earth yard", aside: 'The earth is free. You\'re paid for getting it there',
       rows: [
         ...(on ? [{ title: on.title, stamp: '土', detail: `A bed of earth to ${PLACE[on.to].name}. Stop beside the digger to fill up, as often as you need.`, buttons: [{ label: 'Give it up', act: () => this.g.dropEarth() }] }] : []),
         ...run.orders.filter((o) => o.i !== on?.i).map((o): Row => ({
@@ -299,7 +299,7 @@ export class Menus {
   ice = (): View => {
     const run = this.g.iceRun, on = run.current;
     return {
-      title: 'The ice house', aside: 'You are paid for what gets there',
+      title: 'The ice house', aside: 'You\'re paid for what gets there',
       rows: [
         ...(on ? [{ title: on.title, stamp: '氷', detail: `${howMany('ice', on.n).replace(/^./, (c) => c.toUpperCase())}, out by the door. Trees, tunnels, cloud and cool hours all help.`, buttons: [{ label: 'Put it back', act: () => this.g.returnIce() }] }] : []),
         ...run.orders.filter((o) => o.i !== on?.i).map((o): Row => ({
@@ -316,9 +316,9 @@ export class Menus {
     return {
       title: 'Shaved ice', aside: this.purse,
       rows: [
-        ...(free ? [{ title: 'On the house', stamp: '氷', detail: '"Not a word. That is your ice in the machine."' }] : []),
+        ...(free ? [{ title: 'On the house', stamp: '氷', detail: '"Don\'t be silly, it\'s your ice. Which one would you like?"' }] : []),
         ...stand.flavours.map((f): Row => ({ title: f.name, color: f.color, detail: f.note, stamp: log.tried.includes(f.id) ? '済' : undefined, buttons: [{ label: free ? 'Have it' : `Have it, ${yen(PRICE)}`, off: !free && this.s.money < PRICE, act: () => this.g.haveIce(f) }] })),
-        { title: stand.flavours.length > 4 ? 'There is a bench round the back, facing the sea.' : 'Natsue says there is one more, for anybody who has been through all four.', quiet: true },
+        { title: stand.flavours.length > 4 ? 'There\'s a bench round the back, facing the sea.' : 'Natsue says there\'s one more, once you\'ve tried all four.', quiet: true },
       ],
     };
   };
@@ -326,7 +326,7 @@ export class Menus {
   /** What she has got on, and what has been left on Daigo's shelf. */
   private onTruck(): Row[] {
     const { s } = this, all = [...UPGRADES, ...SPECIALS], mine = REMOVABLE.filter((id) => s.upgrades.includes(id));
-    if (!mine.length) return [{ title: 'Nothing that comes off', quiet: true, detail: 'She is just as he left her. Anything you have fitted can come off again here, and go back on, for nothing.' }];
+    if (!mine.length) return [{ title: 'Nothing that comes off', quiet: true, detail: 'The truck is just as he left it. Anything you\'ve fitted can come off again here, and go back on, for nothing.' }];
     return mine.map((id): Row => {
       const { name, note } = all.find((u) => u.id === id)!, on = this.g.state.fits(id), why = this.g.stuck(id), when = WHEN[id];
       return { title: name, on, quiet: !on, detail: !on ? 'On Daigo\'s shelf' : why ?? (when && !season.is(when as SeasonId) ? `Goes on by itself in ${when}` : note), buttons: [{ label: on ? 'Take off' : 'Put on', off: !!why, act: () => { s.off = on ? [...(s.off ?? []), id] : (s.off ?? []).filter((o) => o !== id); this.g.applyTruck(); this.g.refitted(); } }] };
@@ -397,7 +397,7 @@ export class Menus {
         ],
       });
     }
-    return { title: 'Storage', aside: `${held} of ${state.storeRoom}`, rows, empty: 'Empty shelves. Pick, grow or catch something and it can live here.' };
+    return { title: 'Storage', aside: `${held} of ${state.storeRoom}`, rows, empty: 'Empty shelves. Things you pick, grow or catch can go here.' };
   };
 
   gift = (id: VillagerId) => (): View => ({
@@ -505,7 +505,7 @@ export class Menus {
   private people(): View {
     const met = CAST.filter((c) => { const b = this.s.bonds[c.id]; return b && (b.talked || b.points || b.gifted); }); // looked up isn't met
     return {
-      title: 'People', aside: `${met.length} of ${CAST.length} met`, empty: 'You have not met anyone yet. Haru is just next door.',
+      title: 'People', aside: `${met.length} of ${CAST.length} met`, empty: 'You haven\'t met anyone yet. Haru is just next door.',
       rows: met.map((c) => {
         const b = this.g.friends.bond(c.id), t = this.g.friends.tier(c.id), next = TIERS[t], from = TIERS[t - 1] ?? 0, known = [...CHARACTER[c.id].loves, ...CHARACTER[c.id].likes].slice(0, 1 + t * 2).map((l) => GOODS[l].many).join(', ');
         return { title: c.name, face: this.g.portraits.of(c.id), hearts: next ? Math.floor(((b.points - from) / (next - from)) * 5) : 5, detail: `${this.g.friends.tierName(c.id)}. Likes ${known}.${t >= 3 && CHARACTER[c.id].perk ? `\n${CHARACTER[c.id].perk}.` : ''}` };
@@ -527,12 +527,12 @@ export class Menus {
       if (/^\w+:\/\//.test(q)) { const wrong = radio.address(q); this.wrong = wrong ?? ''; if (!wrong) this.wanting = ''; } else void radio.look({ name: q });
     };
     const guest = kept.guest && !radio.found.some((f) => f.id === kept.guest!.id) ? [kept.guest] : [], mine = [...guest, ...kept.mine];
-    const state = { idle: '', busy: 'Turning the dial…', none: 'Nobody by that name. Try something shorter.', failed: 'The station directory did not answer. Are you online?' }[radio.search];
+    const state = { idle: '', busy: 'Turning the dial…', none: 'Nobody by that name. Try something shorter.', failed: 'The station directory didn\'t answer. Are you online?' }[radio.search];
     return {
       title: 'Radio', aside: radio.own ? 'Your own music' : station ? RECEPTION[radio.reception] : this.s.radio ? STATIONS[this.s.radio] : 'Off',
       rows: [
         { title: 'On the island', pick: STATIONS.map((label, n) => ({ label, on: island && this.s.radio === n, act: () => { radio.tune(null); this.s.radio = n; } })) },
-        { title: 'Your own music app', detail: 'The game keeps its music to itself. Start Spotify or whatever you like, then come back here.', on: radio.own, buttons: [{ label: radio.own ? 'Stop' : 'Use it', act: () => radio.tune(radio.own ? null : OWN) }] },
+        { title: 'Your own music app', detail: 'The game won\'t play any music. Start Spotify or whatever you like, then come back here.', on: radio.own, buttons: [{ label: radio.own ? 'Stop' : 'Use it', act: () => radio.tune(radio.own ? null : OWN) }] },
         ...(mine.length ? [{ title: 'Your stations', head: true }, ...mine.map(row)] : []),
         { title: 'Find a station', head: true },
         { title: 'Real radio, from all over the world', detail: this.wrong || 'Search by name, or paste the address of a stream. It uses your internet, about 60 MB an hour.', field: { value: this.wanting, hint: 'Name or address', go: 'Search', input: (v) => { this.wanting = v; }, submit: ask } },
@@ -541,7 +541,7 @@ export class Menus {
         ...radio.found.filter((s) => !radio.has(s)).map(row),
         { title: 'Listening', head: true },
         this.volume('music', 'Loudness', radio.adjustable ? 'For the island\'s own music too. The rest is in Options.' : STUCK),
-        this.choose('songs', 'Song titles', [[true, 'Show'], [false, 'Hide']], 'Along the bottom of the screen when the song changes. Some stations do not say.'),
+        this.choose('songs', 'Song titles', [[true, 'Show'], [false, 'Hide']], 'Along the bottom of the screen when the song changes. Some stations don\'t send it.'),
         { title: 'When you get out', pick: ([['It stays in the truck', false], ['It comes with you', true]] as const).map(([label, keep]) => ({ label, on: kept.keep === keep, act: () => radio.set({ keep }) })) },
       ],
     };
@@ -557,7 +557,7 @@ export class Menus {
         this.choose('view', 'Driving view', (Object.keys(VIEWS) as DrivingView[]).map((v) => [v, VIEWS[v].name]), touch ? 'The View button steps through these.' : 'V steps through these.'),
         { title: 'The truck', detail: 'Stuck somewhere? The load comes too.', buttons: [{ label: 'Back to the road', act: () => g.toRoad() }] },
         { title: 'Screen', head: true },
-        this.choose('calm', touch ? 'Buttons and notes' : 'Keys, map and notes', [['auto', 'Settle'], ['show', 'Always show'], ['quiet', 'Hide']], `Settle fades them once you are moving. ${touch ? 'Tap the view' : 'Tab'} brings them back.`),
+        this.choose('calm', touch ? 'Buttons and notes' : 'Keys, map and notes', [['auto', 'Settle'], ['show', 'Always show'], ['quiet', 'Hide']], `Settle fades them once you're moving. ${touch ? 'Tap the view' : 'Tab'} brings them back.`),
         this.choose('notes', 'Notes on screen', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]),
         this.choose('lead', 'Directions', [['road', 'Follow the road'], ['straight', 'Point straight']], 'Follow the road leads you turn by turn and draws the way on the map. Point straight leaves the way to you.'),
         this.choose('corner', 'Small map', [[true, 'Show'], [false, 'Hide']], touch ? 'Tap it to open the big one.' : 'G shows and hides it.'),
@@ -622,7 +622,7 @@ export class Menus {
         { title: 'Back to options', go: () => { this.reading = ''; }, buttons: [{ label: 'Back', act: () => { this.reading = ''; } }] },
         { title: 'You have the only truck', detail: 'The bridge has just opened, the ferry has stopped, and yours is the only truck in the village. So people ask. A red mark over someone\'s head is part of the story, and a white one is a favour. Nothing has to be done first, or by any particular day. Set the goods down inside the chalk ring and it\'s done. Goods are put out for you when you say yes.' },
         { title: 'Putting things right', detail: 'A dark lamp, a tarpaulin on a roof, a note on a door: walk up and look. Buy what it takes, mostly at the building yard in Hamasaki or the sawmill, set it down in the chalk ring, and get to work. It stays mended.' },
-        { title: 'Buying and selling', detail: 'Every shop has its own shelves. The emptier they are, the more a box fetches, and it fetches least where everybody already has some. Fish is worth most up in the mountains. Your stall at the Nogawa roadside station sells while you are away, and so does your shelf in Okuyama, once the roof there is mended.' },
+        { title: 'Buying and selling', detail: 'Every shop has its own shelves. The emptier they are, the more a box fetches, and it fetches least where they\'ve already got plenty. Fish is worth most up in the mountains. Your stall at the Nogawa roadside station sells while you\'re away, and so does your shelf in Okuyama, once the roof there is mended.' },
         { title: 'Boxes', detail: 'Six tomatoes make a crate, three mackerel make a box. Box them up from your bag or the shelves at home, then load the truck.' },
         { title: 'The garden', detail: `Beds beside your house. Plant, water, and come back later. Things grow by the hour, as long as the ground is wet, and a watering lasts most of a day.${touch ? '' : ' R switches seeds.'} Nothing dies if you forget.` },
         { title: 'Fishing', detail: 'Face the sea, or the pool up on the mountain road, and cast. When the float goes under, pull.' },

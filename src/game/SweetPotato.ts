@@ -34,7 +34,7 @@ type Stage = 'coming' | 'waiting' | 'eating' | 'home';
 interface Customer { who: Someone; door: Door | null; stage: Stage; want: number; side: 1 | -1; /** Still to be walked through before the truck. */ via: Vector3[]; t: number; cross: number }
 
 const CALLS = ['Wait! Yaki-imo!', 'One minute! Shoes!', 'I heard the song!', 'Over here!', 'Don\'t go, don\'t go!'];
-const ASKS = ['That one. No, the fat one.', 'Oh, that is hot. That is very hot.', 'It smells like being seven.', 'Two halves of one, please. We share.', 'My grandmother used to run for this.', 'Is it the honey sort? It is!', 'Keep the change. No, keep it.', 'Best thing about winter.'];
+const ASKS = ['Can I have that one? The fat one, at the back.', 'Oh, that\'s hot. Ooh. That\'s really hot.', 'My dad used to buy me one of these on the way home from school.', 'Could we have one, and break it in half?', 'My grandmother used to hear that song and run out in her slippers.', 'Is it the sweet yellow kind? It is!', 'Keep the change. You\'re out in the cold.', 'This is the only thing I like about January.'];
 const MISSED = ['...Oh. Too fast.', 'Wait! ...Every time.', 'Next time, then.'];
 
 /** An oven in the back, a loudspeaker on the roof, and a street full of people pretending they were going out anyway. */
@@ -108,7 +108,7 @@ export class SweetPotato {
   toggle(hour: number): string | null {
     if (this.singing) { this.quiet(); return null; }
     if (!this.left) return 'The oven is empty. There will be more in the morning';
-    if (hour < FROM || hour > UNTIL) return hour > UNTIL || hour < 5 ? 'It is late. People are asleep' : 'Too early. Nobody wants a sweet potato before ten';
+    if (hour < FROM || hour > UNTIL) return hour > UNTIL || hour < 5 ? 'It\'s late, and people are asleep' : 'Too early. People come out for them from ten';
     this.singing = true; this.listen = 1;
     return null;
   }
@@ -118,7 +118,7 @@ export class SweetPotato {
     if (!this.aboard || !this.left || hour < FROM || hour > UNTIL) return [];
     const at = this.truck.model.group.position, coming = this.queue.filter((c) => c.stage === 'coming' || c.stage === 'waiting').length, fast = Math.abs(this.truck.speed) > WALK;
     const next = this.singing || this.state.s.following === ROUND ? this.next() : null;
-    const detail = coming ? (Math.abs(this.truck.speed) > 0.5 ? `Stop! ${coming} ${coming > 1 ? 'people are' : 'person is'} coming` : `Serving. ${this.left} left`) : !this.singing ? `Put the song on. ${this.left} in the oven` : fast ? 'Slow down, to walking pace' : next && next.d > ROLLING || this.spot.n >= PATCH ? 'That is everyone here. On up the street' : `Nice and slow. ${this.left} in the oven`;
+    const detail = coming ? (Math.abs(this.truck.speed) > 0.5 ? `Stop! ${coming} ${coming > 1 ? 'people are' : 'person is'} coming` : `Serving. ${this.left} left`) : !this.singing ? `Put the song on. ${this.left} in the oven` : fast ? 'Slow down, to walking pace' : next && next.d > ROLLING || this.spot.n >= PATCH ? 'That\'s everyone here. Carry on up the street' : `Nice and slow. ${this.left} in the oven`;
     return [{ title: ROUND, detail, ready: false, x: next?.x ?? at.x, z: next?.z ?? at.z }];
   }
   private found: { x: number; z: number; d: number } | null = null; private since = 0;

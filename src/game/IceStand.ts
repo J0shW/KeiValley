@@ -10,16 +10,16 @@ import { Resident } from './Town';
 export type FlavourId = 'strawberry' | 'melon' | 'lemon' | 'blue' | 'isamu';
 export interface Flavour { id: FlavourId; name: string; note: string; color: string; tongue: string; after: string }
 export const FLAVOURS: Flavour[] = [
-  { id: 'strawberry', name: 'Strawberry', note: 'Red. The one everybody has first.', color: '#e2475a', tongue: 'red', after: 'It tastes the way strawberries think they taste.' },
-  { id: 'melon', name: 'Melon', note: 'Green. No melon was ever this green.', color: '#5fc060', tongue: 'green', after: 'Not much like a melon. Very much like summer.' },
-  { id: 'lemon', name: 'Lemon', note: 'Yellow, and it means it.', color: '#f3cf45', tongue: 'yellow', after: 'Your whole face closed, and then opened again.' },
-  { id: 'blue', name: 'Blue Hawaii', note: 'Nobody knows what it is a flavour of. Natsue has stopped asking.', color: '#4aa3e0', tongue: 'blue', after: 'It tastes blue.' },
+  { id: 'strawberry', name: 'Strawberry', note: 'Strawberry. The one most people have first.', color: '#e2475a', tongue: 'red', after: 'Very sweet, and very pink. The syrup collects at the bottom.' },
+  { id: 'melon', name: 'Melon', note: 'Melon. It\'s bright green.', color: '#5fc060', tongue: 'green', after: 'It doesn\'t taste much like melon. You\'d have it again.' },
+  { id: 'lemon', name: 'Lemon', note: 'Lemon, and she doesn\'t put much sugar in it.', color: '#f3cf45', tongue: 'yellow', after: 'It\'s so sour that your eyes water. It\'s good on a hot day.' },
+  { id: 'blue', name: 'Blue Hawaii', note: 'Blue. It\'s just called blue. Natsue doesn\'t know what\'s in it.', color: '#4aa3e0', tongue: 'blue', after: 'It tastes blue.' },
 ];
 /** For anybody who has been through all the others. */
-export const ISAMU: Flavour = { id: 'isamu', name: 'The Isamu', note: 'All four at once. Your grandfather\'s, every summer since 1968.', color: '#b05a9a', tongue: 'purple', after: 'Too much of everything. You can see why he never had just the one.' };
+export const ISAMU: Flavour = { id: 'isamu', name: 'The Isamu', note: 'All four at once. Your grandfather has had this every summer since 1968.', color: '#b05a9a', tongue: 'purple', after: 'It\'s far too much, and it\'s mostly syrup. You finish it.' };
 export const PRICE = 300;
 /** What people say when they see your tongue. */
-const REMARKS = ['Your tongue is {c}!', 'Shaved ice, was it? It is all over your mouth. {C}.', 'Hold on. Say "ah". {C}, I knew it.', 'You have been to Hino Beach. I can tell. {C}.'];
+const REMARKS = ['Your tongue is {c}!', 'Have you been having shaved ice? It\'s all round your mouth. {C}!', 'Stick your tongue out. {C}! I knew it!', 'You\'ve been to Hino Beach, haven\'t you? I can tell. {C}.'];
 
 const OPEN = 9.5, SHUT = 17.5, SEAT = 0.42;
 /** Mouthfuls, and seconds for each: how often a spoon goes up. */
@@ -52,9 +52,9 @@ export class IceStand {
       new Resident({ body: 'p-gran', name: 'Natsue', at: at(-5.6, 1.35, 0.15), hours, doing: ['idle', 'lookOut', 'stretch'], says: [[]] }, physics, this.group),
       new Resident({ body: 'p-student', name: 'A student', at: at(0.5, -5.2, Math.PI), hours: [[13, 16.5]], doing: ['sit'], says: [[]] }, physics, this.group),
       new Resident({ body: 'p-child', name: 'A small customer', at: at(-3.4, 3.7, -2.2), hours: [[10.5, 12.5], [15, 17]], doing: ['cheer', 'idle', 'lookOut'], says: [
-        ['I had blue. LOOK.', '...You have to look at my tongue. That is the whole point of blue.'],
-        ['It was shut for ever and ever. Mum said for ever.', 'Then a truck came.'],
-        ['If you eat it fast your head hurts. If you eat it slow it is soup.', 'I am still working it out.'],
+        ['I had blue. LOOK.', 'You have to look at my tongue! It\'s gone blue! Look!'],
+        ['It was shut for ages. Mum said it was never going to open.', 'Then a truck came.'],
+        ['If you eat it fast, your head hurts, and if you eat it slowly, it melts.', 'I\'m still choosing.'],
       ] }, physics, this.group),
     ];
     const [, , child] = this.folk;

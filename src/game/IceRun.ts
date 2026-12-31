@@ -18,17 +18,17 @@ import type { State } from './State';
 interface Wish { to: PlaceId; n: number; title: string; note: string; thanks: string; /** How fast it melts, packed the way this one is. */ pack?: number }
 /** Who wants ice, on a day like this. */
 const WISHES: Wish[] = [
-  { to: 'beach', n: 3, title: 'Shaved ice at the beach', note: 'Ono has a queue already, and nothing to shave.', thanks: 'Ono has started on the strawberry.' },
-  { to: 'cafe', n: 2, title: 'Iced coffee at the café', note: 'Sachiko says the machine has given up, and so has she.', thanks: 'Sachiko put a glass by for you.' },
-  { to: 'market', n: 3, title: 'Ice for the catch', note: 'Genzo has mackerel out in this. Mackerel do not wait.', thanks: 'Genzo nodded. Twice.' },
-  { to: 'restaurant', n: 2, title: 'Cold noodles tonight', note: 'Umeda serves them on a block of ice. It has to be a block.', thanks: 'Umeda is already sharpening something.' },
-  { to: 'school', n: 2, title: 'Sports day', note: 'Forty minutes of running, in this. Aoi wants something cold at the end of it.', thanks: 'Ten children tried to lick it at once.' },
-  { to: 'easthouse', n: 1, title: 'For a fever', note: 'Nothing serious. A small block, as quick as you can.', thanks: 'They have chipped a corner off already.' },
-  { to: 'farm', n: 2, title: 'Barley tea for the farm', note: 'Tomoe has everybody out in the beans. They are drinking it warm.', thanks: 'The whole field stopped to look.' },
-  { to: 'onsen', n: 3, title: 'Ice for the inn', note: 'All the way over the bridge. Setsu says the guests come out of the water and go straight back to being hot.', thanks: 'Setsu could not believe there was any left.' },
+  { to: 'beach', n: 3, title: 'Shaved ice at the beach', note: 'Ono has a queue at his stand already, and no ice.', thanks: 'Ono is serving already. The first one\'s strawberry.' },
+  { to: 'cafe', n: 2, title: 'Iced coffee at the café', note: 'The café\'s ice machine has broken, and it\'s thirty-three degrees in there.', thanks: 'Sachiko has made you an iced coffee, and won\'t take any money for it.' },
+  { to: 'market', n: 3, title: 'Ice for the catch', note: 'Genzo has a catch of mackerel on the quay, and nothing to keep it cold.', thanks: 'Genzo nodded. Twice.' },
+  { to: 'restaurant', n: 2, title: 'Cold noodles tonight', note: 'Umeda serves his raw fish on a block of ice. He says cubes won\'t do.', thanks: 'Umeda is sharpening his knives already.' },
+  { to: 'school', n: 2, title: 'Sports day', note: 'The children have sports day this afternoon, and Aoi wants something cold for the end.', thanks: 'All of them tried to lick it at once.' },
+  { to: 'easthouse', n: 1, title: 'For a fever', note: 'Somebody has a fever, and they need a small block, as quickly as you can.', thanks: 'They\'ve broken off a piece already. Thank you.' },
+  { to: 'farm', n: 2, title: 'Barley tea for the farm', note: 'Tomoe has everybody out picking beans, and the water\'s gone warm.', thanks: 'The whole field stopped work to have a cold drink.' },
+  { to: 'onsen', n: 3, title: 'Ice for the inn', note: 'Setsu wants cold drinks for guests coming out of the bath. It\'s a long way, over the bridge.', thanks: 'Setsu couldn\'t believe how much of it was left.' },
 ];
 /** The hut you mended. A long way for a block of ice, so it goes in sawdust. */
-const STAND: Wish = { to: 'icehut', n: 3, title: 'Ice for the stand', note: 'Natsue at Hino Beach, over the bridge and all the way round. Packed in sawdust, so it keeps.', thanks: 'Natsue says yours is free today.', pack: 0.4 };
+const STAND: Wish = { to: 'icehut', n: 3, title: 'Ice for the stand', note: 'Natsue at Hino Beach, over the bridge and all the way round. It\'s packed in sawdust, so it\'ll keep.', thanks: 'Natsue says you can have a shaved ice for nothing today.', pack: 0.4 };
 /** Orders are taken while the ice house is open. Deliver them any time that day. */
 const OPEN = 6, SHUT = 17;
 const JOB = 'ice', NAME = 'Ice run';

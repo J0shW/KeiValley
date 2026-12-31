@@ -6,9 +6,9 @@ import { TALK } from './seasonal';
 import type { Bond, State } from './State';
 
 const THANKS = {
-  love: ['For me? This is my favourite. How did you know?', 'Oh, you remembered. Look at that.', 'You could not have picked better if I had written it down.'],
-  like: ['How kind. I will put this to good use.', 'Well, that is lovely. Thank you.', 'I was just thinking about one of these.'],
-  fine: ['Thank you. It is nice to be thought of.', 'That is kind. I am sure I will find a use for it.', 'A present! You did not need to do that.'],
+  love: ['For me? This is my favourite! How did you know?', 'You remembered! That\'s really kind of you.', 'I couldn\'t have picked better myself. Thank you.'],
+  like: ['That\'s kind. I\'ll use this tonight.', 'Oh, lovely. Thank you.', 'I was just about to go out and get some.'],
+  fine: ['Thank you. It\'s nice of you to think of me.', 'That\'s kind. I\'m sure I\'ll find a use for it.', 'A present! You didn\'t have to do that.'],
 };
 
 /** How well you know everyone. It only ever goes up. */

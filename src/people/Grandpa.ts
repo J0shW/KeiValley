@@ -12,27 +12,27 @@ export type Whereabouts = 'away' | 'landing' | 'riding' | 'home';
 
 /** Things he says about your driving, and what sets him off. */
 const REMARKS = {
-  knock: ['That was the wall. The wall was there first.', 'She felt that. So did I.', 'Eleven hundred kilometres on foot, and I was not hit once.'],
-  fast: ['Is there a fire? Then why are we going like this?', 'The sea will still be there. It is very reliable.', 'I can hear the tyres. You should not be able to HEAR the tyres.'],
+  knock: ['That was a wall. It was there first.', 'She felt that. So did I.', 'Eleven hundred kilometres on foot, and I wasn\'t hit once.'],
+  fast: ['Is there a fire? Then why are we going like this?', 'Slow down. The sea\'s not going anywhere.', 'I can hear the tyres. You shouldn\'t be able to HEAR the tyres.'],
   slow: ['I walked faster than this. With a stick.', 'There was a snail at Temple 40. You would have liked each other.'],
-  brake: ['My hat! Mind my hat.', 'Gently. There might be eggs. There are not, but there might be.'],
-  rough: ['That is grass. The road is the grey part.', 'I took this short cut once. In 1987. Once.'],
-  reverse: ['Use the mirrors. I did not polish them for the scenery.', 'Left hand down. The OTHER left.'],
-  horn: ['Let me do it. Go on. Ha!', 'That is the first thing I have missed out loud.'],
-  hill: ['Second. SECOND. ...There she is.', 'She will do it. She always complains, and she always does it.'],
-  quiet: ['You clean the windscreen. I never cleaned the windscreen.', 'Who put it on THAT station? ...Leave it. It is all right.', 'She pulls to the left a little. ...You have noticed. Good.', 'You wave at people. Nobody taught you that.', 'I used to sit on that side. It looks different from here.', 'You know, I could not have told you which day it is. It has been marvellous.'],
+  brake: ['My hat! Mind my hat.', 'Gently. There might be eggs. There aren\'t, but there might be.'],
+  rough: ['That\'s grass. The road\'s the grey part.', 'I took this short cut once. In 1987. Once.'],
+  reverse: ['Use the mirrors. I didn\'t polish them for the scenery.', 'Left hand down. The OTHER left.'],
+  horn: ['Let me do it. Go on. Ha!', 'I\'ve missed that. I didn\'t think I\'d say it out loud.'],
+  hill: ['Second. SECOND. ...There she is.', 'She\'ll do it. She always complains, and she always does it.'],
+  quiet: ['You clean the windscreen. I never cleaned the windscreen.', 'Who put it on THAT station? ...Leave it. It\'s all right.', 'She pulls to the left a little. ...You\'ve noticed. Good.', 'You wave at people. Nobody taught you that.', 'I used to sit on that side. It looks different from here.', 'You know, I couldn\'t have told you which day it is. It\'s been marvellous.'],
 };
 type Cause = keyof typeof REMARKS;
 
 /** What he has to say of an evening, once he's home. */
 const AT_HOME = [
-  ['Have you got a load on? No? Then sit down a minute.', 'I have been looking at this harbour for eighty-three years. They keep moving it when I am not watching.'],
-  ['I had a look under the bonnet while you were asleep. I did not touch anything. I touched one thing.'],
+  ['Have you got a load on? No? Then sit down a minute.', 'I\'ve been looking at this harbour for eighty-three years. They keep moving it when I\'m not watching.'],
+  ['I had a look under the bonnet while you were asleep. I didn\'t touch anything. I touched one thing.'],
   ['Eighty-eight temples, and do you know what I thought about? That third stair. I must see to that third stair.'],
-  ['Genzo came by. We sat here for an hour. He said "hm" twice. It was the best conversation I have had in years.'],
-  ['The doctor says no driving. He did not say anything about telling somebody else how to drive.'],
-  ['People keep thanking me for things you did. I have decided to let them.'],
-  ['Go on, go on. The board will be full. It is always full. That is the good part.'],
+  ['Genzo came by. We sat here for an hour. He said "hm" twice. It was the best conversation I\'ve had in years.'],
+  ['The doctor says no driving. He didn\'t say anything about telling somebody else how to drive.'],
+  ['People keep thanking me for things you did. I\'ve decided to let them.'],
+  ['Go on, go on. The board will be full. It\'s always full. That\'s the good part.'],
 ];
 /** Sitting side by side on the way across. */
 export const ON_THE_WATER = [

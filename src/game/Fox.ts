@@ -14,7 +14,7 @@ export const FRIEND = ROOM.length - 1;
 type Gift = { good: GoodId; n: number } | { money: number } | { charm: true };
 const GIFTS: Gift[] = [{ good: 'chestnut', n: 3 }, { good: 'mushroom', n: 3 }, { money: 500 }, { good: 'herb', n: 4 }, { charm: true }];
 const LATER: Gift[] = [{ good: 'mushroom', n: 2 }, { good: 'chestnut', n: 3 }, { good: 'persimmon', n: 2 }, { good: 'flower', n: 3 }];
-const NOTES = ['It ate with one ear on you the whole time.', 'It took a step nearer before it ate. Then it pretended that it had not.', 'It sat down afterwards, and washed one paw. It seems you are allowed to watch.', 'It yawned. You have seen all of its teeth now, and it does not mind.', 'It looked at the gates, and at your hands, for quite a long time.'];
+const NOTES = ['It ate quickly, and watched you the whole time.', 'It came a step closer before it ate.', 'It sat down when it had finished, and washed its paws. It isn\'t worried about you any more.', 'It yawned, and lay down to watch you.', 'It sniffed the new paint on the gates, and then it sniffed your hands.'];
 
 export const STONE = { x: 3.7, z: -1.4 };
 const at = (x: number, z: number) => by('foxshrine', x, z);
@@ -55,7 +55,7 @@ export class Fox {
     const { gift, treat, log } = this;
     if (gift) {
       log.owes = false;
-      this.onTake(gift, 'charm' in gift ? 'A small red bell on a string, very old, with toothmarks. It would look right hanging in the truck.' : 'money' in gift ? 'A coin, licked clean. You would rather not know where it was.' : `${gift.n} ${GOODS[gift.good].many}, in a neat row. Nobody is about.`);
+      this.onTake(gift, 'charm' in gift ? 'A small red bell on a string, very old, with toothmarks. You could hang it in the truck.' : 'money' in gift ? 'A coin, licked clean' : `${gift.n} ${GOODS[gift.good].many}, in a neat row. Nobody is about.`);
     } else if (treat) { this.state.take(treat, 1); log.out = treat; this.shy = Math.min(this.shy, 3); this.onLeave(treat); }
     else this.onLook();
   }

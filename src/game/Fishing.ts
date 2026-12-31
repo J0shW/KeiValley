@@ -115,7 +115,7 @@ export class Fishing {
     this.onSplash(true);
     this.phase = 'show'; this.t = 0;
     const name = GOODS[kind].name, title = name[0].toUpperCase() + name.slice(1);
-    if (!this.state.add(kind, 1)) { this.say(`${title}, ${cm} cm. No room in the bag, so back it goes`); } else this.say(`${title}, ${cm} cm${!best ? '. A first!' : cm > best ? '. Your biggest yet!' : ''}`);
+    if (!this.state.add(kind, 1)) { this.say(`${title}, ${cm} cm. Your bag is full, so you let it go`); } else this.say(`${title}, ${cm} cm${!best ? '. A first!' : cm > best ? '. Your biggest yet!' : ''}`);
     this.state.s.caught[kind] = Math.max(best, cm);
     this.onCatch();
     const g = mergeGeometries(fishParts(kind, 0.75 + (cm - a) / (b - a) * 0.5).map(({ g, color }) => tinted(g, color)))!;

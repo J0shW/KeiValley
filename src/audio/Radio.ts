@@ -121,9 +121,9 @@ export class Radio {
   /** An address typed in by hand. Says what's wrong with it, if anything is. */
   address(raw: string): string | null {
     let url: URL;
-    try { url = new URL(raw.trim()); } catch { return 'That does not look like an address.'; }
-    if (/(^|\.)(spotify|youtube|youtu|music\.apple|soundcloud|deezer|tidal)\.(com|be)$/.test(url.hostname)) return 'That is a page, not a station. Play it in its own app, and pick "Your own music app" above.';
-    if (url.protocol !== 'https:') return 'It has to begin with https. Browsers will not play the older kind here.';
+    try { url = new URL(raw.trim()); } catch { return 'That doesn\'t look like an address.'; }
+    if (/(^|\.)(spotify|youtube|youtu|music\.apple|soundcloud|deezer|tidal)\.(com|be)$/.test(url.hostname)) return 'That\'s a page, not a station. Play it in its own app, and pick "Your own music app" above.';
+    if (url.protocol !== 'https:') return 'It has to begin with https. Browsers won\'t play the older kind here.';
     const s: Station = { id: url.href, name: url.hostname.replace(/^www\./, ''), url: url.href, about: 'Added by you' };
     this.keep(s); this.tune(s);
     return null;
