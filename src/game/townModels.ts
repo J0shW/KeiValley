@@ -73,10 +73,10 @@ export const TOWN_MODELS: Record<ChangeId, (kit: Kit, on: boolean, ground: Groun
     if (!on) return;
     kit.at(0, QUAY.y, 0, 0, () => { LAMPS.forEach((x, i) => planter(kit, x + 1.35, POST, 1.7, true, i * 3)); });
     const r = seeded(5);
-    for (let i = 0; i < 74; i++) { const x = 38 + (i / 74) * 64, z = 127.6 + Math.sin(x * 0.4) * 0.7 + (r() - 0.5) * 1.3; if (Math.abs(x - 62.5) < 3.6) continue; kit.at(x, ground(x, z), z, r() * 6, () => plant(kit, i, i % 5 !== 0, 1.1 + r() * 0.5)); }
+    for (let i = 0; i < 74; i++) { const x = 38 + (i / 74) * 57, z = 127.6 + Math.sin(x * 0.4) * 0.7 + (r() - 0.5) * 1.3; if (Math.abs(x - 62.2) < 4.4) continue; kit.at(x, ground(x, z), z, r() * 6, () => plant(kit, i, i % 5 !== 0, 1.1 + r() * 0.5)); }
   },
   boats: (kit, on) => {
-    if (on) kit.at(0, QUAY.y, 0, 0, () => { netPile(kit, 91.6, 146.2, 1.1); crateStack(kit, 85.6, 146.5, 4); crateStack(kit, 85.1, 146.3, 2); kit.cyl('plain', '#4a86a0', 0.3, 0.26, 0.55, 84.3, 0.28, 146.4, { seg: 12, thin: true }); });
+    if (on) kit.at(0, QUAY.y, 0, 0, () => { netPile(kit, 90.95, 146.3, 0.95); crateStack(kit, 85.6, 146.5, 4); crateStack(kit, 85.1, 146.3, 2); kit.cyl('plain', '#4a86a0', 0.3, 0.26, 0.55, 84.3, 0.28, 146.4, { seg: 12, thin: true }); });
   },
   kubo: (kit, on, ground) => kubo(kit, ground, () => {
     if (!on) {

@@ -1,6 +1,6 @@
 import type { CargoKind } from '../cargo/CrateModels';
 import type { VillagerId } from '../people/cast';
-import { by } from '../world/layout';
+import { by, inGarden } from '../world/layout';
 
 export type Need = Partial<Record<CargoKind, number>>;
 /** One round of work: what it takes, and what your hands are doing. */
@@ -78,7 +78,7 @@ export const FIXES: Fix[] = [
   },
   {
     id: 'shrinelights', title: 'Lanterns for the shrine', kind: 'fit', at: by('shrine', 3.4, 9), where: 'the shrine', sight: 'the bare posts', who: 'priest', tier: 1,
-    notice: ['Eight bare posts, where lanterns used to hang.', 'It needs bamboo for the frames, and a box of lamps.'],
+    notice: ['Six bare posts, where lanterns used to hang.', 'It needs bamboo for the frames, and a box of lamps.'],
     ask: ['There used to be lanterns up here. The fishermen steered by them. I looked it up, and we stopped lighting them to save money.', 'I\'ve put a little aside. Bamboo from the tea hills and a box of lamps from Kitaura would be enough. I\'m afraid you\'d have to carry them up the steps.'],
     thanks: ['Come down to the harbour with me tonight, and look back up. I want to see it from there.', 'I\'ve put the paper fortunes out again, too, now there\'s light to read them by. It\'s a hundred yen, one a night. If you get a bad one, tie it to the rack and leave it here.'],
     stages: [{ need: { bamboo: 1, bulbs: 1 }, was: { lumber: 1, bulbs: 1 }, verb: 'Hang the lanterns' }], after: 'The shrine lanterns are lit, and you can see them from the sea. You can draw a paper fortune there after dark.',
@@ -149,7 +149,7 @@ export const FIXES: Fix[] = [
     ], after: 'The coast boat is running again, between Minato, Kitaura and Cape Hino.',
   },
   {
-    id: 'seagarden', title: 'A garden by the harbour', kind: 'project', at: { x: -4, z: 137 }, where: 'the empty ground by the harbour', sight: 'the pegs and string', who: 'riku', tier: 1, all: ['riku', 'haru', 'genzo', 'mika', 'sachiko', 'umeda'],
+    id: 'seagarden', title: 'A garden by the harbour', kind: 'project', at: inGarden(10.2, 0), where: 'the empty ground by the harbour', sight: 'the pegs and string', who: 'riku', tier: 1, all: ['riku', 'haru', 'genzo', 'mika', 'sachiko', 'umeda'],
     notice: ['Somebody\'s marked out a garden here with pegs and string. There\'s a drawing, in felt-tip.', 'It needs three loads. Timber for the beds, then benches and paint, then lights.'],
     ask: ['You know that empty ground past the hall? It\'s where the ferry queue used to stand. Nobody goes there now, and it\'s a bit sad.', 'We had a vote, and we want to make it a garden. Everybody\'s going to plant something. We just can\'t move the timber. Could you?'],
     thanks: ['It\'s finished! It looks just like the drawing!', 'My mum used to wave people off from there. Last night she sat on the bench until it got dark. Thank you.'],

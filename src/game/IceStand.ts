@@ -26,7 +26,7 @@ const OPEN = 9.5, SHUT = 17.5, SEAT = 0.42;
 const BITES = 6, EACH = (Math.PI * 2) / 0.9;
 const at = (x: number, z: number, yaw = 0) => by('beachstop', x, z, yaw);
 /** Where you sit, looking out to sea, and where you find yourself on getting up. */
-const PLACE = at(-0.35, -5.2, Math.PI), UP = at(-0.35, -6.1, Math.PI), COUNTER = at(-5.32, 3.08);
+const PLACE = at(-1.05, -5.2, Math.PI), UP = at(-1.05, -6.1, Math.PI), COUNTER = at(-5.32, 3.08);
 
 /** The hut on Hino Beach, once somebody has mended it. Every summer day, until the sun gets low. */
 export class IceStand {
@@ -50,7 +50,7 @@ export class IceStand {
     const hours: [number, number][] = [[OPEN, SHUT]];
     this.folk = [
       new Resident({ body: 'p-gran', name: 'Natsue', at: at(-5.6, 1.35, 0.15), hours, doing: ['idle', 'lookOut', 'stretch'], says: [[]] }, physics, this.group),
-      new Resident({ body: 'p-student', name: 'A student', at: at(0.5, -5.2, Math.PI), hours: [[13, 16.5]], doing: ['sit'], says: [[]] }, physics, this.group),
+      new Resident({ body: 'p-student', name: 'A student', at: at(-0.2, -5.2, Math.PI), hours: [[13, 16.5]], doing: ['sit'], says: [[]] }, physics, this.group),
       new Resident({ body: 'p-child', name: 'A small customer', at: at(-3.4, 3.7, -2.2), hours: [[10.5, 12.5], [15, 17]], doing: ['cheer', 'idle', 'lookOut'], says: [
         ['I had blue. LOOK.', 'You have to look at my tongue! It\'s gone blue! Look!'],
         ['It was shut for ages. Mum said it was never going to open.', 'Then a truck came.'],

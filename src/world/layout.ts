@@ -188,6 +188,10 @@ export interface Quay { x0: number; x1: number; z0: number; z1: number; y: numbe
 export const QUAY: Quay = { x0: 23, x1: 113, z0: 131, z1: 149, y: 1.7 };
 /** The bus shelter at West Beach, where the coast road puts it. */
 export const SHELTER = { x: -205.107, z: 18.005, rot: 2.0224 };
+/** The middle of the garden the village makes by the harbour, on the open ground behind the houses. Its long side faces the sea. */
+export const GARDEN = { x: 4.8, z: 144.6, yaw: 0.25 };
+/** A place in the garden on the map. */
+export const inGarden = (x: number, z: number, yaw = 0) => ({ x: GARDEN.x + x * Math.cos(GARDEN.yaw) + z * Math.sin(GARDEN.yaw), z: GARDEN.z - x * Math.sin(GARDEN.yaw) + z * Math.cos(GARDEN.yaw), yaw: GARDEN.yaw + yaw });
 /** The bench by the paddies at Nogawa, looking across the water. */
 export const PADDY_BENCH = { x: -32, z: -1327.2, yaw: 1.87 };
 export const PIER = { x: 74, z0: 149, z1: 186, width: 4.4 };

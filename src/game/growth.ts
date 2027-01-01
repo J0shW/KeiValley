@@ -48,7 +48,7 @@ export const GROWTH: Change[] = [
     news: 'Two more fishing boats have come to stay in the harbour',
     note: 'Two more boats in the harbour. They heard there was a truck here to take their fish.',
     folk: [
-      { body: 'p-fisher', name: 'Captain Mori', at: { x: 87.6, z: 146.4, yaw: 2.6 }, hours: [[5, 11], [15.5, 18.5]], doing: ['drink', 'lookOut', 'idle'], says: [
+      { body: 'p-fisher', name: 'Captain Mori', at: { x: 87, z: 145.5, yaw: 2.6 }, hours: [[5, 11], [15.5, 18.5]], doing: ['drink', 'lookOut', 'idle'], says: [
         ['I kept my boat in Hamasaki for eleven years. It\'s a bigger harbour, but I had nobody to talk to.', 'Genzo said good morning to me today. My mate says he doesn\'t do that for everybody.'],
         ['You\'ve got the truck! That\'s why we moved. My wife wouldn\'t let me until I\'d rung up to check.', 'There\'s no use catching fish if you can\'t get them to anybody.'],
         ['It\'s quiet here. I can hear if a rope\'s working loose. I sleep better for it.'],
@@ -115,12 +115,12 @@ export const GROWTH: Change[] = [
     news: 'The county has given Minato a bus stop. Riku has been out to look at it six times',
     note: 'A bus stop on the harbour road, with two buses a day.',
     folk: [
-      { body: 'p-tourist', name: 'A visitor', at: { x: 65.7, z: 125.5, yaw: 2.4 }, hours: [[9.5, 17]], doing: ['lookOut', 'idle', 'stretch'], says: [
+      { body: 'p-tourist', name: 'A visitor', at: { x: 66.7, z: 125.3, yaw: 2.4 }, hours: [[9.5, 17]], doing: ['lookOut', 'idle', 'stretch'], says: [
         ['Excuse me, is this the village with the little white truck? I saw a picture of it, and I wanted to come.', 'Is that it? Is that you? Could I take a photo?'],
         ['I meant to stay for an hour. I\'ve missed two buses now, and I don\'t mind at all.'],
         ['There\'s a whale painted on that shed! Did children do that? It\'s wonderful.'],
       ] },
-      { body: 'p-gramps', name: 'Mr. Tani', at: { x: 59.4, z: 125.6, yaw: 2.9 }, hours: [[7, 11], [14, 16.5]], doing: ['lookOut', 'idle'], says: [
+      { body: 'p-gramps', name: 'Mr. Tani', at: { x: 59.4, z: 125.6, yaw: 2.9 }, up: 0.05, hours: [[7, 11], [14, 16.5]], doing: ['lookOut', 'idle'], says: [
         ['I don\'t need to go anywhere. I just like to see who gets off.'],
         ['Isamu wrote to the county five times, asking for a stop here. The first letter was in 1974. I\'d love to see his face.'],
       ] },

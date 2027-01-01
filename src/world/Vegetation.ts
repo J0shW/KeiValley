@@ -216,7 +216,7 @@ export function buildVegetation(terrain: Terrain, physics: Physics, parent: Grou
   // Specimen trees: shade by the house, the big camphor at the crossroads, the shrine's guardian
   for (const [k, x, z, s] of [
     ['cherry', 57.5, 100.4, 1.05], ['broadleaf', 80.5, 102.5, 0.8], ['broadleaf', -48.5, 24, 1.15], ['broadleaf', -67.5, 24, 1.1], ['cherry', 19, 103, 0.85],
-    ['broadleaf', 59.5, 72, 1.3], ['cherry', 103, 88, 1.05], ['broadleaf', -7, 60, 1.2], ['pine', -106.5, 210.5, 0.9], ['broadleaf', 143, 104, 0.9], ['pine', 14, 141, 1], ['pine', -194, 20, 1], ['pine', -196, 58, 1.1],
+    ['broadleaf', 59.5, 72, 1.3], ['cherry', 103, 88, 1.05], ['broadleaf', -7, 60, 1.2], ['pine', -106.5, 210.5, 0.9], ['broadleaf', 143, 104, 0.9], ['pine', 18.4, 147, 1], ['pine', -194, 20, 1], ['pine', -196, 58, 1.1],
   ] as [TreeKind | 'cherry', number, number, number][]) plant(k, x, z, s);
   // Rows of cherries along the roads people walk, planted by somebody's great-grandparents
   for (const [id, from, to, side, gap] of [['coast', [-60, 156], [-12, 128], 1, 9], ['coast', [-12, 128], [-60, 156], -1, 9], ['farm', [-150, 52], [-90, 49], -1, 10], ['farm', [-30, 47], [0, 52], 1, 9], ['lane', [112, 104], [70, 94], -1, 9], ['paddy', [-81, 140], [-80, 70], 1, 11], ['coast', [-190, 90], [-180, 132], -1, 10]] as [string, [number, number], [number, number], number, number][]) {

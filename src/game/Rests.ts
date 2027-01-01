@@ -6,7 +6,7 @@ import { SITTING } from '../player/rig';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { clamp, damp, lerp } from '../core/math';
 import type { Dust } from '../world/Dust';
-import { by, PADDY_BENCH, SHELTER } from '../world/layout';
+import { by, inGarden, PADDY_BENCH, SHELTER } from '../world/layout';
 import { season, type SeasonId } from '../world/Season';
 import type { Spot, Spots } from '../interaction/Spots';
 import { Villager } from '../people/Villager';
@@ -39,7 +39,7 @@ const off = (o: { x: number; z: number }, r: number, x: number, z: number, yaw =
 const RESTS: Rest[] = [
   { id: 'coffee', fix: 'cafeseats', from: by('cafe', 2.4, 4.6, 0.6), r: 1.8, within: 7.6, at: by('cafe', 0.8, 4.4), seat: 0.475, doing: 'drink', side: 0.35, pitch: 0.2 },
   { id: 'view', fix: 'passrail', from: by('passview', 5, -4.34, Math.PI), r: 1.9, at: by('passview', 5, -4.36, Math.PI), seat: 0, doing: 'lean', side: 0.22, pitch: 0.06 },
-  { id: 'garden', fix: 'seagarden', within: 5, from: { x: -6.17, z: 147.5, yaw: 0 }, r: 1.7, at: { x: -6.17, z: 146.62, yaw: 0 }, seat: 0.465, doing: 'sit', side: 0.3, pitch: 0.14 },
+  { id: 'garden', fix: 'seagarden', within: 5, from: inGarden(-2.17, 4.2), r: 1.7, at: inGarden(-2.17, 3.42), seat: 0.465, doing: 'sit', side: 0.3, pitch: 0.14 },
   // In up to the chin, so the seat is well below the ground
   { id: 'bath', fix: 'landslip', from: by('onsen', 5.4, 2.4, Math.PI), r: 2.4, at: by('onsen', 9.3, -2.7, -0.12), seat: -0.25, doing: 'sit', side: 0.1, pitch: 0.2 },
   { id: 'cone', fix: 'stationseats', within: 4.6, from: by('station', -8.9, 4.9, 0.5), r: 1.9, at: by('station', -7.54, 5.27, -0.07), seat: 0.475, doing: 'drink', side: 0.35, pitch: 0.2 },
