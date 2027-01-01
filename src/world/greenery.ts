@@ -1,4 +1,4 @@
-import { BufferAttribute, CatmullRomCurve3, IcosahedronGeometry, SphereGeometry, TubeGeometry, Vector3, type BufferGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, IcosahedronGeometry, SphereGeometry, TubeGeometry, Vector3 } from 'three';
 import { seeded } from '../core/math';
 import { CardBuilder } from './cards';
 import type { Kit } from './Kit';
@@ -23,6 +23,25 @@ export function leafy(kit: Kit, x: number, y: number, z: number, r: number, n: n
 }
 /** A flower head made of a lot of small flowers. */
 export const bloom = (kit: Kit, color: string, r: number, x: number, y: number, z: number) => kit.geo('florets', color, head().scale(r, r, r), x, y, z, { ry: x * 9 + z * 5 });
+
+/** Long leaves from one root, folded down the middle and bending over. */
+export function blades(kit: Kit, n: number, size: number) {
+  const pos: number[] = [], idx: number[] = [], shade: number[] = [];
+  for (let j = 0; j < 8; j++) {
+    const a = j * 2.4 + n, c = Math.cos(a), s = Math.sin(a), l = (0.19 + ((j * 3 + n) % 4) * 0.028) * size, up = 0.9 + ((j * 5 + n) % 3) * 0.28, o = pos.length / 3;
+    for (let i = 0; i <= 4; i++) { const t = i / 4, r = Math.cos(up) * l * t + t * t * l * 0.5, y = Math.sin(up) * l * t * (1 - t * 0.42), w = 0.03 * size * Math.sin(Math.PI * Math.min(0.97, 0.16 + t * 0.84)); for (const e of [-1, 0, 1]) { pos.push(c * r - s * w * e, y + (e ? w * 0.45 : 0), s * r + c * w * e); shade.push(0.55 + t * 0.45 - (e ? 0 : 0.1)); } }
+    for (let i = 0; i < 4; i++) for (const e of [0, 1]) { const q = o + i * 3 + e; idx.push(q, q + 1, q + 3, q + 1, q + 4, q + 3, q, q + 3, q + 1, q + 1, q + 3, q + 4); }
+  }
+  kit.geo('plain', ['#5b9138', '#4b7f32', '#6c9f42'][((n % 3) + 3) % 3], petal(pos, idx, shade));
+}
+/** Lit from above whichever side of it you're on. */
+function petal(pos: number[], idx: number[], shade: number[]) { const g = new BufferGeometry(), up = new Float32Array(pos.length); for (let i = 1; i < up.length; i += 3) { up[i] = 0.94; up[i - 1] = pos[i - 1] * 1.5; up[i + 1] = pos[i + 1] * 1.5; } g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(up, 3)); g.setAttribute('shade', new BufferAttribute(new Float32Array(shade), 1)); g.setIndex(idx); return g; }
+/** One flower with its petals open, tipped over to look at you. */
+export function openFlower(kit: Kit, color: string, r: number, x: number, y: number, z: number, tip = 0) {
+  const pos: number[] = [], idx: number[] = [], shade: number[] = [], n = 9;
+  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), o = pos.length / 3; for (const [d, w, h, l] of [[0.16, 0, 0, 0.7], [0.62, 0.26, 0.13, 0.9], [0.62, -0.26, 0.13, 0.9], [0.97, 0.13, 0.1, 1.08], [0.97, -0.13, 0.1, 1.08]]) { pos.push((c * d - s * w) * r, h * r, (s * d + c * w) * r); shade.push(l); } for (const f of [[0, 1, 2], [1, 3, 2], [2, 3, 4]]) idx.push(o + f[0], o + f[1], o + f[2], o + f[0], o + f[2], o + f[1]); }
+  kit.geo('plain', color, petal(pos, idx, shade), x, y, z, { rz: -tip, ry: x * 40 }); kit.geo('plain', '#e2b43c', new SphereGeometry(r * 0.25, 7, 4).scale(1, 0.6, 1), x + Math.sin(tip) * r * 0.1, y + r * 0.1, z);
+}
 
 /** A hedge that gets trimmed: dark inside, and leaves all over the top and sides. */
 export function hedge(kit: Kit, w: number, h: number, d: number, x: number, y: number, z: number, color = '#5f7f3c', ry = 0) {

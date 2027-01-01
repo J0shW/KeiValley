@@ -9,6 +9,7 @@ import { board, crates } from '../world/MainlandBuildings';
 import { registerSign } from '../world/materials';
 import { signTexture } from '../world/textures';
 import { lantern } from '../world/VillageBuildings';
+import { blades, bloom, openFlower } from '../world/greenery';
 
 type Ground = (x: number, z: number) => number;
 /** Draws a job as it stands: `built` rounds finished, and whether that's all of them. */
@@ -69,10 +70,10 @@ function planter(kit: Kit, x: number, z: number, w: number, full: boolean, seed 
 }
 /** A handful of leaves with flowers standing up out of them. */
 export function plant(kit: Kit, k: number, flowers: boolean, size: number) {
-  for (let j = 0; j < 6; j++) kit.at(0, 0, 0, j * 1.05 + k, () => kit.geo('plain', ['#5e8f45', '#4e7d3a', '#6f9e4d'][(j + k) % 3], new SphereGeometry(1, 6, 4).scale(0.17 * size, 0.012, 0.05), 0.12 * size, 0.09 * size, 0, { rz: 0.55 + (j % 3) * 0.2 }));
+  blades(kit, k, size);
   if (flowers) for (let j = 0; j < 3; j++) {
-    const a = k + j * 2.1, h = (0.24 + ((k + j) % 4) * 0.06) * size, x = Math.cos(a) * 0.09, z = Math.sin(a) * 0.09;
-    kit.box('plain', '#5e8f45', 0.012, h, 0.012, x, h / 2, z); kit.geo('plain', PETALS[k % 5], new SphereGeometry(0.052, 7, 4).scale(1, 0.5, 1), x, h, z); kit.geo('plain', '#f2d060', new SphereGeometry(0.018, 5, 4), x, h + 0.022, z);
+    const a = k + j * 2.1, h = (0.24 + ((k + j) % 4) * 0.06) * size, lean = 0.1 + (j % 3) * 0.05, color = PETALS[k % 5];
+    kit.at(0, 0, 0, a, () => { kit.cyl('plain', '#5e8f45', 0.0045, 0.006, h, 0.05 + lean * h / 2, h / 2, 0, { rz: -lean, seg: 5 }); if ((k + Math.floor(k / 3)) % 3 === 2) bloom(kit, color, 0.055 * size, 0.05 + lean * h, h, 0); else openFlower(kit, color, 0.062 * size, 0.05 + lean * h, h, 0, lean * 2 + 0.15); });
   }
 }
 function table(kit: Kit, x: number, z: number, cloth: string, shade?: string) {
