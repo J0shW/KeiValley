@@ -41,6 +41,8 @@ const BANK = 3;
 /** A stretch of road that leaves the ground. */
 export interface Span { road: Road; kind: 'bridge' | 'tunnel'; from: number; to: number; box: Box; /** Metres built beyond each end. */ out: number }
 
+/** Is there a plot within `gap` of here? */
+export const sitesNear = (land: Land, x: number, z: number, gap: number) => land.sites.some((s) => Math.hypot(s.x - x, s.z - z) < 30 && rectDistance(x, z, s) < gap);
 /** Signed distance to a rotated rectangle (negative inside). */
 export function rectDistance(x: number, z: number, s: Pick<Site, 'x' | 'z' | 'w' | 'd' | 'rot'>) {
   const c = Math.cos(s.rot), n = Math.sin(s.rot);

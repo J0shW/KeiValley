@@ -4,10 +4,11 @@ import {
 } from 'three';
 import { signFace } from './Buildings';
 import type { Kit } from './Kit';
-import { QUAY, SITES, type RoadDef } from './layout';
+import { QUAY, SITES, type RoadDef, type XZ } from './layout';
 import { registerSign, roadMaterial } from './materials';
 import type { Road } from './Road';
 import type { Terrain } from './Terrain';
+import { before, wayTo, type Place } from './Signposts';
 import { showing, type Junction } from './Junctions';
 import { heightOf, roadSurface, signTexture } from './textures';
 
@@ -244,6 +245,17 @@ export function buildGuardRails(kit: Kit, terrain: Terrain) {
   }
 }
 
+/** What's down each of the island's turnings. */
+export const GUIDES: { road: string; at: XZ; lines: [string, string, Place][] }[] = [
+  { road: 'coast', at: [48, 121], lines: [['本土', 'Mainland', 'mainland'], ['潮見山・杉峠', 'Mt. Shiomi and Cedar Pass', 'mountain']] },
+  { road: 'mountain', at: [52, 47], lines: [['本土', 'Mainland', 'mainland'], ['杉峠', 'Cedar Pass', 'mountain']] },
+  { road: 'coast', at: [-126, 159], lines: [['潮見灯台', 'Lighthouse', 'lighthouse']] },
+  { road: 'mountain', at: [-33, -80], lines: [['展望台', 'Lookout', 'lookout']] },
+  { road: 'coast', at: [-28, -211], lines: [['旧茶園・北の入江', 'Old tea slopes and North Cove', 'cove']] },
+  { road: 'coast', at: [207, 52], lines: [['小学校', 'School', 'school']] },
+  { road: 'valley', at: [236, -270], lines: [['霞山', 'Mt. Kasumi', 'kasumi']] },
+  { road: 'north', at: [290, -278], lines: [['霞山', 'Mt. Kasumi', 'kasumi']] },
+];
 /** Orange convex mirrors and road signs at the junctions. */
 export function buildSigns(kit: Kit, terrain: Terrain) {
   const place = (roadId: string, i: number, side: number, off: number, faceBack: boolean, fn: () => void) => {
@@ -264,25 +276,29 @@ export function buildSigns(kit: Kit, terrain: Terrain) {
     kit.cyl('plain', '#c93a2e', 0.32, 0.32, 0.03, 0, 2.4, 0.03, { rx: Math.PI / 2, seg: 26 });
     signFace(kit, limit, 0.37, 0.37, 0, 2.4, 0.055);
   };
-  const guide = (key: string, text: string) => () => {
-    const m = registerSign(key, signTexture(text, { bg: '#2d6a8c', fg: '#f7f5ee', w: 640, h: 160 }));
-    kit.cyl('metal', '#d3d6d1', 0.04, 0.04, 2.3, 0, 1.1, 0, { seg: 7, thin: true });
-    kit.box('plain', '#2d6a8c', 1.7, 0.45, 0.04, 0, 2.2, 0.03);
-    signFace(kit, m, 1.62, 0.4, 0, 2.2, 0.055);
-  };
+  // Before each turning, from both sides
+  for (const { road: id, at, lines } of GUIDES) for (const way of [1, -1] as const) {
+    const road = terrain.road(id), i = road.nearest(...at).i, spot = before(terrain, road, i, way, 15, 0.8); if (!spot) continue;
+    const text = lines.flatMap(([jp, en, to]) => { const w = wayTo(terrain, road, spot.at, way, to); return w ? [[`${w.arrow} ${jp}`, en]] : []; });
+    if (!text.length) continue;
+    const h = text.length * 0.46, y = 1.75 + h / 2;
+    kit.at(spot.p.x, terrain.heightAt(spot.p.x, spot.p.z), spot.p.z, heading(road.dir(spot.at)) + (way > 0 ? Math.PI : 0), () => {
+      kit.cyl('metal', '#d3d6d1', 0.04, 0.04, y + h / 2, 0, (y + h / 2) / 2, 0, { seg: 7, thin: true });
+      kit.box('plain', '#dfe5e2', 1.86, h + 0.06, 0.03, 0, y, 0.05); kit.box('plain', '#2d6a8c', 1.8, h, 0.04, 0, y, 0.055);
+      text.forEach(([jp, en], n) => {
+        const ly = y + h / 2 - 0.23 - n * 0.46, o = { bg: '#2d6a8c', w: 640 };
+        signFace(kit, registerSign(`guide${jp}`, signTexture(jp, { ...o, fg: '#f7f5ee', h: 104 })), 1.68, 0.27, 0, ly + 0.06, 0.08);
+        signFace(kit, registerSign(`guide${jp}e`, signTexture(en, { ...o, fg: '#cfdfe8', h: 52 })), 1.68, 0.135, 0, ly - 0.14, 0.08);
+      });
+    });
+  }
   place('mountain', 9, 1, 0.8, false, mirror);
-  place('mountain', 14, -1, 0.7, false, guide('g1', '↑ 潮見山・杉峠'));
   place('mountain', 128, 1, 0.9, false, mirror);
   place('mountain', 205, -1, 0.9, false, mirror);
   place('mountain', -12, 1, 0.8, true, mirror);
   place('farm', 10, 1, 0.8, false, mirror);
-  place('north', 12, -1, 0.8, true, guide('g4', '↑ 旧茶園・北の入江'));
-  place('north', -14, 1, 0.8, false, guide('g5', '↑ 小学校'));
-  place('star', 8, 1, 0.8, true, guide('g7', '↑ 霞山'));
   place('north', 300, 1, 0.9, false, mirror); place('north', 640, -1, 0.9, false, mirror); place('valley', 90, 1, 0.9, false, mirror);
   place('paddy', 8, 1, 0.8, false, mirror);
-  place('cape', 9, -1, 0.7, true, guide('g2', '↑ 潮見灯台'));
-  place('summit', 8, 1, 0.7, true, guide('g3', '↑ 展望台'));
   place('coast', 88, -1, 0.8, true, speed);
   place('coast', 420, 1, 0.8, false, speed);
   place('coast', 900, -1, 0.8, true, speed);

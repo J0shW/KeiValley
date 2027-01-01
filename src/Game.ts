@@ -1,3 +1,4 @@
+import { waysOf } from './world/Signposts';
 import { Camp } from './game/Camp';
 import { Film } from './look/Film';
 import { Mood } from './look/Mood';
@@ -332,7 +333,7 @@ export class Game {
     this.player.raise = (x, z) => clamp(-t.roadClearance(x, z) / 0.3, 0, 1) * ROAD_LIFT;
     this.player.model.floor = (x, z, near) => floor(x, z, near, groups(ALL, Layer.Static | Layer.Truck)) + this.player.raise(x, z);
     const paths = (this.paths = new Paths(t));
-    this.ways = new Paths(t, true); this.route = new Route(this.ways, paths);
+    this.ways = waysOf(t); this.route = new Route(this.ways, paths);
     for (const def of CAST) {
       const v = new Villager(def, this.physics, floor, paths);
       this.villagers.set(def.id, v);

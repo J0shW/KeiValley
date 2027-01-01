@@ -91,10 +91,10 @@ export class Paths {
   }
 
   /** Points to walk through to get from one place to another, ending exactly there. */
-  between(from: XZ, to: XZ): XZ[] {
+  between(from: XZ, to: XZ, through = false): XZ[] {
     if (Math.hypot(from[0] - to[0], from[1] - to[1]) < 9) return [to];
     const N = this.nodes;
-    let { a, b, via } = this.search(from, to);
+    let { a, b, via } = this.search(from, to, through);
     // If the only way is shut, that's still the way
     if (via[b] < 0 && a !== b) ({ a, b, via } = this.search(from, to, true));
     if (via[b] < 0 && a !== b) return [to];

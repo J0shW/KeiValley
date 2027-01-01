@@ -117,6 +117,16 @@ export function findJunctions(roads: Road[], onSpan: (r: Road, i: number) => boo
     if ([...through, ...arms].some((m) => onSpan(m.road, m.at + m.way * 6))) continue;
     out.push(new Junction(through, arms, blocked));
   }
+  // Crossroads, where neither of them ends. The one laid first has the right of way
+  open.forEach((a, n) => open.slice(n + 1).forEach((b) => {
+    for (let i = 20; i < b.count - 20; i += 6) {
+      const q = b.at(i), near = a.within(q.x, q.z, 6); if (!near || near.i < 20 || near.i > a.count - 21 || Math.abs(near.p.y - q.y) > 1.5 || out.some((j) => Math.hypot(j.x - q.x, j.z - q.z) < 24)) continue;
+      let at = i, on = near.i, d = near.dist; for (let k = i - 6; k <= i + 6; k++) { const r = b.at(k), h = a.within(r.x, r.z, d); if (h && h.dist < d) { d = h.dist; at = k; on = h.i; } }
+      if (d > 1.2 || onSpan(a, on) || onSpan(b, at)) continue;
+      const arm = (road: Road, m: number, way: 1 | -1, side: boolean): Arm => ({ road, at: m, way, cut: 0, side });
+      out.push(new Junction([arm(a, on, -1, false), arm(a, on, 1, false)], [arm(b, at, -1, true), arm(b, at, 1, true)], blocked));
+    }
+  }));
   return out;
 }
 

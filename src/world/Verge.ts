@@ -8,6 +8,7 @@ import { wide } from './signs';
 import type { Road } from './Road';
 import { hang, utilityPole, type Wire } from './Roadside';
 import { sweep, type Feature } from './Spans';
+import { wayTo, type Place } from './Signposts';
 import type { Terrain } from './Terrain';
 import { signTexture } from './textures';
 
@@ -114,30 +115,33 @@ export function* poles(kit: Kit, terrain: Terrain, parent: Group, { road, from, 
   if (wires.length) hang(wires, parent);
 }
 
-type Line = [string, string];
-/** Blue boards before each junction: what lies ahead, and how far. */
-const BOARDS: { road: string; at: XZ; back?: boolean; lines: Line[] }[] = [
-  { road: 'bypass', at: [60, -365], lines: [['↑ 潮見大橋', 'Shiomi Bridge'], ['本土 0.6 km', 'Mainland']] },
-  { road: 'bridge', at: [-108, -838], lines: [['← 北浦 1.4 km', 'Kitaura'], ['→ 浜崎 1.9 km', 'Hamasaki'], ['→ 野川 0.7 km', 'Nogawa']] },
-  { road: 'route', at: [128, -921], lines: [['← 野川・奥山', 'Nogawa / Okuyama'], ['↑ 浜崎 1.6 km', 'Hamasaki']] },
-  { road: 'route', at: [262, -933], back: true, lines: [['→ 野川・奥山', 'Nogawa / Okuyama'], ['↑ 潮見島 0.9 km', 'Shiomi Island']] },
-  { road: 'route', at: [-60, -893], back: true, lines: [['← 潮見島', 'Shiomi Island'], ['↑ 北浦 1.4 km', 'Kitaura']] },
-  { road: 'valley27', at: [190, -985], back: true, lines: [['← 浜崎 1.6 km', 'Hamasaki'], ['→ 潮見島 0.9 km', 'Shiomi Island']] },
-  { road: 'valley27', at: [303, -1905], lines: [['↑ 奥山 1.6 km', 'Okuyama'], ['急カーブ 注意', 'Sharp bends']] },
-  { road: 'pass', at: [866, -2536], lines: [['↑ 浜崎 2.4 km', 'Hamasaki'], ['杉街道', 'Cedar Road']] },
-  { road: 'cedar', at: [1040, -2577], back: true, lines: [['↑ 野川 1.8 km', 'Nogawa'], ['奥山峠', 'Okuyama Pass']] },
-  { road: 'cedar', at: [1741, -1440], lines: [['↑ 浜崎 港', 'Hamasaki Harbour'], ['← 日野岬 1.6 km', 'Cape Hino']] },
-  { road: 'route', at: [1690, -1239], lines: [['← 奥山 2.5 km', 'Okuyama'], ['↑ 日野岬 1.6 km', 'Cape Hino']] },
-  { road: 'route', at: [1800, -1234], back: true, lines: [['→ 奥山 2.5 km', 'Okuyama'], ['↑ 潮見島 2.8 km', 'Shiomi Island']] },
-  { road: 'capeway', at: [1950, -1208], back: true, lines: [['↑ 浜崎', 'Hamasaki'], ['潮見島 3.0 km', 'Shiomi Island']] },
-  { road: 'capeway', at: [2372, -762], lines: [['→ 日野浜 船のりば', 'Boat landing'], ['↑ 日野岬灯台 0.6 km', 'Cape Hino Lighthouse']] }, { road: 'west', at: [-1100, -1160], lines: [['← 北浦 船のりば', 'Boat landing']] },
-  { road: 'valley27', at: [228, -1272], lines: [['→ 湯の花温泉 0.8 km', 'Hot spring'], ['→ 浜崎 1.4 km', 'Bay road']] },
-  { road: 'uptown', at: [1572, -1310], lines: [['← 湯の花温泉 0.6 km', 'Hot spring'], ['← 野川 1.4 km', 'Bay road']] },
-  { road: 'paddies', at: [-46, -1410], lines: [['← 霞茶園 0.4 km', 'Tea hills']] }, { road: 'cedar', at: [1105, -2576], lines: [['← 星見台 0.5 km', 'Observatory']] },
-  { road: 'west', at: [-180, -889], back: true, lines: [['→ 潮見島', 'Shiomi Island'], ['↑ 浜崎 1.9 km', 'Hamasaki']] },
+/** In Japanese, in English, and where it is. Without a place it's only something worth knowing. */
+type Line = [string, string, Place?];
+/** Blue boards before each junction: what lies ahead. The arrows and the distances are worked out from the roads. */
+export const BOARDS: { road: string; at: XZ; back?: boolean; lines: Line[] }[] = [
+  { road: 'bypass', at: [60, -365], lines: [['潮見大橋', 'Shiomi Bridge', 'bridge'], ['本土', 'Mainland', 'mainland']] },
+  { road: 'bridge', at: [-108, -838], lines: [['北浦', 'Kitaura', 'kitaura'], ['浜崎', 'Hamasaki', 'hamasaki'], ['野川', 'Nogawa', 'nogawa']] },
+  { road: 'route', at: [128, -921], lines: [['野川・奥山', 'Nogawa / Okuyama', 'nogawa'], ['浜崎', 'Hamasaki', 'hamasaki']] },
+  { road: 'route', at: [262, -933], back: true, lines: [['野川・奥山', 'Nogawa / Okuyama', 'nogawa'], ['潮見島', 'Shiomi Island', 'island']] },
+  { road: 'route', at: [-60, -893], back: true, lines: [['潮見島', 'Shiomi Island', 'island'], ['北浦', 'Kitaura', 'kitaura']] },
+  { road: 'valley27', at: [190, -985], back: true, lines: [['浜崎', 'Hamasaki', 'hamasaki'], ['潮見島', 'Shiomi Island', 'island']] },
+  { road: 'valley27', at: [303, -1905], lines: [['奥山', 'Okuyama', 'okuyama'], ['急カーブ 注意', 'Sharp bends']] },
+  { road: 'pass', at: [866, -2536], lines: [['浜崎', 'Hamasaki', 'hamasaki'], ['杉街道', 'Cedar Road']] },
+  { road: 'cedar', at: [1040, -2577], back: true, lines: [['野川', 'Nogawa', 'nogawa'], ['奥山峠', 'Okuyama Pass']] },
+  { road: 'cedar', at: [1741, -1440], lines: [['浜崎 港', 'Hamasaki Harbour', 'harbour'], ['日野岬', 'Cape Hino', 'cape']] },
+  { road: 'route', at: [1690, -1239], lines: [['奥山', 'Okuyama', 'okuyama'], ['日野岬', 'Cape Hino', 'cape']] },
+  { road: 'route', at: [1800, -1234], back: true, lines: [['奥山', 'Okuyama', 'okuyama'], ['潮見島', 'Shiomi Island', 'island']] },
+  { road: 'capeway', at: [1950, -1208], back: true, lines: [['浜崎', 'Hamasaki', 'hamasaki'], ['潮見島', 'Shiomi Island', 'island']] },
+  { road: 'capeway', at: [2372, -762], lines: [['日野浜 船のりば', 'Boat landing', 'landing'], ['日野岬灯台', 'Cape Hino Lighthouse', 'cape']] }, { road: 'west', at: [-1100, -1160], lines: [['北浦 船のりば', 'Boat landing', 'kitauraBoats']] },
+  { road: 'valley27', at: [228, -1272], lines: [['湯の花温泉', 'Hot spring', 'spring'], ['浜崎', 'Hamasaki by the bay', 'hamasaki']] },
+  { road: 'uptown', at: [1572, -1310], lines: [['湯の花温泉', 'Hot spring', 'spring'], ['野川', 'Nogawa by the bay', 'nogawa']] },
+  { road: 'paddies', at: [-46, -1410], lines: [['霞茶園', 'Tea hills', 'tea']] }, { road: 'cedar', at: [1105, -2576], lines: [['星見台', 'Observatory', 'stars']] },
+  { road: 'west', at: [-180, -889], back: true, lines: [['潮見島', 'Shiomi Island', 'island'], ['浜崎', 'Hamasaki', 'hamasaki']] },
 ];
+/** The board, with its arrows. */
+export const reading = (terrain: Terrain, road: Road, i: number, way: 1 | -1, lines: Line[]) => lines.map(([jp, en, to]): [string, string] => { const w = to && wayTo(terrain, road, i, way, to); return [w ? `${w.arrow} ${jp} ${w.km}` : jp, en]; });
 
-function board(kit: Kit, lines: Line[]) {
+function board(kit: Kit, lines: [string, string][]) {
   const h = 0.62 * lines.length + 0.2, w = 3, name = `board-${lines.map((l) => l[0]).join()}`, y = 2.5 + h / 2;
   for (const s of [-1, 1]) kit.cyl('metal', '#c3c8c4', 0.055, 0.055, y + h / 2, s * 1.05, (y + h / 2) / 2, 0, { seg: 8, thin: true });
   kit.box('plain', '#dfe5e2', w + 0.08, h + 0.08, 0.05, 0, y, 0.06);
@@ -154,12 +158,12 @@ function mirror(kit: Kit) {
   kit.geo('plain', '#ee8a2c', new TorusGeometry(0.42, 0.05, 8, 26), 0, 2.75, 0.1);
   kit.cyl('glass', '#dfeaec', 0.41, 0.41, 0.05, 0, 2.75, 0.08, { rx: Math.PI / 2, seg: 26 });
 }
-/** Black arrows on yellow, round the outside of a tight bend. */
-function chevron(kit: Kit) {
+/** Black arrows on yellow, round the outside of a tight bend, pointing the way it goes. */
+const chevron = (right: boolean) => (kit: Kit) => {
   kit.cyl('metal', '#c3c8c4', 0.03, 0.03, 1.4, 0, 0.6, 0, { seg: 6, thin: true });
   kit.box('plain', '#efc23a', 0.62, 0.5, 0.03, 0, 1.2, 0.02);
-  signFace(kit, registerSign('chevron', signTexture('«', { bg: '#efc23a', fg: '#26272a', w: 128, h: 100, size: 120 })), 0.58, 0.46, 0, 1.2, 0.04);
-}
+  signFace(kit, registerSign(`chevron${right}`, signTexture(right ? '»' : '«', { bg: '#efc23a', fg: '#26272a', w: 128, h: 100, size: 120 })), 0.58, 0.46, 0, 1.2, 0.04);
+};
 
 /** Streets that dress up: lanterns down both sides, globes on posts, flags across. */
 const FESTIVE: { road: string; from: number; to: number; gate?: number }[] = [{ road: 'ginza', from: 9, to: 134, gate: 5 }];
@@ -195,14 +199,14 @@ export function roadFeatures(terrain: Terrain): Feature[] {
     const p = road.side(i, off), ry = heading(road.dir(i)) + (back ? 0 : Math.PI);
     out.push({ x: p.x, z: p.z, build: (kit) => { if (terrain.roadClearance(p.x, p.z) > 0.2 && !terrain.deckAt(p.x, p.z)) kit.at(p.x, terrain.heightAt(p.x, p.z), p.z, ry, () => build(kit)); } });
   };
-  for (const b of BOARDS) { const road = terrain.road(b.road), i = road.nearest(...b.at).i; beside(road, i, (b.back ? 1 : -1) * (road.half + 1.9), !!b.back, (kit) => board(kit, b.lines)); }
+  for (const b of BOARDS) { const road = terrain.road(b.road), i = road.nearest(...b.at).i; beside(road, i, (b.back ? 1 : -1) * (road.half + 1.9), !!b.back, (kit) => board(kit, reading(terrain, road, i, b.back ? -1 : 1, b.lines))); }
   for (const road of home) {
     // The outside of every bend sharp enough to need telling about
     for (let i = 20; i < road.count - 20; i += 7) {
       const a = road.dir(i - 8), b = road.dir(i + 8), turn = a.x * b.z - a.z * b.x, bend = Math.asin(Math.max(-1, Math.min(1, turn)));
       if (Math.abs(bend) < 0.32) continue;
       const p = road.side(i, -Math.sign(bend) * (road.half + 1.5)), way = heading(road.dir(i));
-      out.push({ x: p.x, z: p.z, build: (kit) => { if (terrain.roadClearance(p.x, p.z) > 0.9) for (const [turned, y] of [[Math.PI, 1], [0, 1]]) kit.stamp(mould('chevron', chevron), p.x, terrain.heightAt(p.x, p.z), p.z, way + turned + Math.sign(bend) * (turned ? 0.35 : -0.35) * y); } });
+      out.push({ x: p.x, z: p.z, build: (kit) => { if (terrain.roadClearance(p.x, p.z) > 0.9) for (const along of [true, false]) { const right = bend > 0 === along; kit.stamp(mould(`chevron${right}`, chevron(right)), p.x, terrain.heightAt(p.x, p.z), p.z, way + (along ? Math.PI : 0) + (right ? 0.35 : -0.35)); } } });
     }
     for (const end of [0, road.count - 1]) if (road.def.kind === 'paved' && road.half < 2.6) beside(road, end ? road.count - 10 : 9, road.half + 0.8, !end, (kit) => kit.stamp(mould('mirror', mirror)));
   }
