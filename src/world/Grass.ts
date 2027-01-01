@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshLambertMaterial, Vector2, type Vector3,
+  BufferAttribute, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshLambertMaterial, Sphere, Vector2, Vector3,
 } from 'three';
 import { seeded } from '../core/math';
 import { patch, shared, throughLeaves, unflippedNormals, WIND } from './materials';
@@ -7,18 +7,21 @@ import { grown } from '../look/look';
 import { SNOW_GLSL, withYear } from './Season';
 import { GROUND_GLSL, type Terrain } from './Terrain';
 
-const COUNT = 90000;
+/** The grass is laid in squares, so the ones behind you needn't be grown. */
+const TILE = 19, ACROSS = 5, TUFTS = 5600;
 const PATCH = 76;
+/** Past this a blade is one sliver, which is all you'd see of it. */
+const PLAIN = 21;
 /** How many people the grass makes way for. */
 const WALKERS = 6;
 
 /**
- * A square patch of tufts that follows the camera. Each tuft wraps around the patch in the
- * vertex shader and looks up its height, colour and density from the terrain textures,
- * so the whole island is grassy for a single draw call.
+ * Squares of tufts that follow the camera. Each tuft looks up its height, colour and density from the terrain
+ * textures in the vertex shader, so the whole island is grassy for a handful of draw calls.
  */
 export class Grass {
-  readonly mesh: Mesh;
+  readonly mesh = new Group();
+  private tiles: { mesh: Mesh; near: InstancedBufferGeometry; far: InstancedBufferGeometry; most: number }[] = [];
   private centre = { value: new Vector2() };
   private feet = { value: Array.from({ length: WALKERS }, () => new Vector2(1e4, 1e4)) };
 
@@ -28,8 +31,7 @@ export class Grass {
 
   constructor(private terrain: Terrain) {
     const r = seeded(77);
-    const g = new InstancedBufferGeometry();
-    const pos: number[] = [], nor: number[] = [], tip: number[] = [];
+    const pos: number[] = [], nor: number[] = [], tip: number[] = [], pos1: number[] = [], tip1: number[] = [];
     for (let b = 0; b < 5; b++) {
       const a = (b / 5) * Math.PI * 2 + r(), lean = 0.06 + r() * 0.13, h = 0.13 + r() * 0.2, w = 0.007 + r() * 0.006;
       const ox = Math.cos(a) * 0.1 * r(), oz = Math.sin(a) * 0.1 * r();
@@ -40,16 +42,16 @@ export class Grass {
         [ox - px, 0, oz - pz, 0], [ox + px * 0.7 + lx * 0.4, h * 0.6, oz + pz * 0.7 + lz * 0.4, 0.6], [ox - px * 0.7 + lx * 0.4, h * 0.6, oz - pz * 0.7 + lz * 0.4, 0.6],
         [ox - px * 0.7 + lx * 0.4, h * 0.6, oz - pz * 0.7 + lz * 0.4, 0.6], [ox + px * 0.7 + lx * 0.4, h * 0.6, oz + pz * 0.7 + lz * 0.4, 0.6], [ox + lx, h, oz + lz, 1],
       ];
+      for (const [x, y, z, k] of [[ox - px * 1.25, 0, oz - pz * 1.25, 0], [ox + px * 1.25, 0, oz + pz * 1.25, 0], [ox + lx, h, oz + lz, 1]]) { pos1.push(x, y, z); tip1.push(k); }
       for (const v of quad) { pos.push(v[0], v[1], v[2]); tip.push(v[3]); nor.push(0, 1, 0); }
     }
-    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-    g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
-    g.setAttribute('aTip', new BufferAttribute(new Float32Array(tip), 1));
-    const seed = new Float32Array(COUNT * 4);
     // Hardiest tufts first, so where nothing grows thickly the rest needn't be drawn
-    for (let i = 0; i < COUNT; i++) seed.set([r() * PATCH, r() * PATCH, i / COUNT, r()], i * 4);
-    g.setAttribute('aSeed', new InstancedBufferAttribute(seed, 4));
-    g.instanceCount = COUNT;
+    const seeds = [0, 1, 2].map(() => { const seed = new Float32Array(TUFTS * 4); for (let i = 0; i < TUFTS; i++) seed.set([r() * TILE, r() * TILE, i / TUFTS, r()], i * 4); return new InstancedBufferAttribute(seed, 4); });
+    const shape = (p: number[], k: number[]) => [new BufferAttribute(new Float32Array(p), 3), new BufferAttribute(new Float32Array(p.map((_, i) => (i % 3 === 1 ? 1 : 0))), 3), new BufferAttribute(new Float32Array(k), 1)];
+    const full = shape(pos, tip), plain = shape(pos1, tip1), sphere = new Sphere(new Vector3(TILE / 2, 0, TILE / 2), TILE * 0.71 + 9);
+    const geo = (s: BufferAttribute[], n: number) => {
+      const g = new InstancedBufferGeometry(); g.setAttribute('position', s[0]); g.setAttribute('normal', s[1]); g.setAttribute('aTip', s[2]); g.setAttribute('aSeed', seeds[n % 3]); g.boundingSphere = sphere; return g;
+    };
 
     const m = patch(new MeshLambertMaterial({ side: DoubleSide }), 'grass', (s) => {
       Object.assign(s.uniforms, { uBreeze: shared.uBreeze, uGust: shared.uGust });
@@ -68,7 +70,7 @@ export class Grass {
           float gh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
           float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + 1.0), f.x), f.y); }`)
         .replace('#include <begin_vertex>', `
-          vec2 at = uCentre + mod(aSeed.xy - uCentre + ${PATCH / 2}.0, ${PATCH}.0) - ${PATCH / 2}.0;
+          vec3 corner = modelMatrix[3].xyz; vec2 at = corner.xz + aSeed.xy;
           vec2 guv = groundUv(at, uNearAt);
           vec4 ground = texture2D(uNear, guv);
           float edge = 1.0 - smoothstep(${PATCH * 0.36}, ${PATCH * 0.49}, distance(at, uCentre));
@@ -89,7 +91,7 @@ export class Grass {
           vec3 transformed = vec3(position.x * ca - position.z * sa, position.y, position.x * sa + position.z * ca) * vec3(mix(1.35, 1.25, min(uTall, 1.0)), taller, mix(1.35, 1.25, min(uTall, 1.0))) * grow;
           transformed += windSway(vec3(at.x, 0.0, at.y), aTip * aTip * 0.16 * grow * taller);
           transformed.xz += aside * aTip * 0.14 * step(0.001, grow);
-          transformed += vec3(at.x, ground.r - 0.03, at.y);
+          transformed += vec3(at.x, ground.r - 0.03, at.y) - corner;
           vec3 tint = mix(texture2D(uTint, guv).rgb, vec3(0.17, 0.23, 0.07), 0.3);
           vGrass = tint * mix(0.52, 1.42, aTip) * (0.88 + 0.24 * aSeed.w);
           vGrass = mix(vGrass, vGrass * vec3(1.45, 1.18, 0.75), aTip * step(0.68, aSeed.w) * 0.8);
@@ -103,21 +105,27 @@ export class Grass {
         .replace('#include <normal_fragment_begin>', unflippedNormals);
       throughLeaves(s, '1.0', '0.85');
     });
-    this.mesh = new Mesh(g, m);
-    this.mesh.frustumCulled = false;
-    this.mesh.receiveShadow = true;
+    for (let i = 0; i < ACROSS * ACROSS; i++) { const near = geo(full, i), far = geo(plain, i), mesh = new Mesh(near, m); mesh.receiveShadow = true; this.tiles.push({ mesh, near, far, most: 0 }); this.mesh.add(mesh); }
   }
 
   /** Fraction of tufts to draw, for slower machines. */
   setDensity(k: number) { this.density = k; this.age = 99; }
 
-  update(focus: Vector3) {
-    const at = this.centre.value.set(focus.x, focus.z);
-    if (++this.age < 20 && at.distanceTo(this.seen) < 4) return;
-    this.age = 0; this.seen.copy(at);
-    const most = Math.min(1, (this.terrain.lushest(at.x, at.y, PATCH / 2 + 6) - 0.03) / 0.95);
-    (this.mesh.geometry as InstancedBufferGeometry).instanceCount = Math.round(COUNT * Math.max(0, Math.min(most, this.density)));
-    this.mesh.visible = most > 0;
+  /** `eye` is who's looking; the grass is laid round a spot a little in front of them. */
+  update(focus: Vector3, eye: Vector3) {
+    const at = this.centre.value.set(focus.x, focus.z), wide = TILE * ACROSS, look = ++this.age >= 20 || at.distanceTo(this.seen) >= 4;
+    if (look) { this.age = 0; this.seen.copy(at); }
+    this.tiles.forEach(({ mesh, near, far }, i) => {
+      const tile = this.tiles[i], x0 = (i % ACROSS) * TILE, z0 = Math.floor(i / ACROSS) * TILE;
+      const x = x0 + wide * Math.round((at.x - x0 - TILE / 2) / wide), z = z0 + wide * Math.round((at.y - z0 - TILE / 2) / wide), moved = mesh.position.x !== x || mesh.position.z !== z;
+      if (moved || look) {
+        const cx = x + TILE / 2, cz = z + TILE / 2;
+        mesh.position.set(x, this.terrain.heightAt(cx, cz), z); tile.most = Math.min(1, (this.terrain.lushest(cx, cz, TILE / 2 + 2) - 0.03) / 0.95);
+        near.instanceCount = far.instanceCount = Math.round(TUFTS * Math.max(0, Math.min(tile.most, this.density)));
+      }
+      const gap = (px: number, pz: number) => Math.hypot(Math.max(0, x - px, px - x - TILE), Math.max(0, z - pz, pz - z - TILE));
+      mesh.visible = tile.most > 0 && gap(at.x, at.y) < PATCH * 0.49; mesh.geometry = gap(eye.x, eye.z) > (this.density > 0.9 ? PLAIN : PLAIN * 0.55) ? far : near;
+    });
   }
 
   /** Who is standing in it, nearest first. */

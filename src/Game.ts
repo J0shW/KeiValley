@@ -1,6 +1,7 @@
 import { Camp } from './game/Camp';
 import { Film } from './look/Film';
 import { Mood } from './look/Mood';
+import { SpeedCheck } from './game/SpeedCheck';
 import { film, filmed, grown } from './look/look';
 import { underTruck } from './look/under';
 import { NIGHTS, sitting, waking } from './game/campNights';
@@ -145,8 +146,8 @@ import { AFTER, BEFORE, CLEARED, TIED, Typhoon } from './game/Typhoon';
  */
 const QUALITY = [
   { pixelRatio: 1.75, grass: 1, shadow: 2048, every: 1, light: false, film: 2 },
-  { pixelRatio: 1.25, grass: 0.8, shadow: 2048, every: 1, light: false, film: 2 },
-  { pixelRatio: 1, grass: 0.55, shadow: 2048, every: 1, light: false, film: 1 },
+  { pixelRatio: 1.25, grass: 0.8, shadow: 2048, every: 1, light: false, film: 1 },
+  { pixelRatio: 1.1, grass: 0.55, shadow: 2048, every: 1, light: false, film: 1 },
   { pixelRatio: 1, grass: 0.4, shadow: 1024, every: 2, light: true, film: 0 },
   { pixelRatio: 0.75, grass: 0.25, shadow: 512, every: 3, light: true, film: 0 },
 ];
@@ -277,6 +278,7 @@ export class Game {
   private quality = 0;
   private slowRun = 0;
   private before = 0;
+  private from = 0;
   private settled = false;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -1509,6 +1511,7 @@ export class Game {
     this.renderer.setAnimationLoop((now) => {
       const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
       this.last = now;
+      if (this.speed.on) { this.speed.step(now); return; }
       try {
         this.update(dt);
         this.draw();
@@ -1553,19 +1556,29 @@ export class Game {
     if (document.hidden || this.settled || this.rear.on || (dt >= 0.1 && this.slowRun < 4)) return;
     this.frames++;
     this.frameTime += dt;
-    if (this.frameTime < 2.5) return;
+    if (this.frameTime < 1.8) return;
     const average = this.frameTime / this.frames;
     this.frames = this.frameTime = 0;
-    if (this.before && average > this.before * 0.93) {
-      // That bought nothing: the frame rate is capped (battery saver, say). Keep the nicer look.
-      this.settled = true;
-      this.setQuality(this.quality - 1);
+    if (average < 1 / 45) { this.before = 0; return; }
+    if (this.quality < QUALITY.length - 1) {
+      // Screens go in steps, 60 then 30, so one step down that buys nothing doesn't mean the next won't
+      if (!this.before) { this.before = average; this.from = this.quality; }
+      this.setQuality(this.quality + 1);
       return;
     }
-    if (average < 1 / 45 || this.quality >= QUALITY.length - 1) { this.before = 0; return; }
-    this.before = average;
-    this.setQuality(this.quality + 1);
+    // Right at the bottom and no better for it: something else is holding it back (battery saver, say), so have the nicer look
+    this.settled = true;
+    if (this.before && average > this.before * 0.93) this.setQuality(this.from);
   }
+
+  /** See `SpeedCheck`. */
+  readonly speed = new SpeedCheck({
+    draw: (shadows) => { this.sky.sun.shadow.needsUpdate = shadows && this.sky.sun.intensity > 0.12; this.draw(); },
+    look: (picture, scale) => { this.trying = picture; this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[this.quality].pixelRatio) * scale); this.develop(); },
+    hide: (what, off) => { if (what === 'grass') this.island.grassy = !off; else this.island.leafy = !off; },
+    about: () => `${Math.round(innerWidth)} by ${Math.round(innerHeight)}, level ${this.quality + 1} of ${QUALITY.length}, ${this.settings.now.picture}`,
+  });
+  private trying: 'full' | 'simple' | null = null;
 
   private setQuality(level: number) {
     this.quality = level;
@@ -1580,9 +1593,9 @@ export class Game {
   /** Whether the picture goes through the film: if the player wants it, the machine can, and it's keeping up. */
   private develop() {
     if (!this.sky || !this.settings) return;
-    const much = this.settings.now.picture === 'simple' ? 0 : QUALITY[this.quality].film, can = this.renderer.extensions.has('EXT_color_buffer_float') || this.renderer.extensions.has('EXT_color_buffer_half_float');
+    const much = (this.trying ?? this.settings.now.picture) === 'simple' ? 0 : QUALITY[this.quality].film, can = this.renderer.extensions.has('EXT_color_buffer_float') || this.renderer.extensions.has('EXT_color_buffer_half_float');
     filmed.value = much && can ? 1 : 0;
-    if (filmed.value) { this.film ??= new Film(this.renderer, this.sky.sun); this.film.lens = much > 1; } else { this.film?.dispose(); this.film = null; }
+    if (filmed.value) { this.film ??= new Film(this.renderer, this.sky.sun); this.film.lens = much > 1; this.film.quick = much < 2; } else { this.film?.dispose(); this.film = null; }
   }
 
   update(dt: number) {
@@ -1647,7 +1660,7 @@ export class Game {
     const inCab = this.driving && this.rig.inCab;
     // Leaves come between you and the camera, but not when it has somewhere else to be
     shared.uPeer.value = inCab || this.rig.camera.position.x !== eye ? 0 : this.rig.room;
-    this.player.model.hideHead(inCab);
+    this.player.model.hideHead(inCab); this.player.model.shadows = !this.driving; // the cab has him covered
     this.truck.model.lookThrough(inCab);
     this.island.sheltered = inCab || this.films.watching;
 

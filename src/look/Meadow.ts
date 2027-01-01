@@ -69,5 +69,6 @@ export class Meadow {
     });
     this.mesh = new Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true;
   }
+  setDensity(k: number) { (this.mesh.geometry as InstancedBufferGeometry).instanceCount = Math.round(COUNT * Math.min(1, k * 1.1)); }
   update(focus: Vector3) { this.centre.value.set(focus.x, focus.z); this.mesh.visible = grown.uPlumes.value + grown.uFlowers.value > 0; }
 }

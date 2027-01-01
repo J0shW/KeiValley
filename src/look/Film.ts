@@ -34,7 +34,9 @@ export class Film {
   ground = 0;
   /** Out of focus, which is the dearest of it. */
   lens = true;
-  private seen = false;
+  /** Fewer steps through the air and a smaller glow, for phones. At their size it's hard to tell apart. */
+  quick = false;
+  private seen = false; private was = false;
 
   constructor(private r: WebGLRenderer, private sun: DirectionalLight) {
     const half = () => new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
@@ -56,19 +58,19 @@ export class Film {
             vec3 dx1 = world(vUv + vec2(uPx.x, 0), texture(tDepth, vUv + vec2(uPx.x, 0)).r) - p, dx2 = p - world(vUv - vec2(uPx.x, 0), texture(tDepth, vUv - vec2(uPx.x, 0)).r);
             vec3 dy1 = world(vUv + vec2(0, uPx.y), texture(tDepth, vUv + vec2(0, uPx.y)).r) - p, dy2 = p - world(vUv - vec2(0, uPx.y), texture(tDepth, vUv - vec2(0, uPx.y)).r);
             vec3 nor = normalize(cross(dot(dx1, dx1) < dot(dx2, dx2) ? dx1 : dx2, dot(dy1, dy1) < dot(dy2, dy2) ? dy1 : dy2));
-            for (int k = 0; k < 2; k++) {
-              float R = k == 0 ? 0.42 : 1.7, sr = clamp(R * uProj[1][1] * 0.5 / z, uPx.y * 2.0, 0.16), sum = 0.0;
-              for (int i = 0; i < 7; i++) {
-                float a = (float(i) + n) * 2.39996, q = sqrt((float(i) + 0.5) / 7.0) * sr; vec2 uv = vUv + vec2(cos(a) * uPx.x / uPx.y, sin(a)) * q;
+            for (int k = FIRST; k < 2; k++) {
+              float R = k == 0 ? 0.42 : 1.7 - 0.6 * float(FIRST), sr = clamp(R * uProj[1][1] * 0.5 / z, uPx.y * 2.0, 0.16), sum = 0.0;
+              for (int i = 0; i < TAPS; i++) {
+                float a = (float(i) + n) * 2.39996, q = sqrt((float(i) + 0.5) / float(TAPS)) * sr; vec2 uv = vUv + vec2(cos(a) * uPx.x / uPx.y, sin(a)) * q;
                 vec3 s = world(uv, texture(tDepth, uv).r) - p; float l = length(s);
                 sum += max(0.0, dot(s, nor) / (l + 1e-4) - 0.08 - z * 0.0016) * smoothstep(R * 1.6, R * 0.3, l);
               }
-              ao += sum / 7.0 * (k == 0 ? 1.1 : 1.2);
+              ao += sum / float(TAPS) * (k == 0 ? 1.1 : 1.2 + 0.5 * float(FIRST));
             }
           }
           // Walk through the air to it
           vec3 ray = p - uEye; float len = d >= 1.0 ? 1500.0 : length(ray); ray = normalize(ray);
-          float reach = min(len, 70.0), lit = 0.0, clear = 1.0, at = 0.0; const int N = 14;
+          float reach = min(len, 70.0), lit = 0.0, clear = 1.0, at = 0.0; const int N = STEPS;
           for (int i = 0; i < N; i++) {
             float t0 = float(i) / float(N), t1 = float(i + 1) / float(N), a = t0 * t0 * reach, b = t1 * t1 * reach; vec3 s = uEye + ray * mix(a, b, n);
             float low = s.y - uGround, puff = uMist > 0.0 ? smoothstep(0.28, 0.8, vn(s.xz * 0.045 + uBreeze * vec2(0.05, 0.02)) * 0.65 + vn(s.xz * 0.15 + vec2(uBreeze * 0.09, low * 0.4)) * 0.35) : 0.0;
@@ -85,6 +87,7 @@ export class Film {
           }
           o = vec4(clamp(1.0 - ao, 0.0, 1.0), lit, at, z);
         }`, { tShadow: v(null), uShadow: v(new Matrix4()), uPx: v(new Vector2()), uProj: v(new Matrix4()), uThick: v(0), uThin: v(0), uMist: v(0), uTop: v(0), uGround: v(0), uBreeze: shared.uBreeze, uStep: v(0) }),
+      quick: null as unknown as ShaderMaterial,
       blur: make(`uniform sampler2D tIn; uniform vec2 uDir;
         void main() { vec4 c = texture(tIn, vUv); vec3 s = c.rgb, all = s; float w = 1.0;
           for (int i = -3; i <= 3; i++) { if (i == 0) continue; vec4 q = texture(tIn, vUv + uDir * float(i)); float k = exp(-float(i * i) * 0.16) * exp(-abs(q.a - c.a) / (0.06 * c.a + 0.05)); s += q.rgb * k; w += k; all += q.rgb; }
@@ -119,6 +122,7 @@ export class Film {
             float s = coc(lin(texture(tDepth, uv).r)), k = smoothstep(q - 0.12, q + 0.12, s) ; vec3 t = texture(tIn, uv).rgb; k *= 1.0 + min(dot(t, vec3(0.4)), 3.0) * 0.5; c += t * k; w += k; most = max(most, s * step(q, s) * 0.85); }
           o = vec4(c / w, most); }`, { tIn: v(null), uNear: v(1), uFar: v(0), uFrom: v(14), uAspect: v(1) }),
     };
+    this.m.light.defines = { FIRST: 0, TAPS: 7, STEPS: 14 }; this.m.quick = this.m.light.clone(); this.m.quick.uniforms = this.m.light.uniforms; this.m.quick.defines = { FIRST: 1, TAPS: 6, STEPS: 8 };
     this.m.print = new ShaderMaterial({
       glslVersion: GLSL3, depthTest: false, depthWrite: false, blending: NoBlending, toneMapped: false,
       uniforms: { ...this.base, tIn: v(null), tGlow: v(null), tSoft: v(null), uSoft: v(1), uGlow: v(0), uFlare: v(0), uStreak: v(0), uSun2: v(new Vector3()), uAspect: v(1), uExposure: v(1), uVignette: v(0), uGrain: v(0), uShadows: v(film.shadows), uLights: v(film.lights), uSat: v(1), uContrast: v(1), uWarm: v(0), uFlareCol: v(new Color(1, 0.85, 0.6)) },
@@ -133,6 +137,7 @@ export class Film {
         // Nine blades, a little rounded
         float iris(vec2 p, float r) { float a = atan(p.y, p.x), n = 0.6981; float e = cos(floor(0.5 + a / n) * n - a) * length(p); e = mix(e, length(p), 0.55); return smoothstep(r, r * 0.93, e) * (0.35 + 0.65 * smoothstep(r * 0.2, r, e)); }
         vec3 flare() {
+          if (vSun * uFlare < 0.002) return vec3(0.0);
           vec2 k = vec2(uAspect, 1.0), p = (vUv - 0.5) * k, s = (uSun2.xy - 0.5) * k, d = p - s; float l = length(d), a = atan(d.y, d.x);
           vec3 c = uFlareCol * (exp(-l * 5.5) * 0.42 + exp(-l * 1.7) * 0.09 + exp(-l * 18.0) * 1.5);
           float rays = pow(0.5 + 0.5 * cos(a * 9.0 + 0.6), 26.0) * 0.6 + pow(0.5 + 0.5 * cos(a * 18.0 + 1.9), 60.0) * 0.25; rays *= 0.7 + 0.3 * sin(a * 31.0 + 4.0);
@@ -163,11 +168,11 @@ export class Film {
   }
 
   private fit() {
-    const s = this.r.getDrawingBufferSize(this.size), w = s.x, h = s.y; if (this.world.width === w && this.world.height === h) return;
+    const s = this.r.getDrawingBufferSize(this.size), w = s.x, h = s.y; if (this.world.width === w && this.world.height === h && this.was === this.quick) return; this.was = this.quick;
     this.world.samples = w * h > 3.2e6 ? 2 : 4; // the big screens hardly show the difference, and it's a lot of memory
     this.world.setSize(w, h); this.air.setSize(w, h); const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
     for (const t of [...this.lit, this.soft]) t.setSize(hw, hh);
-    for (let i = 0, a = hw, b = hh; i < 6; i++) { this.chain[i].setSize(Math.max(2, a), Math.max(2, b)); this.ups[i].setSize(Math.max(2, a), Math.max(2, b)); a = Math.ceil(a / 2); b = Math.ceil(b / 2); }
+    for (let i = 0, k = this.quick ? 2 : 1, a = Math.ceil(hw / k), b = Math.ceil(hh / k); i < 6; i++) { this.chain[i].setSize(Math.max(2, a), Math.max(2, b)); this.ups[i].setSize(Math.max(2, a), Math.max(2, b)); a = Math.ceil(a / 2); b = Math.ceil(b / 2); }
   }
   private pass(name: string, to: WebGLRenderTarget | null, u: Record<string, unknown>) {
     const m = this.m[name]; for (const k in u) m.uniforms[k].value = u[k];
@@ -181,11 +186,11 @@ export class Film {
     b.tDepth.value = this.world.depthTexture; b.tColor.value = this.world.texture;
     const shadow = this.sun.shadow, auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
     const px = new Vector2(1 / this.lit[0].width, 1 / this.lit[0].height);
-    if (shadow.map) this.pass('light', this.lit[0], { tShadow: shadow.map.depthTexture, uShadow: shadow.matrix, uPx: px, uProj: camera.projectionMatrix, uThick: film.thick, uThin: film.thin, uMist: film.mist, uTop: film.mistTop, uGround: this.ground });
+    if (shadow.map) this.pass(this.quick ? 'quick' : 'light', this.lit[0], { tShadow: shadow.map.depthTexture, uShadow: shadow.matrix, uPx: px, uProj: camera.projectionMatrix, uThick: film.thick, uThin: film.thin, uMist: film.mist, uTop: film.mistTop, uGround: this.ground });
     this.pass('blur', this.lit[1], { tIn: this.lit[0].texture, uDir: new Vector2(px.x, 0) }); this.pass('blur', this.lit[0], { tIn: this.lit[1].texture, uDir: new Vector2(0, px.y) });
     this.pass('air', this.air, { tLight: this.lit[0].texture, uLobe: film.lobe, uShafts: film.shafts, uHalf: px });
-    let from = this.air; this.chain.forEach((t, i) => { this.pass('down', t, { tIn: from.texture, uPx: new Vector2(1 / from.width, 1 / from.height), uFirst: i ? 0 : 1 }); from = t; });
-    let up = this.chain[5]; for (let i = 4; i >= 0; i--) { this.pass('up', this.ups[i], { tIn: up.texture, tSame: this.chain[i].texture, uPx: new Vector2(1 / up.width, 1 / up.height), uMix: 0.66 }); up = this.ups[i]; }
+    let from = this.air; const last = this.quick ? 4 : 5; this.chain.slice(0, last + 1).forEach((t, i) => { this.pass('down', t, { tIn: from.texture, uPx: new Vector2(1 / from.width, 1 / from.height), uFirst: i ? 0 : 1 }); from = t; });
+    let up = this.chain[last]; for (let i = last - 1; i >= 0; i--) { this.pass('up', this.ups[i], { tIn: up.texture, tSame: this.chain[i].texture, uPx: new Vector2(1 / up.width, 1 / up.height), uMix: 0.66 }); up = this.ups[i]; }
     if (this.lens) this.pass('focus', this.soft, { tIn: this.air.texture, uNear: film.near, uFar: film.far, uFrom: film.farFrom, uAspect: w / h });
     const at = shared.uSunDir.value.clone().multiplyScalar(1000).add(b.uEye.value as Vector3).project(camera), front = at.z < 1 ? 1 : 0;
     this.pass('print', null, { tIn: this.air.texture, tGlow: up.texture, tSoft: this.soft.texture, uSoft: this.lens ? 1 : 0, uGlow: film.bloom, uFlare: film.flare, uStreak: film.streak, uSun2: new Vector3(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5, front), uAspect: w / h, uExposure: film.exposure, uVignette: film.vignette, uGrain: film.grain, uSat: film.sat, uContrast: film.contrast, uWarm: film.warm });

@@ -54,9 +54,9 @@ export class CornerMap {
     const near = HOUSE && Math.hypot(HOUSE.x - at.x, HOUSE.z - at.z) * s < half - 8, [hx, hy] = near ? place(HOUSE!, half) : [-99, -99];
     if (near) house(g, hx, hy, 0.72);
     if (truck) { let [x, y] = place(truck, half - 10); const d = Math.hypot(x - hx, y - hy) || 1; if (d < 17) { x = hx + (x - hx) / d * 17; y = hy + (y - hy) / d * 17; } parked(g, x, y, 0.75); }
-    if (goal) { const [x, y] = place(goal, half - 8); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#c8412e'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fbf5e4'; g.stroke(); }
+    if (goal) { const [x, y] = place(goal, half - 8); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#e0663a'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fbf5e4'; g.stroke(); }
     const [nx, ny] = [half + Math.sin(turn) * (half - 9), half - Math.cos(turn) * (half - 9)];
-    g.font = "900 11px 'Zen Maru', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = '#22364b'; g.strokeText('N', nx, ny); g.fillStyle = '#fdf6e6'; g.fillText('N', nx, ny);
+    g.font = "600 13px Shippori, serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = '#1f160ec0'; g.strokeText('N', nx, ny); g.fillStyle = '#fff7ea'; g.fillText('N', nx, ny);
     arrow(g, half, half, ahead - facing, 0.85);
   }
 }

@@ -24,7 +24,7 @@ import { raise } from './Landmarks';
 import { buildGuardRails, buildPowerLines, buildRoadMeshes, buildSigns } from './Roadside';
 import { spanFeatures } from './Spans';
 import { Terrain } from './Terrain';
-import { buildVegetation, thinOut } from './Vegetation';
+import { buildVegetation, thinOut, leaves, inFlower } from './Vegetation';
 import { ValleyMist } from './ValleyMist';
 import { createSea, paddyWaterMaterial } from './Water';
 import { seating } from './seats';
@@ -221,13 +221,16 @@ export class Island {
 
   /** How much grass and rain, and whether to draw simpler plants from closer by. */
   setDetail(k: number, light: boolean) {
-    this.grass.setDensity(k);
+    this.grass.setDensity(k); this.detail = k; this.meadow.setDensity(k);
     this.rain.setDetail(k); this.flurry.setDetail(k);
     this.light = light;
     this.country.setDetail(light);
     this.lastEye.x = Infinity; // sort the plants again
   }
-  private light = false;
+  /** Left out while the speed is being checked. */
+  set grassy(on: boolean) { this.grass.mesh.visible = this.meadow.mesh.visible = on; }
+  set leafy(on: boolean) { leaves(on); }
+  private light = false; private detail = 1;
   /** Keep the rain off someone looking out from under a roof. */
   sheltered = false;
   /** How hard it's snowing, and how many fireflies there are about. */
@@ -258,12 +261,12 @@ export class Island {
   tread(people: Vector3[]) { this.grass.tread(people); }
 
   update(time: number, eye: Vector3, look: Vector3, player: Vector3, dark: number, viewportHeight: number) {
-    if (eye.distanceTo(this.lastEye) > 4) { this.lastEye.copy(eye); thinOut(eye, this.light ? 45 : 95, this.light); this.hideFar(eye); }
-    this.terrain.update(eye);
+    if (eye.distanceTo(this.lastEye) > 4) { this.lastEye.copy(eye); thinOut(eye, this.light ? 45 : this.detail > 0.9 ? 95 : 58, this.light); this.hideFar(eye); }
+    this.terrain.update(eye); inFlower();
     this.country.update(eye);
     // Indoors the rain starts at the tunnel mouth
     const roof = this.flurry.covered = this.rain.covered = Math.max(this.sheltered ? 1.1 : 0, this.terrain.indoors(eye.x, eye.y, eye.z));
-    this.grass.update(eye.clone().addScaledVector(look, 18));
+    this.grass.update(eye.clone().addScaledVector(look, 18), eye);
     this.rain.update(eye, look); this.meadow.update(eye.clone().addScaledVector(look, 24));
     this.carpet.update(eye);
     const a = this.flurry.amount, { petals, leaves } = season.falling, still = roof > 4 ? 0 : 0.35 + Math.min(1, shared.uGust.value) * 0.65;

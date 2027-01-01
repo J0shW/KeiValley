@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Physics, RAPIER } from '../core/Physics';
 import { fbm, seeded, type Rng } from '../core/math';
 import { GROVES, PADDIES, SITES, type TreeKind } from './layout';
+import { year } from './Season';
 import { shedding } from './Carpet';
 import { foliageMaterial, foliageShadow, mute } from './materials';
 import type { Terrain } from './Terrain';
@@ -13,23 +14,33 @@ import { bark as barkTexture, floretCard, heightOf, leafCard, rockFace } from '.
 const CHUNK = 64;
 
 /** Everything scattered about, so distant patches can be drawn more simply. */
-const patches: { mesh: InstancedMesh; near: BufferGeometry; far: BufferGeometry; small: boolean }[] = [];
+const patches: { mesh: InstancedMesh; near: BufferGeometry; far: BufferGeometry; small: boolean; sooner: number }[] = [];
+/** Too small to make out from any distance: these are only drawn this close. */
+export const upClose: { mesh: InstancedMesh; reach: number }[] = [];
 /**
  * Swap patches further off than `range` for their simple shapes. With `sparse`, small things a
  * long way away aren't drawn at all.
  */
 export function thinOut(eye: Vector3, range: number, sparse: boolean) {
-  for (const { mesh, near, far, small } of patches) {
+  for (const { mesh, near, far, small, sooner } of patches) {
     const s = mesh.boundingSphere!, d = Math.hypot(s.center.x - eye.x, s.center.z - eye.z) - s.radius;
-    mesh.geometry = d > range ? far : near;
+    mesh.geometry = d > (range < 90 ? range * sooner : range) ? far : near;
     mesh.visible = !(sparse && small && d > range * 2.4);
   }
+  for (const { mesh, reach } of upClose) { const s = mesh.boundingSphere!; mesh.visible = Math.hypot(s.center.x - eye.x, s.center.z - eye.z) - s.radius < reach; }
 }
+
+/** What's only there for part of the year. The rest of it, there's nothing to draw. */
+const flowers: { mesh: InstancedMesh; when: { value: number } }[] = [];
+export const inFlower = () => { for (const { mesh, when } of flowers) mesh.visible = when.value > 0; };
+
+/** Every tree, bush and crop, there or not. */
+export const leaves = (on: boolean) => { for (const { mesh } of patches) mesh.layers.mask = on ? 1 : 0; };
 
 /** Collects placements of one model and emits an InstancedMesh per map chunk for culling. */
 class Scatter {
   private cells = new Map<string, { m: Matrix4[]; c: Color[] }>();
-  constructor(private parts: { geo: BufferGeometry; far?: BufferGeometry; mat: Material; tinted: boolean; shadow?: boolean; cast?: Material; sheds?: 'leaf' | 'cherry' }[], private small = false) {}
+  constructor(private parts: { geo: BufferGeometry; far?: BufferGeometry; mat: Material; tinted: boolean; shadow?: boolean; cast?: Material; sheds?: 'leaf' | 'cherry'; when?: { value: number }; /** Simple shapes from nearer than the rest. */ sooner?: number }[], private small = false) {}
   add(x: number, y: number, z: number, scale: Vector3 | number, ry: number, tint: Color) {
     const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
     let cell = this.cells.get(key);
@@ -47,7 +58,8 @@ class Scatter {
       if (part.cast) mesh.customDepthMaterial = part.cast;
       mesh.computeBoundingSphere();
       if (part.sheds) shedding.set(mesh, part.sheds);
-      if (part.far) patches.push({ mesh, near: part.geo, far: part.far, small: this.small });
+      if (part.when) flowers.push({ mesh, when: part.when });
+      if (part.far) patches.push({ mesh, near: part.geo, far: part.far, small: this.small, sooner: part.sooner ?? 1 });
       parent.add(mesh);
     }
   }
@@ -152,7 +164,7 @@ function treeModels() {
       const nor = out.normalize().multiplyScalar(0.8).add(new Vector3(0, 0.55, 0)).normalize(), face = new Vector3(r() - 0.5, (r() - 0.1) * (o.flat ? 1.6 : 0.9), r() - 0.5);
       cards.card(at, o.card * (0.75 + r() * 0.5), face, nor, 0.3 + 0.42 * deep + 0.3 * Math.min(1, Math.max(0, h)));
     }
-    const thick = (sides: number) => mergeGeometries(limbs.filter(([, a]) => sides > 4 || a > 0.05).map(([pts, a, b]) => limb(pts, a, b, o.color, a > 0.1 ? sides : a > 0.035 ? Math.min(sides, 5) : 3)))!;
+    const thick = (sides: number) => mergeGeometries(limbs.filter(([, a]) => sides > 4 || a > 0.05).map(([pts, a, b]) => limb(a > 0.035 ? pts : [pts[0], pts[pts.length >> 1], pts[pts.length - 1]], a, b, o.color, a > 0.1 ? sides : a > 0.035 ? Math.min(sides, 4) : 3)))!;
     return { trunk: thick, cards };
   };
   const broad = [101, 102].map((seed, k) => grow(seed + 40, { stem: 2.1, girth: 0.24, forks: 4, levels: 3, long: 2.25, reach: 0.55 + k * 0.2, droop: 0.02, lift: 0.12, card: 0.82, per: 2, color: '#6d5f52' }));
@@ -210,7 +222,7 @@ export const TINTS: Record<TreeKind | 'cherry', string[]> = {
 export const TREES: { x: number; y: number; z: number; r: number; h: number }[] = [];
 
 export function buildVegetation(terrain: Terrain, physics: Physics, parent: Group) {
-  const stock = trees(), scatter = (m: TreeModel, sheds?: 'leaf' | 'cherry') => new Scatter([{ geo: m.trunk.near, far: m.trunk.far, mat: m.trunk.mat, tinted: false }, { geo: m.leaves.near, far: m.leaves.far, mat: m.leaves.mat, tinted: true, cast: m.cast, sheds }]);
+  const stock = trees(), scatter = (m: TreeModel, sheds?: 'leaf' | 'cherry') => new Scatter([{ geo: m.trunk.near, far: m.trunk.far, mat: m.trunk.mat, tinted: false, sooner: 0.2 }, { geo: m.leaves.near, far: m.leaves.far, mat: m.leaves.mat, tinted: true, cast: m.cast, sheds }]);
   const models = { broad: stock.broad.map((m) => scatter(m, 'leaf')), cherry: scatter(stock.cherry, 'cherry'), cedar: scatter(stock.cedar), pine: scatter(stock.pine), bamboo: scatter(stock.bamboo) };
   let r = seeded(2024);
   const placed: { x: number; z: number; gap: number }[] = [];
@@ -405,7 +417,7 @@ function buildCrops(terrain: Terrain, parent: Group, r: Rng) {
   const leaves = [0.5, 0.8, 1.1, 1.35].map((y, i) => paintGeo(new SphereGeometry(0.2, 6, 4).scale(1, 0.12, 0.6).rotateZ(-0.35).translate(0.2, y, 0).rotateY(i * 2.2), '#6b9a3e'));
   const petals = [...Array(12)].map((_, i) => paintGeo(new SphereGeometry(0.13, 5, 3).scale(1, 0.45, 0.2).translate(0.24, 0, 0).rotateZ((i / 12) * 6.283).rotateX(-0.35).translate(0, 1.72, 0.05), '#f6bf26'));
   const eye = paintGeo(new SphereGeometry(0.16, 9, 6).scale(1, 1, 0.4).rotateX(-0.35).translate(0, 1.72, 0.05), '#6b4424');
-  const sunflower = new Scatter([{ geo: mergeGeometries([stem, ...leaves, ...petals, eye])!, mat: foliageMaterial(null, 0.035, 'uSunflower'), tinted: true }]), rape = new Scatter([{ geo: rapeseed(), mat: rapeMaterial(), tinted: true, shadow: false }]);
+  const sunflower = new Scatter([{ geo: mergeGeometries([stem, ...leaves, ...petals, eye])!, mat: foliageMaterial(null, 0.035, 'uSunflower'), tinted: true, when: year.uSunflower }]), rape = new Scatter([{ geo: rapeseed(), far: rapeseed(3), sooner: 0.2, mat: rapeMaterial(), tinted: true, shadow: false, when: year.uRape }]);
   const sf = SITES.find((s) => s.kind === 'sunflowers')!, sy = terrain.siteHeight(sf);
   for (let row = 0; row < 11; row++) for (let i = 0; i < 24; i++) {
     const x = sf.x - sf.w / 2 + 0.8 + i * 0.88 + (r() - 0.5) * 0.3, z = sf.z - sf.d / 2 + 1 + row * 1.2 + (r() - 0.5) * 0.3;
@@ -416,7 +428,7 @@ function buildCrops(terrain: Terrain, parent: Group, r: Rng) {
   for (let row = 0; row < 26; row++) for (let i = 0; i < 46; i++) rape.add(sf.x - sf.w / 2 + 0.6 + i * 0.46 + (r() - 0.5) * 0.25, sy, sf.z - sf.d / 2 + 0.7 + row * 0.52 + (r() - 0.5) * 0.25, 0.8 + r() * 0.45, r() * 6.28, new Color().setScalar(0.92 + r() * 0.14));
   rape.build(parent);
   // Spider lilies come up along the paddy banks at the equinox, all at once
-  const lily = new Scatter([{ geo: spiderLily(), mat: foliageMaterial(null, 0.03, 'uLily'), tinted: true, shadow: false }], true);
+  const lily = new Scatter([{ geo: spiderLily(), mat: foliageMaterial(null, 0.03, 'uLily'), tinted: true, shadow: false, when: year.uLily }], true);
   for (const p of PADDIES) for (let i = 0; i < 26; i++) {
     const along = r(), end = r() < 0.5, x = end ? p.x0 + along * (p.x1 - p.x0) : r() < 0.5 ? p.x0 - 0.55 : p.x1 + 0.55, z = end ? (r() < 0.5 ? p.z0 - 0.55 : p.z1 + 0.55) : p.z0 + along * (p.z1 - p.z0);
     if (fbm(x * 0.15, z * 0.15, 2) > -0.05) lily.add(x + (r() - 0.5) * 0.3, p.level + 0.1, z + (r() - 0.5) * 0.3, 0.85 + r() * 0.35, r() * 6.28, new Color().setScalar(0.9 + r() * 0.2));
@@ -426,17 +438,17 @@ function buildCrops(terrain: Terrain, parent: Group, r: Rng) {
 
 let rapeMat: Material | null = null;
 export const rapeMaterial = () => (rapeMat ??= foliageMaterial(null, 0.07, 'uRape'));
-let rapeGeo: BufferGeometry | null = null, lilyGeo: BufferGeometry | null = null;
+const rapeGeo: Record<number, BufferGeometry> = {}; let lilyGeo: BufferGeometry | null = null;
 /** Rapeseed in flower: a knee-high stem and a head of yellow. */
-export function rapeseed() {
-  if (rapeGeo) return rapeGeo;
+export function rapeseed(every = 1) {
+  if (rapeGeo[every]) return rapeGeo[every];
   const parts: BufferGeometry[] = [], q = seeded(121);
   for (let s = 0; s < 3; s++) {
     const a = s * 2.1, lean = 0.09, h = 0.62 + q() * 0.2, x = Math.cos(a) * lean, z = Math.sin(a) * lean;
     parts.push(limb([[0, 0, 0], [x, h * 0.6, z], [x * 1.4, h, z * 1.4]], 0.008, 0.005, '#7d9c46', 3), paintGeo(new SphereGeometry(0.07, 4, 2).scale(1.3, 0.12, 0.6).translate(x + 0.06, h * 0.35, z), '#7d9c46'));
-    for (let i = 0; i < 9; i++) { const b = i * 2.4, w = 0.018 + (i / 9) * 0.04; parts.push(paintGeo(new SphereGeometry(0.021, 4, 2).scale(1.2, 0.7, 1.2).translate(x * 1.4 + Math.cos(b) * w, h + 0.05 - i * 0.016, z * 1.4 + Math.sin(b) * w), i % 3 ? '#f3d01f' : '#fbe04a')); }
+    for (let i = 0; i < 9; i += every) { const b = i * 2.4, w = 0.018 + (i / 9) * 0.04; parts.push(paintGeo(new SphereGeometry(0.021 * Math.sqrt(every), 4, 2).scale(1.2, 0.7, 1.2).translate(x * 1.4 + Math.cos(b) * w, h + 0.05 - i * 0.016, z * 1.4 + Math.sin(b) * w), i % 3 ? '#f3d01f' : '#fbe04a')); }
   }
-  return (rapeGeo = mergeGeometries(parts.map((g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; }))!);
+  return (rapeGeo[every] = mergeGeometries(parts.map((g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; }))!);
 }
 /** A red spider lily: petals curled right back, and stamens longer than all of it. */
 export function spiderLily() {
