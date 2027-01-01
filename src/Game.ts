@@ -128,7 +128,7 @@ import { Island } from './world/Island';
 import { quayAt } from './world/Land';
 import { openness } from './world/mainland';
 import { pullIn } from './world/Verge';
-import { by, onIsland, PADDIES, PLACES, SITES, type SiteId } from './world/layout';
+import { by, onIsland, PLACES, SITES, type SiteId } from './world/layout';
 import { BOARD_AT } from './world/VillageBuildings';
 import { shared } from './world/materials';
 import { season, SEASON_DAYS, year, SEASON_NAMES, type SeasonId } from './world/Season';
@@ -1774,7 +1774,7 @@ export class Game {
     if ((this.riceIn -= 1) > 0) return this.rice;
     this.riceIn = 30;
     let d = 1e9;
-    for (const p of [...this.island.terrain.land.paddies, ...PADDIES]) d = Math.min(d, Math.hypot(Math.max(p.x0 - x, x - p.x1, 0), Math.max(p.z0 - z, z - p.z1, 0)));
+    for (const p of this.island.terrain.land.paddies) d = Math.min(d, Math.hypot(Math.max(p.x0 - x, x - p.x1, 0), Math.max(p.z0 - z, z - p.z1, 0)));
     return (this.rice = Math.max(0, 1 - d / 90));
   }
   private rice = 0;

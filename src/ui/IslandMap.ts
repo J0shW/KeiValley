@@ -69,7 +69,9 @@ export class IslandMap {
       g.drawImage(this.sheet(q), px(q.cx - q.span / 2), pz(q.cz - q.span / 2), q.span * s, q.span * s);
     }
     g.fillStyle = '#8d9468';
-    for (const p of T.land.paddies) if (inside((p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, 120)) g.fillRect(px(p.x0), pz(p.z0), (p.x1 - p.x0) * s, (p.z1 - p.z0) * s);
+    g.beginPath();
+    for (const p of T.land.paddies) if (inside(p.x, p.z, 40)) { for (let i = 0; i < p.edge.length; i += 2) g[i ? 'lineTo' : 'moveTo'](px(p.edge[i]), pz(p.edge[i + 1])); g.closePath(); }
+    g.fill();
     g.fillStyle = '#8b8375';
     g.fillRect(px(QUAY.x0), pz(QUAY.z0), (QUAY.x1 - QUAY.x0) * s, (QUAY.z1 - QUAY.z0) * s);
     g.fillRect(px(PIER.x - 2.2), pz(PIER.z0), 4.4 * s, (PIER.z1 - PIER.z0) * s);

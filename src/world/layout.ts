@@ -5,7 +5,8 @@
  */
 import { smoothstep } from '../core/math';
 import { ISLET_LANDS, ISLET_PLACES } from './islets';
-import { MAINLAND, MAINLAND_PLACES, MAINLAND_ROADS, MAINLAND_SITES } from './mainland';
+import { MAINLAND, MAINLAND_PLACES, MAINLAND_ROADS, MAINLAND_SITES, MAINLAND_TERRACES } from './mainland';
+import type { Terraces } from './terraces';
 
 export type XZ = readonly [number, number];
 
@@ -175,21 +176,13 @@ export const ROADS: RoadDef[] = [
   ...MAINLAND_ROADS,
 ];
 
-export interface Paddy { x0: number; x1: number; z0: number; z1: number; level: number }
-/** A grid of paddies, centred here, that settle into whatever slope they're given. */
-export interface PaddyField { x: number; z: number; cols: number; rows: number }
-
-/** Terraced rice paddies stepping down towards the south coast road. */
-export const PADDIES: Paddy[] = [
-  { x0: -147, x1: -119, z0: 61, z1: 77, level: 6.6 }, { x0: -117, x1: -87, z0: 61, z1: 77, level: 6.6 },
-  { x0: -147, x1: -119, z0: 79, z1: 96, level: 5.9 }, { x0: -117, x1: -87, z0: 79, z1: 96, level: 5.9 },
-  { x0: -138, x1: -114, z0: 98, z1: 115, level: 5.2 }, { x0: -112, x1: -87, z0: 98, z1: 115, level: 5.2 },
-  { x0: -124, x1: -89, z0: 117, z1: 137, level: 4.5 },
-  { x0: -72, x1: -45, z0: 59, z1: 75, level: 6.6 }, { x0: -43, x1: -14, z0: 59, z1: 75, level: 6.6 },
-  { x0: -72, x1: -45, z0: 77, z1: 95, level: 5.9 }, { x0: -43, x1: -14, z0: 77, z1: 95, level: 5.9 },
-  { x0: -72, x1: -42, z0: 97, z1: 115, level: 5.2 }, { x0: -40, x1: -14, z0: 97, z1: 115, level: 5.2 },
-  { x0: -73, x1: -42, z0: 117, z1: 136, level: 4.5 },
+/** Hillsides cut into rice terraces, from the sea up. Fields keep clear of roads and buildings by themselves. */
+export const TERRACES: Terraces[] = [
+  { x: -112, z: 96, r: 64, broad: 0.72, roll: 3 }, { x: -44, z: 92, r: 54, broad: 0.72, roll: 3 }, { x: -168, z: 96, r: 36, broad: 0.85, roll: 3 }, { x: -70, z: 2, r: 46, broad: 0.85, roll: 3 }, { x: -140, z: 8, r: 34, broad: 0.85, roll: 3 }, { x: 240, z: 50, r: 46, broad: 0.85, roll: 4 },
+  ...MAINLAND_TERRACES,
 ];
+/** Spots to leave as they are: a view, or something by the road. */
+export const KEPT: { x: number; z: number; r: number }[] = [{ x: 257.6, z: -1402.1, r: 9 }, { x: 470.1, z: -1370, r: 9 }, { x: -48.5, z: 24, r: 2 }, { x: -67.5, z: 24, r: 2 }, { x: -7, z: 60, r: 3 }, { x: -32, z: -1327.2, r: 5 }, { x: 22, z: -1262, r: 9 }, { x: -52, z: -1440, r: 9 }];
 
 export interface Quay { x0: number; x1: number; z0: number; z1: number; y: number; /** Which way the water is. */ sea?: 'south' | 'west'; /** Where along it a boat's ramp comes down, so there's no kerb. */ slip?: number }
 export const QUAY: Quay = { x0: 23, x1: 113, z0: 131, z1: 149, y: 1.7 };

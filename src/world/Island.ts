@@ -1,9 +1,9 @@
-import { CircleGeometry, Group, InstancedMesh, Mesh, PlaneGeometry, SphereGeometry, Vector3, MeshStandardMaterial } from 'three';
+import { CircleGeometry, Group, InstancedMesh, Mesh, SphereGeometry, Vector3, MeshStandardMaterial } from 'three';
 import type { Physics } from '../core/Physics';
 import * as build from './Buildings';
 import * as outer from './OuterBuildings';
 import { townBuilding } from './TownBuildings';
-import { Country, paddyRamps, townKinds } from './Country';
+import { Country, townKinds } from './Country';
 import { CAST } from '../people/cast';
 import { DAYS } from '../people/days';
 import { edgeLanes } from './Edging';
@@ -19,7 +19,8 @@ import { Meadow } from '../look/Meadow';
 import { film } from '../look/look';
 import { crown } from '../look/crown';
 import { season, year } from './Season';
-import { by, onIsland, PADDIES, SITES } from './layout';
+import { bank, flood, rice } from './Fields';
+import { by, onIsland, SITES } from './layout';
 import { raise } from './Landmarks';
 import { buildGuardRails, buildPowerLines, buildRoadMeshes, buildSigns } from './Roadside';
 import { spanFeatures } from './Spans';
@@ -126,7 +127,10 @@ export class Island {
     const f = SITES.find((s) => s.kind === 'field')!, y = this.terrain.siteHeight(f);
     for (let row = 0; row < 12; row++) kit.box('timber', '#7b5a3d', f.w - 1.6, 0.2, 0.75, f.x, y + 0.02, f.z - f.d / 2 + 1.5 + row * 1.75);
     kit.at(f.x + 6, y, f.z + 2.4, 0.4, () => scarecrow(kit));
-    kit.at(PADDIES[8].x1 + 0.4, PADDIES[8].level + 0.1, PADDIES[8].z0 + 6, -0.9, () => scarecrow(kit));
+    for (const [x, z, ry] of [[-60, 78, -0.9], [-118, 104, 0.7]]) {
+      const p = this.terrain.land.paddies.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
+      kit.at(p.edge[0], p.level + 0.1, p.edge[1], ry, () => scarecrow(kit));
+    }
   }
 
   /** Wherever anyone stands about in the course of a day, and the last few steps from the road to there. */
@@ -160,22 +164,10 @@ export class Island {
   }
 
   private buildPaddies(kit: Kit) {
-    const water = paddyWaterMaterial(true);
-    for (const p of PADDIES) {
-      const w = p.x1 - p.x0, d = p.z1 - p.z0, cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2;
-      const plane = new Mesh(new PlaneGeometry(w + 0.2, d + 0.2).rotateX(-Math.PI / 2), water);
-      plane.position.set(cx, p.level - 0.14, cz);
-      this.group.add(plane);
-      // Grassy banks with a trodden top
-      const T = 0.95, H = 1.3, top = p.level + 0.1;
-      const bank = (bw: number, bd: number, x: number, z: number) => {
-        kit.box('turf', '#a3a85e', bw, H, bd, x, top - H / 2, z, { solid: true });
-        kit.box('turf', '#c9b884', bw > bd ? bw : bw * 0.5, 0.03, bw > bd ? bd * 0.5 : bd, x, top + 0.01, z);
-      };
-      bank(w + T * 2, T, cx, p.z0 - T / 2); bank(w + T * 2, T, cx, p.z1 + T / 2);
-      bank(T, d, p.x0 - T / 2, cz); bank(T, d, p.x1 + T / 2, cz);
-      paddyRamps(kit, this.terrain, p);
-    }
+    const fields = this.terrain.land.paddies.filter(onIsland);
+    for (const p of fields) bank(kit, this.terrain, p);
+    this.group.add(flood(fields));
+    for (const _ of rice.plant(fields, this.group));
   }
 
   /** Every one of them solid, so that feet land on the treads. */
@@ -229,7 +221,7 @@ export class Island {
   }
   /** Left out while the speed is being checked. */
   set grassy(on: boolean) { this.grass.mesh.visible = this.meadow.mesh.visible = on; }
-  set leafy(on: boolean) { leaves(on); }
+  set leafy(on: boolean) { leaves(on); rice.show(on); }
   private light = false; private detail = 1;
   /** Keep the rain off someone looking out from under a roof. */
   sheltered = false;
@@ -261,7 +253,7 @@ export class Island {
   tread(people: Vector3[]) { this.grass.tread(people); }
 
   update(time: number, eye: Vector3, look: Vector3, player: Vector3, dark: number, viewportHeight: number) {
-    if (eye.distanceTo(this.lastEye) > 4) { this.lastEye.copy(eye); thinOut(eye, this.light ? 45 : this.detail > 0.9 ? 95 : 58, this.light); this.hideFar(eye); }
+    if (eye.distanceTo(this.lastEye) > 4) { this.lastEye.copy(eye); thinOut(eye, this.light ? 45 : this.detail > 0.9 ? 95 : 58, this.light); rice.update(eye, this.light || this.detail < 0.9); this.hideFar(eye); }
     this.terrain.update(eye); inFlower();
     this.country.update(eye);
     // Indoors the rain starts at the tunnel mouth

@@ -4,7 +4,8 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Physics, RAPIER } from '../core/Physics';
 import { fbm, seeded, type Rng } from '../core/math';
-import { GROVES, PADDIES, SITES, type TreeKind } from './layout';
+import { alongBank } from './Fields';
+import { GROVES, onIsland, SITES, type TreeKind } from './layout';
 import { year } from './Season';
 import { shedding } from './Carpet';
 import { foliageMaterial, foliageShadow, mute } from './materials';
@@ -392,15 +393,6 @@ export function sheaf(blades: number, wide: number) {
 
 /** Rice, vegetable rows and the sunflower field. */
 function buildCrops(terrain: Terrain, parent: Group, r: Rng) {
-  const rice = new Scatter([{ geo: sheaf(11, 0.0085), far: sheaf(4, 0.024), mat: foliageMaterial(null, 0.14, 'rice'), tinted: true, shadow: false }]);
-  PADDIES.forEach((p, k) => {
-    const base = new Color(['#8ba04a', '#7a9443', '#9ba551', '#849c47'][k % 4]);
-    for (let z = p.z0 + 0.7; z < p.z1 - 0.4; z += 0.72) for (let x = p.x0 + 0.6; x < p.x1 - 0.4; x += 0.56) {
-      rice.add(x + (r() - 0.5) * 0.1, p.level - 0.2, z + (r() - 0.5) * 0.1, 0.9 + r() * 0.35, r() * 6.28, base.clone().multiplyScalar(0.9 + r() * 0.22));
-    }
-  });
-  rice.build(parent);
-
   const field = SITES.find((s) => s.kind === 'field')!, fy = terrain.siteHeight(field);
   const cab = new CardBuilder(seeded(110));
   cab.blob(new Vector3(0, 0.16, 0), 0.24, 0.17, 9, 0.36);
@@ -429,10 +421,8 @@ function buildCrops(terrain: Terrain, parent: Group, r: Rng) {
   rape.build(parent);
   // Spider lilies come up along the paddy banks at the equinox, all at once
   const lily = new Scatter([{ geo: spiderLily(), mat: foliageMaterial(null, 0.03, 'uLily'), tinted: true, shadow: false, when: year.uLily }], true);
-  for (const p of PADDIES) for (let i = 0; i < 26; i++) {
-    const along = r(), end = r() < 0.5, x = end ? p.x0 + along * (p.x1 - p.x0) : r() < 0.5 ? p.x0 - 0.55 : p.x1 + 0.55, z = end ? (r() < 0.5 ? p.z0 - 0.55 : p.z1 + 0.55) : p.z0 + along * (p.z1 - p.z0);
+  for (const p of terrain.land.paddies) if (onIsland(p)) for (const { x, z } of alongBank(p, 1.1, r))
     if (fbm(x * 0.15, z * 0.15, 2) > -0.05) lily.add(x + (r() - 0.5) * 0.3, p.level + 0.1, z + (r() - 0.5) * 0.3, 0.85 + r() * 0.35, r() * 6.28, new Color().setScalar(0.9 + r() * 0.2));
-  }
   lily.build(parent);
 }
 

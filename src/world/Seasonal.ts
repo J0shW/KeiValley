@@ -1,7 +1,9 @@
 import { BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Quaternion, SphereGeometry, Vector3, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { by, PADDIES } from './layout';
+import { lie } from './Fields';
+import { by, onIsland } from './layout';
 import { season, year } from './Season';
+import { paddyDistance } from './terraces';
 import type { Terrain } from './Terrain';
 
 const tint = (g: BufferGeometry, color: string) => {
@@ -40,7 +42,12 @@ export class Seasonal {
 
     // Cut rice, hung over poles to dry
     const racks = set(() => season.t > 2.62 && season.t < 3.02), at: Matrix4[] = [];
-    for (const p of PADDIES) for (const f of [0.3, 0.7]) { const long = p.x1 - p.x0 > p.z1 - p.z0; at.push(new Matrix4().makeRotationY(long ? 0 : Math.PI / 2).setPosition(p.x0 + (p.x1 - p.x0) * (long ? 0.5 : f), p.level - 0.14, p.z0 + (p.z1 - p.z0) * (long ? f : 0.5))); }
+    for (const p of terrain.land.paddies) {
+      if (!onIsland(p)) continue;
+      const { dx, dz } = lie(p);
+      // A rack wherever one fits, lengthways
+      for (let k = -2; k < 3; k++) { const x = p.x - dz * k * 5, z = p.z + dx * k * 5; if ([-3.4, 0, 3.4].every((u) => paddyDistance(p, x + dx * u, z + dz * u) < -0.9)) at.push(new Matrix4().makeRotationY(-Math.atan2(dz, dx)).setPosition(x, p.level - 0.14, z)); }
+    }
     const rack: BufferGeometry[] = [tint(new CylinderGeometry(0.03, 0.03, 6.4, 6).rotateZ(Math.PI / 2).translate(0, 1.15, 0), '#9b8156')];
     for (const x of [-3, 0, 3]) for (const s of [-1, 1]) rack.push(tint(new CylinderGeometry(0.025, 0.03, 1.4, 5).rotateX(s * 0.42).translate(x, 0.62, -s * 0.27), '#8a7048'));
     for (let i = 0; i < 30; i++) for (const s of [-1, 1]) rack.push(tint(new ConeGeometry(0.13, 0.72, 5, 1).scale(1, 1, 0.55).rotateX(s * -0.16).translate(-2.95 + i * 0.203, 0.84 - (i % 3) * 0.02, s * 0.1), i % 2 ? '#c9a452' : '#b8923f'));

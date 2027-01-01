@@ -3,7 +3,8 @@
  * Roads come first here. The ground is shaped to suit them, so moving a road moves its valley too.
  */
 import { smoothstep } from '../core/math';
-import type { Landmass, Paddy, PaddyField, Quay, River, RoadDef, Site, SiteKind, TreeKind, XZ } from './layout';
+import type { Terraces } from './terraces';
+import type { Landmass, Quay, River, RoadDef, Site, SiteKind, TreeKind, XZ } from './layout';
 
 type Mark = readonly [number, number, number];
 const road = (id: string, kind: RoadDef['kind'], width: number, marks: Mark[], more: Partial<RoadDef> = {}): RoadDef =>
@@ -115,10 +116,10 @@ export const STANDS: (Wood & { kinds: TreeKind[] })[] = [
   { x: 40, z: -1640, r: 50, kinds: ['bamboo'] }, { x: -110, z: -1400, r: 45, kinds: ['bamboo'] }, { x: 300, z: -1240, r: 30, kinds: ['bamboo'] }, { x: 1560, z: -1420, r: 50, kinds: ['bamboo', 'broadleaf'] },
 ];
 
-/** Hillsides cut into rice terraces. Each plot finds its own level. */
-export const PADDY_FIELDS: PaddyField[] = [
-  { x: 20, z: -1400, cols: 7, rows: 9 }, { x: 88, z: -1500, cols: 3, rows: 3 }, { x: 292, z: -1385, cols: 2, rows: 5 }, { x: 276, z: -1520, cols: 2, rows: 5 }, { x: 60, z: -1180, cols: 4, rows: 4 }, { x: 250, z: -1130, cols: 2, rows: 6 },
-  { x: 250, z: -1010, cols: 3, rows: 4 }, { x: 440, z: -980, cols: 4, rows: 3 }, { x: 240, z: -1680, cols: 2, rows: 6 },
+/** Where the mainland grows its rice: all round Nogawa, and wherever the ground is kind along the bay. */
+export const MAINLAND_TERRACES: Terraces[] = [
+  { x: 70, z: -1400, r: 165 }, { x: 110, z: -1530, r: 90 }, { x: 60, z: -1160, r: 85 }, { x: 290, z: -1400, r: 75 }, { x: 270, z: -1530, r: 70 }, { x: 260, z: -1120, r: 85 }, { x: 260, z: -1000, r: 70 }, { x: 440, z: -985, r: 75 }, { x: 225, z: -1690, r: 75 },
+  { x: 500, z: -1325, r: 95 }, { x: 715, z: -1030, r: 75 }, { x: -800, z: -875, r: 90, broad: 0.8 }, { x: -380, z: -840, r: 80, broad: 0.8 },
 ];
 /** Short strips of tea all over the hill, each turned along the slope, wherever the road isn't. */
 function teaTerraces(): Site[] {
@@ -158,9 +159,7 @@ export const MAINLAND_SITES: Site[] = [
   { id: 'lighthouse', kind: 'lighthouse', end: 'capeway', x: 2570.6, z: -290, w: 17, d: 20, rot: -2.631, ground: 'gravel' },
 ];
 
-/** One terrace, with its banks between it and the next. */
-export const PLOT = { w: 27, d: 17, gap: 3 };
-export type { Paddy };
+
 
 /** Buildings set out along a road: how far apart, which side, and what sort. */
 export interface Frontage {

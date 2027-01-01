@@ -2,10 +2,11 @@ import { CatmullRomCurve3, Color, Vector3 } from 'three';
 import { fbm, lerp, noise, smoothstep } from '../core/math';
 import { findJunctions, type Junction } from './Junctions';
 import { onIslet } from './islets';
-import { HILLS, ISLAND, LANDS, onIsland, PADDIES, QUAY, ROADS, SITES, TUNNEL_HEIGHT, type Box, type Landmass, type Paddy, type Quay, type Site, type SiteKind } from './layout';
-import { built, FRONTAGES, HARBOURS, openness, PADDY_FIELDS, PLOT, RIVERS } from './mainland';
+import { HILLS, ISLAND, LANDS, KEPT, QUAY, ROADS, SITES, TUNNEL_HEIGHT, type Box, TERRACES, type Landmass, type Quay, type Site, type SiteKind } from './layout';
+import { built, FRONTAGES, HARBOURS, openness, RIVERS } from './mainland';
 import { Relief } from './Relief';
 import { Road } from './Road';
+import { cutTerraces, paddyDistance, together, type Paddy } from './terraces';
 
 /** Metres between points of the finest ground, the one everything stands on. */
 export const CELL = 2;
@@ -85,8 +86,10 @@ export class Land {
   readonly spans: Span[] = [];
   /** Every plot on the map: those laid out by hand, then the rows along the mainland's roads. */
   readonly sites: Site[] = [...SITES];
-  readonly paddies: Paddy[] = [...PADDIES];
+  readonly paddies: Paddy[] = [];
   readonly rivers: Road[] = [];
+  /** Extra rise and fall laid over the land, where it's terraced. */
+  private folds: { x0: number; z0: number; step: number; w: number; d: number; h: Float32Array }[] = [];
   /** Where roads meet, each a shape of its own. */
   junctions: Junction[] = [];
   private relief: Relief | null = null;
@@ -149,6 +152,15 @@ export class Land {
 
   /** Height before anyone built anything, and how far inland. Writes [height, coast]. */
   private natural(x: number, z: number, out: [number, number]) {
+    this.lie(x, z, out);
+    for (const f of this.folds) {
+      const u = (x - f.x0) / f.step, v = (z - f.z0) / f.step;
+      if (u < 0 || v < 0 || u >= f.w - 1 || v >= f.d - 1) continue;
+      const i = Math.floor(u), j = Math.floor(v), k = j * f.w + i, a = u - i, b = v - j;
+      out[0] += Math.max(lerp(lerp(f.h[k], f.h[k + 1], a), lerp(f.h[k + f.w], f.h[k + f.w + 1], a), b), 2.6 - Math.max(2.6, out[0]));
+    }
+  }
+  private lie(x: number, z: number, out: [number, number]) {
     const { near, cross } = this.bucket(x, z);
     let best = Infinity, land = near[0].land;
     for (const s of near) { const d = shoreDistance(x, z, s); if (d < best) { best = d; land = s.land; } }
@@ -293,17 +305,34 @@ export class Land {
     return edge.every(([x, z]) => { const [h, d] = this.ground(x, z); return d > 13 && Math.abs(h - level) < 6; });
   }
 
-  /** Cut the paddies into their slopes, each at the level it finds. */
+  /** Cut rice terraces into the slopes, clear of everything that's already there. */
   private terrace() {
-    const homes = this.sites.filter((s) => !onIsland(s));
-    for (const f of PADDY_FIELDS) for (let j = 0; j < f.rows; j++) for (let i = 0; i < f.cols; i++) {
-      const x = f.x + (i - (f.cols - 1) / 2) * (PLOT.w + PLOT.gap), z = f.z + (j - (f.rows - 1) / 2) * (PLOT.d + PLOT.gap), spots: [number, number][] = [];
-      for (const u of [-0.5, -0.17, 0.17, 0.5]) for (const v of [-0.5, 0, 0.5]) spots.push([x + u * PLOT.w, z + v * PLOT.d]);
-      if (spots.some(([a, b]) => this.roads.some((r) => r.def.mainland && r.within(a, b, r.half + 4)) || this.rivers.some((r) => r.within(a, b, 13)) || homes.some((s) => Math.hypot(s.x - a, s.z - b) < 32 && rectDistance(a, b, s) < 4))) continue;
-      const hs = spots.map(([a, b]) => this.ground(a, b)[0]), low = Math.min(...hs), high = Math.max(...hs);
-      if (high - low > 3.4) continue;
-      const level = Math.round(this.ground(x, z)[0] * 2.5) / 2.5;
-      this.paddies.push({ x0: x - PLOT.w / 2, x1: x + PLOT.w / 2, z0: z - PLOT.d / 2, z1: z + PLOT.d / 2, level });
+    const pair: [number, number] = [0, 0], REACH = 40;
+    for (const areas of together(TERRACES)) {
+      const box = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+      for (const a of areas) { box.x0 = Math.min(box.x0, a.x - a.r - 32); box.x1 = Math.max(box.x1, a.x + a.r + 32); box.z0 = Math.min(box.z0, a.z - a.r - 32); box.z1 = Math.max(box.z1, a.z + a.r + 32); }
+      const spots = this.sites.map((s) => ({ s, r: Math.hypot(s.w, s.d) / 2 + REACH })).filter(({ s, r }) => s.x > box.x0 - r && s.x < box.x1 + r && s.z > box.z0 - r && s.z < box.z1 + r);
+      // Points along whatever runs past, a few metres apart, with the room each wants either side
+      const line: number[] = [], near = new Map<number, number[]>(), cell = (x: number, z: number) => Math.floor(x / REACH) * 65536 + Math.floor(z / REACH);
+      for (const [list, room] of [[this.roads, 3.4], [this.rivers, 9]] as const) for (const r of list) for (let i = 0; i < r.count; i += 3) { const p = r.pts[i]; if (p.x < box.x0 - REACH || p.x > box.x1 + REACH || p.z < box.z0 - REACH || p.z > box.z1 + REACH) continue; const k = cell(p.x, p.z), g = near.get(k); if (g) g.push(line.length); else near.set(k, [line.length]); line.push(p.x, p.z, r.half + room); }
+      const none: number[] = [], clear = (x: number, z: number) => {
+        let c = REACH;
+        for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const k of near.get(cell(x + i * REACH, z + j * REACH)) ?? none) { const dx = line[k] - x, dz = line[k + 1] - z, d = dx * dx + dz * dz, far = c + line[k + 2]; if (far > 0 ? d < far * far : false) c = Math.sqrt(d) - line[k + 2]; }
+        for (const { s, r } of spots) if (Math.abs(s.x - x) < r && Math.abs(s.z - z) < r) c = Math.min(c, rectDistance(x, z, s) - 3);
+        for (const k of KEPT) c = Math.min(c, Math.hypot(k.x - x, k.z - z) - k.r);
+        return c;
+      };
+      // The land rolls more here than anywhere near a road
+      const STEP = 8, W = Math.ceil((box.x1 - box.x0) / STEP) + 2, D = Math.ceil((box.z1 - box.z0) / STEP) + 2, h = new Float32Array(W * D), room = new Float32Array(W * D).fill(-9);
+      for (let j = 0, k = 0; j < D; j++) for (let i = 0; i < W; i++, k++) {
+        const x = box.x0 + i * STEP, z = box.z0 + j * STEP; let inside = 0;
+        for (const a of areas) { const d = smoothstep(a.r + 26, a.r - 22, Math.hypot(x - a.x, z - a.z)) * (a.roll ?? 7); if (d > inside) inside = d; }
+        if (!inside) continue;
+        room[k] = clear(x, z);
+        h[k] = inside * smoothstep(0, REACH - 4, room[k]) * (0.45 + noise(x * 0.0085 + 3, z * 0.0085 + 11) * 0.9);
+      }
+      this.folds.push({ x0: box.x0, z0: box.z0, step: STEP, w: W, d: D, h });
+      cutTerraces(areas, (x, z) => { const c = clear(x, z); if (c < -4) return { h: 0, clear: c }; this.natural(x, z, pair); return { h: pair[0], clear: Math.min(c, pair[1] - 9) }; }, this.paddies);
     }
   }
 
@@ -435,18 +464,20 @@ export class Land {
         if (d < plot[i]) { plot[i] = d; ground[i] = site; }
       });
     }
-    const wet = this.paddies.map((p) => ({ ...rectOf(p), level: p.level })).filter((r) => !apart(box(r, Math.hypot(r.w, r.d) / 2 + 12)));
-    for (const r of wet) each({ x0: r.x - r.w / 2 - 12, x1: r.x + r.w / 2 + 12, z0: r.z - r.d / 2 - 12, z1: r.z + r.d / 2 + 12 }, (i, x, z) => {
-      const d = rectDistance(x, z, r);
+    const wide = (p: Paddy, m: number): Box => ({ x0: p.x0 - m, x1: p.x1 + m, z0: p.z0 - m, z1: p.z1 + m }), wet = this.paddies.filter((p) => !apart(wide(p, 9))), beds: number[] = [], edges: number[] = [], near = wet.length ? new Uint8Array(n) : null;
+    for (const p of wet) each(wide(p, 9), (i, x, z) => {
+      const d = paddyDistance(p, x, z);
       paddy[i] = Math.min(paddy[i], d - 1);
-      mark(i, r.level, 1 - smoothstep(0, 9, d - 2));
+      mark(i, p.level, 1 - smoothstep(0, 7, d - 1.5));
+      if (d < 1) beds.push(i, p.level - 0.36); else if (d < 2.1) edges.push(i, p.level - 0.36);
+      if (d < 1.5) near![i]++;
     });
     for (let i = 0; i < n; i++) if (sum[i] > 0) height[i] = lerp(height[i], sumH[i] / sum[i], most[i]);
 
     // Final overrides: paddy beds sit below their banks, and the quay drops straight into the harbour.
-    for (const r of wet) each({ x0: r.x - r.w / 2 - 4, x1: r.x + r.w / 2 + 4, z0: r.z - r.d / 2 - 4, z1: r.z + r.d / 2 + 4 }, (i, x, z) => {
-      if (rectDistance(x, z, r) < 2.1) height[i] = Math.min(height[i], r.level - 0.36);
-    });
+    // Just over the bank the ground only has to drop if that's somebody else's field, standing higher
+    for (let k = 0; k < edges.length; k += 2) if (near![edges[k]]) beds.push(edges[k], edges[k + 1]);
+    for (let k = 0; k < beds.length; k += 2) height[beds[k]] = Math.min(height[beds[k]], beds[k + 1]);
     for (const q of QUAYS) {
       const west = q.sea === 'west', rect = rectOf(q), basin = west ? { x0: q.x0 - 76, x1: q.x1 + 2, z0: q.z0 - 28, z1: q.z1 + 28 } : { x0: q.x0 - 28, x1: q.x1 + 28, z0: q.z0 - 2, z1: q.z1 + 76 };
       if (!apart(basin)) each(basin, (i, x, z) => {
@@ -630,7 +661,7 @@ function paint(p: Patch, ground: (Site | null)[], forest: (x: number, z: number,
       if (site.kind === 'pond') { const w = smoothstep(1.25, 1, Math.hypot((x - site.x) / 5.7, (z - site.z) / 3.95)); c.lerp(PAL.mud, w); grass *= 1 - w; }
       if (site.ground !== 'grass') { c.lerp(g, t); grass *= 1 - t; }
     }
-    if (p.paddy[i] < 1) { c.lerp(PAL.mud, smoothstep(1, 0, p.paddy[i])); grass *= smoothstep(0, 1, p.paddy[i]); }
+    if (p.paddy[i] < 1) { c.lerp(p.step > CELL ? PAL.lush : PAL.mud, smoothstep(-0.6, -1.2, p.paddy[i])); grass *= smoothstep(0, 1, p.paddy[i]); }
     if (quays.some((q) => x > q.x0 - (q.sea === 'west' ? 60 : 1) && x < q.x1 + 1 && z > q.z0 - 1 && z < q.z1 + (q.sea === 'west' ? 1 : 60))) grass = 0;
 
     c.toArray(p.color, i * 3);

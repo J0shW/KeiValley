@@ -88,20 +88,23 @@ export function createSea(ground: GroundMap) {
   return sea;
 }
 
+/** How far off rice stops being drawn a plant at a time. */
+export const RICE_TO = { value: 118 };
+
 /** Still paddy water: mostly sky reflection over brown mud, broken by tiny ripples. */
 /** Still water. With `field`, it's a paddy, let go dry for the harvest and through the winter. */
-export function paddyWaterMaterial(field = false) {
+export function paddyWaterMaterial(field = false): ShaderMaterial {
   return new ShaderMaterial({
     transparent: true,
-    uniforms: { ...shared, ...year, ...mirror },
-    vertexShader: `varying vec3 vWorld;
-      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    uniforms: { ...shared, ...year, ...mirror, uRiceTo: RICE_TO },
+    vertexShader: `varying vec3 vWorld; ${field ? 'attribute vec3 aRow; varying vec3 vRow;' : ''}
+      void main() { ${field ? 'vRow = aRow;' : ''} vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       varying vec3 vWorld;
       ${common}
       ${LAMPLIGHT}
       ${MIRROR}
-      ${SNOW_GLSL} uniform float uDrained;
+      ${SNOW_GLSL} uniform float uDrained, uRiceTo; uniform vec2 uRice; ${field ? 'varying vec3 vRow;' : ''}
       void main() {
         vec3 view = cameraPosition - vWorld; float dist = length(view); view /= dist;
         vec2 p = vWorld.xz;
@@ -116,12 +119,18 @@ export function paddyWaterMaterial(field = false) {
         col += uLightCol * pow(max(dot(r, uLightDir), 0.0), 400.0);
         col += vec3(1.0, 0.62, 0.3) * lamplight(vWorld, normalize(view + vec3(n.x, 0.0, n.z) * 0.5), 0.05, 0.24) * 1.7;
         col += uAir * drops(p * 2.6) * uRain * 0.45 * exp(-dist * 0.05);
-        ${field ? `if (uDrained > 0.0) {
+        ${field ? `float across = dot(p, vec2(-vRow.y, vRow.x));
+        vec3 lit = uAir * 0.42 + uLightCol * max(uLightDir.y, 0.0) * 0.72;
+        // Shade and stalks between the plants; and too far off to draw them, the tops of them all run together
+        float away = smoothstep(uRiceTo - 45.0, uRiceTo - 8.0, dist), low = 1.0 - max(view.y, 0.0), full = uRice.x * mix(0.45, 0.62 + low * 0.6, away);
+        vec3 crop = mix(vec3(0.20, 0.27, 0.075), vec3(0.50, 0.36, 0.11), uRice.y) * (0.86 + vRow.z * 0.26) * (0.8 + 0.34 * vnoise(p * 0.5) + 0.14 * sin(across * 7.48) * (1.0 - away)) * mix(0.55, 1.0, away);
+        col = mix(col, crop * lit, clamp(full, 0.0, 0.97));
+        if (uDrained > 0.0) {
           // Cracked earth between the rows, then stubble, then snow
-          float clod = vnoise(p * 3.1) * 0.6 + vnoise(p * 9.0) * 0.4, row = 0.5 + 0.5 * sin(p.x * 9.2);
-          vec3 lit = uAir * 0.42 + uLightCol * max(uLightDir.y, 0.0) * 0.72, earth = mix(vec3(0.17, 0.12, 0.075), vec3(0.32, 0.245, 0.15), clod * 0.75 + row * 0.25);
+          float clod = vnoise(p * 3.1) * 0.6 + vnoise(p * 9.0) * 0.4, row = 0.5 + 0.5 * sin(across * 7.48);
+          vec3 earth = mix(vec3(0.17, 0.12, 0.075), vec3(0.32, 0.245, 0.15), clod * 0.75 + row * 0.25);
           earth = mix(earth, vec3(0.74, 0.82, 0.95), smoothstep(0.1, 0.55, snowAt(vWorld.y) * 1.2 - clod * 0.35 - row * 0.12));
-          col = mix(col, earth * lit, smoothstep(0.0, 0.35, uDrained * 1.35 - clod));
+          col = mix(col, earth * lit, smoothstep(0.0, 0.35, uDrained * 1.35 - clod) * (1.0 - away * min(1.0, uRice.x * 1.2)));
         }` : ''}
         gl_FragColor = vec4(mix(col, uHorizon, 1.0 - exp(-pow(dist * uFog, 2.0))), ${field ? 'mix(0.93, 1.0, uDrained)' : '0.93'});
         #include <tonemapping_fragment>

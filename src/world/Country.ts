@@ -1,6 +1,6 @@
 import { LANE } from './TeaLane';
 import {
-  BufferAttribute, BufferGeometry, Color, ConeGeometry, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3, type Material,
+  BufferAttribute, BufferGeometry, Color, ConeGeometry, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type Material,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Physics, RAPIER } from '../core/Physics';
@@ -8,17 +8,19 @@ import { fbm, seeded } from '../core/math';
 import { Kit, type Lamp } from './Kit';
 import type { Lamps } from './Lamps';
 import { CELL, CELLS } from './Land';
-import { onIsland, SITES, type Paddy, type TreeKind } from './layout';
+import { onIsland, SITES, type TreeKind } from './layout';
 import { isLandmark, raise } from './Landmarks';
-import { HARBOURS, PLOT, STANDS } from './mainland';
+import { HARBOURS, STANDS } from './mainland';
+import { bank, flood, rice } from './Fields';
 import { foliageMaterial, type Habit } from './materials';
 import { markings, paintMesh, type Marking } from './RoadPaint';
 import { junctionMesh, roadRibbon } from './Roadside';
 import { spanFeatures, type Feature } from './Spans';
 import type { Terrain } from './Terrain';
+import type { Paddy } from './terraces';
 import { townBuilding } from './TownBuildings';
 import { shedding } from './Carpet';
-import { bushModel, isCherry, rapeMaterial, rapeseed, rockModel, sheaf, TINTS, trees } from './Vegetation';
+import { bushModel, isCherry, rapeMaterial, rapeseed, rockModel, TINTS, trees } from './Vegetation';
 import { poles, pullIns, rails, reflectors, roadFeatures, type Run } from './Verge';
 import { paddyWaterMaterial } from './Water';
 import { seating, type Seat } from './seats';
@@ -38,7 +40,7 @@ const FULL = 62, SHAPES = 150;
 interface Layer { group: Group; work: Generator<void> | null; done: boolean; lamps: Lamp[]; seats: Seat[]; colliders: RAPIER.Collider[]; stands: Stand[]; own: { dispose(): void }[] }
 /** One kind of tree in one square, drawn three ways. */
 interface Stand { trunk: InstancedMesh | null; leaves: InstancedMesh; shapes: InstancedMesh | null; near: BufferGeometry; far: BufferGeometry; trunkNear?: BufferGeometry; trunkFar?: BufferGeometry }
-interface Cell { ix: number; iz: number; runs: Run[]; features: Feature[]; dressing: ((kit: Kit) => void)[]; paint: Marking[]; layers: Map<LayerName, Layer>; bare: boolean }
+interface Cell { ix: number; iz: number; runs: Run[]; features: Feature[]; dressing: ((kit: Kit) => void)[]; paint: Marking[]; fields: Paddy[]; layers: Map<LayerName, Layer>; bare: boolean }
 
 const keyOf = (ix: number, iz: number) => ix * 4096 + iz;
 
@@ -91,12 +93,13 @@ export class Country {
     roadFeatures(terrain).forEach(add);
     for (const m of markings(terrain)) { const p = m.road.at(m.i); if (m.road.def.mainland) at(p.x, p.z).paint.push(m); }
     for (const q of HARBOURS) quayFeatures(q).forEach(add);
+    for (const p of terrain.land.paddies) if (!onIsland(p)) at(p.x, p.z).fields.push(p);
   }
 
   private cell(ix: number, iz: number) {
     const key = keyOf(ix, iz);
     let c = this.cells.get(key);
-    if (!c) this.cells.set(key, (c = { ix, iz, runs: [], features: [], dressing: [], paint: [], layers: new Map(), bare: false }));
+    if (!c) this.cells.set(key, (c = { ix, iz, runs: [], features: [], dressing: [], paint: [], fields: [], layers: new Map(), bare: false }));
     return c;
   }
   private gap(c: Cell, x: number, z: number) { return Math.hypot(Math.max(c.ix * TILE - x, 0, x - (c.ix + 1) * TILE), Math.max(c.iz * TILE - z, 0, z - (c.iz + 1) * TILE)); }
@@ -207,18 +210,11 @@ export class Country {
     for (const run of c.runs) for (let i = run.from; i < run.to; i += 40) { l.group.add(roadRibbon(terrain, run.road, terrain.roads.indexOf(run.road) - first, i, Math.min(run.to, i + 40))); yield; }
     for (const j of terrain.land.junctions) if (Math.floor(j.x / TILE) === c.ix && Math.floor(j.z / TILE) === c.iz && j.arms.some((m) => m.road.def.mainland)) { l.group.add(junctionMesh(terrain, j)); yield; }
     for (const f of c.features) { f.build(kit); yield; }
-    const x0 = c.ix * TILE, z0 = c.iz * TILE, wet: BufferGeometry[] = [], field: BufferGeometry[] = [];
-    for (const p of terrain.land.paddies) {
-      const x = (p.x0 + p.x1) / 2, z = (p.z0 + p.z1) / 2;
-      if (z > -460 || x < x0 || x >= x0 + TILE || z < z0 || z >= z0 + TILE) continue;
-      kit.stamp((terraceMould ??= Kit.mould(terrace)), x, p.level, z);
-      paddyRamps(kit, terrain, p);
-      field.push(new PlaneGeometry(PLOT.w + 0.2, PLOT.d + 0.2).rotateX(-Math.PI / 2).translate(x, p.level - 0.14, z));
-      yield;
-    }
+    const wet: BufferGeometry[] = [];
+    for (const p of c.fields) { bank(kit, terrain, p); yield; }
     for (const run of this.river.get(keyOf(c.ix, c.iz)) ?? []) wet.push(ribbon(run));
     if (wet.length) l.group.add(new Mesh(mergeGeometries(wet)!, (water ??= paddyWaterMaterial())));
-    if (field.length) l.group.add(new Mesh(mergeGeometries(field)!, (paddy ??= paddyWaterMaterial(true))));
+    if (c.fields.length) l.group.add(flood(c.fields));
     yield* kit.assemble(l.group);
     this.own(l);
   }
@@ -348,17 +344,7 @@ export class Country {
     lay({ near: rapeseed(), far: rapeseed(), mat: rapeMaterial() }, rape, yellow);
     lay(bushModel(), bush, leaf); lay(rockModel(), rock, stone);
     yield;
-    for (const b of terrain.land.paddies) {
-      const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
-      if (z > -460 || x < x0 || x >= x0 + TILE || z < z0 || z >= z0 + TILE) continue;
-      const bed = riceBed(), mesh = new InstancedMesh(bed.near, bed.mat, 0);
-      // Every bed shares one planting; turning it about hides that
-      mesh.instanceMatrix = bed.at; mesh.instanceColor = bed.tint; mesh.count = bed.at.count; mesh.boundingSphere = bed.sphere;
-      mesh.position.set(x, b.level - 0.2, z); mesh.rotation.y = Math.round(x + z) % 2 ? Math.PI : 0;
-      mesh.receiveShadow = true;
-      l.group.add(mesh);
-      l.stands.push({ trunk: null, leaves: mesh, shapes: null, near: bed.near, far: bed.far });
-    }
+    if (c.fields.length) { const planted = yield* rice.plant(c.fields, l.group); for (const p of planted) l.own.push({ dispose: () => rice.clear(p) }); }
   }
 }
 
@@ -372,7 +358,7 @@ function dress(s: Stand, d: number, full: number) {
   if (s.shapes) s.shapes.visible = plain;
 }
 
-let shapes: { tall: BufferGeometry; round: BufferGeometry } | null = null, shapeMats: Partial<Record<Habit, Material>> = {}, water: Material | null = null, paddy: Material | null = null, terraceMould: ReturnType<typeof Kit.mould> | null = null;
+let shapes: { tall: BufferGeometry; round: BufferGeometry } | null = null, shapeMats: Partial<Record<Habit, Material>> = {}, water: Material | null = null;
 const shapeMaterial = (habit: Habit) => (shapeMats[habit] ??= foliageMaterial(null, 0.035, habit));
 /** A tree from a kilometre away. Each stands for two. */
 function shapeOf(kind: 'tall' | 'round') {
@@ -389,61 +375,6 @@ function shapeOf(kind: 'tall' | 'round') {
     };
   }
   return shapes[kind];
-}
-
-/** Turf between the foot of a paddy's bank and the top of it, not drawn, so that a wheel can get up one from either side. Too high a drop on the far side is left alone. */
-export function paddyRamps(kit: Kit, terrain: Terrain, p: Paddy) {
-  const T = 0.95, RUN = 1.15, top = p.level + 0.1, bed = p.level - 0.38, pts: number[] = [], idx: number[] = [];
-  const quad = (...q: [number, number, number][]) => { const n = pts.length / 3; for (const v of q) pts.push(...v); idx.push(n, n + 2, n + 1, n, n + 3, n + 2); };
-  const { x0, x1, z0, z1 } = p;
-  // Each side from its left-hand corner, seen from the middle of the field looking out
-  for (const [ax, az, bx, bz] of [[x1, z1, x0, z1], [x0, z1, x0, z0], [x0, z0, x1, z0], [x1, z0, x1, z1]]) {
-    const long = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / long, dz = (bz - az) / long, ox = dz, oz = -dx;
-    // `s` along the side, `o` out from the inner edge
-    const at = (s: number, o: number, y: number): [number, number, number] => [ax + dx * s + ox * o, y, az + dz * s + oz * o];
-    quad(at(0, 0, top), at(long, 0, top), at(long - RUN, -RUN, bed), at(RUN, -RUN, bed));
-    const n = Math.max(1, Math.round((long + T * 2) / 3)), step = (long + T * 2) / n, foot = (s: number) => { const [x, , z] = at(s, T + RUN, 0); return terrain.heightAt(x, z) - 0.03; };
-    // Whichever paddy is over the way at each point, and where its bank begins
-    const over = (s: number) => {
-      const [x, , z] = at(s, 2.6, 0), q = terrain.land.paddies.find((o) => o !== p && x > o.x0 - T && x < o.x1 + T && z > o.z0 - T && z < o.z1 + T);
-      return q ? { top: q.level + 0.1, far: Math.max(T, (ox > 0.5 ? q.x0 - x1 : ox < -0.5 ? x0 - q.x1 : oz > 0.5 ? q.z0 - z1 : z0 - q.z1) - T) } : null;
-    };
-    for (let i = 0; i < n; i++) {
-      const s0 = -T + i * step, s1 = s0 + step, next = over((s0 + s1) / 2), up = next ? next.top - top : 0;
-      if (next && Math.abs(up) < 0.9) {
-        // Across from bank to bank. The lower of the two starts early if it has a way to climb
-        if (up >= 0) { const from = up > 0.4 ? 0.3 : T; quad(at(s0, next.far + 0.02, next.top), at(s1, next.far + 0.02, next.top), at(s1, from, top), at(s0, from, top)); }
-        continue;
-      }
-      const y0 = foot(s0), y1 = foot(s1);
-      if (Math.min(y0, y1) > top - 0.8 && Math.max(y0, y1) < top) quad(at(s0, T + RUN, y0), at(s1, T + RUN, y1), at(s1, T, top), at(s0, T, top));
-    }
-  }
-  kit.mesh(new Float32Array(pts), new Uint32Array(idx));
-}
-
-/** One paddy's grassy banks, with a trodden top. */
-function terrace(kit: Kit) {
-  const { w, d } = PLOT, T = 0.95, H = 2.2, top = 0.1;
-  const bank = (bw: number, bd: number, x: number, z: number) => {
-    kit.box('turf', '#a3a85e', bw, H, bd, x, top - H / 2, z, { solid: true });
-    kit.box('turf', '#c9b884', bw > bd ? bw : bw * 0.5, 0.03, bw > bd ? bd * 0.5 : bd, x, top + 0.01, z);
-  };
-  for (const s of [-1, 1]) { bank(w + T * 2, T, 0, (s * (d + T)) / 2); bank(T, d, (s * (w + T)) / 2, 0); }
-}
-
-let bed: { near: BufferGeometry; far: BufferGeometry; mat: Material; at: InstancedBufferAttribute; tint: InstancedBufferAttribute; sphere: InstancedMesh['boundingSphere'] } | null = null;
-/** One paddy's worth of young rice. */
-function riceBed() {
-  if (bed) return bed;
-  const r = seeded(88), m: number[] = [], c: number[] = [], at = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), base = new Color('#86a048'), tint = new Color(), near = sheaf(9, 0.0105), far = sheaf(4, 0.03), mat = foliageMaterial(null, 0.14, 'rice');
-  for (let z = -PLOT.d / 2 + 0.7; z < PLOT.d / 2 - 0.4; z += 0.86) for (let x = -PLOT.w / 2 + 0.6; x < PLOT.w / 2 - 0.4; x += 0.68) {
-    at.compose(new Vector3(x + (r() - 0.5) * 0.1, 0, z + (r() - 0.5) * 0.1), q.setFromAxisAngle(up, r() * 6.28), new Vector3().setScalar(1.05 + r() * 0.4)).toArray(m, m.length);
-    tint.copy(base).multiplyScalar(0.88 + r() * 0.24).toArray(c, c.length);
-  }
-  const probe = new InstancedMesh(near, mat, m.length / 16);
-  probe.instanceMatrix.array.set(m); probe.computeBoundingSphere();
-  return (bed = { near, far, mat, at: new InstancedBufferAttribute(new Float32Array(m), 16), tint: new InstancedBufferAttribute(new Float32Array(c), 3), sphere: probe.boundingSphere });
 }
 
 /** A strip of river, following it down. */
