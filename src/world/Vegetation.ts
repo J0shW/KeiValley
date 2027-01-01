@@ -236,7 +236,7 @@ export function buildVegetation(terrain: Terrain, physics: Physics, parent: Grou
     else models[kind].add(x, y, z, scale, ry, tint);
     TREES.push({ x, y, z, r: { broadleaf: 3, cedar: 2, pine: 2.6, bamboo: 1.3 }[kind] * s, h: { broadleaf: 6.4, cedar: 10, pine: 6, bamboo: 7 }[kind] * s });
     const rad = { broadleaf: 0.26, cedar: 0.25, pine: 0.3, bamboo: 0.08 }[kind] * s;
-    physics.addStatic(RAPIER.ColliderDesc.cylinder(1.6, rad).setTranslation(x, y + 1.4, z), true);
+    physics.addStatic(RAPIER.ColliderDesc.cylinder(2.3, rad).setTranslation(x, y + 2.1, z), true);
   };
 
   for (const g of GROVES) {

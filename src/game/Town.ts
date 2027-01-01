@@ -142,7 +142,7 @@ export class Town {
     if (was && near && was.key === key) return;
     if (was) {
       this.group.remove(was.group); was.group.traverse((o) => (o as Mesh).geometry?.dispose());
-      for (const c of was.kit.colliders) this.physics.world.removeCollider(c, true);
+      for (const c of was.kit.colliders) this.physics.drop(c);
       this.lamps.remove(was.kit.lamps as Lamp[]); seating.remove(was.kit.seats); this.shown.delete(id);
     }
     if (!near) return;

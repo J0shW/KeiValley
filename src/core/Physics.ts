@@ -44,6 +44,16 @@ export class Physics {
     return this.world.createCollider(desc, this.scenery);
   }
 
+  /** Things only the camera minds, in a world of their own: that way they cost nothing while everything else moves. */
+  private sights = new RAPIER.World({ x: 0, y: 0, z: 0 });
+  private seen = new Set<RAPIER.Collider>();
+  private stale = false;
+  addSight(desc: RAPIER.ColliderDesc) { const c = this.sights.createCollider(desc); this.seen.add(c); this.stale = true; return c; }
+  /** Take away a piece of scenery, whichever sort it is. */
+  drop(c: RAPIER.Collider, wake = true) { if (this.seen.delete(c)) { this.sights.removeCollider(c, false); this.stale = true; } else this.world.removeCollider(c, wake); }
+  /** Where the camera's way is barred by something to look at rather than to bump into. */
+  get screens() { if (this.stale) { this.stale = false; this.sights.step(); } return this.sights; }
+
   track(body: RAPIER.RigidBody, object: Object3D) {
     this.tracked.set(body.handle, {
       body, object,

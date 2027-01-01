@@ -179,7 +179,7 @@ export class Country {
     this.group.remove(l.group);
     if (l.lamps.length && l.done) this.lamps.remove(l.lamps);
     seating.remove(l.seats);
-    for (const k of l.colliders) this.physics.world.removeCollider(k, false);
+    for (const k of l.colliders) this.physics.drop(k, false);
     for (const o of l.own) o.dispose();
     c.layers.delete(name);
   }
@@ -286,7 +286,7 @@ export class Country {
     const all = yield* this.grow(c);
     let k = 0;
     for (const list of all.values()) for (let i = 0; i < list.r.length; i++) {
-      l.colliders.push(this.physics.addStatic(RAPIER.ColliderDesc.cylinder(1.6, list.r[i]).setTranslation(list.m[i * 16 + 12], list.m[i * 16 + 13] + 1.4, list.m[i * 16 + 14]), true));
+      l.colliders.push(this.physics.addStatic(RAPIER.ColliderDesc.cylinder(2.3, list.r[i]).setTranslation(list.m[i * 16 + 12], list.m[i * 16 + 13] + 2.1, list.m[i * 16 + 14]), true));
       if (++k % 40 === 0) yield;
     }
   }

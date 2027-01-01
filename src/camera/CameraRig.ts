@@ -42,6 +42,12 @@ const LEVEL = 0.2;
 /** How much of a hill the view leans with. More going down, or the truck hides the road; less going up, where you want to see over the top. */
 const DOWN = 1.7, UP = 0.6;
 
+/** Other ways of looking at the same thing, when something is in the way: turned a little, and lower or higher. */
+const AROUND: [yaw: number, pitch: number][] = [[0, 0], [0, -0.14], [0, -0.28], [0.17, 0], [-0.17, 0], [0.36, 0], [-0.36, 0], [0.24, -0.16], [-0.24, -0.16], [0, 0.35], [0, 0.7], [0.5, 0.35], [-0.5, 0.35], [0, 1], [0.95, 0.3], [-0.95, 0.3]];
+/** With their back to a wall: any nearer and there'd be nothing in the picture but hair. */
+const NEAREST = 0.75;
+const BALL = new RAPIER.Ball(0.18), STILL = { x: 0, y: 0, z: 0, w: 1 }, ROUND = new Vector3();
+
 /**
  * One orbit camera for everything. On foot the mouse owns the heading; at the wheel it trails
  * the truck and any mouse look gently recentres. Changing mode blends every parameter, so
@@ -71,6 +77,8 @@ export class CameraRig {
   private lastYaw = 0;
   private trailing = 10;
   private ready = false;
+  /** Peering round something: how far, where to, how long it has been in the way, or out of it, when to look again, and how long something has hung behind them. */
+  private peek = { yaw: 0, pitch: 0, to: AROUND[0], bad: 0, good: 0, next: 0, hung: 0 };
   /** 0 behind the truck, 1 riding on it. */
   private aboard = 0;
   private mount = VIEWS.cab as Mounted;
@@ -95,8 +103,10 @@ export class CameraRig {
     this.offset = 0;
     this.mix = driving ? 1 : 0;
     this.aboard = driving && 'eye' in VIEWS[this.view] ? 1 : 0;
-    this.ready = false;
+    this.ready = false; Object.assign(this.peek, { yaw: 0, pitch: 0, to: AROUND[0], bad: 0, good: 0, next: 0, hung: 0 });
   }
+  /** How far off whoever it's following is. */
+  get room() { return this.dist; }
   kick(amount: number) { this.shake = Math.min(1, this.shake + amount); }
 
   update(dt: number, s: CameraSubject, look: { x: number; y: number }, wheel: number) {
@@ -153,17 +163,22 @@ export class CameraRig {
     // Off the tilt of the truck, whichever way the view happens to be facing. On its side, it says nothing about the road
     const n = this.up.set(0, 1, 0).applyQuaternion(s.body.quaternion), falls = m > 0 && n.y > 0.8 ? clamp(Math.atan2(n.x * Math.sin(this.yaw) + n.z * Math.cos(this.yaw), n.y), -0.3, 0.3) : 0;
     this.fall = this.ready ? lerp(this.fall, falls, damp(2, dt)) : falls;
-    if (!this.ready) { this.focus.copy(goal); this.ready = true; }
+    // Never from inside the wall they're standing against
+    if (this.shoulder > 0.02 && m < 1) { const from = ROUND.copy(s.walker); from.y += WALK.height; const to = goal.clone().sub(from), far = to.length(); if (far > 0.01) goal.copy(from).addScaledVector(to.divideScalar(far), this.reach(from, to, far, Layer.Static)); }
+    const fresh = !this.ready; if (fresh) { this.focus.copy(goal); this.ready = true; }
     // Horizontal follow is tight; vertical is soft so kerbs and suspension don't jiggle the view.
     this.focus.x = lerp(this.focus.x, goal.x, damp(lerp(22, 30, m), dt));
     this.focus.z = lerp(this.focus.z, goal.z, damp(lerp(22, 30, m), dt));
     this.focus.y = lerp(this.focus.y, goal.y, damp(lerp(12, 9, m), dt));
 
     const want = lerp(s.from ?? WALK.dist, this.chase.dist + speedK * 0.5 + smoothstep(0, 1, this.calm) * 1.5, m) * this.zoom;
-    const lean = clamp(this.pitch + this.fall * (this.fall > 0 ? DOWN : UP) * m, -0.35, 1.25), cp = Math.cos(lean), back = new Vector3(-Math.sin(this.yaw) * cp, Math.sin(lean), -Math.cos(this.yaw) * cp);
-    const clear = this.clearDistance(back, want);
-    // Snap in when something blocks the view, drift back out afterwards.
-    this.dist = clear < this.dist ? lerp(this.dist, clear, damp(26, dt)) : lerp(this.dist, clear, damp(3.2, dt));
+    const pace = s.driving ? Math.abs(this.smoothSpeed) : 0;
+    const tilt = clamp(this.pitch + this.fall * (this.fall > 0 ? DOWN : UP) * m, -0.35, 1.25);
+    this.peer(dt, tilt, want, pace, fresh, moved);
+    const back = this.along(this.yaw + this.peek.yaw, tilt + this.peek.pitch, new Vector3());
+    const wall = this.reach(this.focus, back, want, Layer.Static), clear = Math.min(wall, this.under(back, want, pace, fresh ? 9 : dt));
+    // At once for a wall, or there'd be a moment inside it. Gently for a roof, and back out again
+    this.dist = fresh ? clear : clear < this.dist ? Math.min(wall, lerp(this.dist, clear, damp(5, dt))) : lerp(this.dist, clear, damp(3.2, dt));
 
     const cam = this.camera;
     cam.position.copy(this.focus).addScaledVector(back, this.dist);
@@ -191,10 +206,37 @@ export class CameraRig {
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
 
-  private clearDistance(back: Vector3, want: number) {
-    const hit = this.physics.world.castShape(
-      this.focus, { x: 0, y: 0, z: 0, w: 1 }, back, new RAPIER.Ball(0.18), 0, want, true, undefined, groups(ALL, Layer.Static));
-    return hit ? Math.max(0.7, hit.time_of_impact) : want;
+  private along(yaw: number, pitch: number, out: Vector3) { const p = clamp(pitch, -0.35, 1.3), c = Math.cos(p); return out.set(-Math.sin(yaw) * c, Math.sin(p), -Math.cos(yaw) * c); }
+  /** How far back there's room, up to `want`. */
+  private reach(from: Vector3, back: Vector3, want: number, what: number | 'screens', inside = true): number {
+    const hit = (what === 'screens' ? this.physics.screens : this.physics.world).castShape(from, STILL, back, BALL, 0, want, inside, undefined, what === 'screens' ? undefined : groups(ALL, what));
+    // Touching something already, so all that says is that they're standing in it. See what's past it
+    if (hit && inside && hit.time_of_impact < 0.02) return Math.max(NEAREST, this.reach(from, back, want, what, false));
+    return hit ? Math.max(NEAREST, hit.time_of_impact) : want;
+  }
+  /** Stay this side of a roof, and of a post if it's the camera that's up against it. Not for what they're only walking past, or what's right at their shoulder. */
+  private under(back: Vector3, want: number, pace: number, dt: number) {
+    const roof = this.reach(this.focus, back, want, 'screens', false), post = pace < 3 ? this.reach(this.focus, back, want, Layer.Thin, false) : want;
+    const near = Math.min(roof > want * 0.35 ? roof : want, post > want * 0.55 ? post : want);
+    this.peek.hung = near < want ? Math.min(1, this.peek.hung + dt) : Math.max(0, this.peek.hung - dt * 2); return this.peek.hung > 0.22 ? near : want;
+  }
+  /** Look for a clearer view if this one is no good, and go back to the usual one as soon as it is. */
+  private peer(dt: number, tilt: number, want: number, pace: number, fresh: boolean, moved: boolean) {
+    const { peek } = this;
+    if ((peek.next -= dt) <= 0 || fresh) {
+      peek.next = 0.1;
+      const worth = ([yaw, pitch]: [number, number]) => {
+        const back = this.along(this.yaw + yaw, tilt + pitch, ROUND), open = Math.min(this.reach(this.focus, back, want, Layer.Static), this.reach(this.focus, back, want, 'screens', false)), post = pace < 3 ? this.reach(this.focus, back, open, Layer.Thin, false) : open;
+        // A post close to them hides them; one close to the camera only costs the room behind it
+        return (post > want * 0.55 ? post : open) / want - (post <= want * 0.55 && post < open ? 0.3 : 0) - Math.abs(yaw) * 0.4 - Math.abs(pitch) * 0.45;
+      };
+      const usual = worth(AROUND[0]);
+      if (usual > 0.9) { peek.bad = 0; if ((peek.good += 0.1) > 0.35) peek.to = AROUND[0]; }
+      else if ((peek.good = 0, peek.bad += 0.1) > 0.35 || fresh) {
+        let best = peek.to, top = worth(best) + 0.14; for (const way of AROUND) { const k = worth(way); if (k > top) { top = k; best = way; } } peek.to = best;
+      }
+    }
+    const k = fresh ? 1 : damp(moved ? 2 : 3, dt); peek.yaw = lerp(peek.yaw, peek.to[0], k); peek.pitch = lerp(peek.pitch, peek.to[1], k);
   }
 
   resize() {

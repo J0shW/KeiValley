@@ -166,7 +166,7 @@ export class Works {
     if (!s) return;
     this.scene.remove(s.group);
     s.group.traverse((o) => (o as Mesh).geometry?.dispose());
-    for (const c of s.kit.colliders) this.physics.world.removeCollider(c, true);
+    for (const c of s.kit.colliders) this.physics.drop(c);
     this.lamps.remove(s.kit.lamps as Lamp[]); seating.remove(s.kit.seats);
     this.shown.delete(id);
   }

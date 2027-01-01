@@ -82,7 +82,11 @@ export function bevelBox(w: number, h: number, d: number, b: number) {
 }
 
 /** Something solid, remembered so that copies of it can be put down elsewhere. */
-interface Solid { desc: RAPIER.ColliderDesc; at: Matrix4; thin: boolean }
+interface Solid { desc: RAPIER.ColliderDesc; at: Matrix4; kind: SolidKind }
+/** `sight` is a roof, an awning or a sign: nothing bumps into it, but the camera has to keep out from behind it. */
+type SolidKind = 'wall' | 'thin' | 'sight';
+/** How high something has to come, and how broad it has to be, to hide anybody; and how big a lump can be, in metres. */
+const TALL = 1.15, BROAD = 0.45, LONG = 1, LUMP = 2.4;
 /** One building, sign or post, worked out once and then stamped wherever it's wanted. */
 export interface Mould { parts: Part[]; /** Things too small to be worth drawing from down the street. */ fine: Part[]; solids: Solid[]; lamps: Lamp[]; seats: Seat[] }
 interface Part { mat: BuildMaterial; geo: BufferGeometry }
@@ -138,7 +142,7 @@ export class Kit {
     if (which !== 'main') this.fine(() => { for (const p of m.fine) this.bucket(p.mat, at).geos.push({ geo: p.geo, at, base, shade }); });
     if (which === 'fine') return;
     for (const p of m.parts) this.bucket(p.mat, at).geos.push({ geo: p.geo, at, base, shade });
-    for (const s of m.solids) this.settle(s.desc, at.clone().multiply(s.at), s.thin);
+    for (const s of m.solids) this.settle(s.desc, at.clone().multiply(s.at), s.kind);
     for (const l of m.lamps) this.lamps.push({ ...l, at: l.at.clone().applyMatrix4(at) });
     for (const s of m.seats) this.seats.push({ ...s, at: s.at.clone().applyMatrix4(at), yaw: s.yaw + turn(at) });
   }
@@ -175,6 +179,7 @@ export class Kit {
 
   geo(mat: BuildMaterial, color: string, g: BufferGeometry, x = 0, y = 0, z = 0, p: Place = {}) {
     const m = this.matrix(x, y, z, p);
+    if (!p.solid && !p.thin) this.screen(mat, g, m);
     g.applyMatrix4(m);
     if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
     const n = g.attributes.position.count;
@@ -218,12 +223,23 @@ export class Kit {
 
   private collide(desc: RAPIER.ColliderDesc, x: number, y: number, z: number, p: Place) {
     const at = this.matrix(x, y, z, p);
-    if (this.solids) this.solids.push({ desc, at, thin: !!p.thin }); else this.settle(desc, at, !!p.thin);
+    if (this.solids) this.solids.push({ desc, at, kind: p.thin ? 'thin' : 'wall' }); else this.settle(desc, at, p.thin ? 'thin' : 'wall');
   }
-  private settle(desc: RAPIER.ColliderDesc, at: Matrix4, thin: boolean) {
+  /** Work out whether a shape would hide somebody standing behind it, and if so let the camera know. */
+  private screen(mat: BuildMaterial, g: BufferGeometry, at: Matrix4) {
+    if (this.small || (!this.solids && !this.physics) || mat === 'glass' || mat === 'glow' || mat === 'lit') return;
+    g.computeBoundingBox(); const { min, max } = g.boundingBox!, w = max.x - min.x, h = max.y - min.y, d = max.z - min.z, least = Math.min(w, h, d), most = Math.max(w, h, d), e = at.elements;
+    // Flat and broad, like a roof or a sign, or a lump, like a clipped bush. Never an arch: there's a way through those
+    if (w + h + d - least - most < BROAD || (least < 0.35 ? most < LONG : most > LUMP)) return;
+    const c = new Vector3().addVectors(min, max).multiplyScalar(0.5).applyMatrix4(at); if (c.y + (Math.abs(e[1]) * w + Math.abs(e[5]) * h + Math.abs(e[9]) * d) / 2 - this.floor < TALL) return;
+    const q = new Quaternion().setFromRotationMatrix(at), desc = RAPIER.ColliderDesc.cuboid(Math.max(w, 0.02) / 2, Math.max(h, 0.02) / 2, Math.max(d, 0.02) / 2), to = new Matrix4().compose(c, q, new Vector3(1, 1, 1));
+    if (this.solids) this.solids.push({ desc, at: to, kind: 'sight' }); else this.settle(desc, to, 'sight');
+  }
+  private settle(desc: RAPIER.ColliderDesc, at: Matrix4, kind: SolidKind) {
     const pos = new Vector3(), q = new Quaternion();
     at.decompose(pos, q, new Vector3());
-    this.colliders.push(this.physics!.addStatic(desc.setTranslation(pos.x, pos.y, pos.z).setRotation(q), thin));
+    desc.setTranslation(pos.x, pos.y, pos.z).setRotation(q);
+    this.colliders.push(kind === 'sight' ? this.physics!.addSight(desc) : this.physics!.addStatic(desc, kind === 'thin'));
   }
 
   build(parent: Group) { for (const _ of this.assemble(parent)); }

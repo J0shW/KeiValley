@@ -27,6 +27,8 @@ export const LAMPLIGHT = `
   }`;
 export const shared = {
   uTime: { value: 0 },
+  /** How far off whoever the camera is following is. Leaves in between thin out. 0 for never mind. */
+  uPeer: { value: 0 },
   /** Wind: accumulated phase, strength, and accumulated cloud drift. */
   uBreeze: { value: 0 }, uGust: { value: 1 }, uDrift: { value: 0 },
   uWet: { value: 0 }, uRain: { value: 0 }, uMist: { value: 0 }, uFog: { value: 0.0016 }, uCover: { value: 0 }, uFlash: { value: 0 },
@@ -293,7 +295,7 @@ const YEARLY: Record<'leaf' | 'cherry' | 'rice' | 'green' | 'bush' | 'flower', s
 export function foliageMaterial(map: Texture | null, sway: number, habit: Habit = 'green') {
   const m = new MeshLambertMaterial({ map, alphaTest: map ? 0.42 : 0, side: DoubleSide, vertexColors: true }), kind = flower(habit) ? 'flower' : (habit as keyof typeof YEARLY), sheds = habit === 'leaf' || habit === 'cherry';
   return patch(m, `foliage${sway}${!!map}${habit}`, (s) => {
-    Object.assign(s.uniforms, { uBreeze: shared.uBreeze, uGust: shared.uGust }); withYear(s.uniforms);
+    Object.assign(s.uniforms, { uBreeze: shared.uBreeze, uGust: shared.uGust, uPeer: shared.uPeer }); withYear(s.uniforms);
     if (sheds && map) { s.uniforms.uTwigs = { value: tex.twigCard() }; if (habit === 'cherry') s.uniforms.uBlossom = { value: tex.blossomCard() }; }
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${WIND}\n${SNOW_GLSL}
@@ -322,7 +324,7 @@ export function foliageMaterial(map: Texture | null, sway: number, habit: Habit 
         #endif
         transformed += windSway(windAt, max(position.y, 0.0) * ${sway.toFixed(4)});`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vBare, vBloom, vWhite;${sheds && map ? ` uniform sampler2D uTwigs;${habit === 'cherry' ? ' uniform sampler2D uBlossom;' : ''}` : ''}`);
+      .replace('#include <common>', `#include <common>\nuniform float uPeer; varying float vBare, vBloom, vWhite;${sheds && map ? ` uniform sampler2D uTwigs;${habit === 'cherry' ? ' uniform sampler2D uBlossom;' : ''}` : ''}`);
     if (sheds && map) s.fragmentShader = s.fragmentShader
       .replace('#include <map_fragment>', `
         vec4 leaf = texture2D(map, vMapUv);
@@ -331,6 +333,11 @@ export function foliageMaterial(map: Texture | null, sway: number, habit: Habit 
         if (vBare > 0.01) { float spray = fract(sin(dot(floor(vMapUv * 5.0), vec2(12.9, 78.2))) * 43758.5); leaf.a *= step(vBare * 1.02, spray); vec4 twig = texture2D(uTwigs, vMapUv); if (leaf.a < 0.42) { leaf = twig; diffuseColor.rgb = mix(vec3(0.20, 0.155, 0.125), vec3(0.8, 0.84, 0.9), vWhite) * (0.7 + vColor.g * 0.5) / max(vColor.rgb, vec3(0.02)); } }
         diffuseColor *= leaf;`);
     s.fragmentShader = s.fragmentShader
+      .replace('#include <alphatest_fragment>', `${map ? `if (uPeer > 0.0 && vViewPosition.z < uPeer) {
+          float off = length(vViewPosition.xy), keep = min(smoothstep(0.5, 1.7, length(vViewPosition)), max(smoothstep(0.65, 1.25, off), smoothstep(uPeer - 1.1, uPeer - 0.5, vViewPosition.z)));
+          diffuseColor.a *= step(fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), keep);
+        }` : ''}
+        #include <alphatest_fragment>`)
       .replace('#include <normal_fragment_begin>', unflippedNormals)
       // Sun glowing through leaves when looking towards it.
       .replace('#include <opaque_fragment>', `

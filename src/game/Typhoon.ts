@@ -303,7 +303,7 @@ export class Typhoon {
   private show(l: Loose, eye: Vector3) {
     const log = this.log, near = Math.hypot(l.at.x - eye.x, l.at.z - eye.z) < 260, on = near && !!log, key = log ? `${log.down}${log.tied.includes(l.id)}` : '', was = this.shown.get(l.id);
     if (was && on && was.key === key) return;
-    if (was) { this.scene.remove(was.group); was.group.traverse((o) => (o as Mesh).geometry?.dispose()); for (const c of was.kit.colliders) this.physics.world.removeCollider(c, true); this.shown.delete(l.id); }
+    if (was) { this.scene.remove(was.group); was.group.traverse((o) => (o as Mesh).geometry?.dispose()); for (const c of was.kit.colliders) this.physics.drop(c); this.shown.delete(l.id); }
     if (!on) return;
     const kit = new Kit(this.physics, Infinity), group = new Group(), tied = log!.tied.includes(l.id);
     kit.at(l.at.x, this.ground(l.at.x, l.at.z), l.at.z, l.at.yaw, () => looseModel(kit, l.look, tied, log!.down && !tied));

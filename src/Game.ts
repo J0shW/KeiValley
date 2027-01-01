@@ -1596,11 +1596,13 @@ export class Game {
       driving: this.driving, aiming: !!this.cargo.held,
       walker: this.driving ? truckAt : this.player.position,
       truck: truckAt, truckYaw: this.truck.yaw, truckSpeed: this.truck.speed, body: this.truck.model.group, from: voyage ? 8.4 : this.skiff.aboard ? 6.6 : undefined, trail: this.skiff.aboard && !this.fishing.busy ? { yaw: this.skiff.yaw, pace: this.skiff.speed } : undefined,
-    }, look, this.input.takeWheel());
+    }, look, this.input.takeWheel()); const eye = this.rig.camera.position.x;
     this.films.frame(this.rig.camera, look, dt); this.auction.frame(this.rig.camera, dt); this.stars.frame(this.rig.camera, look, dt); this.race.frame(this.rig.camera);
     this.meteors.update(dt, this.rig.camera, !this.stars.watching);
 
     const inCab = this.driving && this.rig.inCab;
+    // Leaves come between you and the camera, but not when it has somewhere else to be
+    shared.uPeer.value = inCab || this.rig.camera.position.x !== eye ? 0 : this.rig.room;
     this.player.model.hideHead(inCab);
     this.truck.model.lookThrough(inCab);
     this.island.sheltered = inCab || this.films.watching;

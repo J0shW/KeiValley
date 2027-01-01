@@ -194,7 +194,7 @@ export class Moves {
   private show(f: Family, eye: Vector3) {
     const s = site(f.house), near = Math.hypot(s.x - eye.x, s.z - eye.z) < 300, on = this.moved.includes(f.id), key = `${on}`, was = this.shown.get(f.id);
     if (was && near && was.key === key) return;
-    if (was) { this.scene.remove(was.group); was.group.traverse((o) => (o as Mesh).geometry?.dispose()); for (const c of was.kit.colliders) this.physics.world.removeCollider(c, true); this.lamps.remove(was.kit.lamps as Lamp[]); seating.remove(was.kit.seats); this.shown.delete(f.id); }
+    if (was) { this.scene.remove(was.group); was.group.traverse((o) => (o as Mesh).geometry?.dispose()); for (const c of was.kit.colliders) this.physics.drop(c); this.lamps.remove(was.kit.lamps as Lamp[]); seating.remove(was.kit.seats); this.shown.delete(f.id); }
     if (!near) return;
     const kit = new Kit(this.physics, Infinity), group = new Group();
     kit.at(s.x, this.ground(s.x, s.z), s.z, s.rot, () => homeFront(kit, s, on, { id: f.id, text: f.jp, bike: f.bike }));
