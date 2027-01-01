@@ -182,13 +182,13 @@ export function aged<T extends Material>(m: T, kind: Surface, under: Under = 'op
  */
 export function windowGlass(m: MeshStandardMaterial) {
   return patch(m, 'window', (s) => {
-    Object.assign(s.uniforms, { uNight: shared.uNight, uAir: shared.uAir });
+    Object.assign(s.uniforms, { uLit: shared.uLit, uAir: shared.uAir });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aBase; varying vec3 vWorld; varying vec3 vFace; varying float vUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = (modelMatrix * vec4(position, 1.0)).xyz; vFace = mat3(modelMatrix) * normal; vUp = position.y - aBase;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWorld; varying vec3 vFace; varying float vUp; uniform float uNight; uniform vec3 uAir;
+        varying vec3 vWorld; varying vec3 vFace; varying float vUp; uniform float uLit; uniform vec3 uAir;
         float rHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float inBox(vec2 p, vec2 lo, vec2 hi) { vec2 s = step(lo, p) * step(p, hi); return s.x * s.y; }
         vec3 room() {
@@ -214,7 +214,7 @@ export function windowGlass(m: MeshStandardMaterial) {
             c = mix(c, vec3(0.16, 0.10, 0.06), inBox(q, vec2(0.0, 1.88), vec2(W, 1.95)));
           } else if (hit == ty) c = d.y > 0.0 ? wall * 0.72 : mix(vec3(0.42, 0.42, 0.24), vec3(0.34, 0.36, 0.20), step(0.5, fract(p.x / 1.85))) * (1.0 - 0.6 * step(0.985, fract(p.z / 0.9)));
           else c = wall * 0.8;
-          float day = 0.42 * exp(-p.z * 0.75) + 0.05, lit = step(0.38, h2) * uNight;
+          float day = 0.42 * exp(-p.z * 0.75) + 0.05, lit = step(0.38, h2) * uLit;
           vec3 light = uAir * day + vec3(1.25, 0.80, 0.42) * lit * (0.85 - 0.22 * length(p - vec3(W * 0.5, 1.9, 1.4)) * 0.6);
           c *= light;
           // Curtains hang just inside

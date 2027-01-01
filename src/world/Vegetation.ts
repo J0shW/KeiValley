@@ -125,61 +125,53 @@ function treeModels() {
   const bark = new MeshStandardMaterial({ vertexColors: true, map: barkMap, bumpMap: heightOf(barkMap), bumpScale: 6, roughness: 1, envMapIntensity: 0.3 });
   const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
-  const broad = [101, 102].map((seed, k) => {
-    const b = new CardBuilder(seeded(seed)), crown = { y: 1.9, h: 4.6 };
-    b.blob(v(0, 4.5, 0), 1.9, 1.7, 44, 1.6, crown);
-    b.blob(v(1.35, 3.6, 0.5), 1.4, 1.1, 26, 1.35, crown);
-    b.blob(v(-1.2, 3.5, 0.75 - k), 1.45, 1.15, 26, 1.35, crown);
-    b.blob(v(0.1, 3.4, -1.35 + k * 0.5), 1.35, 1.05, 24, 1.35, crown);
-    if (k) b.blob(v(0.5, 5.7, 0.3), 1.1, 0.9, 13, 1.4, crown);
-    const trunk = (sides: number) => mergeGeometries([
-      limb([[0, -0.4, 0], [0.08, 1.4, 0.05], [0, 2.6, 0], [0.1, 4, 0]], 0.25, 0.1, '#6d5644', sides),
-      limb([[0.05, 1.7, 0], [0.7, 2.8, 0.3], [1.2, 3.5, 0.5]], 0.12, 0.05, '#6d5644', sides),
-      limb([[0.05, 1.9, 0], [-0.6, 2.8, 0.3], [-1.1, 3.4, 0.6]], 0.11, 0.05, '#6d5644', sides),
-    ])!;
-    return { trunk, cards: b };
-  });
-
-  const cedarB = new CardBuilder(seeded(103));
-  for (let t = 0; t < 13; t++) {
-    const k = t / 12, y = 2.3 + k * 8.4, rad = 1.95 * (1 - k * 0.86);
-    const n = Math.max(3, Math.round(10 * (1 - k * 0.62)));
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + t * 1.1, d = v(Math.cos(a), 0, Math.sin(a));
-      cedarB.card(v(d.x * rad * 0.62, y, d.z * rad * 0.62), 1.75 * (1 - k * 0.42), v(d.x, 0.75, d.z), v(d.x, 0.65, d.z).normalize(), 0.5 + k * 0.5);
+  /**
+   * A tree grown from the ground up: limbs fork and wander, and leaves go on the last of them, so there are
+   * gaps to see sky and branches through. `reach` flattens or lifts, `droop` lets the ends hang.
+   */
+  const grow = (seed: number, o: { stem: number; girth: number; forks: number; levels: number; long: number; reach: number; droop: number; lift: number; card: number; per: number; flat?: number; color: string; lean?: number }) => {
+    const r = seeded(seed), limbs: [[number, number, number][], number, number][] = [], ends: { p: Vector3; k: number }[] = [];
+    const branch = (at: Vector3, d: Vector3, len: number, r0: number, level: number) => {
+      const pts: [number, number, number][] = [[at.x, at.y, at.z]], n = level ? 4 : 3, p = at.clone(), w = d.clone().normalize(), r1 = Math.max(0.012, r0 * (level ? 0.5 : 0.74));
+      for (let i = 1; i <= n; i++) {
+        w.x += (r() - 0.5) * 0.42; w.z += (r() - 0.5) * 0.42; w.y += (r() - 0.5) * 0.22 + (level < 2 ? o.lift : -o.droop) * 0.5; w.normalize();
+        p.addScaledVector(w, len / n); pts.push([p.x, p.y, p.z]);
+        if (level >= o.levels - 1) ends.push({ p: p.clone(), k: i / n });
+        // Side shoots all the way along
+        if (level && level < o.levels && i < n + 1) { const a = r() * 6.283, s = new Vector3(Math.cos(a), o.reach * (r() - 0.25), Math.sin(a)).addScaledVector(w, 0.85); branch(p.clone(), s, len * (0.5 + r() * 0.24), r1 * 0.75 + (r0 - r1) * (1 - i / n) * 0.4, level + 1); }
+      }
+      limbs.push([pts, r0, r1]);
+      if (!level) for (let f = 0; f < o.forks; f++) { const a = (f / o.forks) * 6.283 + r() * 0.8, up = 0.35 + r() * 0.5 + o.reach; branch(p.clone().add(new Vector3(0, -r() * o.stem * 0.16, 0)), new Vector3(Math.cos(a), up, Math.sin(a)), o.long * (0.8 + r() * 0.45), r1 * 0.72, 1); }
+    };
+    branch(new Vector3(0, -0.35, 0), new Vector3(o.lean ?? 0.06, 1, 0), o.stem + 0.35, o.girth, 0);
+    const mid = ends.reduce((m, e) => m.add(e.p), new Vector3()).divideScalar(ends.length); let low = 1e9, high = -1e9, wide = 0; for (const { p } of ends) { low = Math.min(low, p.y); high = Math.max(high, p.y); wide = Math.max(wide, Math.hypot(p.x - mid.x, p.z - mid.z)); }
+    const cards = new CardBuilder(r);
+    for (const { p } of ends) for (let i = 0; i < o.per; i++) {
+      const at = p.clone().add(new Vector3(r() - 0.5, (r() - 0.5) * (o.flat ?? 0.8), r() - 0.5).multiplyScalar(o.card * 0.95)), out = at.clone().sub(mid); out.y *= 1.3;
+      const deep = Math.min(1, Math.hypot(out.x / wide, out.y / Math.max(0.5, high - low) * 1.5, out.z / wide)), h = (at.y - low) / Math.max(0.5, high - low);
+      const nor = out.normalize().multiplyScalar(0.8).add(new Vector3(0, 0.55, 0)).normalize(), face = new Vector3(r() - 0.5, (r() - 0.1) * (o.flat ? 1.6 : 0.9), r() - 0.5);
+      cards.card(at, o.card * (0.75 + r() * 0.5), face, nor, 0.3 + 0.42 * deep + 0.3 * Math.min(1, Math.max(0, h)));
     }
-  }
-  const cedar = { trunk: (sides: number) => limb([[0, -0.4, 0], [0, 4, 0], [0, 10.6, 0]], 0.24, 0.04, '#7a543e', sides), cards: cedarB };
-
-  const pineB = new CardBuilder(seeded(104)), pc = { y: 2.4, h: 3.8 };
-  for (const [x, y, z, r] of [[1.5, 5.2, 0.2, 1.45], [0.3, 4.4, 1, 1.15], [-0.5, 3.7, -0.7, 1.15], [2.2, 4.2, -0.6, 1], [1, 5.9, -0.3, 0.9]])
-    pineB.blob(v(x, y, z), r, r * 0.38, 17, 1.25, pc);
-  const pine = {
-    trunk: (sides: number) => mergeGeometries([
-      limb([[0, -0.4, 0], [-0.25, 1.3, 0], [0.2, 2.8, 0.1], [1, 4.2, 0], [1.5, 5.4, 0]], 0.27, 0.09, '#6a4f42', sides),
-      limb([[0.1, 2.6, 0], [-0.5, 3.5, -0.6]], 0.1, 0.05, '#6a4f42', sides), limb([[0.8, 3.7, 0], [2.1, 4.1, -0.5]], 0.1, 0.05, '#6a4f42', sides),
-    ])!,
-    cards: pineB,
+    const thick = (sides: number) => mergeGeometries(limbs.filter(([, a]) => sides > 4 || a > 0.05).map(([pts, a, b]) => limb(pts, a, b, o.color, a > 0.1 ? sides : a > 0.035 ? Math.min(sides, 5) : 3)))!;
+    return { trunk: thick, cards };
   };
+  const broad = [101, 102].map((seed, k) => grow(seed + 40, { stem: 2.1, girth: 0.24, forks: 4, levels: 3, long: 2.25, reach: 0.55 + k * 0.2, droop: 0.02, lift: 0.12, card: 0.82, per: 2, color: '#6d5f52' }));
+  const cherryTree = grow(1127, { stem: 1.55, girth: 0.27, forks: 4, levels: 3, long: 2.5, reach: 0.28, droop: 0.16, lift: 0.07, card: 0.62, per: 4, flat: 0.6, color: '#4a3f3c' });
+  const pine = grow(214, { stem: 2.9, girth: 0.25, forks: 5, levels: 2, long: 2.0, reach: 0.12, droop: 0.02, lift: -0.02, card: 0.95, per: 5, flat: 0.3, color: '#66524a', lean: 0.34 });
+
+  const cedarB = new CardBuilder(seeded(103)), cr = seeded(1031);
+  for (let t = 0; t < 24; t++) {
+    const k = t / 23, y = 1.7 + k * 9.1, rad = 1.75 * (1 - k * 0.9) * (0.85 + cr() * 0.3), n = Math.max(4, Math.round(11 * (1 - k * 0.66)));
+    for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + t * 1.1 + cr() * 0.4, d = v(Math.cos(a), 0, Math.sin(a)), q = 0.5 + cr() * 0.45; cedarB.card(v(d.x * rad * q, y - q * 0.5, d.z * rad * q), 1.25 * (1 - k * 0.45), v(d.x + (cr() - 0.5) * 0.9, 0.55 + cr() * 0.5, d.z + (cr() - 0.5) * 0.9), v(d.x, 0.6, d.z).normalize(), 0.3 + q * 0.35 + k * 0.35); }
+  }
+  const cedar = { trunk: (sides: number) => limb([[0, -0.4, 0], [0, 4, 0], [0, 10.6, 0]], 0.26, 0.03, '#7a5a48', sides), cards: cedarB };
 
   const bamB = new CardBuilder(seeded(105)), r = seeded(106);
-  for (let i = 0; i < 15; i++) {
-    const y = 3.4 + (i / 15) * 5.2, a = i * 2.4, q = 0.55 + r() * 0.45;
-    bamB.card(v(Math.cos(a) * q + (y / 9) ** 2 * 0.7, y, Math.sin(a) * q), 1.7, v(Math.cos(a), 0.5, Math.sin(a)), v(Math.cos(a) * 0.6, 0.8, Math.sin(a) * 0.6).normalize(), 0.62 + (i / 15) * 0.38);
+  for (let i = 0; i < 44; i++) {
+    const y = 3.0 + (i / 44) * 6.0, a = i * 2.4, q = 0.3 + r() * 0.75;
+    bamB.card(v(Math.cos(a) * q + (y / 9) ** 2 * 0.8, y, Math.sin(a) * q), 1.0, v(Math.cos(a) + r() - 0.5, 0.4, Math.sin(a) + r() - 0.5), v(Math.cos(a) * 0.6, 0.8, Math.sin(a) * 0.6).normalize(), 0.5 + (i / 44) * 0.5);
   }
-  const bamboo = { trunk: (sides: number) => limb([[0, -0.3, 0], [0.05, 3, 0], [0.3, 6, 0], [0.8, 9, 0]], 0.07, 0.025, '#8fa955', sides), cards: bamB };
-
-  // A cherry forks low, and spreads wider than it's tall
-  const cherryB = new CardBuilder(seeded(112)), cc = { y: 1.9, h: 3.6 };
-  for (const [x, y, z, rx, ry, n] of [[0, 4.6, 0, 1.9, 1.0, 34], [2.0, 3.7, 0.5, 1.6, 0.85, 27], [-1.9, 3.8, 0.8, 1.65, 0.85, 27], [0.4, 3.75, -2.0, 1.6, 0.85, 26], [-0.5, 3.5, 2.1, 1.35, 0.75, 20], [3.1, 2.9, 0.9, 0.95, 0.5, 11], [-2.9, 2.95, -0.5, 1.0, 0.55, 12]]) cherryB.blob(v(x, y, z), rx, ry, n, 1.35, cc);
-  const cherryTree = {
-    trunk: (sides: number) => mergeGeometries([
-      limb([[0, -0.4, 0], [0.06, 0.8, 0], [0, 1.6, 0.04]], 0.3, 0.21, '#4c3d38', sides),
-      limb([[0, 1.45, 0], [0.8, 2.4, 0.2], [1.8, 3.3, 0.5], [2.9, 3.0, 0.9]], 0.16, 0.035, '#4c3d38', sides), limb([[0, 1.5, 0], [-0.8, 2.5, 0.4], [-1.8, 3.4, 0.7], [-2.7, 3.1, -0.3]], 0.15, 0.035, '#4c3d38', sides),
-      limb([[0, 1.55, 0], [0.2, 2.6, -0.9], [0.4, 3.4, -1.9]], 0.13, 0.04, '#4c3d38', sides), limb([[0, 1.5, 0], [-0.1, 2.9, 0.4], [0, 4.6, 0]], 0.13, 0.04, '#4c3d38', sides),
-    ])!,
-    cards: cherryB,
-  };
+  const bamboo = { trunk: (sides: number) => limb([[0, -0.3, 0], [0.05, 3, 0], [0.3, 6, 0], [0.8, 9, 0]], 0.06, 0.02, '#8fa955', sides), cards: bamB };
 
   const leaf = foliageMaterial(round, 0.02, 'leaf'), cherry = foliageMaterial(round, 0.02, 'cherry'), bush = foliageMaterial(round, 0.02, 'bush'), needles = foliageMaterial(needle, 0.012), bam = foliageMaterial(bambooLeaf, 0.045);
   const make = (m: { trunk: (sides: number) => BufferGeometry; cards: CardBuilder }, mat: Material, cast?: Material): TreeModel =>
@@ -196,7 +188,7 @@ let bushes: { near: BufferGeometry; far: BufferGeometry; mat: Material } | null 
 export function bushModel() {
   if (bushes) return bushes;
   const c = new CardBuilder(seeded(107));
-  c.blob(new Vector3(0, 0.45, 0), 0.62, 0.45, 24, 0.7);
+  c.blob(new Vector3(0, 0.42, 0), 0.6, 0.46, 46, 0.46); c.blob(new Vector3(0.24, 0.62, 0.1), 0.34, 0.28, 16, 0.4); c.blob(new Vector3(-0.3, 0.5, -0.16), 0.32, 0.3, 16, 0.4);
   return (bushes = { near: c.build(), far: c.build(3), mat: trees().bush });
 }
 

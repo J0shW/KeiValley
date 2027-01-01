@@ -4,14 +4,15 @@ import {
 } from 'three';
 import { shared } from './materials';
 import { year } from './Season';
+import { filmed } from '../look/look';
 import type { Weather } from './Weather';
 
 const SHADOW_RANGE = 58;
 
 const skyFragment = /* glsl */ `
   varying vec3 vDir;
-  uniform float uTowers, uTime, uDrift, uCover, uMist, uNight, uDusk, uFlash, uStars;
-  uniform vec3 uSunDir, uMoonDir, uHorizon, uMid, uZenith, uAir;
+  uniform float uFilmed, uTowers, uTime, uDrift, uCover, uMist, uNight, uDusk, uFlash, uStars;
+  uniform vec3 uLightCol, uSunDir, uMoonDir, uHorizon, uMid, uZenith, uAir;
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float vnoise(vec2 p) {
     vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -63,7 +64,7 @@ const skyFragment = /* glsl */ `
       col += vec3(0.35, 0.45, 0.65) * (pow(max(m, 0.0), 220.0) * 0.4 + pow(max(m, 0.0), 14.0) * 0.07) * uNight * (0.3 + clear * 0.7);
     }
     float sun = max(dot(d, uSunDir), 0.0), up = smoothstep(-0.14, 0.02, uSunDir.y), through = up * (0.12 + clear * 0.88);
-    col += mix(vec3(1.0, 0.86, 0.62), vec3(1.0, 0.5, 0.2), uDusk) * (pow(sun, 6.0) * 0.12 + pow(sun, 60.0) * 0.32 + smoothstep(0.9996, 0.9998, sun) * 6.0) * through;
+    col += mix(vec3(1.0, 0.86, 0.62), vec3(1.0, 0.5, 0.2), uDusk) * (pow(sun, 6.0) * 0.12 + pow(sun, 60.0) * 0.32 + smoothstep(mix(0.9996, 0.99988, uFilmed), mix(0.9998, 0.999995, uFilmed), sun) * mix(6.0, 26.0, uFilmed)) * through;
     // Evening and morning glow, strongest on the sun's side
     float side = dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz)) * 0.5 + 0.5;
     col += vec3(0.95, 0.34, 0.1) * uDusk * exp(-y * 7.0) * side * side * side * 0.5 * up;
@@ -74,6 +75,15 @@ const skyFragment = /* glsl */ `
     float cover = smoothstep(0.62 - uCover * 0.24, 0.8 - uCover * 0.2, c) * smoothstep(0.1, 0.34, y);
     float lit = clamp((c - fbm(q * 1.4 + uSunDir.xz * 0.12)) * 3.2 + 0.72, 0.0, 1.0);
     col = mix(col, mix(vec3(0.52, 0.59, 0.68), vec3(1.0, 0.98, 0.95), lit) * uAir + uFlash * 0.4, cover * 0.8);
+    if (uFilmed > 0.5 && uCover < 0.9) {
+      // Broken cloud at two heights, thin at the edges so the sun gets into them
+      vec2 k = d.xz / (y + 0.11) * 0.55 + uDrift * vec2(0.0016, 0.0007); float body = fbm(k * 1.15 + 4.0) * 0.75 + fbm(k * 3.4 + 9.0) * 0.25;
+      float amt = smoothstep(0.66 - uCover * 0.42, 0.86 - uCover * 0.34, body) * smoothstep(0.015, 0.13, y), toward = pow(sun, 5.0);
+      float inner = fbm((k + uSunDir.xz * 0.07) * 1.15 + 4.0) * 0.75 + fbm((k + uSunDir.xz * 0.07) * 3.4 + 9.0) * 0.25, litc = clamp((body - inner) * 5.0 + 0.55, 0.0, 1.0);
+      vec3 dim = mix(uMid, uHorizon, 0.45) * 0.78, lightc = mix(uHorizon * 1.15, uLightCol * 0.95 + 0.25, 0.55);
+      vec3 cc = mix(dim, lightc, litc) + uLightCol * toward * (1.0 - amt) * 1.5;
+      col = mix(col, cc, amt * 0.88);
+    }
     // A lid of cloud
     float deck = smoothstep(0.62, 1.0, uCover);
     float lumps = fbm(q * 0.8 + 11.0) * 0.6 + c * 0.4;
@@ -124,7 +134,7 @@ export class Sky {
       new SphereGeometry(1, 48, 32),
       new ShaderMaterial({
         side: BackSide, depthWrite: false, fragmentShader: skyFragment,
-        uniforms: { ...shared, ...year },
+        uniforms: { ...shared, ...year, uFilmed: filmed },
         vertexShader: `varying vec3 vDir;
           void main() {
             vDir = position;
@@ -165,6 +175,8 @@ export class Sky {
     this.baked = { texture: target, look };
   }
 
+  /** For a picture that isn't going through the film. */
+  set haze(v: number) { this.fog.density = v; }
   private every = 1;
   private frame = 0;
   /** Shadow sharpness, and how many frames each shadow map is good for. */

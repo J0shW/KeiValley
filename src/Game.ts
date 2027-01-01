@@ -1,4 +1,8 @@
 import { Camp } from './game/Camp';
+import { Film } from './look/Film';
+import { Mood } from './look/Mood';
+import { film, filmed, grown } from './look/look';
+import { underTruck } from './look/under';
 import { NIGHTS, sitting, waking } from './game/campNights';
 import { ACESFilmicToneMapping, PCFShadowMap, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import { PARTS, Sound } from './audio/Sound';
@@ -140,10 +144,11 @@ import { AFTER, BEFORE, CLEARED, TIED, Typhoon } from './game/Typhoon';
  * people and shadows, so it is only for machines that have shown they need it.
  */
 const QUALITY = [
-  { pixelRatio: 1.75, grass: 1, shadow: 2048, every: 1, light: false },
-  { pixelRatio: 1.25, grass: 0.8, shadow: 2048, every: 1, light: false },
-  { pixelRatio: 1, grass: 0.4, shadow: 1024, every: 2, light: true },
-  { pixelRatio: 0.75, grass: 0.25, shadow: 512, every: 3, light: true },
+  { pixelRatio: 1.75, grass: 1, shadow: 2048, every: 1, light: false, film: 2 },
+  { pixelRatio: 1.25, grass: 0.8, shadow: 2048, every: 1, light: false, film: 2 },
+  { pixelRatio: 1, grass: 0.55, shadow: 2048, every: 1, light: false, film: 1 },
+  { pixelRatio: 1, grass: 0.4, shadow: 1024, every: 2, light: true, film: 0 },
+  { pixelRatio: 0.75, grass: 0.25, shadow: 512, every: 3, light: true, film: 0 },
 ];
 
 const WASHED = ['Good as old', 'It was white all along', 'You found the number plate', 'Some of that was rust, so it\'s still there'];
@@ -188,6 +193,9 @@ export class Game {
   private debug = (new URLSearchParams(location.search).get('debug') ?? 'keep') !== 'keep';
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
+  private film: Film | null = null;
+  private mood = new Mood();
+  private darkUnder = underTruck();
   readonly physics = new Physics();
   readonly input: Input;
   readonly sky: Sky;
@@ -296,7 +304,7 @@ export class Game {
     this.island.prepare(ground(PLAYER_SPAWN.x, PLAYER_SPAWN.z));
     this.player = new Player(this.physics, t, ground(PLAYER_SPAWN.x, PLAYER_SPAWN.z), PLAYER_SPAWN.yaw);
     this.cargo = new Cargo(this.physics, t, this.scene, this.truck, this.player);
-    this.scene.add(this.truck.model.group, this.player.model.group, this.dust.points);
+    this.scene.add(this.truck.model.group, this.player.model.group, this.dust.points, this.darkUnder);
 
     // The quay slab sits above the terrain beneath it.
     const base = (x: number, z: number, near?: number) => quayAt(x, z)?.y ?? t.groundAt(x, z, near);
@@ -1487,7 +1495,7 @@ export class Game {
     this.rig.sensitivity = s.look;
     this.sound.setLevel(s.sound); for (const k of PARTS) this.sound.setPart(k, s[k]);
     this.hud.showGuide(s.guide);
-    this.corner.show(s.corner);
+    this.corner.show(s.corner); this.develop();
     if (!s.songs) this.ticker.hush();
   }
   private nextView() {
@@ -1520,9 +1528,22 @@ export class Game {
   draw() {
     if (this.panel.open) this.rear.hide();
     this.island.lamps.paint(this.renderer);
-    this.rear.before(this.renderer, this.scene);
-    this.renderer.render(this.scene, this.rig.camera);
+    const r = this.renderer; r.toneMappingExposure = film.exposure;
+    if (this.film) this.sky.haze = this.mood.haze; // the little picture behind goes straight to the screen
+    this.rear.before(r, this.scene);
+    if (this.film) { this.sky.haze = shared.uFog.value; this.film.render(this.scene, this.rig.camera); } else r.render(this.scene, this.rig.camera);
     this.rear.after(this.renderer);
+  }
+
+  private lie = NaN;
+  /** Keep whoever this is about sharp, and the haze lying on the ground they're standing on. */
+  private lens(dt: number, focus: Vector3) {
+    const c = this.rig.camera, far = c.position.distanceTo(focus), low = this.island.terrain.groundAt(focus.x, focus.z, focus.y + 1) - 0.4, g = this.truck.model.group;
+    film.near = this.driving && this.rig.inCab ? 0.1 : Math.min(8, far * 0.8); film.farFrom = Math.max(14, far * 1.6);
+    film.thick *= this.sky.shade * 2 - 1;
+    this.lie = Number.isNaN(this.lie) || Math.abs(low - this.lie) > 30 ? low : this.lie + (low - this.lie) * damp(0.6, dt); if (this.film) this.film.ground = this.lie;
+    this.darkUnder.position.set(0, 0.06, 0).applyQuaternion(g.quaternion).add(g.position); this.darkUnder.quaternion.copy(g.quaternion);
+    grown.uTruck.value.copy(g.matrixWorld).invert();
   }
 
   /** Step resolution and grass down if the machine can't hold a smooth frame rate. */
@@ -1554,6 +1575,14 @@ export class Game {
     this.island?.setDetail(grass, light);
     this.truck?.model.lightShadow(light);
     this.sky?.setShadows(QUALITY[level].shadow, QUALITY[level].every);
+    this.develop();
+  }
+  /** Whether the picture goes through the film: if the player wants it, the machine can, and it's keeping up. */
+  private develop() {
+    if (!this.sky || !this.settings) return;
+    const much = this.settings.now.picture === 'simple' ? 0 : QUALITY[this.quality].film, can = this.renderer.extensions.has('EXT_color_buffer_float') || this.renderer.extensions.has('EXT_color_buffer_half_float');
+    filmed.value = much && can ? 1 : 0;
+    if (filmed.value) { this.film ??= new Film(this.renderer, this.sky.sun); this.film.lens = much > 1; } else { this.film?.dispose(); this.film = null; }
   }
 
   update(dt: number) {
@@ -1567,7 +1596,7 @@ export class Game {
     this.time += dt;
     shared.uTime.value = this.time;
     this.calendar();
-    this.weather.update(dt);
+    this.weather.update(dt); this.mood.update(this.weather);
     this.island.mist.update(...this.air);
     this.truck.conditions = { wet: this.weather.wet, rain: this.weather.now.rain, dark: this.weather.dark, snow: this.weather.snow };
     this.handleKeys();
@@ -1643,6 +1672,7 @@ export class Game {
     this.liveDay(dt);
 
     const focus = this.driving ? truckAt : this.player.position, goal = this.goal;
+    this.lens(dt, focus);
     this.sky.shade = 1 - 0.5 * Math.min(1, this.island.terrain.indoors(focus.x, focus.y, focus.z) / 16);
     this.sky.update(focus.clone().addScaledVector(this.rig.look.setY(0).normalize(), 20), this.rig.camera, this.weather);
     this.ticker.update(this.playing && !this.panel.open && !this.dialogue.open && !this.card.open);
@@ -1652,7 +1682,7 @@ export class Game {
     this.hud.setHint(this.coach.hint());
     this.island.snowing = this.weather.snowing;
     { const f = this.driving ? this.truck.model.group.position : this.player.position; const lit = this.works.isDone('paddylights'); this.island.fireflies = season.t > (lit ? 0.6 : 0.8) && season.t < (lit ? 2.1 : 1.95) ? this.weather.night * this.riceAt(f.x, f.z) : 0; }
-    this.island.update(this.time, this.rig.camera.position, this.rig.look, focus, this.weather.dark, this.renderer.domElement.height);
+    this.island.update(this.time, this.rig.camera.position, this.rig.look, focus, this.weather.lit, this.renderer.domElement.height);
     this.festival.userData.glow.emissiveIntensity = 0.25 + this.weather.dark * 0.4;
     this.announcePlaces(focus);
     const mode = this.driving ? 'drive' : this.skiff.aboard ? 'row' : this.cargo.held ? 'carry' : 'walk';

@@ -223,7 +223,7 @@ export const crateWood = () => canvasTexture(256, 256, (g, w, h) => {
 
 /** Road surface, one texture repeat = 6 m along (v). Alpha frays the edges into the verge. */
 export function roadSurface(kind: 'paved' | 'gravel', width: number, centre = false, plain = false) {
-  const W = 512, H = 1024;
+  const W = kind === 'paved' ? 512 : 768, H = kind === 'paved' ? 1024 : 1536;
   return canvasTexture(W, H, (g) => {
     const r = seeded(kind === 'paved' ? 41 : 43);
     const pxm = W / width;
@@ -253,19 +253,24 @@ export function roadSurface(kind: 'paved' | 'gravel', width: number, centre = fa
       if (!plain) { line(pxm * 0.34, 0, H); line(W - pxm * 0.34, 0, H); }
       if (centre) line(W / 2, H * 0.1, H * 0.6);
     } else {
-      g.fillStyle = 'rgb(196,178,142)'; g.fillRect(0, 0, W, H);
-      for (let i = 0; i < 15000; i++) {
-        const t = r(); g.fillStyle = `rgba(${150 + t * 90},${136 + t * 88},${108 + t * 86},0.55)`;
-        g.beginPath(); g.ellipse(r() * W, r() * H, 1 + r() * 2.6, 0.8 + r() * 1.8, r() * 3, 0, 7); g.fill();
+      g.fillStyle = 'rgb(158,144,120)'; g.fillRect(0, 0, W, H);
+      mottle(g, W, H, 80, 0.16, 0.12);
+      // Stones, smallest first, each with its own shadow and a lit top
+      const N = 60000; for (let i = 0; i < N; i++) {
+        const k = i / N, s = 0.7 + Math.pow(k, 14) * 3.2 + r() * 0.9, x = r() * W, y = r() * H, u = x / W, rut = plain ? 0 : Math.max(0, 1 - Math.abs(Math.abs(u - 0.5) - 0.23) / 0.1); if (r() < rut * 0.82) continue;
+        const t = 0.8 + r() * 0.4, c = i % 7 ? [172, 160, 138] : i % 2 ? [176, 150, 120] : [146, 144, 140], tilt = r() * 3;
+        g.fillStyle = 'rgba(70,58,42,0.34)'; g.beginPath(); g.ellipse(x + s * 0.35, y + s * 0.45, s * 1.05, s * 0.85, tilt, 0, 7); g.fill();
+        g.fillStyle = `rgb(${c[0] * t},${c[1] * t},${c[2] * t})`; g.beginPath(); g.ellipse(x, y, s, s * 0.76, tilt, 0, 7); g.fill();
+        if (s > 2.4) { g.fillStyle = 'rgba(255,250,238,0.2)'; g.beginPath(); g.ellipse(x - s * 0.22, y - s * 0.25, s * 0.5, s * 0.34, tilt, 0, 7); g.fill(); }
       }
       if (!plain) for (const x of [0.27, 0.73]) {
-        const grd = g.createLinearGradient((x - 0.14) * W, 0, (x + 0.14) * W, 0);
-        grd.addColorStop(0, 'rgba(120,98,66,0)'); grd.addColorStop(0.5, 'rgba(120,98,66,0.35)'); grd.addColorStop(1, 'rgba(120,98,66,0)');
+        const grd = g.createLinearGradient((x - 0.12) * W, 0, (x + 0.12) * W, 0);
+        grd.addColorStop(0, 'rgba(92,74,52,0)'); grd.addColorStop(0.5, 'rgba(122,100,72,0.5)'); grd.addColorStop(1, 'rgba(92,74,52,0)');
         g.fillStyle = grd; g.fillRect(0, 0, W, H);
       }
-      if (!plain) for (let i = 0; i < 900; i++) { // grass strip between the ruts
-        const x = W / 2 + (r() + r() - 1) * W * 0.13;
-        g.fillStyle = `rgba(${96 + r() * 45},${128 + r() * 40},${58 + r() * 20},0.6)`; g.fillRect(x, r() * H, 2, 5 + r() * 8);
+      if (!plain) for (let i = 0; i < 2600; i++) { // moss and low weeds down the middle and along the edges
+        const e = r() < 0.55, x = e ? W / 2 + (r() + r() - 1) * W * 0.12 : (r() < 0.5 ? r() * r() * 0.16 : 1 - r() * r() * 0.16) * W, y = r() * H; if (noise(x * 0.02, y * 0.012) < -0.05) continue;
+        g.strokeStyle = `rgba(${70 + r() * 40},${84 + r() * 36},${44 + r() * 18},0.6)`; g.lineWidth = 1.3; const a = r() * 6.283; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7); g.stroke();
       }
     }
     if (plain) return;
@@ -327,9 +332,12 @@ export const twigCard = () => (twigs ??= canvasTexture(256, 256, (g, w, h) => {
 export const blossomCard = () => (blossom ??= canvasTexture(512, 512, (g, w, h) => {
   const r = seeded(64);
   g.clearRect(0, 0, w, h);
-  for (let i = 0; i < 620; i++) {
-    const a = r() * 6.283, q = Math.sqrt(r()) * 0.44, t = 178 + (i / 620) * 77, s = 7.4 + r() * 3.4;
-    g.save(); g.translate(w / 2 + Math.cos(a) * q * w, h / 2 + Math.sin(a) * q * h); g.rotate(r() * 6); g.scale(1, 0.62 + r() * 0.38);
+  g.lineCap = 'round'; const heads: [number, number][] = [];
+  for (let i = 0; i < 11; i++) { let x = w / 2 + (r() - 0.5) * 120, y = h / 2 + (r() - 0.5) * 120, a = (i / 11) * 6.283 + r(); g.strokeStyle = 'rgb(118,92,88)';
+    for (let k = 0; k < 5; k++) { const nx = x + Math.cos(a) * 40, ny = y + Math.sin(a) * 40; if (Math.hypot(nx - w / 2, ny - h / 2) > w * 0.42) break; g.lineWidth = 5 - k * 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; a += (r() - 0.5) * 0.8; if (k) heads.push([x, y]); } }
+  for (let i = 0; i < 430; i++) {
+    const t = 176 + (i / 430) * 79, s = 11.5 + r() * 5, hd = heads[i % heads.length], b0 = r() * 6.283, q0 = Math.sqrt(r()) * 44;
+    g.save(); g.translate(hd[0] + Math.cos(b0) * q0, hd[1] + Math.sin(b0) * q0); g.rotate(r() * 6); g.scale(1, 0.6 + r() * 0.4);
     for (let k = 0; k < 5; k++) {
       g.rotate(1.2566); g.fillStyle = `rgb(${t},${t * (0.93 + r() * 0.05)},${t * (0.95 + r() * 0.05)})`;
       g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(s * 0.4, -s * 0.62, s * 1.15, -s * 0.55, s * 0.98, 0); g.bezierCurveTo(s * 1.15, s * 0.55, s * 0.4, s * 0.62, 0, 0); g.fill();

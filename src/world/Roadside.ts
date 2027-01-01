@@ -23,7 +23,7 @@ function surfaceOf({ kind, width, look = width, centre }: RoadDef, rank: number)
   let surface = surfaces.get(key);
   if (!surface) { const map = roadSurface(kind as 'paved' | 'gravel', look, centre); surfaces.set(key, (surface = { map, bumpMap: heightOf(map) })); }
   coat = roadMaterial(new MeshStandardMaterial({
-    ...surface, bumpScale: kind === 'paved' ? 1.2 : 4, roughness: 0.95, envMapIntensity: 0.35, transparent: true, depthWrite: false, vertexColors: true,
+    ...surface, bumpScale: kind === 'paved' ? 1.2 : 2.4, roughness: 0.95, envMapIntensity: 0.35, transparent: true, depthWrite: false, vertexColors: true,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 - Math.max(0, 8 - rank),
   }), kind === 'paved');
   coats.set(whole, coat);
@@ -74,7 +74,7 @@ function padOf(paved: boolean) {
   let m = pads.get(paved);
   if (!m) {
     const map = roadSurface(paved ? 'paved' : 'gravel', 5.4, false, true);
-    pads.set(paved, (m = roadMaterial(new MeshStandardMaterial({ map, bumpMap: heightOf(map), bumpScale: paved ? 1.2 : 4, roughness: 0.95, envMapIntensity: 0.35, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), paved, true)));
+    pads.set(paved, (m = roadMaterial(new MeshStandardMaterial({ map, bumpMap: heightOf(map), bumpScale: paved ? 1.2 : 2.4, roughness: 0.95, envMapIntensity: 0.35, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), paved, true)));
   }
   return m;
 }

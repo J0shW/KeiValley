@@ -15,6 +15,9 @@ import { shared } from './materials';
 import { Rain } from './Rain';
 import { Carpet } from './Carpet';
 import { Flurry } from './Flurry';
+import { Meadow } from '../look/Meadow';
+import { film } from '../look/look';
+import { crown } from '../look/crown';
 import { season, year } from './Season';
 import { by, onIsland, PADDIES, SITES } from './layout';
 import { raise } from './Landmarks';
@@ -44,6 +47,7 @@ export class Island {
   private visiting: Group[] = [];
   moor(on: boolean) { for (const b of this.visiting) b.visible = on; }
   private rain: Rain;
+  private meadow!: Meadow;
   private flurry = new Flurry();
   private carpet: Carpet;
   readonly lamps: Lamps;
@@ -73,7 +77,7 @@ export class Island {
 
     buildVegetation(terrain, physics, this.group);
     this.grass = new Grass(terrain);
-    this.rain = new Rain(terrain);
+    this.rain = new Rain(terrain); this.meadow = new Meadow(terrain); this.group.add(this.meadow.mesh); crown(terrain, this.group);
     this.carpet = new Carpet(terrain);
     const tower = SITES.find((s) => s.kind === 'lighthouse')!;
     this.lamps = new Lamps(kit.lamps, new Vector3(tower.x, terrain.siteHeight(tower) + 10.35, tower.z), lights);
@@ -260,10 +264,11 @@ export class Island {
     // Indoors the rain starts at the tunnel mouth
     const roof = this.flurry.covered = this.rain.covered = Math.max(this.sheltered ? 1.1 : 0, this.terrain.indoors(eye.x, eye.y, eye.z));
     this.grass.update(eye.clone().addScaledVector(look, 18));
-    this.rain.update(eye, look);
+    this.rain.update(eye, look); this.meadow.update(eye.clone().addScaledVector(look, 24));
     this.carpet.update(eye);
     const a = this.flurry.amount, { petals, leaves } = season.falling, still = roof > 4 ? 0 : 0.35 + Math.min(1, shared.uGust.value) * 0.65;
-    a.snow.value = this.snowing; a.petals.value = petals * this.carpet.cherries * still; a.leaves.value = leaves * this.carpet.leaves * still;
+    a.snow.value = this.snowing; a.petals.value = petals * Math.max(0.12, this.carpet.cherries) * still; a.leaves.value = leaves * this.carpet.leaves * still;
+    a.motes.value = film.motes * still;
     a.fireflies.value = Math.min(1, this.fireflies * 1.6) * (1 - Math.min(1, year.uCold.value + shared.uRain.value * 3));
     this.flurry.update(eye, look, a.fireflies.value > 0 ? this.terrain.heightAt(player.x, player.z) : 0);
     this.lamps.update(time, dark, player, look, viewportHeight);

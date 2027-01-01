@@ -1,5 +1,5 @@
 import {
-  Color, DoubleSide, Material, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Texture, Vector3, Vector4,
+  Color, DoubleSide, Material, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, Matrix4, ShaderChunk, Texture, Vector2, Vector3, Vector4,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { aged, noiseTexture, windowGlass, type Surface } from './ageing';
@@ -8,6 +8,7 @@ import { SNOW_GLSL, withYear } from './Season';
 import { MUD_GLSL, mudUniforms } from './mud';
 import { TRACKS_GLSL, tracks } from './Tracks';
 import * as tex from './textures';
+import { grown } from '../look/look';
 
 /** Uniforms shared by every animated shader. Weather sets all but the time. */
 /** How many lamps can be seen in wet ground at once. */
@@ -25,12 +26,28 @@ export const LAMPLIGHT = `
     }
     return sum;
   }`;
+/** What was on the screen a moment ago, for still water and wet roads to find their reflections in. */
+export const mirror = { tSeen: { value: null as Texture | null }, tSeenDepth: { value: null as Texture | null }, uSeen: { value: new Matrix4() }, uSeenNF: { value: new Vector2(0.1, 1000) }, uMirror: { value: 0 } };
+export const MIRROR = `
+  uniform sampler2D tSeen, tSeenDepth; uniform mat4 uSeen; uniform vec2 uSeenNF; uniform float uMirror;
+  vec4 reflected(vec3 at, vec3 r, float jitter) {
+    float t = 0.03 + jitter * 0.06, step_ = 0.09, was = 0.0;
+    for (int i = 0; i < 22; i++) {
+      vec4 q = uSeen * vec4(at + r * t, 1.0); vec3 n = q.xyz / q.w; if (q.w <= 0.0 || abs(n.x) > 1.0 || abs(n.y) > 1.0) break;
+      float z = texture2D(tSeenDepth, n.xy * 0.5 + 0.5).r * 2.0 - 1.0, there = 2.0 * uSeenNF.x * uSeenNF.y / (uSeenNF.y + uSeenNF.x - z * (uSeenNF.y - uSeenNF.x)), gap = q.w - there;
+      if (gap > 0.0 && gap < step_ * 1.8 + 0.28) { t = mix(was, t, 0.5); q = uSeen * vec4(at + r * t, 1.0); n = q.xyz / q.w; vec2 e = abs(n.xy); return vec4(min(texture2D(tSeen, n.xy * 0.5 + 0.5).rgb, vec3(6.0)), uMirror * (1.0 - smoothstep(0.8, 1.0, max(e.x, e.y)))); }
+      was = t; t += step_; step_ *= 1.34;
+    }
+    return vec4(0.0);
+  }`;
 export const shared = {
   uTime: { value: 0 },
   /** How far off whoever the camera is following is. Leaves in between thin out. 0 for never mind. */
   uPeer: { value: 0 },
   /** Wind: accumulated phase, strength, and accumulated cloud drift. */
   uBreeze: { value: 0 }, uGust: { value: 1 }, uDrift: { value: 0 },
+  /** Lamps on indoors: at night, and when it's wet out. */
+  uLit: { value: 0 },
   uWet: { value: 0 }, uRain: { value: 0 }, uMist: { value: 0 }, uFog: { value: 0.0016 }, uCover: { value: 0 }, uFlash: { value: 0 },
   uNight: { value: 0 }, uDusk: { value: 0 }, /** The night of a meteor shower. */ uStars: { value: 0 },
   /** The nearest few lamps, for shining in wet roads and flooded fields: where, and how brightly. */
@@ -43,6 +60,18 @@ export const shared = {
   uAir: { value: new Color(1, 1, 1) },
 };
 
+/** Leaves and grass: lit round the side as well as on top, and from behind the light comes through them. */
+export const LEAFLIGHT = (wrap: string, through: string) => ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', `
+  float face = dot(geometryNormal, directLight.direction), behind = max(dot(-geometryViewDir, directLight.direction), 0.0);
+  dotNL = mix(dotNL, max(dotNL, (face + 0.9) / 1.9 * 0.75), uWrap * ${wrap});
+  vec3 irradiance = dotNL * directLight.color * (1.0 - uThrough * ${through} * 0.25);
+  vec3 tint = material.diffuseColor / max(max(material.diffuseColor.r, max(material.diffuseColor.g, material.diffuseColor.b)), 0.02);
+  irradiance += directLight.color * mix(vec3(1.0), tint * vec3(1.15, 1.1, 0.55), 0.55) * uThrough * ${through} * (0.25 + 0.75 * pow(behind, 2.0) + 2.2 * pow(behind, 9.0));`);
+const throughLeaves = (s: WebGLProgramParametersWithUniforms, wrap = '1.0', through = '1.0') => {
+  s.uniforms.uWrap = grown.uWrap; s.uniforms.uThrough = grown.uThrough;
+  s.fragmentShader = 'uniform float uWrap, uThrough;\n' + s.fragmentShader.replace('#include <lights_lambert_pars_fragment>', LEAFLIGHT(wrap, through));
+};
+export { throughLeaves };
 type Patch = (s: WebGLProgramParametersWithUniforms) => void;
 export function patch<T extends Material>(m: T, key: string, fn: Patch): T {
   m.onBeforeCompile = fn;
@@ -134,6 +163,8 @@ export const terrainMaterial = () => once('terrain', () => {
           float det = dot(dx, r1);
           normal = normalize(abs(det) * normal - sign(det) * (dFdx(gLift) * r1 + dFdy(gLift) * r2));
         }`);
+    throughLeaves(s, '(1.0 - steep)', '0.0');
+    s.fragmentShader = s.fragmentShader.replace('(1.0 - steep), ', '0.62, ').replace('uWrap * (1.0 - steep)', 'uWrap * 0.6');
   });
 });
 
@@ -190,12 +221,12 @@ const MEETING = (paved: boolean) => paved ? `
 export function roadMaterial(m: MeshStandardMaterial, paved: boolean, meeting = false) {
   return patch(m, `road${paved}${meeting}`, (s) => {
     pooled(s, 'both');
-    s.uniforms.uWet = shared.uWet; s.uniforms.uMid = shared.uMid; s.uniforms.uHorizon = shared.uHorizon; s.uniforms.uLamps = shared.uLamps; withYear(s.uniforms); Object.assign(s.uniforms, tracks.uniforms, paved ? {} : mudUniforms);
+    s.uniforms.uWet = shared.uWet; s.uniforms.uMid = shared.uMid; s.uniforms.uHorizon = shared.uHorizon; s.uniforms.uLamps = shared.uLamps; withYear(s.uniforms); Object.assign(s.uniforms, mirror, { uTime2: shared.uTime }, tracks.uniforms, paved ? {} : mudUniforms);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; varying float vAcross;${meeting ? ' attribute vec2 aEdge; varying vec2 vEdge;' : ''}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position; ' + (meeting ? 'vAcross = 0.365; vEdge = aEdge;' : 'vAcross = uv.x;'));
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; varying float vAcross; ${meeting ? 'varying vec2 vEdge;' : ''} uniform float uWet; ${SNOW_GLSL}\n${TRACKS_GLSL}\n${paved ? '' : MUD_GLSL}\nuniform vec3 uMid; uniform vec3 uHorizon;\n${NOISE}\n${LAMPLIGHT}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace; varying float vAcross; ${meeting ? 'varying vec2 vEdge;' : ''} uniform float uWet; ${SNOW_GLSL}\n${TRACKS_GLSL}\n${paved ? '' : MUD_GLSL}\nuniform vec3 uMid; uniform vec3 uHorizon;\n${NOISE}\n${LAMPLIGHT}\n${MIRROR}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${meeting ? MEETING(paved) : ''}
         float hollow = gNoise(vPlace.xz * 0.55) * 0.6 + gNoise(vPlace.xz * 2.1 + 5.0) * 0.4;
@@ -242,6 +273,12 @@ export function roadMaterial(m: MeshStandardMaterial, paved: boolean, meeting = 
           if (uWet > 0.03) {
             vec3 view = normalize(vViewPosition) * mat3(viewMatrix), at = cameraPosition - vViewPosition * mat3(viewMatrix);
             float broken = 0.55 + hollow * 0.9;
+            if (uMirror > 0.0) {
+              float grain = gHash(gl_FragCoord.xy), sheen = clamp(0.16 + pow(1.0 - clamp(view.y, 0.0, 1.0), 3.0) * 0.95, 0.0, 1.0) * uWet * mix(0.62 * broken, 1.0, puddle) * (1.0 - muck * 0.7);
+              vec3 rough = vec3(gNoise(at.xz * 7.0) - 0.5, 0.0, gNoise(at.xz * 7.0 + 9.0) - 0.5) * mix(0.12, 0.012, puddle); rough += vec3(grain - 0.5, 0.0, gHash(gl_FragCoord.yx + 3.0) - 0.5) * mix(0.10, 0.006, puddle);
+              vec3 r = normalize(vec3(-view.x, abs(view.y) + 0.02, -view.z) + rough); vec4 seen = reflected(at, r, grain);
+              vec3 open_ = mix(uHorizon, uMid, smoothstep(0.0, 0.5, r.y)); outgoingLight = mix(outgoingLight, mix(open_, seen.rgb, seen.a), sheen * uMirror * 0.9);
+            }
             outgoingLight += vec3(1.0, 0.6, 0.27) * uWet * broken * (lamplight(at, view, 0.055 - puddle * 0.02, 0.26 - puddle * 0.12) * (0.5 + puddle * 0.8));
           }
         }
@@ -268,7 +305,7 @@ const TURNING = `
   vec3 autumn(float who, vec2 at) {
     // Whole hillsides lean one way or another, and no two trees agree exactly
     float k = fract(who * 7.31 + sin(at.x * 0.013) * 0.35 + cos(at.y * 0.017) * 0.35 + 1.0);
-    return k < 0.3 ? vec3(0.72, 0.42, 0.055) : k < 0.55 ? vec3(0.60, 0.21, 0.035) : k < 0.8 ? vec3(0.45, 0.075, 0.03) : vec3(0.34, 0.17, 0.06);
+    return k < 0.3 ? vec3(0.62, 0.40, 0.09) : k < 0.55 ? vec3(0.52, 0.22, 0.06) : k < 0.8 ? vec3(0.40, 0.095, 0.05) : vec3(0.34, 0.17, 0.06);
   }`;
 /** Colour by the time of year, worked out once for each corner. Leaves `vBare` at how much this tree has dropped. */
 const YEARLY: Record<'leaf' | 'cherry' | 'rice' | 'green' | 'bush' | 'flower', string> = {
@@ -280,7 +317,7 @@ const YEARLY: Record<'leaf' | 'cherry' | 'rice' | 'green' | 'bush' | 'flower', s
   cherry: `
     float lum = vColor.g * 1.1;
     vBloom = smoothstep(who * 0.25, who * 0.25 + 0.7, uBloom);
-    vColor.rgb = mix(mix(vColor.rgb, vColor.rgb * vec3(1.3, 1.3, 0.8), uFresh), mix(vec3(0.62, 0.17, 0.04), vec3(0.5, 0.08, 0.035), who) * lum * 5.0, smoothstep(who * 0.3, who * 0.3 + 0.5, uTurn));
+    vColor.rgb = mix(mix(vColor.rgb, vColor.rgb * vec3(1.3, 1.3, 0.8), uFresh), mix(vec3(0.50, 0.19, 0.06), vec3(0.40, 0.09, 0.05), who) * lum * 4.2, smoothstep(who * 0.3, who * 0.3 + 0.5, uTurn));
     vColor.rgb = mix(vColor.rgb, mix(vec3(0.96, 0.70, 0.76), vec3(0.98, 0.84, 0.86), who) * (0.42 + aShade * 0.62), vBloom);
     vBare = smoothstep(who * 0.4, who * 0.4 + 0.6, uBare) * (1.0 - vBloom);`,
   rice: `
@@ -337,15 +374,17 @@ export function foliageMaterial(map: Texture | null, sway: number, habit: Habit 
           float off = length(vViewPosition.xy), keep = min(smoothstep(0.5, 1.7, length(vViewPosition)), max(smoothstep(0.65, 1.25, off), smoothstep(uPeer - 1.1, uPeer - 0.5, vViewPosition.z)));
           diffuseColor.a *= step(fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), keep);
         }` : ''}
+        ${map ? 'if (uThrough > 0.0) { vec3 across = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); diffuseColor.a *= smoothstep(0.08, 0.34, abs(dot(across, normalize(vViewPosition)))); }' : ''}
         #include <alphatest_fragment>`)
       .replace('#include <normal_fragment_begin>', unflippedNormals)
       // Sun glowing through leaves when looking towards it.
       .replace('#include <opaque_fragment>', `
         #if NUM_DIR_LIGHTS > 0
           float through = pow(max(dot(normalize(-vViewPosition), directionalLights[0].direction), 0.0), 3.0);
-          outgoingLight += diffuseColor.rgb * directionalLights[0].color * vec3(0.9, 1.0, 0.35) * through * 0.14;
+          outgoingLight += diffuseColor.rgb * directionalLights[0].color * vec3(0.9, 1.0, 0.35) * through * 0.14 * step(uThrough, 0.001);
         #endif
         #include <opaque_fragment>`);
+    throughLeaves(s, '1.0', habit === 'cherry' ? '(0.55 + 0.55 * vBloom)' : habit === 'green' ? '0.55' : '1.0');
   });
 }
 

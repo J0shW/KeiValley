@@ -53,6 +53,10 @@ export class Weather {
   /** 0 in full daylight, 1 on a dark night. Lamps go by this. */
   dark = 0;
   night = 0;
+  /** How much people want a lamp on: after dark, or under a wet sky. */
+  lit = 0;
+  /** Sun left once whatever's drifting across it has had its share. */
+  passing = 1;
   /** Light for the scene, read by Sky. */
   readonly light = { dir: new Vector3(), color: new Color(), intensity: 0, sky: new Color(), soil: new Color(), ambient: 0 };
   /** Called when lightning strikes: seconds until the thunder, and how close (0..1). */
@@ -167,7 +171,7 @@ export class Weather {
 
     // Broken cloud passing in front of the sun
     const t = u.uDrift.value, gap = Math.sin(t * 0.11) * 0.5 + Math.sin(t * 0.047 + 2) * 0.5;
-    const passing = 1 - smoothstep(0.05, 0.75, gap) * 0.7 * smoothstep(0.3, 0.6, n.cover) * (1 - smoothstep(0.85, 1, n.cover));
+    const passing = this.passing = 1 - smoothstep(0.05, 0.75, gap) * 0.7 * smoothstep(0.3, 0.6, n.cover) * (1 - smoothstep(0.85, 1, n.cover));
 
     this.flash = Math.max(0, this.flash - dt * 3.2);
     if (rain > 0.85 && (this.strike -= dt) < 0) {

@@ -606,6 +606,7 @@ export class Menus {
         { title: 'The truck', detail: 'Stuck somewhere? The load comes too.', buttons: [{ label: 'Back to the road', act: () => g.toRoad() }] },
         { title: 'Screen', head: true },
         this.choose('calm', touch ? 'Buttons and notes' : 'Keys, map and notes', [['auto', 'Settle'], ['show', 'Always show'], ['quiet', 'Hide']], `Settle fades them once you're moving. ${touch ? 'Tap the view' : 'Tab'} brings them back.`),
+        this.choose('picture', 'Light and air', [['full', 'Full'], ['simple', 'Simple']], 'Simple leaves out the haze, glow and lens flare. It\'s easier on an older computer or a warm phone.'),
         this.choose('notes', 'Notes on screen', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]),
         this.choose('lead', 'Directions', [['road', 'Follow the road'], ['straight', 'Point straight']], 'Follow the road leads you turn by turn and draws the way on the map. Point straight leaves the way to you.'),
         this.choose('corner', 'Small map', [[true, 'Show'], [false, 'Hide']], touch ? 'Tap it to open the big one.' : 'G shows and hides it.'),

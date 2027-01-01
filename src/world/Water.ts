@@ -1,6 +1,6 @@
 import { SNOW_GLSL, year } from './Season';
 import { Mesh, PlaneGeometry, ShaderMaterial } from 'three';
-import { shared, LAMPLIGHT } from './materials';
+import { mirror, MIRROR, shared, LAMPLIGHT } from './materials';
 import { GROUND_GLSL, type GroundMap } from './Terrain';
 
 const common = /* glsl */ `
@@ -65,6 +65,7 @@ export function createSea(ground: GroundMap) {
         col = mix(col, sky, clamp(fres * 0.85 + 0.05, 0.0, 0.85));
         float glint = pow(max(dot(r, uLightDir), 0.0), 140.0);
         col += uLightCol * glint * 1.6;
+        col += uLightCol * pow(max(dot(normalize(r * vec3(1.0, 0.55, 1.0)), normalize(uLightDir * vec3(1.0, 0.55, 1.0))), 0.0), 26.0) * smoothstep(0.58, 0.86, vnoise(p * vec2(1.6, 2.3) + uTime * vec2(0.7, 0.9)) * 0.6 + vnoise(p * 5.0 - uTime * 1.3) * 0.4) * 2.6;
         col += uAir * drops(p * 2.2) * uRain * 0.3 * exp(-dist * 0.05);
 
         // Foam: a moving wash line plus a soft edge right at the shore
@@ -92,13 +93,14 @@ export function createSea(ground: GroundMap) {
 export function paddyWaterMaterial(field = false) {
   return new ShaderMaterial({
     transparent: true,
-    uniforms: { ...shared, ...year },
+    uniforms: { ...shared, ...year, ...mirror },
     vertexShader: `varying vec3 vWorld;
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       varying vec3 vWorld;
       ${common}
       ${LAMPLIGHT}
+      ${MIRROR}
       ${SNOW_GLSL} uniform float uDrained;
       void main() {
         vec3 view = cameraPosition - vWorld; float dist = length(view); view /= dist;
@@ -109,6 +111,7 @@ export function paddyWaterMaterial(field = false) {
         float cloud = smoothstep(0.45, 0.8, vnoise(r.xz / (r.y + 0.2) * 1.8 + uTime * 0.003) * 0.7 + vnoise(r.xz / (r.y + 0.2) * 4.5) * 0.3);
         vec3 sky = mix(uHorizon, uMid, smoothstep(0.02, 0.6, r.y));
         sky = mix(sky, vec3(0.96, 0.97, 0.97) * uAir, cloud * 0.5);
+        if (uMirror > 0.0) { vec3 q = normalize(vec3(r.x, abs(r.y) + 0.02, r.z)); vec4 seen = reflected(vWorld, q, hash(gl_FragCoord.xy)); sky = mix(sky, seen.rgb, seen.a); }
         vec3 col = mix(vec3(0.20, 0.19, 0.11) * uAir, sky, 0.42 + 0.5 * pow(1.0 - max(dot(view, n), 0.0), 2.0));
         col += uLightCol * pow(max(dot(r, uLightDir), 0.0), 400.0);
         col += vec3(1.0, 0.62, 0.3) * lamplight(vWorld, normalize(view + vec3(n.x, 0.0, n.z) * 0.5), 0.05, 0.24) * 1.7;

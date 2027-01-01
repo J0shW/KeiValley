@@ -74,7 +74,7 @@ export class Season {
     y.uPetals.value = w(0.14, 0.5, 0.75, 1.0); y.uLitter.value = w(2.15, 2.62, 3.3, 3.8);
   }
   /** What's coming down from the trees, 0 to 1. */
-  get falling() { return { petals: during(this.t, 0.1, 0.46, 0.62, 0.76), leaves: during(this.t, 2.25, 2.6, 2.98, 3.08) }; }
+  get falling() { return { petals: Math.max(during(this.t, -0.04, 0.02, 0.62, 0.76) * 0.45, during(this.t, 0.1, 0.46, 0.62, 0.76)), leaves: during(this.t, 2.25, 2.6, 2.98, 3.08) }; }
   get cold() { return year.uCold.value; }
   is(...any: SeasonId[]) { return any.includes(this.id); }
 }
