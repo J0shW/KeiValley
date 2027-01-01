@@ -1,4 +1,6 @@
-import { CapsuleGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { SphereGeometry, TorusGeometry } from 'three';
+import { behind, braced, logRail, pane, ribbed } from './backs';
+import { tea } from './greenery';
 import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, torii, WOOD } from './Buildings';
 import { bicycle, doorway, downpipe, gasBottles, letterbox, meter, waterButt, weeds, woodpile } from './Details';
 import type { Kit } from './Kit';
@@ -26,6 +28,7 @@ export function teahouse(kit: Kit) {
     sash(kit, 1.7, 1.95, 2.6, base + 1, f, { panes: 2 });
     kit.box('planks', '#8a6544', w - 0.2, 0.12, 1.3, 0, base - 0.06, d / 2 + 0.7, { solid: true });
     gable(kit, { w, d, y: base + h, rise: 2.6, over: 1.2, tile: '#8a7350', mat: 'thatch', wall: 'plaster', wallColor: '#eee3c8' });
+    behind(kit, w, -d / 2, base, h, 3);
     pent(kit, w, base + 2.6, d / 2 - 0.05, 1.7, TILE.grey);
     noren(kit, 'tea', '霞 茶', '#4d6b3c', 1.9, 2.6, base + 1.85, f + 0.12);
     board(kit, 'teasign', '霞茶園', -1.4, base + 2.32, f + 0.1, 2.2);
@@ -44,13 +47,8 @@ export function teahouse(kit: Kit) {
 /** Clipped hedges of tea in long curved rows. */
 export function teaRows(kit: Kit, w: number, d: number) {
   for (let r = 0; r * 1.75 < d - 1.5; r++) {
-    const z = -d / 2 + 1.1 + r * 1.75, long = w - 1.6, n = Math.round(long / 3.4);
-    for (let i = 0; i < n; i++) {
-      const x = -long / 2 + (i + 0.5) * (long / n), g = new CapsuleGeometry(0.52, long / n + 0.15, 3, 8).rotateZ(Math.PI / 2).scale(1, 0.86, 1), p = g.attributes.position;
-      for (let k = 0; k < p.count; k++) { const a = p.getX(k) + x, b = p.getZ(k); p.setY(k, p.getY(k) + Math.sin(a * 5 + r) * 0.025 + Math.sin(b * 9 + a * 3) * 0.02); }
-      g.computeVertexNormals();
-      kit.geo('turf', ['#5d8436', '#6a9140', '#547a33'][(i + r) % 3], g, x, 0.3, z);
-    }
+    const z = -d / 2 + 1.1 + r * 1.75, long = w - 1.6;
+    tea(kit, long, 0, z, r, Math.PI / 2);
     kit.solid(long, 1, 0.8, 0, 0.3, z);
   }
   // Frost fans keep the cold off in spring
@@ -69,6 +67,7 @@ export function boatyard(kit: Kit) {
     for (const s of [-1, 1]) { kit.box('corrugated', '#7f9aa3', 0.12, h, d, (s * w) / 2, h / 2, 0, { solid: true }); kit.box('timber', WOOD, 0.24, h, 0.24, (s * w) / 2, h / 2, d / 2, { solid: true }); }
     kit.box('timber', WOOD, w + 0.3, 0.3, 0.26, 0, h, d / 2);
     gable(kit, { w, d, y: h, rise: 1.7, over: 0.7, tile: '#8f5a44', mat: 'corrugated', wall: 'corrugated', wallColor: '#7f9aa3' });
+    ribbed(kit, w, h, d, '#5b7480');
     board(kit, 'boatyard', '北浦造船', 0, h + 0.42, d / 2 + 0.2, 4.2, '#27506a');
     // The hull she's been building for eleven years
     for (let i = 0; i < 9; i++) { const t = i / 8 - 0.5, half = Math.cos(t * 2.7) * 0.95 + 0.12; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) kit.box('timber', k === 3 ? '#a77f52' : '#c49a68', 0.06, 0.3, 0.82, s * half * (0.42 + k * 0.19), 0.95 + k * 0.27 + t * t * 0.9, t * 6, { rz: -s * (0.62 - k * 0.16), ry: s * t * 0.42 }); }
@@ -96,6 +95,7 @@ export function onsen(kit: Kit) {
     for (const x of [-4.6, 4.6]) sash(kit, 3, 1.7, x, base + 1.35, f, { panes: 3, shoji: true });
     sash(kit, 2.6, 2.1, 0, base + 1.07, f, { panes: 2, shoji: true });
     gable(kit, { w, d, y: base + h, rise: 2.5, over: 1.2, tile: TILE.grey, wallColor: '#f1e6cc' });
+    behind(kit, w, -d / 2, base, h, 2);
     pent(kit, w + 0.6, base + 2.95, d / 2 - 0.1, 2, TILE.grey);
     kit.at(0, base + h - 0.1, 0.4, 0, () => { body(kit, 7, 2.3, 4.6, 0, { wall: '#f1e6cc', board: '#4d392c', boards: 0.4 }); sash(kit, 4.6, 1.2, 0, 1.3, 2.36, { panes: 4, shoji: true }); gable(kit, { w: 7, d: 4.6, y: 2.3, rise: 1.8, over: 1, tile: TILE.grey, wallColor: '#f1e6cc' }); });
     noren(kit, 'yu', 'ゆ', '#8c2f3b', 2.4, 0, base + 1.98, f + 0.16);
@@ -121,8 +121,7 @@ export function onsen(kit: Kit) {
 export function starTop(kit: Kit) {
   bench(kit, -2, -3, 0); bench(kit, 1.4, -3, 0);
   kit.box('stone', '#9b978b', 1, 1.5, 0.5, 4.6, 0.7, -3.4, { solid: true }); kit.box('stone', '#a8a498', 1.7, 0.3, 1.1, 4.6, 0.1, -3.4);
-  for (let i = 0; i < 9; i++) kit.box('timber', '#7a6148', 0.12, 1.05, 0.12, -7 + i * 1.75, 0.5, -6.6, { solid: true });
-  for (const y of [0.55, 0.98]) kit.box('timber', '#8a7055', 14.2, 0.09, 0.07, 0, y, -6.6, { solid: true });
+  logRail(kit, 8, 1.77, 0, -6.6); kit.solid(14.2, 1.1, 0.16, 0, 0.5, -6.6);
 }
 
 /** White dome on a squat drum, with a deck for looking up. */
@@ -130,6 +129,12 @@ export function observatory(kit: Kit) {
   kit.cyl('concrete', '#d9d5c8', 3.4, 3.5, 3.4, 0, 1.7, -2, { solid: true, seg: 36 });
   kit.cyl('metal', '#b9c0be', 3.55, 3.55, 0.22, 0, 3.45, -2, { seg: 36 });
   kit.geo('metal', '#eef0ea', new SphereGeometry(3.35, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2), 0, 3.5, -2);
+  for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2; for (let i = 0; i < 6; i++) { const e = ((i + 0.5) / 6) * 1.45, q = Math.cos(e) * 3.37; if (Math.cos(a) > 0.96) continue; kit.at(0, 0, -2, a, () => kit.box('metal', '#c6cbc6', 0.055, 0.86, 0.035, 0, 3.5 + Math.sin(e) * 3.37, q, { rx: -e })); } }
+  for (const e of [0.42, 0.86]) kit.geo('metal', '#c6cbc6', new TorusGeometry(Math.cos(e) * 3.36, 0.025, 4, 48).rotateX(Math.PI / 2), 0, 3.5 + Math.sin(e) * 3.36, -2);
+  for (const s of [-1, 1]) for (let i = 0; i < 10; i++) { const a = 0.2 + i * 0.135; kit.box('metal', '#aab1ae', 0.1, 0.5, 0.16, s * 0.56, 3.5 + Math.sin(a) * 3.36, -2 + Math.cos(a) * 3.36, { rx: -a }); } // rails the shutter runs on
+  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; if (Math.cos(a) < 0.93) kit.at(0, 0, -2, a, () => { kit.box('concrete', '#bdb8aa', 0.16, 3.3, 0.12, 0, 1.68, 3.46); }); kit.at(0, 0, -2, a, () => kit.cyl('metal', '#7d8583', 0.05, 0.05, 0.1, 0, 3.3, 3.5, { rx: Math.PI / 2, seg: 8 })); }
+  kit.cyl('concrete', '#a9a396', 3.62, 3.66, 0.5, 0, 0.12, -2, { seg: 36 }); kit.cyl('metal', '#9aa19e', 3.62, 3.62, 0.06, 0, 3.58, -2, { seg: 36 });
+  kit.at(0, 0, -2, 2.5, () => { for (const s of [-1, 1]) kit.cyl('metal', '#8b918e', 0.025, 0.025, 4.2, s * 0.22, 2.2, 3.78, { seg: 7 }); for (let i = 0; i < 12; i++) kit.cyl('metal', '#8b918e', 0.016, 0.016, 0.44, 0, 0.4 + i * 0.33, 3.78, { rz: Math.PI / 2, seg: 6 }); pane(kit, 0.8, 0.7, -1.3, 2.2, 3.28, { ry: -0.38, n: 1, frame: '#4a5a62' }); });
   // The slit, with the end of the telescope showing
   for (let i = 0; i < 9; i++) { const a = 0.35 + i * 0.135; kit.box('plain', '#20272c', 1, 0.5, 0.08, 0, 3.5 + Math.sin(a) * 3.36, -2 + Math.cos(a) * 3.36, { rx: -a }); }
   kit.cyl('metal', '#3a4a58', 0.3, 0.36, 1.6, 0, 5.8, 0.2, { rx: 0.75, seg: 18 }); kit.cyl('glass', '#a8c4d6', 0.27, 0.27, 0.03, 0, 6.4, 0.76, { rx: 0.75, seg: 18 });
@@ -152,6 +157,7 @@ export function sawmill(kit: Kit) {
     kit.box('planks', '#7d5e42', 0.1, h, d, -w / 2, h / 2, 0, { solid: true });
     kit.box('timber', '#75553b', w + 0.4, 0.32, 0.3, 0, h, d / 2);
     gable(kit, { w, d, y: h, rise: 1.8, over: 1, tile: '#6d7f78', mat: 'corrugated', wall: 'planks', wallColor: '#7d5e42' });
+    braced(kit, w, h, d, { open: true });
     board(kit, 'mill', '神戸製材所', 0, h + 0.4, d / 2 + 0.24, 4, '#4a5a3c');
     // Saw bench
     kit.box('metal', '#6f8a7c', 1.3, 0.85, 3, 1.4, 0.45, 0, { solid: true }); kit.cyl('metal', '#d8dcd8', 0.42, 0.42, 0.02, 1.4, 1, 0, { rz: Math.PI / 2, seg: 30 });
@@ -205,6 +211,7 @@ export function school(kit: Kit) {
     for (const x of [-7, -4.2, 4.2, 7]) sash(kit, 2.3, 1.5, x, base + 1.95, f, { panes: 3, frame: '#efe9dc' });
     sash(kit, 2.6, 2.2, 0, base + 1.1, f, { panes: 2, frame: '#7d5a42' });
     gable(kit, { w, d, y: base + h, rise: 2.2, over: 0.9, tile: TILE.brown, wallColor: '#efe5cb' });
+    for (let i = 0; i < 6; i++) pane(kit, 1.5, 1.2, -7.1 + i * 2.84, base + 2.05, -d / 2 - 0.05, { ry: Math.PI, frame: '#efe9dc', n: 2 }); for (const s of [-1, 1]) pane(kit, 1.3, 1.2, s * (w / 2 + 0.05), base + 2.05, 1.1, { ry: (s * Math.PI) / 2, frame: '#efe9dc' });
     // Clock gable over the porch
     kit.box('concrete', '#beb6a7', 4.2, 0.3, 2.1, 0, 0.12, f + 1.05, { solid: true });
     for (const x of [-1.8, 1.8]) kit.box('timber', '#7d5a42', 0.2, 2.9, 0.2, x, 1.7, f + 1.85, { thin: true });
@@ -231,8 +238,7 @@ export function playground(kit: Kit) {
 
 /** Rail, bench and a weathervane shaped like a whale. */
 export function whalePoint(kit: Kit) {
-  for (let i = -3; i <= 3; i++) kit.cyl('timber', '#8a6a4c', 0.07, 0.08, 1.05, i * 1.7, 0.5, -5, { seg: 7 });
-  for (const y of [0.5, 0.95]) kit.box('timber', '#a07c58', 10.4, 0.1, 0.07, 0, y, -5);
+  logRail(kit, 6, 1.73, 0, -5);
   kit.solid(10.4, 1.2, 0.2, 0, 0.6, -5);
   bench(kit, -2.4, -2.6, Math.PI); bench(kit, 2.4, -2.6, Math.PI);
   kit.cyl('timber', '#7a5a3e', 0.07, 0.09, 3.4, 0, 1.7, -3.9, { thin: true, seg: 8 });

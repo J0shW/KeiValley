@@ -1,5 +1,6 @@
 import { SphereGeometry, TorusGeometry } from 'three';
 import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, WOOD } from './Buildings';
+import { behind, ribbed } from './backs';
 import { bicycle, doorway, downpipe, gasBottles, letterbox, meter, tapAndHose, weeds, woodpile } from './Details';
 import type { Kit } from './Kit';
 import { registerSign } from './materials';
@@ -33,6 +34,7 @@ export function hall(kit: Kit) {
     for (const s of [-1, 1]) sash(kit, 2.4, 1.2, s * 3.6, base + 1.65, f, { panes: 3 });
     for (const s of [-1, 1]) sash(kit, 1.8, 1.1, s * (w / 2 + 0.05), base + 1.7, 0, { ry: (s * Math.PI) / 2, panes: 3 });
     gable(kit, { w, d, y: base + h, rise: 2.1, over: 1, tile: TILE.teal, wallColor: '#efe8d6' });
+    behind(kit, w, -d / 2, base, h, 4);
     // Porch with its own little gable
     kit.box('concrete', '#beb6a7', 4.4, 0.3, 2.2, 0, 0.12, f + 1.1, { solid: true });
     for (const x of [-1.9, 1.9]) kit.box('timber', WOOD, 0.18, 2.7, 0.18, x, 1.6, f + 1.9, { thin: true });
@@ -85,6 +87,7 @@ export function cafe(kit: Kit) {
     kit.lamp(-1.9, base + 1.7, f + 0.6, 0.8);
     for (const s of [-1, 1]) for (const z of [-1.5, 1.3]) sash(kit, 1.4, 1.1, s * (w / 2 + 0.05), base + 1.65, z, { ry: (s * Math.PI) / 2, frame: '#3f5a4c' });
     gable(kit, { w, d, y: base + h, rise: 2, over: 0.9, tile: TILE.brown, wallColor: '#e6dcc4' });
+    behind(kit, w, -d / 2, base, h, 5);
     kit.box('plain', '#4a4a48', 0.36, 1.5, 0.36, 3, base + h + 1.9, -1.2);
     // Green canvas awning
     for (let i = 0; i < 10; i++) kit.box('plain', i % 2 ? '#f1ead8' : '#4c7a64', 0.62, 0.04, 1.5, -4.05 + i * 0.62, 2.95, f + 0.7, { rx: 0.3 });
@@ -129,6 +132,7 @@ export function restaurant(kit: Kit) {
     for (const s of [-1, 1]) sash(kit, 2.2, 1.25, s * 3, 1.75, f, { panes: 3 });
     for (const s of [-1, 1]) sash(kit, 1.8, 1.1, s * (w / 2 + 0.05), 1.75, 0, { ry: (s * Math.PI) / 2 });
     gable(kit, { w, d, y: h, rise: 1.9, over: 0.9, tile: TILE.blue, wallColor: '#e9e2d0' });
+    behind(kit, w, -d / 2, 0, h, 6);
     pent(kit, w + 0.6, 2.9, d / 2 - 0.05, 1.3, TILE.blue);
     noren(kit, 'noren', '潮 風', '#26415c', 2.3, 0, 2.02, f + 0.4);
     const s = registerSign('restaurant', signTexture('海鮮 しおかぜ', { bg: '#f3ead0', fg: '#26415c', w: 768, h: 128 }));
@@ -158,6 +162,7 @@ export function garage(kit: Kit) {
     kit.cyl('metal', '#c3c8c2', 0.22, 0.22, 5.5, -1.65, h - 0.32, d / 2 - 0.2, { rz: Math.PI / 2, seg: 14 });
     kit.box('corrugated', '#c3c8c2', 5.5, 0.5, 0.04, -1.65, h - 0.7, d / 2 - 0.02);
     gable(kit, { w, d, y: h, rise: 1.4, over: 0.5, tile: '#8d5a45', mat: 'corrugated', wall: 'corrugated', wallColor: '#93a5a0' });
+    ribbed(kit, w, h, d, '#5f6f70');
     const s = registerSign('garage', signTexture('大吾モータース', { bg: '#f1e7cc', fg: '#a2402c', w: 1024, h: 128 }));
     kit.box('metal', '#6a3a2c', 5.6, 0.8, 0.1, -1.4, h + 0.3, d / 2 + 0.7); signFace(kit, s, 5.4, 0.66, -1.4, h + 0.3, d / 2 + 0.76);
     // Workbench with tools on a pegboard
@@ -191,8 +196,10 @@ export function storeShed(kit: Kit) {
 
 /** Soil, edging and a tool rack; the beds themselves belong to the garden. */
 export function garden(kit: Kit) {
-  for (const s of [-1, 1]) kit.box('planks', '#8a6c4c', 0.07, 0.24, 12.6, s * 2.85, 0.08, 0);
-  kit.box('planks', '#8a6c4c', 5.7, 0.24, 0.07, 0, 0.08, -6.3);
+  // Old sleepers laid end to end, none of them quite level, pegged where they meet; canes and netting down one side
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const z = -5.25 + i * 2.1; kit.box('timber', ['#8a6c4c', '#7c6046', '#967656'][(i + s + 1) % 3], 0.2, 0.27, 2.06, s * 2.9 + Math.sin(i * 3.1 + s) * 0.03, 0.07 + Math.sin(i * 2.3) * 0.015, z, { ry: Math.sin(i * 5 + s) * 0.012, rz: Math.sin(i * 3) * 0.05 }); kit.cyl('timber', '#6d543d', 0.035, 0.035, 0.5, s * 3.04, 0.1, z - 1.04, { seg: 6 }); }
+  for (let i = 0; i < 3; i++) kit.box('timber', i % 2 ? '#8a6c4c' : '#7c6046', 1.95, 0.27, 0.2, -1.97 + i * 1.97, 0.07, -6.38, { rz: (i - 1) * 0.008 });
+  kit.fine(() => { for (let i = 0; i < 6; i++) for (const q of [-1, 1]) kit.cyl('timber', '#a9a060', 0.014, 0.017, 1.9, -2 + i * 0.8 + q * 0.13, 0.92, -6.05 + q * 0.16, { rx: -q * 0.17, rz: q * 0.1, seg: 6 }); kit.cyl('timber', '#b3a866', 0.016, 0.018, 4.5, 0, 1.72, -6.05, { rz: Math.PI / 2, seg: 6 }); for (let i = 0; i < 5; i++) { const x = -2.45 + i * 0.03, z = -4 + i * 2; kit.box('timber', '#c6a878', 0.07, 0.42, 0.02, x, 0.2, z, { ry: 0.5, rz: 0.06 }); kit.box('plain', '#efe6d0', 0.16, 0.1, 0.025, x, 0.4, z + 0.01, { ry: 0.5, rz: 0.06 }); } });
   // Rain barrel, watering can, tools
   kit.cyl('planks', '#6f5238', 0.34, 0.3, 0.85, 2.2, 0.42, 5.9, { seg: 14, solid: true });
   for (const y of [0.2, 0.62]) kit.geo('metal', '#6b6f6e', new TorusGeometry(0.335, 0.014, 5, 20).rotateX(Math.PI / 2), 2.2, y, 5.9);

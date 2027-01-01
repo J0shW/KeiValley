@@ -1,6 +1,6 @@
 import { LANE } from './TeaLane';
 import {
-  BufferAttribute, BufferGeometry, Color, ConeGeometry, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type Material,
+  BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type Material,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Physics, RAPIER } from '../core/Physics';
@@ -13,7 +13,7 @@ import { isLandmark, raise } from './Landmarks';
 import { HARBOURS, STANDS } from './mainland';
 import { carving } from './Statues';
 import { bank, flood, rice } from './Fields';
-import { foliageMaterial, type Habit } from './materials';
+import { CardBuilder } from './cards';
 import { markings, paintMesh, type Marking } from './RoadPaint';
 import { junctionMesh, roadRibbon } from './Roadside';
 import { spanFeatures, type Feature } from './Spans';
@@ -272,7 +272,7 @@ export class Country {
       trunk.castShadow = leaves.castShadow = true;
       if (model.cast) { leaves.customDepthMaterial = model.cast; shedding.set(leaves, name === 'cherry' ? 'cherry' : 'leaf'); l.own.push({ dispose: () => shedding.delete(leaves) }); }
       leaves.computeBoundingSphere(); trunk.boundingSphere = leaves.boundingSphere;
-      const shapes = name === 'bamboo' ? null : make(shapeOf(name === 'cedar' ? 'tall' : 'round'), shapeMaterial(name === 'cherry' ? 'cherry' : name.startsWith('broad') ? 'leaf' : 'green'), true, Math.ceil(n * 0.62));
+      const shapes = name === 'bamboo' ? null : make(shapeOf(name === 'cedar' ? 'tall' : 'round'), model.leaves.mat, true, Math.ceil(n * 0.62));
       if (shapes) shapes.boundingSphere = leaves.boundingSphere;
       l.stands.push({ trunk, leaves, shapes, near: model.leaves.near, far: model.leaves.far, trunkNear: model.trunk.near, trunkFar: model.trunk.far });
       yield;
@@ -360,21 +360,14 @@ function dress(s: Stand, d: number, full: number) {
   if (s.shapes) s.shapes.visible = plain;
 }
 
-let shapes: { tall: BufferGeometry; round: BufferGeometry } | null = null, shapeMats: Partial<Record<Habit, Material>> = {}, water: Material | null = null;
-const shapeMaterial = (habit: Habit) => (shapeMats[habit] ??= foliageMaterial(null, 0.035, habit));
-/** A tree from a kilometre away. Each stands for two. */
+let shapes: { tall: BufferGeometry; round: BufferGeometry } | null = null, water: Material | null = null;
+/** A tree from far off, out of a few big sprays of leaves, so the hills have a ragged edge. Each stands for two. */
 function shapeOf(kind: 'tall' | 'round') {
   if (!shapes) {
-    const shade = (g: BufferGeometry, y0: number, y1: number) => {
-      const n = g.attributes.position.count, c = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) c.fill(0.2 + 0.42 * Math.min(1, Math.max(0, (g.attributes.position.getY(i) - y0) / (y1 - y0))), i * 3, i * 3 + 3);
-      g.setAttribute('color', new BufferAttribute(c, 3)); g.deleteAttribute('uv');
-      return g;
-    };
-    shapes = {
-      tall: shade(new ConeGeometry(2.6, 10.5, 6, 2, true).translate(0, 5.9, 0), 1, 10),
-      round: shade(new IcosahedronGeometry(1, 1).scale(3.3, 3, 3.3).translate(0, 3.6, 0), 1.5, 6),
-    };
+    const round = new CardBuilder(seeded(811)), tall = new CardBuilder(seeded(823)), r = seeded(829), at = new Vector3(), out = new Vector3(), n = new Vector3(), crown = { y: 1.4, h: 5.6 };
+    round.blob(at.set(0, 3.7, 0), 2.5, 2, 9, 3.9, crown); round.blob(at.set(1.5, 2.9, 0.9), 1.3, 1, 3, 3, crown); round.blob(at.set(-1.3, 4.6, -0.6), 1.2, 1, 3, 3, crown);
+    for (let i = 0; i < 15; i++) { const t = i / 14, a = i * 2.4, k = (1 - t) * 1.35 + 0.08; at.set(Math.cos(a) * k, 1.6 + t * 9, Math.sin(a) * k); out.set(Math.cos(a), 0.25, Math.sin(a)); n.copy(out).setY(0.6).normalize(); tall.card(at, 3.5 - t * 1.9, out.add(new Vector3(r() - 0.5, 0, r() - 0.5)), n, 0.45 + t * 0.5); }
+    shapes = { round: round.build(), tall: tall.build() };
   }
   return shapes[kind];
 }

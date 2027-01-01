@@ -6,7 +6,8 @@ import { upright, UPRIGHT, wide } from './signs';
 import { leafy } from './greenery';
 import * as things from './streetThings';
 import { bars, blade, chochin, cooler, creeper, curtain, easel, gutterRun, pipe, pots } from './streetThings';
-import { FRAME, pane, roof, ROOFS, WALLS } from './TownBuildings';
+import { FRAME, roof, ROOFS, WALLS } from './TownBuildings';
+import { pane } from './backs';
 
 /**
  * Buildings that stand shoulder to shoulder right on the street: shops with rooms above, narrow
@@ -35,6 +36,16 @@ function flank(kit: Kit, w: number, z: number, h: number, n: number) {
     pipe(kit, 2.6 * s, 0.05, h - 0.4, '#8c9190'); kit.fine(() => { for (let i = 0; i < 3; i++) things.poster(kit, n + i * 3, 0.46, 0.58, 0.2 * s + i * 0.52 * s, 1.5 + (i % 2) * 0.08, 0.02); kit.box('plain', '#c9c6ba', 0.32, 0.46, 0.16, -0.5 * s, 1.5, 0.08); }); if (n % 2) cooler(kit, -2.6 * s, 0.05, 0);
     if (n % 3 === 0) things.creeper(kit, 1.6 * s, 0.15, Math.min(4, h - 0.5), n);
   });
+}
+/** What keeps a tall plastered wall from being a blank sheet: a line at every floor, joints, a dark foot, and windows with hoods up the ends. */
+function storeys(kit: Kit, w: number, d: number, z: number, h: number, base: number, fl: number) {
+  const line = '#a39c8d';
+  for (const s of [-1, 1]) {
+    for (let y = base; y < h - 0.5; y += fl) kit.box('concrete', line, 0.09, 0.14, d + 0.1, s * (w / 2 + 0.02), y, z); kit.box('concrete', '#8f897c', 0.08, 0.55, d + 0.06, s * (w / 2 + 0.02), 0.3, z);
+    for (const u of [-0.17, 0.17]) kit.box('plain', line, 0.02, h - 0.4, 0.05, s * (w / 2 + 0.003), h / 2 + 0.2, z + u * d);
+    for (let y = base + 1.4; y < h - 0.6; y += fl) kit.at(s * (w / 2 + 0.005), 0, z, (s * Math.PI) / 2, () => { pane(kit, 1.15, 1, s * d * 0.32, y, 0, { frame: STEEL }); kit.box('metal', '#8b918e', 1.4, 0.04, 0.3, s * d * 0.32, y + 0.62, 0.14, { rx: 0.18 }); kit.box('concrete', line, 1.4, 0.07, 0.14, s * d * 0.32, y - 0.57, 0.05); kit.fine(() => { kit.box('metal', '#b9beba', 0.26, 0.26, 0.16, -s * d * 0.05, y + 0.3, 0.08); cooler(kit, -s * d * 0.34, y - 0.7, 0); }); });
+  }
+  const r = z - d / 2; for (let y = base; y < h - 0.5; y += fl) kit.box('concrete', line, w + 0.1, 0.14, 0.09, 0, y, r - 0.02); kit.box('concrete', '#8f897c', w + 0.06, 0.55, 0.08, 0, 0.3, r - 0.02); for (const u of [-0.25, 0, 0.25]) kit.box('plain', line, 0.05, h - 0.4, 0.02, u * w, h / 2 + 0.2, r - 0.003);
 }
 
 /** Everything at street level, between two party walls. */
@@ -160,7 +171,7 @@ export function store(kit: Kit, n: number) {
   things.display(kit, 3.4, -3, f + 0.55, n); things.display(kit, 1.9, 0.5, f + 0.5, n + 2); things.crateStack(kit, 2, f + 0.5, 4); things.crateStack(kit, -4.9, f + 0.5, 3, '#5f8a4c'); things.banner(kit, 26, 2.4, f + 1.2, 0.1); things.banner(kit, 27, -5.1, f + 1.25, -0.1); vendingMachine(kit, w / 2 - 0.6, f + 0.5, ['#c8372d', '#eef0ee', '#2f5f9a'][n % 3]);
   easel(kit, n, 3.5, f + 1, 0.3); things.pushbike(kit, 0.6, f + 1.55, 0.04, '#8c3b34'); blade(kit, n * 3 + 26, -w / 2 + 0.3, 5.3, f, 2.4);
   kit.lamp(-2, 2.2, f + 1.2, 0.9); kit.lamp(3, 2.2, f + 1.2, 0.9);
-  kit.box('concrete', '#aaa497', w + 0.1, 0.3, d + 0.1, 0, h + 0.3, z); kit.box('metal', '#b4bab6', 1.5, 0.9, 1.1, 2.4, h + 0.9, z - 1); back(kit, w, d, z, h, n, 1); flank(kit, w, z, h, n);
+  kit.box('concrete', '#aaa497', w + 0.1, 0.3, d + 0.1, 0, h + 0.3, z); kit.box('metal', '#b4bab6', 1.5, 0.9, 1.1, 2.4, h + 0.9, z - 1); back(kit, w, d, z, h, n, 1); flank(kit, w, z, h, n); storeys(kit, w, d, z, h, 2.9, 9);
 }
 
 /** Flats over a pair of shops, washing on every balcony. */
@@ -178,7 +189,7 @@ export function flats(kit: Kit, n: number) {
       if (m % 3) kit.fine(() => { for (let i = 0; i < 4; i++) kit.box('plain', pick(['#f2efe6', '#8fb0c8', '#d79a88', '#e8cf86', '#5d7f9a'], i + m), 0.46, 0.66, 0.02, x - 1.1 + i * 0.55, y + 1.55, f + 0.85); }); if (m % 5 === 0) kit.box('plain', pick(['#c9dbe6', '#e6c9c0'], m), 1.5, 0.95, 0.07, x - 0.3, y + 0.62, f + 1.05); if (m % 4 === 2) leafy(kit, x - 1.2, y + 1.05, f + 0.85, 0.24, m);
     }
   }
-  kit.box('concrete', '#a7a194', w + 0.2, 0.6, d + 0.2, 0, h + 0.3, z); back(kit, w, d, z, h, n, floors); flank(kit, w, z, 3.4, n); pipe(kit, w / 2 - 0.15, f + 0.1, h); rooftop(kit, w, z, h + 0.5, n); blade(kit, n * 5 + 4, -w / 2 + 0.2, 5.2, f + 1, 2.6);
+  kit.box('concrete', '#a7a194', w + 0.2, 0.6, d + 0.2, 0, h + 0.3, z); back(kit, w, d, z, h, n, floors); flank(kit, w, z, 3.4, n); storeys(kit, w, d, z, h, base, fl); pipe(kit, w / 2 - 0.15, f + 0.1, h); rooftop(kit, w, z, h + 0.5, n); blade(kit, n * 5 + 4, -w / 2 + 0.2, 5.2, f + 1, 2.6);
 }
 
 const DARK = ['#5a4332', '#4a382b', '#664e3b', '#523d2e'], WARM = '#9a5f38';

@@ -9,24 +9,24 @@ Things in the game that still read as a plain box, ball, cone or capsule. Found 
 - [x] Benches, vending machines, pots, bikes, signs and post boxes stand on the ground where they are
 
 ## Plants and land
-- [ ] Tea hedges (capsules), both the plantation and the lane up the hill
-- [ ] Far hillside trees (balls and cones)
+- [x] Tea hedges (capsules), both the plantation and the lane up the hill
+- [x] Far hillside trees (balls and cones)
 
 ## Buildings, plainest first
 - [x] Petrol station
 - [x] Convenience store
-- [ ] Warehouses (one big box)
-- [ ] Farm sheds in the valley (one big box)
-- [ ] Cottages and farmhouses in the valleys: bare sides and backs
-- [ ] Garden plot at home: plain planks
-- [ ] Observatory: smooth dome
-- [ ] Flats: bare end walls
-- [ ] Town shops: bare side and back walls
-- [ ] Shed, barn, co-op, fish hall, boatyard: flat sheet walls
-- [ ] Roadside station: toilet block
-- [ ] Whale point, star hill, lookout: thin rails
+- [x] Warehouses (one big box)
+- [x] Farm sheds in the valley (one big box)
+- [x] Cottages and farmhouses in the valleys: bare sides and backs
+- [x] Garden plot at home: plain planks
+- [x] Observatory: smooth dome
+- [x] Flats: bare end walls
+- [x] Town shops: bare side and back walls
+- [x] Shed, barn, co-op, fish hall, boatyard: flat sheet walls
+- [x] Roadside station: toilet block
+- [x] Whale point, star hill, lookout: thin rails
 
 ## Small things
-- [ ] Surfboards and seats at the beach stop
+- [x] Surfboards and seats at the beach stop
 - [x] Scarecrows, straw bales, nets, boulders, planters, flowers, cats, harbour light
 - [x] Every car, van, lorry and bus

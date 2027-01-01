@@ -1,6 +1,7 @@
 import { plinth, stoneFox } from './Statues';
 import { COUNTERS, office } from './counters';
-import { SphereGeometry } from 'three';
+import { ExtrudeGeometry, Shape, SphereGeometry, TorusGeometry } from 'three';
+import { behind, logRail, pane, ribbed } from './backs';
 import { around, lot } from './Forecourts';
 import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, vendingMachine, WOOD } from './Buildings';
 import { downpipe, gasBottles, weeds, woodpile } from './Details';
@@ -43,6 +44,7 @@ export function station(kit: Kit) {
     sash(kit, 2.8, 2.3, 0, 1.4, f, { panes: 2, frame: '#7a5a41' });
     for (const s of [-1, 1]) sash(kit, 2.2, 1.2, s * (w / 2 + 0.05), 1.8, 0, { ry: (s * Math.PI) / 2, panes: 3 });
     gable(kit, { w, d, y: h + 0.16, rise: 2.8, over: 1.3, tile: TILE.grey, wallColor: '#ece3cc' });
+    kit.at(-5, 0, 0, 0, () => behind(kit, 9, -d / 2, 0.16, h, 2)); for (const x of [2.5, 5.2, 7.9]) pane(kit, 1.6, 0.9, x, 2.1, -d / 2 - 0.05, { ry: Math.PI });
     kit.at(0, 0, 0, 0, () => pent(kit, w + 1.4, h + 0.1, d / 2 - 0.1, 3, TILE.grey));
     for (let i = 0; i < 6; i++) kit.box('timber', WOOD, 0.2, 2.5, 0.2, -9 + i * 3.6, 1.25, f + 2.5, { solid: true });
     board(kit, 'station', '道の駅 野川', 0, 4.15, f + 1.6, 6.2, '#3f6b46');
@@ -60,8 +62,18 @@ export function station(kit: Kit) {
   });
   vendingMachine(kit, -13.2, -3.4, '#c8372d'); vendingMachine(kit, -14.4, -3.4, '#2f5f9a');
   bench(kit, -13, 1, 0.2); bench(kit, 9.6, -0.4, 0);
-  kit.box('concrete', '#d8d2c4', 4.4, 2.9, 3.6, 14.2, 1.45, -8.4, { solid: true }); kit.box('tiles', TILE.grey, 5.2, 0.14, 4.4, 14.2, 3, -8.4, { rx: 0.05 });
-  for (const s of [-1, 1]) kit.box('plain', s < 0 ? '#3c6f9a' : '#b8432f', 0.9, 2, 0.05, 14.2 + s * 1.1, 1.1, -6.57);
+  // The toilets: two doors behind a screen, high windows, a tank on the roof
+  kit.at(14.2, 0, -8.4, 0, () => {
+    kit.box('plaster', '#ded6c4', 4.4, 3, 3.4, 0, 1.4, -0.1, { solid: true }); kit.box('block', '#8fa6a8', 4.46, 1.25, 3.46, 0, 0.62, -0.1); kit.box('timber', '#5b4636', 4.52, 0.08, 3.52, 0, 1.28, -0.1);
+    gable(kit, { w: 4.4, d: 3.4, y: 2.9, rise: 1.1, over: 0.5, tile: TILE.grey, wallColor: '#ded6c4' });
+    for (const s of [-1, 1]) {
+      kit.box('plain', '#23282a', 0.95, 2.05, 0.04, s * 1.25, 1.08, 1.61); kit.box('timber', '#5b4636', 1.1, 0.09, 0.1, s * 1.25, 2.14, 1.63); for (const e of [-0.52, 0.52]) kit.box('timber', '#5b4636', 0.08, 2.1, 0.1, s * 1.25 + e, 1.05, 1.63);
+      kit.box('plain', s < 0 ? '#2f5f8a' : '#b8432f', 0.9, 0.62, 0.025, s * 1.25, 1.8, 1.68); kit.box('plain', '#f3efe4', 0.16, 0.24, 0.02, s * 1.25, 1.76, 1.7); kit.geo('plain', '#f3efe4', new SphereGeometry(0.065, 10, 8).scale(1, 1, 0.3), s * 1.25, 1.96, 1.7);
+      pane(kit, 1.5, 0.45, s * 2.22, 2.3, -0.1, { ry: (s * Math.PI) / 2, n: 3, frame: STEEL }); pane(kit, 1.2, 0.45, s * 1.05, 2.3, -1.82, { ry: Math.PI, n: 2, frame: STEEL });
+    }
+    kit.box('planks', '#7d5f45', 1, 1.9, 0.07, 0, 0.98, 2.15); for (const e of [-0.5, 0.5]) kit.box('timber', '#5b4636', 0.09, 2, 0.09, e, 1, 2.15, { solid: true }); kit.lay('concrete', '#c3beb1', 4.6, 1.5, 0, 2.2, { lift: 0.05 });
+    kit.fine(() => { kit.box('plain', '#e9ebe6', 0.5, 0.16, 0.36, 2.0, 0.8, 1.8); kit.cyl('metal', '#c9ccc6', 0.018, 0.018, 0.2, 2, 0.98, 1.68, { seg: 7 }); kit.box('metal', '#aab1ae', 0.34, 0.5, 0.02, 2, 1.5, 1.62); downpipe(kit, -2.1, 2.8, 1.66, 0.3); });
+  });
   // The tall sign you see from the road
   kit.cyl('metal', '#c9ccc6', 0.12, 0.16, 6.4, -14.6, 3.2, 9.6, { seg: 10, solid: true });
   kit.at(-14.6, 0, 9.6, Math.PI / 2, () => { for (const r of [0, Math.PI]) kit.at(0, 0, 0, r, () => { board(kit, 'stationTall', '道の駅', 0, 5.8, 0.14, 2.6, '#1f4f86', '#fff', 1); board(kit, 'stationTall2', '野川', 0, 4.7, 0.14, 2.6, '#3f6b46', '#fff', 0.9); }); });
@@ -75,6 +87,7 @@ export function fishHall(kit: Kit) {
   kit.box('corrugated', '#9db4ba', w, h - 1.4, 0.1, 0, h / 2 + 0.7, -d / 2); kit.box('concrete', '#c9c4b7', w, 1.4, 0.2, 0, 0.7, -d / 2, { solid: true });
   for (const s of [-1, 1]) kit.box('corrugated', '#9db4ba', 0.1, h, d, (s * w) / 2, h / 2, 0, { solid: true });
   gable(kit, { w, d, y: h, rise: 2.2, over: 0.9, tile: '#5f7f8c', mat: 'corrugated', wall: 'corrugated', wallColor: '#9db4ba' });
+  ribbed(kit, w, h, d, '#5f7a84', { from: 1.4 });
   board(kit, 'fishhall', '浜崎魚市場', 0, h - 0.75, d / 2 + 1, 9, '#245a78');
   for (const x of [-7.5, -2.5, 2.5, 7.5]) {
     kit.box('metal', '#c3cac9', 3.4, 0.08, 1.3, x, 0.82, -1.4, { solid: true }); for (const u of [-1.5, 1.5]) kit.box('metal', '#9aa3a2', 0.08, 0.8, 1.1, x + u, 0.4, -1.4);
@@ -99,6 +112,7 @@ export function depot(kit: Kit) {
     kit.box('corrugated', WALL, c.w, h + 0.15 - high, deep, at, (h + 0.15 + high) / 2, z);
     kit.at(at, 0, d / 2, 0, () => office(kit, c, deep, high, WALL, '#a2402c'));
     gable(kit, { w, d, y: h + 0.15, rise: 1.5, over: 0.5, tile: '#7d5a48', mat: 'corrugated', wall: 'corrugated', wallColor: '#d9c9a0' });
+    ribbed(kit, w, h + 0.1, d, '#8a7a56');
     const f = d / 2 + 0.05;
     sash(kit, 5, 2.4, -3, 1.45, f, { panes: 5, frame: STEEL });
     board(kit, 'depot', '浜崎建材', -1, 3.6, f + 0.1, 8, '#a2402c');
@@ -180,8 +194,7 @@ export function foxShrine(kit: Kit) {
 export function passView(kit: Kit) {
   lot(kit, { w: 16, d: 6, z: 2.6, bays: { n: 3, x: 2.4, z: 3, long: 4.4 } });
   // Most of the rail. The far end is somebody's job, some day
-  for (let i = -4; i <= 2; i++) kit.cyl('timber', '#8a6a4c', 0.08, 0.09, 1.1, i * 1.9, 0.5, -4.8, { seg: 7 });
-  for (const y of [0.5, 0.95]) kit.box('timber', '#a07c58', 11.6, 0.11, 0.08, -2, y, -4.8); kit.solid(15.6, 1.2, 0.2, 0, 0.6, -4.8);
+  logRail(kit, 6, 1.9, -1.9, -4.8); kit.solid(15.6, 1.2, 0.2, 0, 0.6, -4.8);
   bench(kit, -3.4, -2.6, Math.PI); bench(kit, 3.4, -2.6, Math.PI);
   kit.at(-6.4, 0, 1.2, 0.5, () => { for (const x of [-1, 1]) kit.box('timber', WOOD, 0.12, 2, 0.12, x, 1, 0, { thin: true }); board(kit, 'passview', '奥山峠 展望台', 0, 1.6, 0.06, 2.1, '#4a5a3c'); });
   vendingMachine(kit, 7, -0.4, '#c8372d', -0.3);
@@ -192,10 +205,20 @@ export function beachStop(kit: Kit) {
   lot(kit, { w: 16, d: 5.4, z: 3.6, of: 'concrete', color: '#c4bca8' });
   for (const s of [-1, 1]) kit.at(s * 4.2, 0, -2.6, 0, () => {
     for (const x of [-1.5, 1.5]) for (const z of [-1.1, 1.1]) kit.box('timber', WOOD, 0.13, 2.4, 0.13, x, 1.2, z, { thin: true });
-    kit.box('thatch', '#b89f6c', 3.9, 0.22, 3.1, 0, 2.5, 0); kit.box('timber', '#a07c58', 2.2, 0.07, 0.8, 0, 0.72, 0, { solid: true }); for (const z of [-0.8, 0.8]) kit.box('timber', '#8f6c4b', 2.2, 0.06, 0.34, 0, 0.42, z, { solid: true }); for (const s of [-1, 1]) kit.seat(0, 0.45, s * 0.84, s > 0 ? Math.PI : 0, 2.2, true);
+    for (let i = 0; i < 4; i++) kit.at(0, 2.36, 0, (i * Math.PI) / 2, () => { const long = i % 2 ? 3.3 : 4.1, run = i % 2 ? 2.05 : 1.65; for (let k = 0; k < 4; k++) { const t = k / 4; kit.box('thatch', ['#a8905e', '#b89f6c', '#c2aa76', '#b89f6c'][k], long * (1 - t) + 0.12, 0.13, run / 4 + 0.22, 0, 0.1 + t * 1.05, run * (1 - t) - run / 8, { rx: Math.atan2(1.05, run) }); } });
+    kit.cyl('timber', '#8f6c4b', 0.05, 0.2, 0.3, 0, 3.48, 0, { seg: 8 }); for (const z of [-1.1, 1.1]) kit.cyl('timber', '#8f6c4b', 0.06, 0.06, 3.5, 0, 2.36, z, { rz: Math.PI / 2, seg: 7 }); for (const x of [-0.9, 0.9]) { kit.box('timber', '#7d5f45', 0.09, 0.68, 0.6, x, 0.36, 0); for (const z of [-0.8, 0.8]) kit.box('timber', '#7d5f45', 0.08, 0.38, 0.28, x, 0.2, z); } for (const z of [-0.27, 0, 0.27]) kit.box('timber', '#b08a62', 2.24, 0.03, 0.24, 0, 0.77, z);
+    kit.box('timber', '#a07c58', 2.2, 0.07, 0.8, 0, 0.72, 0, { solid: true }); for (const z of [-0.8, 0.8]) kit.box('timber', '#8f6c4b', 2.2, 0.06, 0.34, 0, 0.42, z, { solid: true }); for (const s of [-1, 1]) kit.seat(0, 0.45, s * 0.84, s > 0 ? Math.PI : 0, 2.2, true);
   });
   vendingMachine(kit, 0, -0.4, '#2f7d9a'); kit.cyl('metal', '#c9ccc6', 0.05, 0.05, 2.2, 7, 1.1, -1, { seg: 8, thin: true });
-  for (let i = 0; i < 3; i++) kit.geo('plain', ['#e8743b', '#3f9bb0', '#f2ede0'][i], new SphereGeometry(1, 14, 8).scale(0.26, 1.3, 0.05), -7 + i * 0.6, 1.25, -2.4, { rx: -0.12 });
+  // Boards in a rack, to hire, and a line of towels
+  kit.at(-6.4, 0, -2.4, 0, () => {
+    for (const y of [0.35, 1.5]) kit.box('timber', '#a07c58', 2.5, 0.09, 0.09, 0, y, -0.12); for (const x of [-1.2, 1.2]) kit.box('timber', '#8f6c4b', 0.1, 1.7, 0.1, x, 0.8, -0.14, { thin: true });
+    for (let i = 0; i < 3; i++) {
+      const s = new Shape(), c = ['#e8743b', '#3f9bb0', '#f2ede0'][i], q = ['#f6ead2', '#f2ede0', '#c8432f'][i]; s.moveTo(-0.13, -1.05); s.bezierCurveTo(-0.3, -0.5, -0.31, 0.55, 0, 1.22); s.bezierCurveTo(0.31, 0.55, 0.3, -0.5, 0.13, -1.05); s.quadraticCurveTo(0, -0.97, -0.13, -1.05);
+      kit.at(-0.75 + i * 0.75, 1.1, 0.06, 0, () => { kit.geo('plain', c, new ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: true, bevelSize: 0.022, bevelThickness: 0.022, bevelSegments: 3, curveSegments: 14 }), 0, 0, 0, { rx: -0.11 }); kit.box('timber', '#8a6a4c', 0.014, 2.05, 0.05, 0, 0.05, 0.02, { rx: -0.11 }); for (const y of [-0.34, 0.42]) kit.box('plain', q, 0.53 - Math.abs(y) * 0.1, 0.1, 0.052, 0, y, 0.014 - y * 0.11, { rx: -0.11 }); });
+    }
+  });
+  kit.fine(() => { kit.geo('metal', '#c9ccc6', new TorusGeometry(0.14, 0.02, 6, 12, Math.PI).rotateY(Math.PI / 2), 7, 2.2, -0.86); kit.cyl('metal', '#c9ccc6', 0.09, 0.05, 0.07, 7, 2.17, -0.72, { seg: 12 }); kit.cyl('metal', '#8b918e', 0.035, 0.035, 0.1, 7, 1.05, -0.93, { rx: Math.PI / 2, seg: 8 }); kit.cyl('concrete', '#b9b3a6', 0.7, 0.75, 0.12, 7, 0.05, -0.8, { seg: 18 }); });
 }
 
 /** A greengrocer's on the shopping street. Whether it's open is up to you. */

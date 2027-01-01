@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, LatheGeometry, SphereGeometry, TorusGeometry, Vector2 } from 'three';
 import { bicycle, doorway, downpipe, eaves, gasBottles, gutter, letterbox, meter, tapAndHose, waterButt, weeds, woodpile } from './Details';
+import { behind, braced, logRail, ribbed } from './backs';
 import { bloom, leafy } from './greenery';
 import { netPile } from './lumps';
 import type { Kit } from './Kit';
@@ -229,6 +230,7 @@ export function shop(kit: Kit) {
     sash(kit, 4.6, 2.2, -0.9, 1.3, d / 2 + 0.07, { panes: 4, frame: '#8b6a4a' });
     sash(kit, 1.4, 1, w / 2 + 0.05, 1.8, 0, { ry: Math.PI / 2 });
     gable(kit, { w, d, y: h + 0.15, rise: 1.9, tile: TILE.brown, wallColor: '#efe0be' });
+    behind(kit, w, -d / 2, 0.15, h, 1);
     // Striped awning
     for (let i = 0; i < 12; i++) kit.box('plain', i % 2 ? '#f5efe0' : '#c9543f', 0.5, 0.05, 1.7, -3.65 + i * 0.5, 2.62, d / 2 + 0.8, { rx: 0.32 });
     for (let i = 0; i < 12; i++) kit.box('plain', i % 2 ? '#f5efe0' : '#c9543f', 0.5, 0.22, 0.03, -3.65 + i * 0.5, 2.24, d / 2 + 1.6);
@@ -283,6 +285,7 @@ export function coop(kit: Kit) {
   kit.box('corrugated', '#a8c0bf', w, h, 0.1, 0, h / 2, -d / 2, { solid: true });
   for (const s of [-1, 1]) kit.box('corrugated', '#a8c0bf', 0.1, h, d, (s * w) / 2, h / 2, 0, { solid: true });
   gable(kit, { w, d, y: h, rise: 1.7, over: 0.7, tile: '#7f9aa3', mat: 'corrugated', wall: 'corrugated', wallColor: '#a8c0bf' });
+  ribbed(kit, w, h, d, '#6f8a90');
   const s = registerSign('coop', signTexture('港漁業協同組合', { bg: '#2f5f7c', fg: '#f6f1e2', w: 1024, h: 128 }));
   kit.box('plain', '#24485e', 8.2, 1.05, 0.08, 0, h - 0.35, d / 2 + 0.14);
   signFace(kit, s, 8, 0.95, 0, h - 0.35, d / 2 + 0.19);
@@ -353,6 +356,7 @@ export function barn(kit: Kit) {
     for (const s of [-1, 1]) kit.box('planks', '#7d5b42', 0.12, h, d, (s * w) / 2, h / 2, 0, { solid: true });
     for (const x of [-w / 2, 0, w / 2]) kit.box('timber', DARK, 0.18, h, 0.18, x, h / 2, d / 2, { solid: true });
     gable(kit, { w, d, y: h, rise: 1.5, over: 0.7, tile: '#a9583f', mat: 'corrugated', wall: 'planks', wallColor: '#7d5b42' });
+    braced(kit, w, h, d);
     for (let i = 0; i < 6; i++) strawBale(kit, -3 + (i % 3) * 0.95 + Math.floor(i / 3) * 0.05, 0.46 + Math.floor(i / 3) * 0.84, -2.1, i);
     kit.solid(2.9, 1.6, 0.9, -2, 0.8, -2.1);
     for (let i = 0; i < 4; i++) kit.cyl('timber', '#8a6a48', 0.025, 0.025, 1.7, 2 + i * 0.35, 0.9, -2.8, { rx: 0.12, seg: 5 });
@@ -487,8 +491,7 @@ export function lookout(kit: Kit) {
   });
   // Rail along the drop, with coin binoculars
   const front = 6.9;
-  for (let i = 0; i < 8; i++) kit.box('timber', '#8a6a4c', 0.12, 1, 0.12, -7 + i * 2, 0.5, front);
-  for (const y of [0.55, 0.95]) kit.box('timber', '#8a6a4c', 14.1, 0.1, 0.08, 0, y, front);
+  logRail(kit, 8, 1.76, 0, front, Math.PI);
   kit.solid(14, 1.1, 0.15, 0, 0.55, front);
   kit.cyl('metal', '#5f93a8', 0.07, 0.1, 1.2, 0, 0.6, front - 0.8, { thin: true });
   kit.box('metal', '#5f93a8', 0.3, 0.24, 0.45, 0, 1.3, front - 0.8);
@@ -519,5 +522,6 @@ export function busStop(kit: Kit, name = '西浜') {
 export function shed(kit: Kit) {
   kit.box('planks', '#6d5a4a', 4.4, 2.3, 3.4, 0, 1.15, 0, { solid: true });
   kit.box('planks', '#4b6b78', 1.6, 1.9, 0.08, 0.6, 0.95, 1.72);
+  braced(kit, 4.4, 2.3, 3.4, { front: true }); for (const y of [0.3, 1.6]) kit.box('timber', '#3f5b66', 1.6, 0.12, 0.05, 0.6, y, 1.78); kit.box('timber', '#3f5b66', 1.9, 0.1, 0.04, 0.6, 0.95, 1.775, { rz: 0.72 }); kit.box('metal', '#2c2f30', 0.05, 0.22, 0.06, -0.05, 1, 1.8);
   gable(kit, { w: 4.4, d: 3.4, y: 2.3, rise: 1, over: 0.5, tile: '#7f9aa3', mat: 'corrugated', wall: 'planks', wallColor: '#6d5a4a' });
 }
