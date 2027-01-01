@@ -18,7 +18,7 @@ import { KINDS, OWN, type Reception, type Station } from '../audio/Radio';
 import type { Row, View, Page } from '../ui/Panel';
 import { POSTCARDS } from '../story/postcards';
 import { CHAPTERS, ENDING, QUESTS } from '../story/quests';
-import type { Task } from '../story/Story';
+import type { Task, TaskKind } from '../story/Story';
 import { Deliveries, NAMES, sameTrip } from './Deliveries';
 import { giveFile, glance, pickFile, saves, type Copy } from './Saves';
 import type { Part } from '../audio/Sound';
@@ -29,13 +29,17 @@ import { FIXES } from './fixes';
 import { FINDS } from './finds';
 import { HIS, PAGES, STAMPS } from './stamps';
 import { stampPicture } from '../ui/stampArt';
-import { BUYERS, buyerIds, lineOf, LINES, SELLERS, yours, type BuyerId, type Line, type Ware, STALLS, type StallId } from './market';
+import { BONUS, BUYERS, buyerIds, EVERY, SOURCE, lineOf, LINES, SELLERS, yours, type BuyerId, type Line, type Ware, STALLS, type StallId } from './market';
 import { LANDINGS, landingIds } from './CoastBoat';
 import { count, cropIds, CROPS, GOODS, goodIds, isGood, yen, type CropId, type GoodId } from './goods';
 import { PLACE, type PlaceId } from './places';
 import { REV, State } from './State';
 import { TestMenu } from './TestMenu';
 
+/** Following this leads to the board itself. */
+export const BOARD = 'The delivery board by the hall';
+const SORTS: [TaskKind, string][] = [['story', 'Helping people'], ['delivery', 'Deliveries'], ['order', 'Regular orders'], ['repair', 'Things to mend'], ['day', 'Going on today'], ['other', 'Also waiting']];
+const listed2 = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '');
 type Tab = 'quests' | 'map' | 'bag' | 'people' | 'ledger' | 'radio' | 'options';
 /** How it's coming in, for beside the title. */
 const RECEPTION: Record<Reception, string> = { off: 'Starts when you drive', tuning: 'Tuning in…', on: 'On air', tap: 'Tap to start', lost: 'Only static' };
@@ -90,8 +94,7 @@ export class Menus {
     });
     return {
       title: 'Delivery board', aside: `${this.s.jobs.length} of 4 in hand`,
-      rows: [{ title: 'Coming up', head: true }, ...this.g.coming.map((e): Row => ({ title: e.title, stamp: EVENTS[e.id].stamp, right: e.days === 0 ? 'today' : e.days === 1 ? 'tomorrow' : `in ${e.days} days`, detail: `${e.place.replace(/^./, (c) => c.toUpperCase())}, ${e.when}. ${e.about}` })), ...(offers.length ? [{ title: 'Pinned up today', head: true }, ...offers] : []), ...this.wanted(), ...this.inHand()],
-      empty: 'All done for today. New notes go up every morning.',
+      rows: [{ title: 'Pinned up today', head: true }, ...(offers.length ? offers : [{ title: 'All done for today', detail: 'New notes go up every morning.', quiet: true }]), ...this.inHand(), ...this.wanted(), { title: 'Coming up', head: true }, ...this.days()],
     };
   };
   /** Work that needs doing somewhere, with nobody in particular to ask. */
@@ -118,7 +121,7 @@ export class Menus {
   /** Loose goods and nearby boxes that this counter takes, and how badly they're wanted. */
   private selling(b: BuyerId): Row[] {
     const { market } = this.g, at = PLACE[BUYERS[b].place].drop, rows: Row[] = [];
-    const sold = (l: Line, boxes: number, price: number) => { market.sold(b, l, boxes); this.earn(price); };
+    const sold = (l: Line, boxes: number, price: number) => { market.sold(b, l, boxes); this.earn(price); if (this.s.following === market.name(b, l)) this.g.follow(''); };
     for (const i of yours(this.g.cargo.items, this.g.cargo.held, at, SOLD_FROM, (k) => !!market.box(b, k))) {
       const l = lineOf(i.kind)!, price = market.box(b, i.kind), due = market.order(b, l);
       rows.push({ title: cap(this.g.cargo.label(i)), color: isGood(i.kind) ? GOODS[i.kind].color : '#b98d60', detail: due ? `For the regular order. ${due.left} to go` : 'Outside, ready to hand over', buttons: [{ label: `Sell ${yen(price)}`, act: () => {
@@ -438,31 +441,70 @@ export class Menus {
     // A station that's playing speaks for itself
     return { title, detail, slide: { value: settings.now[key], set: (v) => settings.set(key, v), done: () => { if (!(key === 'music' && radio.reception === 'on')) sound.sample(key === 'sound' ? 'all' : key); } } };
   }
-  /** What you've agreed to and what you've noticed. The arrow only follows something if you ask it to. */
+  /** What you've said you'll do, where to find more, and what's behind you. The arrow only follows something if you ask it to. */
   private quests(): View {
-    const { g } = this, all = g.tasks(), { works, market } = g;
-    const row = (t: Task): Row => {
-      const on = g.following(t), job = this.s.jobs.find((j) => j.title === t.title), fix = works.agreed.find((f) => f.title === t.title), far = g.away(t), flip = () => { g.follow(on ? '' : t.title); g.sound.paper(); };
-      return {
-        title: t.title, on, go: flip,
-        detail: `${cap(t.detail)}.${Number.isNaN(far) ? '' : far < 6 ? ' Right here.' : ` ${far > 950 ? `${(far / 1000).toFixed(1)} km` : `${Math.round(far / 5) * 5} m`} away.`}${job ? ` Pays ${yen(job.reward)}.` : fix && !works.stage(fix).cost ? ` Pays ${yen(works.pay(fix))}, materials included.` : ''}`,
-        buttons: [{ label: on ? 'Stop following' : 'Follow', act: flip }, ...(job ? [{ label: 'Hand back', act: () => g.deliveries.handBack(job.id) }] : fix ? [{ label: 'Not now', act: () => works.leave(fix) }] : [])],
-      };
-    };
-    const now = all.filter((t) => !t.lead), later = all.filter((t) => t.lead), seen = works.noticed, short = market.short().slice(0, 4), done = FIXES.filter((f) => works.isDone(f.id));
+    return { title: 'Notebook', aside: `Day ${this.s.day} · ${this.purse}`, pages: [{ label: 'To do', rows: this.todo() }, { label: 'Find work', rows: this.findWork() }, { label: 'Done', rows: this.behind() }] };
+  }
+  private follows(title: string) { const on = this.s.following === title; return { on, flip: () => { this.g.follow(on ? '' : title); this.g.sound.paper(); } }; }
+  private task(t: Task): Row {
+    const { g } = this, { works } = g, { on, flip } = this.follows(t.title), job = this.s.jobs.find((j) => j.title === t.title), fix = works.agreed.find((f) => f.title === t.title), far = g.away(t);
     return {
-      title: 'Notebook', aside: `Day ${this.s.day} · ${this.purse}`,
-      rows: [
-        ...(now.length ? [{ title: 'Agreed', head: true }, ...now.map(row)] : []),
-        ...(seen.length ? [{ title: 'Noticed', head: true }, ...seen.map((f) => ({ title: f.title, detail: `${cap(f.where)}. ${works.terms(f)}`, buttons: [{ label: 'Take it on', act: () => { works.agree(f); g.sound.paper(); } }] }))] : []),
-        ...(short.length ? [{ title: 'Running low', head: true }, ...short.map((q) => ({ title: `${cap(LINES[q.line])} at ${PLACE[BUYERS[q.buyer].place].name}`, detail: `${cap(market.mood(q.buyer, q.line))}. A box would fetch about ${yen(market.box(q.buyer, SAMPLE[q.line]))}.` }))] : []),
-        ...(later.length ? [{ title: 'Somebody would like a word', head: true }, ...later.map(row)] : []),
-        ...(done.length ? [{ title: 'Put right', head: true }, ...done.map((f) => ({ title: f.title, detail: f.after, stamp: '直' }))] : []),
-        ...(this.s.found.length ? [{ title: `Found along the way: ${this.s.found.length} of ${FINDS.length}`, head: true }, ...FINDS.filter((f) => this.s.found.includes(f.id)).map((f) => ({ title: f.title, detail: f.says[0] }))] : []),
-        { title: 'On screen', head: true },
-        this.choose('notes', 'Notes', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]),
-      ],
+      title: t.title, on, go: flip,
+      detail: `${cap(t.detail)}.${Number.isNaN(far) ? '' : far < 6 ? ' Right here.' : ` ${far > 950 ? `${(far / 1000).toFixed(1)} km` : `${Math.round(far / 5) * 5} m`} away.`}${job ? ` Pays ${yen(job.reward)}.` : fix && !works.stage(fix).cost ? ` Pays ${yen(works.pay(fix))}, materials included.` : ''}`,
+      buttons: [{ label: on ? 'Stop following' : 'Follow', act: flip }, ...(job ? [{ label: 'Hand back', act: () => g.deliveries.handBack(job.id) }] : fix ? [{ label: 'Not now', act: () => works.leave(fix) }] : [])],
     };
+  }
+  /** What the arrow is on comes first, and the rest by what sort of work it is. */
+  private todo(): Row[] {
+    const all = this.g.tasks(), on = this.g.tracked(all), rest = all.filter((t) => t !== on && !(t.lead && t.kind === 'story')), leads = all.filter((t) => t !== on && t.lead && t.kind === 'story');
+    const rows: Row[] = on ? [{ title: 'Following now', head: true }, this.task(on)] : [];
+    for (const [kind, title] of SORTS) { const some = rest.filter((t) => t.kind === kind); if (some.length) rows.push({ title, head: true }, ...some.map((t) => this.task(t))); }
+    const find = () => this.g.panel.turn(1);
+    rows.push({ title: rows.length ? 'Looking for more?' : 'Nothing on at the moment', head: true }, {
+      title: leads.length ? `${leads.length === 1 ? 'Somebody has' : 'Some people have'} something to ask you` : 'There\'s always something that needs moving', go: find,
+      detail: leads.length ? `${listed2(leads.map((t) => t.detail.replace(/^Talk to /, '')))}. The next page has other kinds of work too.` : this.g.story.isDone('board') ? 'The next page has every kind of work there is.' : 'More kinds of work turn up after your first delivery or two.', buttons: [{ label: 'Find work', act: find }],
+    });
+    rows.push({ title: 'On screen', head: true }, this.choose('notes', 'Notes', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]));
+    return rows;
+  }
+  /** Every kind of work there is, how it goes, and what there is of it today. New kinds turn up once the first delivery is behind you. */
+  private findWork(): Row[] {
+    const { g } = this, { works, market, town, story, friends } = g, { s } = this, leads = g.tasks().filter((t) => t.lead && t.kind === 'story');
+    const rows: Row[] = [{ title: 'Bringing Minato back', head: true }, { title: `${town.people} people live here now`, detail: town.mood, bar: town.along }];
+    const follow = (title: string, detail: string): Row => { const { on, flip } = this.follows(title); return { title, detail, on, go: flip, buttons: [{ label: on ? 'Stop following' : 'Follow', act: flip }] }; };
+
+    rows.push({ title: 'People with something to ask', head: true, detail: 'A red mark over somebody\'s head is part of the story. A white one is a favour.' }, ...(leads.length ? leads.map((t) => this.task(t)) : [{ title: 'Nobody in the story is waiting for you', quiet: true }]));
+    const more: Row[] = [{ title: 'More to come', head: true }, { title: 'There are other kinds of work too', quiet: true, detail: 'They\'ll be listed here after your first delivery or two.' }];
+    if (!story.isDone('mikan')) return [...rows, ...more];
+    const n = s.board.filter((j) => j.kind !== 'personal').length;
+    rows.push({ title: 'Deliveries', head: true, detail: 'People pin up whatever they need moved. You collect it, drive it there, and you\'re paid when it arrives.' }, follow(BOARD, `${n ? `${n} ${n > 1 ? 'notes' : 'note'} up today` : 'Nothing left today'}, outside the community hall. New ones go up every morning.`));
+    if (!story.isDone('board')) return [...rows, ...more];
+
+    const short = market.short().slice(0, 4);
+    rows.push({ title: 'Shops that have run out', head: true, detail: 'Nobody has to ask you. Turn up with a box and they\'ll buy it, and an empty shelf pays the most.' }, ...(short.length ? short.map((q) => {
+      const have = yours(g.cargo.items, null, null, 0, (k) => lineOf(k) === q.line).length, from = SELLERS.filter((k) => lineOf(k.ware) === q.line).sort((a, b) => a.price - b.price)[0];
+      return follow(market.name(q.buyer, q.line), `Pays about ${yen(market.box(q.buyer, SAMPLE[q.line]))} a box. ${have ? `You have ${have > 1 ? `${have} boxes` : 'a box'} already.` : from ? `One costs ${yen(from.price)} at ${PLACE[from.place].name}.` : `${SOURCE[q.line]}.`}`);
+    }) : [{ title: 'Every shop has enough for now', quiet: true }]));
+
+    // Whoever keeps a shop and likes you best, out of those who haven't asked yet
+    const keepers = buyerIds.filter((b) => BUYERS[b].who && market.open(b) && s.bonds[BUYERS[b].who!] && !s.orders.some((o) => o.buyer === b)).map((b) => BUYERS[b].who!).sort((a, b) => friends.bond(b).points - friends.bond(a).points), who = keepers[0];
+    rows.push({ title: 'Regular orders', head: true, detail: `When a shopkeeper counts you as a friend, they may ask for the same thing every ${EVERY} days. It pays ${Math.round(BONUS * 100)}% extra, and it doesn't matter if you miss one.` }, ...s.orders.map((o): Row => {
+      const due = o.left > 0 && s.day >= o.due, wants = `${o.left} ${o.left > 1 ? 'boxes' : 'box'} of ${LINES[o.line]}`;
+      return due ? follow(`Regular order: ${BUYERS[o.buyer].title}`, `${cap(wants)}, wanted now.`) : { title: BUYERS[o.buyer].title, detail: `${cap(wants)}.`, right: o.due - s.day === 1 ? 'tomorrow' : `in ${o.due - s.day} days` };
+    }), ...(who ? [friends.tier(who) >= 2 ? { title: `${NAMES[who]} may have one for you`, detail: 'Stop for a chat and see.' } : { title: s.orders.length ? 'Nobody else has asked yet' : 'Nobody has asked yet', quiet: true, detail: `${NAMES[who]} knows you best so far. Chats, presents and deliveries all help.` }] : s.orders.length ? [] : [{ title: 'Nobody has asked yet', quiet: true, detail: 'Get to know the people who run the shops.' }]));
+
+    rows.push({ title: 'Things to mend', head: true, detail: 'Look out for a dark lamp, a tarpaulin on a roof, or a note on a door. You bring what it takes and do the work yourself.' }, ...(works.noticed.length ? works.noticed.map((f): Row => ({ title: f.title, detail: `${cap(f.where)}. ${works.terms(f)}`, buttons: [{ label: 'Take it on', act: () => { works.agree(f); g.sound.paper(); } }] })) : [{ title: 'Nothing noticed yet', quiet: true, detail: 'There\'s usually one or two on the delivery board.' }]));
+    rows.push({ title: 'Special days', head: true, detail: 'These happen in one place, whether or not you turn up.' }, ...this.days());
+    return rows;
+  }
+  private days(): Row[] { return this.g.coming.map((e): Row => ({ title: e.title, stamp: EVENTS[e.id].stamp, right: e.days === 0 ? 'today' : e.days === 1 ? 'tomorrow' : `in ${e.days} days`, detail: `${cap(e.place)}, ${e.when}. ${e.about}` })); }
+  private behind(): Row[] {
+    const done = FIXES.filter((f) => this.g.works.isDone(f.id)), { delivered, found } = this.s;
+    return [
+      { title: 'So far', head: true }, { title: delivered ? `${delivered} ${delivered > 1 ? 'deliveries' : 'delivery'} made` : 'No deliveries yet', detail: 'The story is written up in the ledger.', buttons: [{ label: 'Ledger', act: () => { this.tab = 'ledger'; } }] },
+      ...(done.length ? [{ title: 'Put right', head: true }, ...done.map((f) => ({ title: f.title, detail: f.after, stamp: '直' }))] : []),
+      ...(found.length ? [{ title: `Found along the way: ${found.length} of ${FINDS.length}`, head: true }, ...FINDS.filter((f) => found.includes(f.id)).map((f) => ({ title: f.title, detail: f.says[0] }))] : []),
+    ];
   }
   /** Grandpa's delivery ledger, which is also the story so far. */
   private ledger(): View {
@@ -627,6 +669,7 @@ export class Menus {
       title: 'How to play', rows: [
         { title: 'Back to options', go: () => { this.reading = ''; }, buttons: [{ label: 'Back', act: () => { this.reading = ''; } }] },
         { title: 'You have the only truck', detail: 'The bridge has just opened, the ferry has stopped, and yours is the only truck in the village. So people ask. A red mark over someone\'s head is part of the story, and a white one is a favour. Nothing has to be done first, or by any particular day. Set the goods down inside the chalk ring and it\'s done. Goods are put out for you when you say yes.' },
+        { title: 'Finding work', detail: 'The notebook lists every kind under Find work: people with something to ask, the delivery board, shops that have run out, regular orders, things to mend, and special days. Whatever you take on moves to To do.' },
         { title: 'Putting things right', detail: 'A dark lamp, a tarpaulin on a roof, a note on a door: walk up and look. Buy what it takes, mostly at the building yard in Hamasaki or the sawmill, set it down in the chalk ring, and get to work. It stays mended.' },
         { title: 'Buying and selling', detail: 'Every shop has its own shelves. The emptier they are, the more a box fetches, and it fetches least where they\'ve already got plenty. Fish is worth most up in the mountains. Your stall at the Nogawa roadside station sells while you\'re away, and so does your shelf in Okuyama, once the roof there is mended.' },
         { title: 'Boxes', detail: 'Six tomatoes make a crate, three mackerel make a box. Box them up from your bag or the shelves at home, then load the truck.' },

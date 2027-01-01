@@ -54,7 +54,7 @@ export const QUESTS: Quest[] = [
   },
   {
     id: 'board', chapter: 0, title: 'The delivery board', from: 'riku', after: ['mikan'],
-    offer: ['Does it run? Really? Oh, that\'s brilliant. I\'m Riku. I look after the hall, and the board outside it.', 'People pin up whatever they need moving. Pick any job you like. You get paid when it\'s delivered, and there are new ones every morning.', 'You don\'t have to report back to me. Haru asked for you, though, when you\'re home again. It\'s about the vegetable beds.'],
+    offer: ['Does it run? Really? Oh, that\'s brilliant. I\'m Riku. I look after the hall, and the board outside it.', 'There are forty-one of us left in Minato. I paint the number on the sign. People leave because they can\'t get things here, or get things out.', 'I think a truck could change that. If we can bring the village back to life, some of them might come home. I\'ve made a list. Deliveries are first.', 'People pin up whatever they need moving. Pick any job you like. You get paid when it\'s delivered, and there are new ones every morning.', 'You don\'t have to report back to me. Haru asked for you, though, when you\'re home again. It\'s about the vegetable beds.'],
     steps: [
       { kind: 'do', deed: 'accept', n: 1, task: 'Take a job from the board', at: near('hall', -2.91, 6.253) },
       { kind: 'do', deed: 'deliver', n: 1, task: 'Finish any job from the board' },

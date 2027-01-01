@@ -12,7 +12,10 @@ import { CHAPTERS, QUESTS, type Deed, type Quest, type Step } from './quests';
 
 type Carry = Extract<Step, { kind: 'carry' }>;
 type XZ = { x: number; z: number };
+/** What sort of thing it is, for sorting the notebook. */
+export type TaskKind = 'story' | 'delivery' | 'order' | 'repair' | 'day' | 'other' | 'errand';
 export interface Task extends XZ {
+  kind?: TaskKind;
   title: string; detail: string; ready: boolean;
   /** Not started yet: somebody would like a word. */
   lead?: boolean;

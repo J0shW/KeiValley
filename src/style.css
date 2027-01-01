@@ -223,10 +223,11 @@ kbd { display: inline-block; min-width: 1.9em; padding: 0.06em 0.5em 0.1em; bord
 #panel .shut { color: #fdf6e6; background: #ffffff1f; box-shadow: none; }
 #panel h2 + .shut { margin-left: auto; }
 /* The notebook has index tabs down its spine, or along the bottom on a narrow phone */
-#panel.book { display: grid; grid-template: auto minmax(0, 1fr) / 92px minmax(0, 1fr); width: min(800px, calc(100vw - 20px)); height: min(640px, calc(100dvh - 20px)); max-height: none; }
+#panel.book { display: grid; grid-template: auto auto minmax(0, 1fr) / 92px minmax(0, 1fr); width: min(800px, calc(100vw - 20px)); height: min(640px, calc(100dvh - 20px)); max-height: none; }
 #panel.book header { grid-area: 1 / 2; }
-#panel.book .rows { grid-area: 2 / 2; }
-#panel nav { grid-area: 1 / 1 / 3 / 2; display: flex; flex-direction: column; gap: 5px; padding: 12px 0 12px 9px; background: var(--indigo); }
+#panel.book .pages { grid-area: 2 / 2; }
+#panel.book .rows { grid-area: 3 / 2; }
+#panel nav { grid-area: 1 / 1 / 4 / 2; display: flex; flex-direction: column; gap: 5px; padding: 12px 0 12px 9px; background: var(--indigo); }
 #panel nav button { flex: 1 1 0; min-height: 0; max-height: 84px; display: grid; place-content: center; justify-items: center; gap: 2px; padding: 2px; border-radius: 10px 0 0 10px; font-size: 13px; line-height: 1.2; color: #dfe6ea; background: #ffffff14; box-shadow: none; }
 #panel nav svg { display: block; width: 25px; height: 25px; }
 #panel nav button.on { color: var(--red); background: var(--paper); }
@@ -468,13 +469,18 @@ body:not(.touch).quiet #tasks > p { opacity: 0; }
   #panel header { padding: 11px 9px 11px 17px; gap: 9px; }
   #panel h2 { font-size: 20px; }
   #panel .rows { padding: 12px 17px 18px; }
-  #panel.book { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  #panel.book { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   #panel.book header { grid-area: 1 / 1; }
-  #panel.book .rows { grid-area: 2 / 1; }
-  #panel nav { grid-area: 3 / 1; flex-direction: row; gap: 3px; padding: 0 7px 8px; }
+  #panel.book .pages { grid-area: 2 / 1; }
+  #panel.book .rows { grid-area: 3 / 1; }
+  #panel nav { grid-area: 4 / 1; flex-direction: row; gap: 3px; padding: 0 7px 8px; }
   #panel nav button { height: 56px; border-radius: 0 0 10px 10px; font-size: 12px; }
   #panel section { padding: 0 12px; }
   #panel .pages { padding: 0 17px; }
+  /* A stamp and a button as well leave no room to read */
+  #panel .row:has(.stamp):has(.do) { flex-wrap: wrap; }
+  #panel .row:has(.stamp):has(.do) .text { flex: 1 1 calc(100% - 60px); }
+  #panel .row:has(.stamp):has(.do) .do { margin-left: auto; }
   #panel .row:has(.many) { flex-wrap: wrap; }
   #panel .row:has(.many) .text { flex-basis: calc(100% - 60px); }
   #panel .do { flex-direction: column; align-items: stretch; }
@@ -674,3 +680,7 @@ body:not(.touch) #lots .out { flex-basis: 98px; }
 .paneled #testing, .reading #testing { display: none; }
 .touch #panel .pages:has(button:nth-child(5)) button { padding-inline: 8px; }
 .racing:not(.film) #toast { top: calc(var(--t) + 82px); }
+
+/* A line under a heading, to say what it's about */
+#panel .rows > .note { margin: -3px 2px 9px; font-size: 14px; line-height: 1.4; opacity: 0.78; }
+#panel .far { height: 7px; margin: 8px 0 3px; border-radius: 4px; background: linear-gradient(90deg, #2f6a45 var(--k), #cbb98d80 var(--k)); }

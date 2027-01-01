@@ -99,6 +99,8 @@ export class Town {
   has(id: ChangeId) { return GROWTH.findIndex((c) => c.id === id) < this.count; }
   get done() { return GROWTH.slice(0, this.count); }
   get people() { return BEFORE + this.others() + this.done.reduce((n, c) => n + c.people, 0); }
+  /** How far to the next change, 0 to 1. */
+  get along() { const next = GROWTH[this.count], from = GROWTH[this.count - 1]?.at ?? 0; return next ? Math.max(0, Math.min(1, (this.heart - from) / (next.at - from))) : 1; }
   /** What it feels like from here. */
   get mood() {
     const next = GROWTH[this.count], from = GROWTH[this.count - 1]?.at ?? 0;

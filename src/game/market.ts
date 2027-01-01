@@ -3,7 +3,7 @@ import type { CargoKind } from '../cargo/CrateModels';
 import type { VillagerId } from '../people/cast';
 import { by, type XZ } from '../world/layout';
 import { boxValue, GOODS, isGood, type GoodId } from './goods';
-import type { PlaceId } from './places';
+import { PLACE, type PlaceId } from './places';
 import { GROWTH, type ChangeId } from './growth';
 import type { State } from './State';
 import { season } from '../world/Season';
@@ -19,6 +19,12 @@ const isWare = (k: CargoKind): k is Ware => k in WARES;
 
 export const lineOf = (kind: CargoKind): Line | null => (isGood(kind) ? GOODS[kind].group : kind === 'tuna' ? 'fish' : isWare(kind) && kind in LINES ? (kind as Line) : null);
 export const worth = (kind: CargoKind) => (isGood(kind) ? boxValue(kind) * dearness(kind, season.id) : isWare(kind) ? WARES[kind] : 0);
+
+/** Where a box of it comes from, for anybody wondering. */
+export const SOURCE: Record<Line, string> = {
+  veg: 'You grow these at home', fish: 'You catch these yourself', wild: 'You pick these in the hills',
+  rice: 'Nogawa roadside station sells it', tea: 'Kiyo sells it, up at the tea hills', lumber: 'Kanbe sells it at the sawmill', net: 'Nagi sells them in Kitaura',
+};
 
 export type BuyerId = 'shop' | 'cafe' | 'restaurant' | 'market' | 'station' | 'fishhall' | 'upstore' | 'onsen' | 'boatyard' | 'depot' | 'grocer' | 'morning' | 'sawmill' | 'observatory' | 'teahouse' | 'konbini' | 'petrol';
 export interface Buyer {
@@ -72,7 +78,7 @@ export const SELLERS: { place: PlaceId; ware: Ware; price: number; who?: Village
 /** A regular order. Missing one costs nothing; they buy elsewhere until the next. */
 export interface Order { buyer: BuyerId; line: Line; n: number; left: number; due: number }
 export const EVERY = 3;
-const BONUS = 0.3;
+export const BONUS = 0.3;
 
 const FULL = 0.7, EMPTY = 1.4, RECOVER = 30;
 const key = (b: BuyerId, l: Line) => `${b}:${l}`;
@@ -106,6 +112,10 @@ export class Market {
   short() {
     return buyerIds.filter((b) => this.open(b)).flatMap((b) => this.lines(b).map((line) => ({ buyer: b, line, level: this.level(b, line) }))).filter((q) => q.level < 0.16).sort((a, b) => a.level - b.level || (BUYERS[b.buyer].takes[b.line]! - BUYERS[a.buyer].takes[a.line]!));
   }
+
+  /** What one of those is called when you follow it, and which it was. */
+  name(b: BuyerId, l: Line) { return `${LINES[l][0].toUpperCase()}${LINES[l].slice(1)} for ${b === 'shop' ? BUYERS[b].title : PLACE[BUYERS[b].place].name}`; }
+  named(title: string) { for (const buyer of buyerIds) for (const line of this.lines(buyer)) if (this.name(buyer, line) === title) return { buyer, line }; return null; }
 
   /** Who is having a big dinner, and has asked at the auction for a whole tuna. The same place until the next auction. */
   get feast(): BuyerId { const d = this.state.s.day; return FEASTS[Math.floor(luck('fishhall', 'fish', Math.floor((d - 1) / 5) * 2 + ((d - 1) % 5 >= 3 ? 1 : 0)) * FEASTS.length)]; }

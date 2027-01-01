@@ -58,12 +58,12 @@ const STANDING: Template[] = [
 
 /** Parcels: the goods are waiting, you bring the truck. */
 const PARCELS: Template[] = [
-  (r) => { const to = pick(r, ['lighthouse', 'farm', 'beach', 'lookout'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'It came over the bridge this morning. I can only take it as far as the hall.', need: { [pick(r, ['parcel', 'parcelSmall'] as const)]: 1 }, from: 'hall', to }; },
+  (r) => { const to = pick(r, ['lighthouse', 'farm', 'beach', 'lookout'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name}`, note: 'It came over the bridge this morning. I can only take it as far as the hall.', need: { [pick(r, ['parcel', 'parcelSmall'] as const)]: 1 }, from: 'hall', to }; },
   (r) => { const to = pick(r, ['haru', 'northhouse', 'easthouse'] as const); return { kind: 'parcel', title: 'Round the village', note: `Two parcels for ${PLACE[to].name}.`, need: { parcel: 1, parcelSmall: 1 }, from: 'hall', to }; },
   () => ({ kind: 'parcel', title: 'Parts for the garage', note: 'I\'m waiting for these to finish a job. They\'re heavy, and the crate leaks oil.', need: { crate: 1 }, from: 'market', to: 'garage' }),
   () => ({ kind: 'parcel', title: 'Timber for the farm', note: 'A long crate. Lay it across the bed, right up against the cab.', need: { longCrate: 1 }, from: 'market', to: 'farm' }),
   () => ({ kind: 'parcel', title: 'Supplies for the cape', note: 'A crate and a parcel for Mr. Shimizu. The road\'s rough after the turning, so go slowly there.', need: { crate: 1, parcel: 1 }, from: 'shop', to: 'lighthouse' }),
-  (r) => { const to = pick(r, ['school', 'observatory', 'boatyard', 'sawmill'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'This one\'s a long drive. Leave plenty of time, and check your load at the top of the hill.', need: { [pick(r, ['parcel', 'parcelSmall'] as const)]: 1 }, from: 'hall', to }; },
+  (r) => { const to = pick(r, ['school', 'observatory', 'boatyard', 'sawmill'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name}`, note: 'This one\'s a long drive. Leave plenty of time, and check your load at the top of the hill.', need: { [pick(r, ['parcel', 'parcelSmall'] as const)]: 1 }, from: 'hall', to }; },
   () => ({ kind: 'parcel', title: 'Cedar for the boatyard', note: 'Two long ones. ...They\'re straight. Tie them down.', need: { longCrate: 2 }, from: 'sawmill', to: 'boatyard' }),
   () => ({ kind: 'parcel', title: 'Tea for the valley', note: 'Two crates of Kiyo\'s tea, for the roadside station at Nogawa. They sell out by the weekend.', need: { crate: 2 }, from: 'teahouse', to: 'station' }),
   () => ({ kind: 'parcel', title: 'Laundry for the inn', note: 'Forty clean towels for the bath. Please keep them dry.', need: { parcel: 2 }, from: 'market', to: 'onsen' }),
@@ -71,7 +71,7 @@ const PARCELS: Template[] = [
   () => ({ kind: 'parcel', title: 'Rice for the market', note: 'Two sacks from Tomoe, for the market in Hamasaki. They\'re down to their last bag.', need: { rice: 2 }, from: 'farm', to: 'fishhall' }),
   () => ({ kind: 'parcel', title: 'Ice boxes for the mountains', note: 'The store in Okuyama can\'t get fresh fish in the mountains. Two boxes, and keep them level.', need: { fish: 2 }, from: 'fishhall', to: 'upstore' }),
   () => ({ kind: 'parcel', title: 'Timber for the valley', note: 'It\'s for a new barn roof in Nogawa. Lay it across the bed.', need: { longCrate: 1 }, from: 'depot', to: 'station' }),
-  (r) => { const to = pick(r, ['upstore', 'station', 'fishhall'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name.replace(/^the /, '')}`, note: 'It\'s over the bridge. I\'ve written the directions on the back.', need: { parcel: 1, parcelSmall: 1 }, from: 'hall', to }; },
+  (r) => { const to = pick(r, ['upstore', 'station', 'fishhall'] as const); return { kind: 'parcel', title: `Post for ${PLACE[to].name}`, note: 'It\'s over the bridge. I\'ve written the directions on the back.', need: { parcel: 1, parcelSmall: 1 }, from: 'hall', to }; },
   () => ({ kind: 'parcel', title: 'Shrine offerings', note: 'Something for Father Asahi from the café. You\'ll have to carry it up the steps.', need: { parcelSmall: 1 }, from: 'cafe', to: 'shrine' }),
 ];
 

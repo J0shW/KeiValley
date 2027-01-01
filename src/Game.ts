@@ -35,7 +35,7 @@ import { Counters } from './game/Counters';
 import { Road } from './world/Road';
 import { OLD_TRACKS } from './world/oldTracks';
 import { COUNTERS, type Counter } from './world/counters';
-import { BUYERS, buyerIds, EVERY, lineOf, LINES, Market, nearestSeller, SELLERS, type BuyerId } from './game/market';
+import { BUYERS, buyerIds, EVERY, lineOf, LINES, Market, nearestSeller, SELLERS, SOURCE, yours, type BuyerId } from './game/market';
 import { SHELF, Shelves } from './game/Shelves';
 import { Gulls } from './game/Gulls';
 import { Islets } from './game/Islets';
@@ -74,7 +74,7 @@ import { Gathering } from './game/Gathering';
 import { cropIds, goodIds, GOODS, yen, type CropId, type GoodId } from './game/goods';
 import { HomeYard, LETTERS, WARDROBE_AT } from './game/HomeYard';
 import { bodyFor, outfitOf, WEARS } from './people/wardrobe';
-import { Menus } from './game/Menus';
+import { BOARD, Menus } from './game/Menus';
 import { State } from './game/State';
 import { Spots, type Spot } from './interaction/Spots';
 import { TIER_NAMES } from './people/bonds';
@@ -100,7 +100,7 @@ import { Coach } from './story/Coach';
 import { Mail, mailed } from './story/letters';
 import { POSTCARDS } from './story/postcards';
 import { CHAPTERS, ENDING } from './story/quests';
-import { Story, type Task } from './story/Story';
+import { Story, type Task, type TaskKind } from './story/Story';
 import { Whale } from './story/Whale';
 import { Card } from './ui/Card';
 import { Dialogue, type Choice } from './ui/Dialogue';
@@ -350,6 +350,7 @@ export class Game {
       // The first chapter shows you round; after that, what to follow is up to you
       if (this.story.chapter === 0 && this.state.s.following === q.title) this.follow(this.story.offers()[0]?.title ?? '');
       this.hud.toast(q.title, '済');
+      if (q.id === 'board') setTimeout(() => this.hud.toast('New in your notebook: other ways to find work', '受'), 7000);
       if (this.mailbox) { this.yard.post(true); if (!q.side && POSTCARDS.some((c) => c.done === this.story.ticked)) setTimeout(() => this.hud.toast('There\'s a postcard from Grandpa in the letterbox by the road'), 6000); }
       this.yard.settle(this.story.chapter);
       this.sound.done();
@@ -372,7 +373,7 @@ export class Game {
     this.deliveries = new Deliveries(this.state, this.scene, this.cargo, this.truck, floor, fares);
     this.deliveries.short = () => this.market.short().filter((q) => q.line !== 'net' && q.line !== 'lumber' && q.line !== 'rice' && q.line !== 'tea').map(({ buyer, line }) => {
       const to = BUYERS[buyer].place, all = goodIds.filter((g) => GOODS[g].group === line && GOODS[g].box && g !== 'trout' && g !== 'yellowtail' && about(g, season.id)), kind = all[(this.state.s.day * 7 + buyer.length * 3) % all.length] as CargoKind;
-      return { to, kind, title: `${LINES[line][0].toUpperCase()}${LINES[line].slice(1)} for ${PLACE[to].name.replace(/^the /, '')}`, note: 'Your shelf\'s empty, and people have been asking.' };
+      return { to, kind, title: `${LINES[line][0].toUpperCase()}${LINES[line].slice(1)} for ${to === 'shop' ? 'Minato Shop' : PLACE[to].name}`, note: 'Your shelf\'s empty, and people have been asking.' };
     });
     this.mail = new Mail(this.state, (id) => this.story.isDone(id));
     this.deliveries.onBack = (job) => { if (!mailed(job.id)) return false; this.mail.refold(job.id); return true; };
@@ -659,7 +660,7 @@ export class Game {
     }
     this.spots.add({ ...by('station', 11.6, -1.8), r: 2.2, prompt: () => (this.state.s.stall.cash ? 'See how your stall has done' : 'Set up your stall'), use: () => this.panel.show(this.menus.stall()) });
     this.spots.add({ ...by('upstore', SHELF.x, SHELF.z + 1.05), r: 1.9, prompt: () => (!this.works.isDone('upstoreroof') || this.cargo.held ? null : this.state.s.shelf?.cash ? 'See what has sold' : 'Fill your shelf'), use: () => this.panel.show(this.menus.stall('upstore')) });
-    this.spots.add({ x: hall.x + BOARD_AT.x * c + BOARD_AT.z * s, z: hall.z - BOARD_AT.x * s + BOARD_AT.z * c, y: T.siteHeight(hall), r: 2.2, prompt: () => 'Read the delivery board', use: () => this.panel.show(this.menus.board) });
+    this.spots.add({ x: hall.x + BOARD_AT.x * c + BOARD_AT.z * s, z: hall.z - BOARD_AT.x * s + BOARD_AT.z * c, y: T.siteHeight(hall), r: 2.2, prompt: () => 'Read the delivery board', use: () => { if (this.state.s.following === BOARD) this.follow(''); this.panel.show(this.menus.board); } });
   }
 
   /** A truck that was saved up in the air comes down, with whatever was on it. */
@@ -1128,7 +1129,21 @@ export class Game {
     const story = this.story.tasks();
     const orders: Task[] = this.market.due().map((o) => { const p = PLACE[BUYERS[o.buyer].place]; return { title: `Regular order: ${BUYERS[o.buyer].title}`, detail: `${o.left} ${o.left > 1 ? 'boxes' : 'box'} of ${LINES[o.line]}, whenever it suits`, ready: false, x: p.drop.x, z: p.drop.z }; });
     const box = by('home', LETTERS.x, LETTERS.z), post: Task[] = this.mailbox ? [{ title: 'Something in the letterbox', detail: this.post > 0 ? 'A card from Grandpa, at home' : 'A letter, at home', ready: true, lead: true, x: box.x, z: box.z }] : [];
-    return [...story.filter((t) => !t.lead), ...this.deliveries.tasks((who) => this.villagers.get(who)!.position), ...this.works.tasks(), ...this.book.tasks(this.state.s.following), ...this.only.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks(), ...this.auction.tasks(), ...this.stars.tasks(), ...this.snow.tasks(), ...this.logs.tasks(), ...this.tea.tasks(), ...this.race.tasks(), ...this.benches.tasks(this.weather.hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.earth.tasks(), ...this.potato.tasks(this.weather.hour), ...orders, ...post, ...story.filter((t) => t.lead)];
+    const as = (kind: TaskKind, all: Task[]) => all.map((t) => ({ ...t, kind })), { hour } = this.weather, { following } = this.state.s;
+    return [
+      ...as('story', story.filter((t) => !t.lead)), ...as('delivery', this.deliveries.tasks((who) => this.villagers.get(who)!.position)), ...as('repair', this.works.tasks()),
+      ...as('other', [...this.book.tasks(following), ...this.only.tasks(), ...this.town.tasks(), ...this.plough.tasks(), ...this.typhoon.tasks()]),
+      ...as('day', [...this.auction.tasks(), ...this.stars.tasks(), ...this.snow.tasks(), ...this.logs.tasks(), ...this.tea.tasks(), ...this.race.tasks()]),
+      ...as('other', [...this.benches.tasks(hour), ...this.moves.tasks(), ...this.ice.tasks(), ...this.earth.tasks(), ...this.potato.tasks(hour)]),
+      ...as('order', orders), ...as('errand', this.errand(following)), ...as('other', post), ...as('story', story.filter((t) => t.lead)),
+    ];
+  }
+  /** Something you've only said you'd look into: the board, or a shop with an empty shelf. Only there while you follow it. */
+  private errand(following: string): Task[] {
+    if (following === BOARD) { const { x, z } = by('hall', BOARD_AT.x, BOARD_AT.z); return [{ title: BOARD, detail: 'Outside the community hall', ready: false, x, z }]; }
+    const q = this.market.named(following); if (!q) return [];
+    const { x, z } = PLACE[BUYERS[q.buyer].place].drop, have = yours(this.cargo.items, null, null, 0, (k) => lineOf(k) === q.line).length;
+    return [{ title: following, detail: have ? 'Sell them a box' : `They'll buy a box. ${SOURCE[q.line]}`, ready: false, x, z }];
   }
   /** The one the marker points to, if you've asked to follow anything. */
   tracked(tasks = this.tasks()): Task | undefined { const { following } = this.state.s; return following ? tasks.find((t) => t.title === following) : undefined; }

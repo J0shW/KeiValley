@@ -5,7 +5,7 @@ import { ownClicks } from './ownClicks';
 export interface Button { label: string; act: () => void; off?: boolean; /** The one in force, out of a set. */ on?: boolean }
 /** Something to slide along. `done` is when it's let go of. */
 export interface Slide { value: number; set: (v: number) => void; done?: () => void }
-export interface Row { title: string; slide?: Slide; detail?: string; /** A swatch beside the title. */ color?: string; /** A likeness beside the title. */ face?: HTMLElement; /** Something to type into. */ field?: { value: string; hint: string; go: string; input: (v: string) => void; submit: () => void }; /** Stamped on the right. */ stamp?: string; /** Written on the right: what it fetches. */ right?: string; /** Out of five. */ hearts?: number; quiet?: boolean; buttons?: Button[]; /** A set of buttons to choose one from. */ pick?: Button[]; /** Touching anywhere on the row does this. */ go?: () => void; /** Marked out from the rest. */ on?: boolean; /** Section heading. */ head?: boolean }
+export interface Row { title: string; /** How far along something is, 0 to 1. */ bar?: number; slide?: Slide; detail?: string; /** A swatch beside the title. */ color?: string; /** A likeness beside the title. */ face?: HTMLElement; /** Something to type into. */ field?: { value: string; hint: string; go: string; input: (v: string) => void; submit: () => void }; /** Stamped on the right. */ stamp?: string; /** Written on the right: what it fetches. */ right?: string; /** Out of five. */ hearts?: number; quiet?: boolean; buttons?: Button[]; /** A set of buttons to choose one from. */ pick?: Button[]; /** Touching anywhere on the row does this. */ go?: () => void; /** Marked out from the rest. */ on?: boolean; /** Section heading. */ head?: boolean }
 /** One side of a card that has several, picked along the top. */
 export interface Page { label: string; /** How many things there are to do on it. */ count?: number; tone?: 'buy' | 'sell'; rows: Row[]; /** Drawn when the page is turned to, and stays put above the rows. */ picture?: () => HTMLElement }
 export interface View {
@@ -116,7 +116,7 @@ export class Panel {
     const rows = make('div', 'rows');
     let card: HTMLElement | null = null;
     for (const r of list) {
-      if (r.head) { rows.append(make('h3', '', r.title)); card = null; continue; }
+      if (r.head) { rows.append(make('h3', '', r.title)); if (r.detail) rows.append(make('p', 'note', r.detail)); card = null; continue; }
       if (!card) rows.append(card = make('section'));
       const row = make('div', 'row'), text = make('div', 'text'), name = make('b', '', r.title);
       row.classList.toggle('quiet', !!r.quiet);
@@ -127,6 +127,7 @@ export class Panel {
       text.append(name);
       if (r.hearts !== undefined) { const h = make('div', 'hearts'); h.setAttribute('aria-label', `${r.hearts} of 5 towards the next step`); for (let i = 0; i < 5; i++) h.append(make('i', i < r.hearts ? 'on' : '')); name.append(h); }
       if (r.detail) text.append(make('span', '', r.detail));
+      if (r.bar !== undefined) { const bar = make('div', 'far'); bar.style.setProperty('--k', `${Math.round(Math.min(1, r.bar) * 100)}%`); text.append(bar); }
       row.append(text);
       if (r.field) row.append(this.field(r.field));
       if (r.slide) { row.classList.add('choice'); row.append(this.slide(r.title, r.slide)); }
@@ -156,6 +157,8 @@ export class Panel {
     this.mark();
     if (typing) { const box = rows.querySelector<HTMLInputElement>('.field input'); box?.focus({ preventScroll: true }); box?.setSelectionRange(box.value.length, box.value.length); }
   }
+  /** Turn to another page of the same card. */
+  turn(page: number) { this.page = page; this.focus = 0; this.draw(); this.root.querySelector('.rows')?.scrollTo(0, 0); }
   /** Something has changed that nobody pressed. */
   refresh() { if (this.view && !this.sliding) this.draw(); }
   private sliding = false;
@@ -197,7 +200,10 @@ export class Panel {
       const was = on.value; if (step > 0) on.stepUp(); else on.stepDown();
       if (on.value !== was) { on.dispatchEvent(new Event('input')); on.dispatchEvent(new Event('change')); }
     } else if (step) {
-      const tabs = [...this.root.querySelectorAll<HTMLButtonElement>('nav button, .pages button')], at = tabs.findIndex((t) => t.classList.contains('on'));
+      // Through the pages first, and then on to the next tab
+      const leaves = [...this.root.querySelectorAll<HTMLButtonElement>('.pages button')], next = leaves[this.page + step];
+      if (next && !i.hit('Tab')) { next.click(); return; }
+      const tabs = [...this.root.querySelectorAll<HTMLButtonElement>(this.root.querySelector('nav') ? 'nav button' : '.pages button')], at = tabs.findIndex((t) => t.classList.contains('on'));
       if (tabs.length) tabs[(at + step + tabs.length) % tabs.length].click();
     }
     if (i.hit('KeyE') || i.hit('Enter') || i.hit('Space')) this.buttons()[this.focus]?.click();
