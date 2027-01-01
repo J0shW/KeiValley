@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { bicycle, doorway, downpipe, eaves, gasBottles, gutter, letterbox, meter, tapAndHose, waterButt, weeds, woodpile } from './Details';
+import { bloom, leafy } from './greenery';
 import type { Kit } from './Kit';
 import type { Site } from './layout';
 import { registerSign, type BuildMaterial } from './materials';
@@ -109,8 +110,8 @@ export function pottedPlants(kit: Kit, x: number, z: number, n: number) {
   for (let i = 0; i < n; i++) {
     const px = x + i * 0.42, pz = z + (i % 2) * 0.16, h = 0.24 + (i % 3) * 0.05;
     kit.cyl('plain', i % 2 ? '#a9603f' : '#c9c4b4', 0.15, 0.11, h, px, h / 2, pz, { seg: 10 });
-    kit.geo('plain', '#5c8a3c', new SphereGeometry(0.2, 8, 6).scale(1, 0.9, 1), px, h + 0.12, pz);
-    for (let k = 0; k < 5; k++) kit.geo('plain', flowers[(i + k * (i % 2)) % 5], new SphereGeometry(0.055, 6, 5), px + Math.cos(k * 1.3 + i) * 0.14, h + 0.24 + (k % 2) * 0.05, pz + Math.sin(k * 1.3 + i) * 0.14);
+    leafy(kit, px, h + 0.13, pz, 0.21, i);
+    for (let k = 0; k < 5; k++) bloom(kit, flowers[(i + k * (i % 2)) % 5], 0.065, px + Math.cos(k * 1.3 + i) * 0.14, h + 0.24 + (k % 2) * 0.05, pz + Math.sin(k * 1.3 + i) * 0.14);
   }
 }
 
@@ -397,6 +398,17 @@ export function lighthouse(kit: Kit) {
   for (const h of [3.6, 6.8]) kit.box('glass', '#48636e', 0.5, 0.7, 0.1, 0, h, 1.88 - (h - 2.5) * 0.085, { rx: -0.08 });
 }
 
+/** A beam that bends upwards towards both ends, which are cut on the slant. */
+function swept(half: number, h: number, d: number, lift: number) {
+  const pos: number[] = [], idx: number[] = [], N = 14, ring = (x: number, y: number, lean: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([q, t]) => [x + lean * t, y + (t * h) / 2, (q * d) / 2]);
+  const rows = Array.from({ length: N + 1 }, (_, i) => { const t = (i / N) * 2 - 1; return ring(t * half, lift * Math.abs(t) ** 2.6, t * h * 0.16); });
+  const face = (...c: number[][]) => { const n = pos.length / 3; c.forEach((p) => pos.push(...p)); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
+  // Side by side, so that the edges stay crisp
+  for (let k = 0; k < 4; k++) for (let i = 0; i < N; i++) face(rows[i][k], rows[i][(k + 1) % 4], rows[i + 1][(k + 1) % 4], rows[i + 1][k]);
+  face(rows[0][3], rows[0][2], rows[0][1], rows[0][0]); face(rows[N][0], rows[N][1], rows[N][2], rows[N][3]);
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+
 export function torii(kit: Kit, scale = 1, color = '#c8412e') {
   const s = scale;
   for (const x of [-1.35, 1.35]) {
@@ -405,11 +417,8 @@ export function torii(kit: Kit, scale = 1, color = '#c8412e') {
   }
   kit.box('plain', color, 3.3 * s, 0.2 * s, 0.17 * s, 0, 2.6 * s, 0);
   kit.box('plain', color, 0.26 * s, 0.5 * s, 0.14 * s, 0, 2.95 * s, 0);
-  for (const k of [-1, 0, 1]) { // the top beams sweep up at the ends
-    const y = 3.32 + Math.abs(k) * 0.05;
-    kit.box('plain', color, 1.45 * s, 0.24 * s, 0.24 * s, k * 1.35 * s, y * s, 0, { rz: k * 0.07 });
-    kit.box('plain', '#2e2a28', 1.5 * s, 0.12 * s, 0.34 * s, k * 1.38 * s, (y + 0.17) * s, 0, { rz: k * 0.07 });
-  }
+  // The top beams, in one sweep that lifts at the ends
+  kit.geo('plain', color, swept(1.98 * s, 0.24 * s, 0.24 * s, 0.17 * s), 0, 3.3 * s, 0); kit.geo('plain', '#2e2a28', swept(2.1 * s, 0.11 * s, 0.34 * s, 0.2 * s), 0, 3.47 * s, 0);
 }
 
 export function stoneLantern(kit: Kit, x: number, z: number) {

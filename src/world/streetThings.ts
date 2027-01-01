@@ -1,22 +1,22 @@
 import { CylinderGeometry, IcosahedronGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { bloom, climber, leafy } from './greenery';
 import type { Kit } from './Kit';
 import { bill, cloth, upright } from './signs';
 
 /** The small things that gather outside a front door. Local frame: wall behind at -z, street at +z. */
 
 const pick = <T,>(list: readonly T[], n: number) => list[((n % list.length) + list.length) % list.length];
-export const GREENS = ['#5f8a3e', '#76994a', '#48703a', '#86a552'], BLOOMS = ['#e9efd2', '#7f95cf', '#c86f94', '#f0e7d6', '#a084c4', '#e8b445'];
+const BLOOMS = ['#e9efd2', '#7f95cf', '#c86f94', '#f0e7d6', '#a084c4', '#e8b445'];
 
 /** Marks something as not worth drawing from down the street. */
 const small = <A extends unknown[]>(fn: (kit: Kit, ...a: A) => void) => (kit: Kit, ...a: A) => kit.fine(() => fn(kit, ...a));
 
-/** Leaves by the clump. */
-export function leafy(kit: Kit, x: number, y: number, z: number, r: number, n: number, color = pick(GREENS, n)) {
-  const g = new IcosahedronGeometry(r, 1), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const a = p.getX(i) / r, b = p.getY(i) / r, c = p.getZ(i) / r, k = 1 + Math.sin(a * 7 + n) * Math.cos(c * 8 + n * 2) * 0.16 + Math.sin(b * 9 + n * 3) * 0.12; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.86, p.getZ(i) * k); }
-  kit.geo('turf', color, g, x, y, z);
+/** Something soft in a heap: nets, mostly. */
+export function heap(kit: Kit, x: number, y: number, z: number, r: number, n: number, color: string) {
+  const g = new IcosahedronGeometry(r, 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const a = p.getX(i) / r, b = p.getY(i) / r, c = p.getZ(i) / r, k = 1 + Math.sin(a * 5 + n) * Math.cos(c * 6 + n * 2) * 0.13 + Math.sin(b * 9 + n * 3 + a * 4) * 0.06, h = p.getY(i) * k * 0.86; p.setXYZ(i, p.getX(i) * k * (h < 0 ? 1.15 : 1), h < 0 ? h * 0.5 : h, p.getZ(i) * k * (h < 0 ? 1.15 : 1)); }
+  g.computeVertexNormals(); kit.geo('thatch', color, g, x, y, z);
 }
-const dot = (kit: Kit, c: string, r: number, x: number, y: number, z: number) => kit.geo('plain', c, new SphereGeometry(r, 5, 4), x, y, z);
 
 /** Pots in a line, no two alike: hydrangeas, ferns, something tall that has got away. */
 export const pots = small((kit: Kit, x: number, z: number, n: number, seed: number = 0) => {
@@ -24,14 +24,13 @@ export const pots = small((kit: Kit, x: number, z: number, n: number, seed: numb
     const s = seed * 7 + i * 5, px = x + i * 0.46, pz = z + (s % 3) * 0.09, h = 0.24 + (s % 4) * 0.05, r = 0.13 + (s % 3) * 0.02, big = s % 3 === 0;
     kit.cyl('plain', pick(['#a85d3e', '#8f8b7d', '#5a6f78', '#b4714f', '#3f4a4c'], s), r + 0.03, r * 0.78, h, px, h / 2, pz, { seg: 9 });
     leafy(kit, px, h + (big ? 0.24 : 0.13), pz, big ? 0.27 : 0.19, s);
-    if (s % 4 !== 1) for (let k = 0; k < 5; k++) { const a = k * 1.26 + s, R = big ? 0.2 : 0.14; dot(kit, pick(BLOOMS, s >> 1), big ? 0.085 : 0.05, px + Math.cos(a) * R, h + (big ? 0.34 : 0.2) + (k % 2) * 0.07, pz + Math.sin(a) * R); }
+    if (s % 4 !== 1) for (let k = 0; k < 5; k++) { const a = k * 1.26 + s, R = big ? 0.17 : 0.11; bloom(kit, pick(BLOOMS, s >> 1), big ? 0.095 : 0.06, px + Math.cos(a) * R, h + (big ? 0.4 : 0.24) + (k % 2) * 0.05, pz + Math.sin(a) * R); }
   }
 });
 /** Something climbing the wall, or a post. */
 export const creeper = small((kit: Kit, x: number, z: number, h: number, seed: number = 0) => {
-  // Spreads as it climbs, in overlapping handfuls flat against the wall
-  for (let i = 0, y = 0.1; y < h; i++, y += 0.13) { const w = 0.2 + (y / h) * 0.3; leafy(kit, x + Math.sin(i * 2.4 + seed) * w, y, z - 0.09 + Math.cos(i * 1.3 + seed) * 0.03, 0.16 - (y / h) * 0.03, seed + i, pick(['#6f9a45', '#86ad52', '#5d8a3f'], i)); }
-  if (seed % 2) for (let i = 0; i < 6; i++) dot(kit, '#7a6cc8', 0.055, x + Math.sin(i * 2.4) * 0.22, 0.5 + (i / 6) * (h - 0.6), z + 0.2);
+  climber(kit, x, z - 0.1, h, seed, pick(['#6f9a45', '#86ad52', '#5d8a3f'], seed));
+  if (seed % 2) for (let i = 0; i < 6; i++) bloom(kit, '#7a6cc8', 0.07, x + Math.sin(i * 2.4) * 0.22, 0.5 + (i / 6) * (h - 0.6), z + 0.06);
 });
 
 /** Cloth awning, striped or plain, with a valance. */
@@ -68,7 +67,7 @@ export function chochin(kit: Kit, x: number, y: number, z: number, r = 0.19, col
   if (power) kit.lamp(x, y, z + 0.1, power);
 }
 /** A cedar ball, hung out when the new sake is ready. */
-export const sugidama = small((kit: Kit, x: number, y: number, z: number) => { leafy(kit, x, y, z, 0.42, 5, '#6b4a30'); kit.box('timber', '#4a3628', 0.03, 0.5, 0.02, x, y + 0.55, z); kit.box('plain', '#e8e2d0', 0.5, 0.05, 0.02, x, y + 0.4, z + 0.2); });
+export const sugidama = small((kit: Kit, x: number, y: number, z: number) => { leafy(kit, x, y, z, 0.42, 5, '#a98058', 'needles'); kit.box('timber', '#4a3628', 0.03, 0.5, 0.02, x, y + 0.55, z); kit.box('plain', '#e8e2d0', 0.5, 0.05, 0.02, x, y + 0.4, z + 0.2); });
 /** Door curtain. */
 export const curtain = small((kit: Kit, n: number, w: number, x: number, y: number, z: number) => { cloth(kit, n, w, w * 0.36, x, y, z); cloth(kit, n, w, w * 0.36, x, y, z - 0.012, Math.PI); kit.cyl('timber', '#7d5f42', 0.018, 0.018, w + 0.2, x, y + w * 0.18, z, { rz: Math.PI / 2, seg: 5 }); });
 /** Folding board on the pavement. */

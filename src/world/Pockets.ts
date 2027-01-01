@@ -1,30 +1,16 @@
 import { SphereGeometry, TorusGeometry } from 'three';
-import { vendingMachine } from './Buildings';
+import { torii, vendingMachine } from './Buildings';
+import { clippedPine, GREENS, leafy } from './greenery';
 import type { Kit } from './Kit';
 import { bill, upright, wide } from './signs';
-import { cat, creeper, GREENS, leafy, moped, postBox, pots, pushbike, stool } from './streetThings';
+import { cat, creeper, heap, moped, postBox, pots, pushbike, stool } from './streetThings';
+import { house, plinth, stoneFox } from './Statues';
 import { parked } from './vehicles';
 
 /** What fills the gaps between buildings. Plot frame: street at +z. */
 
 const pick = <T,>(list: readonly T[], n: number) => list[((n % list.length) + list.length) % list.length];
 
-/** A pine that someone has been clipping for sixty years. */
-export function clippedPine(kit: Kit, x: number, z: number, h: number, n = 0) {
-  // A trunk that leans one way and thinks better of it, with a cloud of needles at the end of every branch
-  const line = [[0, 0], [0.09, 0.3], [-0.04, 0.58], [0.06, 0.92]].map(([a, y]) => [a * h, y * h]);
-  const limb = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r: number) => { const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = Math.hypot(dx, dy, dz); kit.cyl('timber', '#6b5443', r * 0.72, r, l * 1.04, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, { rz: -Math.asin(dx / l), rx: Math.atan2(dz, dy), seg: 7 }); };
-  const cloud = (cx: number, cy: number, cz: number, r: number, k: number) => {
-    for (const [dx, dy, dz, q] of [[0, 0, 0, 1], [0.62, -0.08, 0.18, 0.66], [-0.58, -0.06, -0.12, 0.7], [0.05, -0.07, 0.52, 0.62], [-0.08, 0.16, -0.38, 0.6]]) {
-      const g = new SphereGeometry(r * q, 8, 6).scale(1, 0.62, 0.92), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, p.getY(i) * 0.45);
-      g.translate(cx + dx * r, cy + dy * r, cz + dz * r); kit.geo('turf', pick(['#3f6b3c', '#4a7842', '#456f3a'], n + k + Math.round(dx * 9)), g);
-    }
-  };
-  kit.at(x, 0, z, n * 1.7, () => {
-    for (let i = 1; i < line.length; i++) limb(line[i - 1][0], line[i - 1][1], 0, line[i][0], line[i][1], 0, 0.1 - i * 0.017);
-    ([[0.06, 0.95, 0, 0.17, 3], [-0.24, 0.74, 0.05, 0.155, 2], [0.27, 0.58, -0.04, 0.17, 1], [-0.17, 0.44, -0.14, 0.14, 1]] as const).forEach(([a, y, c, r, from], k) => { if (k) limb(line[from][0], line[from][1], 0, a * h, (y - 0.02) * h, c * h, 0.035); cloud(a * h, y * h, c * h, r * h, k); });
-  });
-}
 function wall(kit: Kit, w: number, x: number, z: number, h = 1.3, ry = 0) { kit.at(x, 0, z, ry, () => { kit.box('block', '#b5afa2', w, h, 0.14, 0, h / 2, 0, { solid: true }); kit.box('concrete', '#a7a194', w + 0.06, 0.07, 0.22, 0, h + 0.03, 0); }); }
 function slats(kit: Kit, w: number, x: number, z: number, h = 1.5, color = '#6d5340') { for (let i = 0; i * 0.17 < w; i++) kit.box('timber', color, 0.14, h, 0.027, x - w / 2 + 0.08 + i * 0.17, h / 2, z); for (const y of [0.35, h - 0.2]) kit.box('timber', color, w, 0.07, 0.05, x, y, z - 0.04); kit.solid(w, h, 0.1, x, h / 2, z); }
 function stoneLantern(kit: Kit, x: number, z: number) { kit.cyl('stone', '#a39f92', 0.26, 0.32, 0.2, x, 0.1, z, { seg: 6 }); kit.cyl('stone', '#a39f92', 0.1, 0.13, 0.75, x, 0.55, z, { seg: 8, thin: true }); kit.cyl('stone', '#a8a497', 0.27, 0.2, 0.14, x, 0.98, z, { seg: 6 }); kit.box('glow', '#ffdf9e', 0.24, 0.24, 0.24, x, 1.17, z); kit.cyl('stone', '#98948a', 0.06, 0.4, 0.22, x, 1.4, z, { seg: 6 }); kit.lamp(x, 1.2, z + 0.3, 0.4); }
@@ -39,8 +25,8 @@ export function pocket(kit: Kit, n: number) {
       parked(kit, pick(['kvan', 'hatch', 'ktruck'] as const, n), n, 0.4, 0.6, n % 4 ? 0 : Math.PI); for (const s of [-1.05, 1.5]) kit.box('plain', '#e9e6da', 0.1, 0.012, 4.6, s + 0.2, 0.042, 0.4);
       kit.cyl('metal', '#c3c8c4', 0.05, 0.05, 2.8, -1.9, 1.4, 4.2, { seg: 7, thin: true }); kit.box('plain', '#2a5fa8', 0.6, 2.1, 0.1, -1.9, 2.4, 4.2); for (const s of [-1, 1]) upright(kit, 21, 0.52, 1.95, -1.9, 2.4, 4.2 + s * 0.055, { ry: s < 0 ? Math.PI : 0, lit: true }); kit.box('plain', '#d9b53a', 0.4, 1.1, 0.3, -1.9, 0.6, 3.4); break;
     case 1: { // the fox's own corner, red gate and all
-      const red = '#b9402f'; for (const s of [-0.95, 0.95]) kit.cyl('plain', red, 0.09, 0.11, 2.6, s, 1.3, 3.6, { seg: 9, thin: true }); kit.box('plain', red, 2.9, 0.15, 0.2, 0, 2.6, 3.6); kit.box('plain', '#33302c', 3.1, 0.09, 0.27, 0, 2.73, 3.6); kit.box('plain', red, 2.1, 0.12, 0.12, 0, 2.15, 3.6);
-      kit.box('stone', '#a8a497', 1.1, 0.05, 6, 0, 0.05, 1.4); kit.box('stone', '#9d998c', 1.7, 0.6, 1.3, 0, 0.3, -2.4, { solid: true }); kit.box('planks', '#7a5a41', 1, 0.9, 0.8, 0, 1.05, -2.4); for (const s of [-1, 1]) kit.box('tiles', '#5b6570', 1.6, 0.1, 0.9, 0, 1.75, -2.4 + s * 0.36, { rx: s * 0.6 });
+      kit.at(0, 0, 3.6, 0, () => torii(kit, 0.74));
+      kit.box('stone', '#a8a497', 1.1, 0.05, 6, 0, 0.05, 1.4); plinth(kit, 0, -2.4, 1.3, 1, 0.66); house(kit, 0, 0.66, -2.4, 1.3); for (const s of [-1, 1] as const) { plinth(kit, s * 1.35, -1.6, 0.42, 0.52, 0.56); stoneFox(kit, s * 1.35, 0.56, -1.6, 0, -s as 1 | -1, 0.72); }
       stoneLantern(kit, -1.5, 1.8); stoneLantern(kit, 1.5, 1.8); clippedPine(kit, 1.6, -0.6, 3, n); for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { kit.cyl('plain', '#ddd6c4', 0.015, 0.015, 1.8, s * 1.9, 0.9, 3.4 - i * 1.1, { seg: 5 }); kit.box('plain', '#c8412d', 0.34, 1.05, 0.02, s * 1.9 - s * 0.19, 1.25, 3.4 - i * 1.1); }
       cat(kit, 0.75, 0.04, 2.5, -0.5, n); break;
     }
@@ -70,7 +56,7 @@ export function yard(kit: Kit, n: number) {
       kit.at(1.4, 0, 2.9, 0.3, () => { kit.cyl('timber', '#7d5f42', 0.04, 0.04, 1.9, 0, 0.95, 0, { seg: 6, thin: true }); kit.cyl('timber', '#7d5f42', 0.03, 0.03, 1.5, 0, 1.35, 0, { rz: Math.PI / 2, seg: 6 }); kit.box('plain', '#3f6a8c', 0.6, 0.6, 0.2, 0, 1.15, 0); kit.box('plain', '#3f6a8c', 1.3, 0.17, 0.15, 0, 1.36, 0); kit.geo('plain', '#e8dcc0', new SphereGeometry(0.17, 10, 8), 0, 1.72, 0); kit.cyl('thatch', '#c9a85e', 0.04, 0.38, 0.2, 0, 1.9, 0, { seg: 14 }); for (const s of [-1, 1]) kit.box('plain', '#2a2523', 0.03, 0.04, 0.01, s * 0.06, 1.74, 0.168); }); break;
     case 1: // squid on the line, floats in the net
       for (const z of [-1.5, 1.5]) { for (const s of [-1, 1]) kit.cyl('timber', '#8a7458', 0.05, 0.05, 2, s * 2.4, 1, z, { seg: 6, thin: true }); kit.cyl('timber', '#a58d6a', 0.025, 0.025, 4.9, 0, 1.92, z, { rz: Math.PI / 2, seg: 5 }); kit.fine(() => { for (let i = 0; i < 11; i++) { kit.box('plain', pick(['#e9d9c4', '#dcc4a8', '#f0e4d2'], i), 0.24, 0.42, 0.02, -2.2 + i * 0.44, 1.66, z, { rz: 0.05 * ((i % 3) - 1) }); for (const s of [-1, 1]) kit.box('plain', '#d9bfa2', 0.03, 0.24, 0.015, -2.2 + i * 0.44 + s * 0.06, 1.34, z); } }); }
-      for (let i = 0; i < 7; i++) kit.geo('plain', pick(['#4f8f86', '#3f7f96', '#d97a35'], i), new SphereGeometry(0.17 + (i % 3) * 0.03, 10, 8), -2.2 + (i % 4) * 0.36, 0.18 + Math.floor(i / 4) * 0.28, 3.1 + (i % 2) * 0.2); leafy(kit, -0.7, 0.16, 3.1, 0.55, 4, '#4a6f7c'); cat(kit, 1.2, 0, 0.2, 2.6, n); cat(kit, 1.9, 0, 0.6, 2.9, n + 2); break;
+      for (let i = 0; i < 7; i++) kit.geo('plain', pick(['#4f8f86', '#3f7f96', '#d97a35'], i), new SphereGeometry(0.17 + (i % 3) * 0.03, 10, 8), -2.2 + (i % 4) * 0.36, 0.18 + Math.floor(i / 4) * 0.28, 3.1 + (i % 2) * 0.2); heap(kit, -0.7, 0.12, 3.1, 0.55, 4, '#4a6f7c'); cat(kit, 1.2, 0, 0.2, 2.6, n); cat(kit, 1.9, 0, 0.6, 2.9, n + 2); break;
     case 2: // persimmons drying, wood in, water up
       kit.box('timber', '#5d4836', 4.4, 0.12, 0.12, 0, 2.35, -1); for (const s of [-1, 1]) kit.box('timber', '#5d4836', 0.12, 2.4, 0.12, s * 2.1, 1.2, -1, { thin: true }); kit.box('corrugated', '#7d6a58', 4.8, 0.05, 1.9, 0, 2.5, -1.4, { rx: 0.12 });
       kit.fine(() => { for (let i = 0; i < 12; i++) { const x = -1.9 + i * 0.34; kit.box('plain', '#cbb98c', 0.012, 1.15, 0.012, x, 1.75, -0.98); for (let k = 0; k < 5; k++) kit.geo('plain', pick(DROOPS, i + k), new SphereGeometry(0.075, 7, 5).scale(1, 1.15, 1), x, 2.1 - k * 0.22, -0.98); } });

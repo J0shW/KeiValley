@@ -22,6 +22,7 @@ import { season, year } from './Season';
 import { bank, flood, rice } from './Fields';
 import { by, onIsland, SITES } from './layout';
 import { raise } from './Landmarks';
+import { jizo } from './Statues';
 import { buildGuardRails, buildPowerLines, buildRoadMeshes, buildSigns } from './Roadside';
 import { spanFeatures } from './Spans';
 import { Terrain } from './Terrain';
@@ -200,15 +201,7 @@ export class Island {
     beside(20, -206, 2.4, 1, () => build.bench(kit, 0, 0, Math.PI));
     beside(192, 0, 2.6, 1, () => build.bench(kit, 0, 0, Math.PI));
     // Roadside jizo with little red bibs
-    beside(-20, 141, 2.4, 1, () => {
-      for (let i = 0; i < 3; i++) kit.at((i - 1) * 0.55, 0, 0, 0, () => {
-        kit.box('stone', '#a5a196', 0.46, 0.2, 0.4, 0, 0.1, 0);
-        kit.cyl('plain', '#b3afa4', 0.12, 0.19, 0.5, 0, 0.44, 0, { seg: 10 });
-        kit.cyl('plain', '#b3afa4', 0.13, 0.12, 0.22, 0, 0.8, 0, { seg: 10 });
-        kit.cyl('plain', '#cf4434', 0.15, 0.22, 0.2, 0, 0.62, 0.01, { seg: 10 });
-        kit.cyl('plain', '#cf4434', 0.1, 0.15, 0.1, 0, 0.95, 0, { seg: 10 });
-      });
-    });
+    beside(-20, 141, 2.4, 1, () => jizo(kit));
   }
 
   /** How much grass and rain, and whether to draw simpler plants from closer by. */

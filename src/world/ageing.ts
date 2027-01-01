@@ -11,7 +11,7 @@ import { SNOW_GLSL, year } from './Season';
  * Kit supplies `aBase`, the ground level each part stands on, and bevelled edges, whose blended
  * normals shorten between faces. That shortening is what marks an edge as worn.
  */
-export type Surface = 'plain' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'block' | 'stone' | 'metal' | 'thatch' | 'turf' | 'soil' | 'sign';
+export type Surface = 'plain' | 'auto' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'block' | 'stone' | 'metal' | 'thatch' | 'turf' | 'soil' | 'sign';
 
 let noise: DataTexture | null = null;
 /** R broad clouds, G medium grain, B thin meandering cracks, A fine speckle. All tile. */
@@ -56,6 +56,11 @@ const HOW: Record<Surface, string> = {
     col = mix(col, col * 0.55, chip * 0.7);
     col = mix(col, vec3(0.30, 0.25, 0.18), low * low * 0.42);
     col *= 1.0 - run * 0.22; lift = -(worn + chip) * 0.0008;`,
+  // Cars say how shiny each part is where the texture coordinates would be
+  auto: `
+    rough = mix(0.78, 0.07, vGrain.x);
+    float road = low * low * (0.35 + b.r * 0.4) * (1.0 - step(0.95, vGrain.x) * 0.6);
+    col = mix(col * (0.95 + b.r * 0.08), vec3(0.27, 0.23, 0.17), road * 0.55); rough = mix(rough, 0.85, road * 0.8 + a.r * 0.06);`,
   timber: `
     float grain = texture2D(uNoise, vec2(vGrain.x * 3.6, vGrain.y * 0.16)).g, split = texture2D(uNoise, vec2(vGrain.x * 5.3 + 0.4, vGrain.y * 0.11)).r;
     float gap = smoothstep(0.30, 0.18, split) * smoothstep(0.35, 0.6, b.r);

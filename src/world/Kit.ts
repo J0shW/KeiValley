@@ -23,6 +23,8 @@ export interface Place {
   solid?: boolean;
   /** Collider that the camera should see straight through (poles, posts). */
   thin?: boolean;
+  /** A different colour for some of it, by where it is on the part. */
+  tone?: (x: number, y: number, z: number) => string | undefined;
 }
 
 /** Box whose UVs are measured in metres, so textures keep their real-world scale. */
@@ -180,13 +182,14 @@ export class Kit {
   geo(mat: BuildMaterial, color: string, g: BufferGeometry, x = 0, y = 0, z = 0, p: Place = {}) {
     const m = this.matrix(x, y, z, p);
     if (!p.solid && !p.thin) this.screen(mat, g, m);
+    const raw = p.tone ? Float32Array.from(g.attributes.position.array) : null;
     g.applyMatrix4(m);
     if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
-    const n = g.attributes.position.count;
+    const n = g.attributes.position.count, lit = g.attributes.shade;
     if (!g.attributes.uv) g.setAttribute('uv', new BufferAttribute(new Float32Array(n * 2), 2));
     mute(this.col.set(color)).multiplyScalar(0.96 + ((this.parts++ * 37) % 17) / 200); // no two parts quite alike
-    const c = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) this.col.toArray(c, i * 3);
+    const c = new Float32Array(n * 3), P = p.tone && g.attributes.position, shade = 0.96 + (((this.parts - 1) * 37) % 17) / 200, other = new Color();
+    for (let i = 0; i < n; i++) { const t = P && p.tone!(raw![i * 3], raw![i * 3 + 1], raw![i * 3 + 2]); (t ? mute(other.set(t)).multiplyScalar(shade) : this.col).toArray(c, i * 3); if (lit) for (let k = 0; k < 3; k++) c[i * 3 + k] *= lit.getX(i); }
     g.setAttribute('color', new BufferAttribute(c, 3));
     g.setAttribute('aBase', new BufferAttribute(new Float32Array(n).fill(this.floor), 1));
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color', 'aBase'].includes(k)) g.deleteAttribute(k);
@@ -227,7 +230,7 @@ export class Kit {
   }
   /** Work out whether a shape would hide somebody standing behind it, and if so let the camera know. */
   private screen(mat: BuildMaterial, g: BufferGeometry, at: Matrix4) {
-    if (this.small || (!this.solids && !this.physics) || mat === 'glass' || mat === 'glow' || mat === 'lit') return;
+    if (this.small || (!this.solids && !this.physics) || mat === 'glass' || mat === 'glow' || mat === 'lit' || mat === 'leaves' || mat === 'needles' || mat === 'florets') return;
     g.computeBoundingBox(); const { min, max } = g.boundingBox!, w = max.x - min.x, h = max.y - min.y, d = max.z - min.z, least = Math.min(w, h, d), most = Math.max(w, h, d), e = at.elements;
     // Flat and broad, like a roof or a sign, or a lump, like a clipped bush. Never an arch: there's a way through those
     if (w + h + d - least - most < BROAD || (least < 0.35 ? most < LONG : most > LUMP)) return;

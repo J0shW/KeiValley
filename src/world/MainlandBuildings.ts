@@ -1,3 +1,4 @@
+import { plinth, stoneFox } from './Statues';
 import { COUNTERS, office, type Counter } from './counters';
 import { SphereGeometry } from 'three';
 import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, vendingMachine, WOOD } from './Buildings';
@@ -234,11 +235,7 @@ export function foxShrine(kit: Kit) {
   kit.at(0, 0, -5.2, 0, () => {
     kit.box('stone', '#98948a', 3, 0.7, 2.2, 0, 0.3, 0, { solid: true }); kit.box('planks', '#7a4a34', 1.7, 1.4, 1.2, 0, 1.35, -0.1, { solid: true }); sash(kit, 0.9, 0.8, 0, 1.4, 0.52, { panes: 2, shoji: true });
     gable(kit, { w: 1.9, d: 1.6, y: 2.05, rise: 0.8, over: 0.5, tile: '#5d4a3c', mat: 'corrugated', wall: 'planks', wallColor: '#7a4a34' });
-    for (const s of [-1, 1]) { // foxes
-      const g = (r: number, sx: number, sy: number, sz: number, y: number, z: number, color = '#ded9cb') => kit.geo('plain', color, new SphereGeometry(r, 10, 8).scale(sx, sy, sz), s * 1.75, y, z);
-      kit.box('stone', '#8f8b80', 0.6, 0.6, 0.7, s * 1.75, 0.3, 1.1, { solid: true });
-      g(0.2, 0.85, 1.5, 1, 0.88, 1.05); g(0.14, 0.9, 1, 1.25, 1.28, 1.2); g(0.05, 0.6, 1.8, 0.5, 1.45, 1.12); g(0.11, 0.8, 2.6, 0.8, 0.95, 0.72); g(0.16, 0.95, 0.35, 0.95, 1.12, 1.12, '#cf4434');
-    }
+    for (const s of [-1, 1] as const) stoneFox(kit, s * 1.95, plinth(kit, s * 1.95, 1.5, 0.62, 0.88, 0.86), 1.52, 0, -s as 1 | -1, 1.08);
     lantern(kit, -1, 1.9, 0.9, 0.13, '#ffc890'); lantern(kit, 1, 1.9, 0.9, 0.13, '#ffc890');
   });
 }

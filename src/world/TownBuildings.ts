@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { TILE } from './Buildings';
+import { hedge } from './greenery';
 import { Kit, type Mould } from './Kit';
 import type { SiteKind } from './layout';
 import type { BuildMaterial } from './materials';
@@ -74,7 +75,7 @@ function minka(kit: Kit, n: number) {
   } else kit.at(0, 0, z, 0, () => roof(kit, w, d, base + h, 2.1, tile, wall, { over: 0.95 }));
   // A wall or a hedge to say where the garden stops
   if (n % 4 < 2) for (const s of [-1, 1]) kit.box('block', '#bdb7a8', w / 2 - 1.4, 1.1, 0.15, s * (w / 4 + 1.6), 0.45, 5.9, { solid: true });
-  else for (const s of [-1, 1]) kit.box('turf', '#5f7440', w / 2 - 1.2, 1.15, 0.7, s * (w / 4 + 1.6), 0.45, 5.7, { solid: true });
+  else for (const s of [-1, 1]) { hedge(kit, w / 2 - 1.2, 1.15, 0.7, s * (w / 4 + 1.6), 0.45, 5.7, '#5f7f3c'); kit.solid(w / 2 - 1.2, 1.15, 0.7, s * (w / 4 + 1.6), 0.45, 5.7); }
 }
 
 /** Small, single storey, with a tin roof that has seen some weather. */

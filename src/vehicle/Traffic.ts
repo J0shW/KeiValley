@@ -34,6 +34,13 @@ export interface Situation { eye: Vector3; look: Vector3; hour: number; dark: nu
 
 export const SKIN = new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.05, envMapIntensity: 0.95 });
 export const HEAD = new MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: '#ffedc4', emissiveIntensity: 0.05 }), TAIL = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: '#ff2a16', emissiveIntensity: 0.05 }), BRAKE = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: '#ff2a16', emissiveIntensity: 2 });
+/** Cars carry how shiny each part is where the texture coordinates would be. */
+const COAT = new MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.95 });
+COAT.onBeforeCompile = (s) => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGloss;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGloss = uv.x;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGloss;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.78, 0.07, vGloss);');
+};
+export const coatOf = (kind: VehicleKind) => (kind === 'motorbike' || kind === 'scooter' ? SKIN : COAT);
 /** Lamps that are off, on somebody parked. */
 const UNLIT = new MeshStandardMaterial({ vertexColors: true, roughness: 0.3 }), UNLIT_TAIL = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4 });
 let POOL: MeshBasicMaterial | null = null;
@@ -107,7 +114,7 @@ class Car {
   start(kind: VehicleKind, n: number, road: Road, i: number, dir: number, parent: Group) {
     this.kind = kind; this.road = road; this.i = i; this.dir = dir; this.trail = []; this.gates = []; this.stops = []; this.past = null; this.parked = this.ended = false; this.at = 0; this.shift = this.aim = this.held = this.slow = this.dazed = 0; this.shunt.clear(); this.keen = 0.88 + Math.random() * 0.2;
     const s = shapeOf(kind, n), { axles: [f, r], r: radius, W, H, L } = PLANS[kind];
-    this.body.geometry = s.body; this.head.geometry = s.head; this.tail.geometry = s.tail; this.front.geometry = this.rear.geometry = axleOf(kind);
+    this.body.geometry = s.body; this.head.geometry = s.head; this.tail.geometry = s.tail; this.front.geometry = this.rear.geometry = axleOf(kind); this.body.material = this.front.material = this.rear.material = coatOf(kind);
     this.front.position.set(0, radius, f); this.rear.position.set(0, radius, r);
     this.rider?.group.removeFromParent(); this.rider = kind === 'motorbike' || kind === 'scooter' ? this.net.rider(kind) : null; if (this.rider) this.group.add(this.rider.group);
     if (this.shell) this.physics.world.removeCollider(this.shell, false);

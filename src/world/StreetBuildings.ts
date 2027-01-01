@@ -3,8 +3,9 @@ import { TILE, vendingMachine } from './Buildings';
 import type { Kit } from './Kit';
 import type { BuildMaterial } from './materials';
 import { upright, UPRIGHT, wide } from './signs';
+import { leafy } from './greenery';
 import * as things from './streetThings';
-import { bars, blade, leafy, chochin, cooler, creeper, curtain, easel, gutterRun, pipe, pots } from './streetThings';
+import { bars, blade, chochin, cooler, creeper, curtain, easel, gutterRun, pipe, pots } from './streetThings';
 import { FRAME, pane, roof, ROOFS, WALLS } from './TownBuildings';
 
 /**

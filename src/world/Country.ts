@@ -11,6 +11,7 @@ import { CELL, CELLS } from './Land';
 import { onIsland, SITES, type TreeKind } from './layout';
 import { isLandmark, raise } from './Landmarks';
 import { HARBOURS, STANDS } from './mainland';
+import { carving } from './Statues';
 import { bank, flood, rice } from './Fields';
 import { foliageMaterial, type Habit } from './materials';
 import { markings, paintMesh, type Marking } from './RoadPaint';
@@ -206,6 +207,7 @@ export class Country {
   /** Roads, bridges, buildings, paddies and rivers. */
   private *solid(c: Cell, l: Layer): Generator<void> {
     const { terrain } = this, kit = new Kit(this.physics, Infinity), first = terrain.roads.findIndex((r) => r.def.mainland);
+    yield* carving();
     l.lamps = kit.lamps; l.seats = kit.seats; l.colliders = kit.colliders;
     for (const run of c.runs) for (let i = run.from; i < run.to; i += 40) { l.group.add(roadRibbon(terrain, run.road, terrain.roads.indexOf(run.road) - first, i, Math.min(run.to, i + 40))); yield; }
     for (const j of terrain.land.junctions) if (Math.floor(j.x / TILE) === c.ix && Math.floor(j.z / TILE) === c.iz && j.arms.some((m) => m.road.def.mainland)) { l.group.add(junctionMesh(terrain, j)); yield; }

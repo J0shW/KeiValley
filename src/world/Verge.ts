@@ -1,6 +1,6 @@
 import { bridgesOn, leadsOn } from './Land';
 import { Group, SphereGeometry, TorusGeometry, Vector3 } from 'three';
-import { signFace, bench, vendingMachine } from './Buildings';
+import { signFace, bench, torii, vendingMachine } from './Buildings';
 import { Kit, type Mould } from './Kit';
 import type { XZ } from './layout';
 import { registerSign } from './materials';
@@ -9,6 +9,7 @@ import type { Road } from './Road';
 import { hang, utilityPole, type Wire } from './Roadside';
 import { sweep, type Feature } from './Spans';
 import { wayTo, type Place } from './Signposts';
+import { jizo, wayside } from './Statues';
 import type { Terrain } from './Terrain';
 import { signTexture } from './textures';
 
@@ -275,21 +276,8 @@ function viewer(kit: Kit, x: number, z: number) {
   kit.cyl('metal', '#5f8f86', 0.06, 0.12, 1.2, x, 0.6, z, { seg: 10, thin: true });
   kit.cyl('metal', '#5f8f86', 0.13, 0.1, 0.62, x, 1.32, z, { rx: Math.PI / 2 - 0.12, seg: 12 });
 }
-/** Three little stone figures in red bibs, looking after the road. */
-function jizo(kit: Kit) {
-  for (let i = 0; i < 3; i++) kit.at((i - 1) * 0.55, 0, 0, 0, () => {
-    kit.box('stone', '#a5a196', 0.46, 0.2, 0.4, 0, 0.1, 0);
-    kit.cyl('plain', '#b3afa4', 0.12, 0.19, 0.5, 0, 0.44, 0, { seg: 10 }); kit.cyl('plain', '#b3afa4', 0.13, 0.12, 0.22, 0, 0.8, 0, { seg: 10 });
-    kit.cyl('plain', '#cf4434', 0.15, 0.22, 0.2, 0, 0.62, 0.01, { seg: 10 }); kit.cyl('plain', '#cf4434', 0.1, 0.15, 0.1, 0, 0.95, 0, { seg: 10 });
-  });
-}
 /** A red gate, a stone fox-box and a jar for flowers. */
-function shrinelet(kit: Kit) {
-  const red = '#b9402f';
-  for (const s of [-0.9, 0.9]) kit.cyl('plain', red, 0.09, 0.11, 2.5, s, 1.25, 1, { seg: 10, thin: true });
-  kit.box('plain', red, 2.8, 0.14, 0.2, 0, 2.5, 1); kit.box('plain', '#33302c', 3, 0.08, 0.26, 0, 2.62, 1); kit.box('plain', red, 2, 0.12, 0.12, 0, 2.05, 1);
-  kit.box('stone', '#9d998c', 1.3, 0.5, 1, 0, 0.2, -0.6, { solid: true }); kit.box('planks', '#7a5a41', 0.8, 0.75, 0.6, 0, 0.82, -0.6); kit.box('tiles', '#5b6570', 1.2, 0.1, 0.62, 0, 1.33, -0.36, { rx: 0.5 }); kit.box('tiles', '#5b6570', 1.2, 0.1, 0.62, 0, 1.33, -0.84, { rx: -0.5 });
-}
+function shrinelet(kit: Kit) { wayside(kit, (k) => torii(k, 0.72)); }
 /** Bus shelter: three walls and a bench. */
 function shelter(kit: Kit) {
   kit.box('concrete', '#b7b1a4', 3.4, 0.16, 1.9, 0, 0, 0);

@@ -8,7 +8,7 @@ import { Bits } from './campModels';
 import { numberPlate } from './numberPlate';
 import { helmet } from './Rider';
 import { Shunt } from './shunt';
-import { axleOf, HEAD, shapeOf, SKIN } from './Traffic';
+import { axleOf, coatOf, HEAD, shapeOf, SKIN } from './Traffic';
 
 /** Something with a farm smell to it, and a market one. */
 export type RacerKind = VehicleKind | 'tractor' | 'turret' | 'dirtbike';
@@ -107,7 +107,7 @@ export class Racer {
       if (own.perch.astride) { const m = new Mesh(new PlaneGeometry(0.24, 0.24), numberPlate(number)); m.position.set(0, 1.0, 0.5); m.rotation.x = -0.35; this.group.add(m); }
     } else {
       const s = shapeOf(kind, color), p = PLANS[kind]; this.size = p; this.r = [p.r, p.r]; const add = (g: BufferGeometry, m: MeshStandardMaterial) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = true; this.group.add(o); };
-      add(s.body, SKIN); add(s.head, HEAD); add(s.tail, SKIN); this.front = new Mesh(axleOf(kind), SKIN); this.rear = new Mesh(axleOf(kind), SKIN); plate = kind === 'ktruck' ? [0.66, 0.78, 0.36, p.W / 2] : [0.7, 0.62, 0.38, p.W / 2];
+      add(s.body, coatOf(kind)); add(s.head, HEAD); add(s.tail, SKIN); this.front = new Mesh(axleOf(kind), coatOf(kind)); this.rear = new Mesh(axleOf(kind), coatOf(kind)); plate = kind === 'ktruck' ? [0.66, 0.78, 0.36, p.W / 2] : [0.7, 0.62, 0.38, p.W / 2];
     }
     const [f, r] = this.size.axles; this.front.position.set(0, this.r[0], f); this.rear.position.set(0, this.r[1], r); this.front.rotation.order = 'YXZ'; this.group.add(this.front, this.rear);
     const [y, z, big, x] = plate; for (const k of [1, -1]) { const m = new Mesh(new PlaneGeometry(big, big).rotateY((k * Math.PI) / 2), numberPlate(number)); m.position.set(k * (x + 0.012), y, z); this.group.add(m); }

@@ -168,7 +168,7 @@ export const terrainMaterial = () => once('terrain', () => {
   });
 });
 
-type SurfaceName = 'plain' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'lining' | 'block' | 'stone' | 'glass' | 'glow' | 'lit' | 'metal' | 'thatch' | 'turf' | 'soil';
+type SurfaceName = 'plain' | 'auto' | 'leaves' | 'needles' | 'florets' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'lining' | 'block' | 'stone' | 'glass' | 'glow' | 'lit' | 'metal' | 'thatch' | 'turf' | 'soil';
 export type BuildMaterial = SurfaceName | `sign:${string}`;
 
 const signs = new Map<string, Texture>();
@@ -199,6 +199,10 @@ export const buildMaterial = (name: BuildMaterial): Material => once(`build:${na
     case 'lining': return aged(new MeshStandardMaterial({ vertexColors: true, map: tex.concrete(), bumpMap: tex.heightOf(tex.concrete()), bumpScale: 1.2, roughness: 0.92, envMapIntensity: 0.4 }), 'concrete', 'deck');
     case 'block': return rough('block', tex.blockWall(), 2.5);
     case 'stone': return rough('stone', tex.stoneWall(), 5);
+    case 'leaves': return foliageMaterial(tex.leafCard('round'), 0);
+    case 'needles': return foliageMaterial(tex.leafCard('needle'), 0);
+    case 'florets': return foliageMaterial(tex.floretCard(), 0);
+    case 'auto': return aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, envMapIntensity: 0.9 }), 'auto');
     case 'glass': return windowGlass(new MeshStandardMaterial({ vertexColors: true, roughness: 0.05, envMapIntensity: 1.5 }));
     case 'metal': return aged(new MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45, envMapIntensity: 0.8 }), 'metal');
     case 'lit': return new MeshLambertMaterial({ vertexColors: true, emissive: new Color('#ffc987'), emissiveIntensity: 1 });
