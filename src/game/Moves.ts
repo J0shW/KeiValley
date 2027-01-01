@@ -196,7 +196,7 @@ export class Moves {
     if (was && near && was.key === key) return;
     if (was) { this.scene.remove(was.group); was.group.traverse((o) => (o as Mesh).geometry?.dispose()); for (const c of was.kit.colliders) this.physics.drop(c); this.lamps.remove(was.kit.lamps as Lamp[]); seating.remove(was.kit.seats); this.shown.delete(f.id); }
     if (!near) return;
-    const kit = new Kit(this.physics, Infinity), group = new Group();
+    const kit = new Kit(this.physics, Infinity, { height: this.ground, road: () => Infinity }), group = new Group();
     kit.at(s.x, this.ground(s.x, s.z), s.z, s.rot, () => homeFront(kit, s, on, { id: f.id, text: f.jp, bike: f.bike }));
     kit.build(group); this.scene.add(group); this.lamps.add(kit.lamps as Lamp[]); seating.add(kit.seats); this.shown.set(f.id, { group, kit, key });
   }

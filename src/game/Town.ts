@@ -148,7 +148,7 @@ export class Town {
       this.lamps.remove(was.kit.lamps as Lamp[]); seating.remove(was.kit.seats); this.shown.delete(id);
     }
     if (!near) return;
-    const kit = new Kit(this.physics, Infinity), group = new Group();
+    const kit = new Kit(this.physics, Infinity, { height: this.ground, road: () => Infinity }), group = new Group();
     make(kit); kit.build(group); this.group.add(group); this.lamps.add(kit.lamps as Lamp[]); seating.add(kit.seats);
     this.shown.set(id, { group, kit, key });
   }

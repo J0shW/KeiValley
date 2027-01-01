@@ -153,7 +153,7 @@ export class Works {
     const key = `${this.built(f)}${this.isDone(f.id)}`, was = this.shown.get(f.id);
     if (was?.key === key) return;
     if (was) this.hide(f.id);
-    const kit = new Kit(this.physics, Infinity), group = new Group();
+    const kit = new Kit(this.physics, Infinity, { height: this.ground, road: () => Infinity }), group = new Group();
     FIX_MODELS[f.id]?.(kit, this.built(f), this.isDone(f.id), this.ground);
     kit.build(group);
     this.scene.add(group);
