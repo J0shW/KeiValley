@@ -10,6 +10,7 @@ import { edgeLanes } from './Edging';
 import { Grass } from './Grass';
 import { buildHarbour, createBoat, type Boat } from './Harbour';
 import { Kit } from './Kit';
+import { scarecrow } from './lumps';
 import { Lamps } from './Lamps';
 import { shared } from './materials';
 import { Rain } from './Rain';
@@ -130,7 +131,7 @@ export class Island {
     kit.at(f.x + 6, y, f.z + 2.4, 0.4, () => scarecrow(kit));
     for (const [x, z, ry] of [[-60, 78, -0.9], [-118, 104, 0.7]]) {
       const p = this.terrain.land.paddies.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
-      kit.at(p.edge[0], p.level + 0.1, p.edge[1], ry, () => scarecrow(kit));
+      kit.at(p.edge[0], p.level + 0.1, p.edge[1], ry, () => scarecrow(kit, Math.round(Math.abs(p.x + p.z))));
     }
   }
 
@@ -269,11 +270,3 @@ export class Island {
   }
 }
 
-function scarecrow(kit: Kit) {
-  kit.box('timber', '#8a6a48', 0.08, 2, 0.08, 0, 1, 0, { thin: true });
-  kit.box('timber', '#8a6a48', 1.7, 0.07, 0.07, 0, 1.35, 0);
-  kit.box('plain', '#5a7fa8', 0.55, 0.7, 0.26, 0, 1.2, 0);
-  for (const s of [-1, 1]) kit.box('plain', '#5a7fa8', 0.55, 0.2, 0.2, s * 0.5, 1.38, 0);
-  kit.cyl('plain', '#f0e6cf', 0.16, 0.15, 0.32, 0, 1.76, 0, { seg: 12 });
-  kit.cyl('plain', '#d9bb6c', 0.04, 0.42, 0.24, 0, 1.98, 0, { seg: 14 });
-}
