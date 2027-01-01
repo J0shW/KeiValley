@@ -1,6 +1,6 @@
 import { LANE } from './TeaLane';
 import {
-  BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type Material,
+  BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, type MeshLambertMaterial, Vector3, type Material,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Physics, RAPIER } from '../core/Physics';
@@ -14,6 +14,8 @@ import { HARBOURS, STANDS } from './mainland';
 import { carving } from './Statues';
 import { bank, flood, rice } from './Fields';
 import { CardBuilder } from './cards';
+import { foliageMaterial } from './materials';
+import { leafCard } from './textures';
 import { markings, paintMesh, type Marking } from './RoadPaint';
 import { junctionMesh, roadRibbon } from './Roadside';
 import { spanFeatures, type Feature } from './Spans';
@@ -272,7 +274,7 @@ export class Country {
       trunk.castShadow = leaves.castShadow = true;
       if (model.cast) { leaves.customDepthMaterial = model.cast; shedding.set(leaves, name === 'cherry' ? 'cherry' : 'leaf'); l.own.push({ dispose: () => shedding.delete(leaves) }); }
       leaves.computeBoundingSphere(); trunk.boundingSphere = leaves.boundingSphere;
-      const shapes = name === 'bamboo' ? null : make(shapeOf(name === 'cedar' ? 'tall' : 'round'), model.leaves.mat, true, Math.ceil(n * 0.62));
+      const shapes = name === 'bamboo' ? null : make(shapeOf(name === 'cedar' ? 'tall' : 'round'), farLeaves(name), true, Math.ceil(n * 0.62));
       if (shapes) shapes.boundingSphere = leaves.boundingSphere;
       l.stands.push({ trunk, leaves, shapes, near: model.leaves.near, far: model.leaves.far, trunkNear: model.trunk.near, trunkFar: model.trunk.far });
       yield;
@@ -360,13 +362,16 @@ function dress(s: Stand, d: number, full: number) {
   if (s.shapes) s.shapes.visible = plain;
 }
 
+/** Leaves shrink to nothing at a distance unless more of each one counts. */
+const far: Record<string, Material> = {};
+function farLeaves(name: string) { const habit = name === 'cherry' ? 'cherry' : name.startsWith('broad') ? 'leaf' : 'green', key = habit === 'green' ? 'needle' : habit; if (!far[key]) { const m = (far[key] = foliageMaterial(leafCard(habit === 'green' ? 'needle' : 'round'), 0.02, habit)); m.alphaTest = 0.19; (m as MeshLambertMaterial).color.setScalar(1.3); } return far[key]; }
 let shapes: { tall: BufferGeometry; round: BufferGeometry } | null = null, water: Material | null = null;
 /** A tree from far off, out of a few big sprays of leaves, so the hills have a ragged edge. Each stands for two. */
 function shapeOf(kind: 'tall' | 'round') {
   if (!shapes) {
     const round = new CardBuilder(seeded(811)), tall = new CardBuilder(seeded(823)), r = seeded(829), at = new Vector3(), out = new Vector3(), n = new Vector3(), crown = { y: 1.4, h: 5.6 };
     round.blob(at.set(0, 3.7, 0), 2.5, 2, 9, 3.9, crown); round.blob(at.set(1.5, 2.9, 0.9), 1.3, 1, 3, 3, crown); round.blob(at.set(-1.3, 4.6, -0.6), 1.2, 1, 3, 3, crown);
-    for (let i = 0; i < 15; i++) { const t = i / 14, a = i * 2.4, k = (1 - t) * 1.35 + 0.08; at.set(Math.cos(a) * k, 1.6 + t * 9, Math.sin(a) * k); out.set(Math.cos(a), 0.25, Math.sin(a)); n.copy(out).setY(0.6).normalize(); tall.card(at, 3.5 - t * 1.9, out.add(new Vector3(r() - 0.5, 0, r() - 0.5)), n, 0.45 + t * 0.5); }
+    for (let i = 0; i < 15; i++) { const t = i / 14, a = i * 2.4, k = (1 - t) * 1.75; at.set(Math.cos(a) * k, 1.7 + Math.pow(t, 0.9) * 9, Math.sin(a) * k); out.set(Math.cos(a), 0.25, Math.sin(a)); n.copy(out).setY(0.6).normalize(); tall.card(at, 3.9 - t * 2.9, out.add(new Vector3(r() - 0.5, 0, r() - 0.5)), n, 0.45 + t * 0.5); }
     shapes = { round: round.build(), tall: tall.build() };
   }
   return shapes[kind];

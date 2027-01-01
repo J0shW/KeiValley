@@ -54,26 +54,26 @@ export function hedge(kit: Kit, w: number, h: number, d: number, x: number, y: n
 }
 
 /** Two metres of clipped tea along z: shaved to a low dome on top, with new shoots standing out of it, and straggling down the sides. `every` above one is for further off. */
-export function teaLeaves(n: number, every = 1) {
+export function teaLeaves(n: number, every = 1, count = 124, size = 0.36) {
   const c = new CardBuilder(seeded(700 + n)), r = seeded(710 + n), at = new Vector3(), face = new Vector3(), nor = new Vector3(), lump = (z: number) => 1 + Math.sin(z * 3.4 + n * 2) * 0.05 + Math.sin(z * 7.7 + n) * 0.03;
-  for (let i = 0; i < 124; i++) {
+  for (let i = 0; i < count; i++) {
     const t = (i * 0.6180339) % 1, a = (t - 0.5) * 2.9, z = (((i * 0.7548777) % 1) - 0.5) * 2.06, k = lump(z), side = Math.abs(a) > 0.86; // round from one foot, over the top, to the other
     const x = Math.sin(a) * (side ? 0.6 : 0.66) * k, y = side ? Math.max(-0.1, 0.5 - (Math.abs(a) - 0.86) * 0.95) : 0.3 + Math.cos(a) * 0.32 * k;
     at.set(x, y, z); face.set(Math.sin(a), side ? 0.35 : 1, 0); nor.copy(face).setY(face.y * 0.8 + 0.35).normalize(); face.x += (r() - 0.5) * 0.8; face.y += (r() - 0.5) * 0.5; face.z += (r() - 0.5) * 0.9;
-    c.card(at, 0.36 * (0.8 + r() * 0.5), face, nor, side ? 0.5 + y * 0.5 : 0.82 + r() * 0.26);
+    c.card(at, size * (0.8 + r() * 0.5), face, nor, side ? 0.5 + y * 0.5 : 0.82 + r() * 0.26);
   }
   return c.build(every);
 }
 /** What the leaves grow on: a dark, lumpy body just inside them. */
 export function teaBody(long = 2) {
-  const g = new CapsuleGeometry(0.5, long - 0.92, 3, 9, 5).rotateX(Math.PI / 2), p = g.attributes.position;
+  const g = new CapsuleGeometry(0.5, long - 0.92, 2, 8, 4).rotateX(Math.PI / 2), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + Math.sin(z * 3.4) * 0.05; p.setXYZ(i, x * 0.98 * k, y > 0 ? 0.3 + y * 0.42 * k : 0.3 + y * 0.9, z * 0.97); }
   g.computeVertexNormals(); return g;
 }
 /** A length of it, as part of something the kit is building. Runs along z. */
 export function tea(kit: Kit, long: number, x: number, z: number, n: number, ry = 0) {
   const k = Math.max(1, Math.round(long / 2)), each = long / k;
-  kit.at(x, 0, z, ry, () => { for (let i = 0; i < k; i++) { const Z = -long / 2 + (i + 0.5) * each, m = n * 3 + i; kit.geo('turf', '#557034', teaBody().scale(1, 1, (each + 0.1) / 2), 0, 0, Z); kit.geo('leaves', ['#7f9f45', '#8aaa4c', '#749640'][m % 3], shaded(teaLeaves(m % 4)).scale(1, 1, each / 2), 0, 0, Z); } });
+  kit.at(x, 0, z, ry, () => { for (let i = 0; i < k; i++) { const Z = -long / 2 + (i + 0.5) * each, m = n * 3 + i; kit.geo('turf', '#557034', teaBody().scale(1, 1, (each + 0.1) / 2), 0, 0, Z); kit.geo('leaves', ['#7f9f45', '#8aaa4c', '#749640'][m % 3], shaded(teaLeaves(m % 4, 1, 64, 0.48)).scale(1, 1, each / 2), 0, 0, Z); } });
 }
 
 /** Something climbing a wall, thick at the foot and feeling its way at the top. Leaves lie flat against it. */

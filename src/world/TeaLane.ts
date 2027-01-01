@@ -28,12 +28,12 @@ export class TeaLane {
         if ((i + r * 2) % 46 < 3 || near(p.x, p.z) || terrain.clearance(p.x, p.z) < 2.6) continue;
         p.y = terrain.heightAt(p.x, p.z); n.y = terrain.heightAt(n.x, n.z); d.subVectors(n, p); const long = d.length();
         if (Math.abs(p.y - road.at(i).y) > 4.2 || Math.abs(d.y) / long > 0.4 || long < 0.6) continue;
-        q.setFromUnitVectors(fwd, d.normalize()); p.add(n).multiplyScalar(0.62); const k = 0.94 + ((i * 7 + r * 3) % 5) * 0.03;
+        q.setFromUnitVectors(fwd, d.normalize()); p.add(n).multiplyScalar(0.5); const k = 0.94 + ((i * 7 + r * 3) % 5) * 0.03;
         at.push(m.compose(p, q, s.set(k, k, (long + 0.1) / 2)).clone()); tints.push(tint.setScalar(0.86 + ((i * 5 + r * 11) % 7) * 0.035).clone());
         if (r === 0 || (i / STEP) % 2 === 0) physics.addStatic(RAPIER.ColliderDesc.cuboid(0.4, 0.5, long / (r ? 1 : 2)).setTranslation(p.x, p.y + 0.3, p.z).setRotation(q));
       }
       if (!at.length) continue;
-const hidden = new InstancedMesh(body, this.mats[0], at.length); at.forEach((t, i) => hidden.setMatrixAt(i, t)); hidden.castShadow = hidden.receiveShadow = true; hidden.computeBoundingSphere(); this.group.add(hidden);
+      const hidden = new InstancedMesh(body, this.mats[0], at.length); at.forEach((t, i) => hidden.setMatrixAt(i, t)); hidden.castShadow = hidden.receiveShadow = true; hidden.computeBoundingSphere(); this.group.add(hidden);
       for (let v = 0; v < 3; v++) {
         const some = at.map((_, i) => i).filter((i) => i % 3 === v); if (!some.length) continue;
         const mesh = new InstancedMesh(away[v], this.mats[1], some.length); some.forEach((i, k) => { mesh.setMatrixAt(k, at[i]); mesh.setColorAt(k, tints[i]); }); mesh.receiveShadow = true; mesh.computeBoundingSphere(); this.group.add(mesh); this.rows.push({ at: mesh.boundingSphere!.center, mesh, near: close[v], far: away[v] });
@@ -43,7 +43,7 @@ const hidden = new InstancedMesh(body, this.mats[0], at.length); at.forEach((t, 
   }
   /** How new the growth on top is, 0 to 1. */
   set fresh(k: number) { this.mats[0].color.lerpColors(OLD, FRESH, k).multiplyScalar(0.62); this.mats[1].color.lerpColors(OLD, FRESH, k).multiply(LEAF); }
-  update(eye: Vector3) { const on = Math.hypot(eye.x + 200, eye.z + 1400) < 520; if (on !== this.shown) this.group.visible = this.shown = on; if (on) for (const r of this.rows) r.mesh.geometry = Math.hypot(eye.x - r.at.x, eye.z - r.at.z) < 46 ? r.near : r.far; }
+  update(eye: Vector3) { const on = Math.hypot(eye.x + 200, eye.z + 1400) < 520; if (on !== this.shown) this.group.visible = this.shown = on; if (on) for (const r of this.rows) r.mesh.geometry = Math.hypot(eye.x - r.at.x, eye.z - r.at.z) < 32 ? r.near : r.far; }
 }
 let drawn: CanvasTexture | null = null;
 function leaves() {
