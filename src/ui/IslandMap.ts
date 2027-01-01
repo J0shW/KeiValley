@@ -1,6 +1,6 @@
 import type { XZ } from '../world/layout';
 import { CAST, type VillagerId } from '../people/cast';
-import { onIsland, PLACES, QUAY, PIER } from '../world/layout';
+import { onIsland, PLACES, SITES, QUAY, PIER } from '../world/layout';
 import type { Terrain } from '../world/Terrain';
 
 /** What's in view: the middle of it, how far across the shorter side goes in metres, and the size of the paper. */
@@ -11,6 +11,7 @@ interface Sheet { span: number; cx: number; cz: number; whole: boolean }
 
 const ISLAND_SHEET: Sheet = { span: 720, cx: 78, cz: -84, whole: false }, REGION_SHEET: Sheet = { span: 4260, cx: 640, cz: -1190, whole: true };
 const SIZE = 900;
+export const HOUSE = SITES.find((s) => s.id === 'home');
 const BANDS = [[222, 205, 160], [178, 196, 128], [158, 182, 112], [137, 167, 98], [118, 152, 88], [102, 137, 80], [90, 123, 74]];
 export const scaleOf = (f: Frame) => Math.min(f.w, f.h) / f.span;
 
@@ -103,10 +104,10 @@ export class IslandMap {
     const s = scaleOf(f), px = (x: number) => (x - f.cx) * s + f.w / 2, pz = (z: number) => (z - f.cz) * s + f.h / 2, seen = (p: At) => { const x = px(p.x), y = pz(p.z); return x > -8 && x < f.w + 8 && y > -8 && y < f.h + 8; };
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const you = { x: px(o.player.x), y: pz(o.player.z) }, taken: number[][] = [[you.x, you.y, 15]];
-    const write = (text: string, x: number, y: number, size: number, color: string) => {
+    const write = (text: string, x: number, y: number, size: number, color: string, tries = [0, 15, -29, 30, -44]) => {
       g.font = `700 ${size}px 'Zen Maru', 'Avenir Next', 'Segoe UI', sans-serif`;
       const w = g.measureText(text).width / 2 + 3, tx = Math.max(w + 4, Math.min(f.w - w - 4, x));
-      for (const dy of [0, 15, -29, 30, -44]) {
+      for (const dy of tries) {
         const ty = y + dy;
         if (taken.some(([a, b, r]) => Math.abs(a - tx) < r + w && Math.abs(b - ty) < size)) continue;
         taken.push([tx, ty, w]);
@@ -118,21 +119,31 @@ export class IslandMap {
     if (o.way && o.way.length > 1) trace(g, o.way, px, pz, 4.4);
     const near = s > 0.3;
     if (s > 0.36) for (const p of o.people) if (seen(p)) taken.push([px(p.x), pz(p.z), 6]);
+    // Your own two things: where you live, and where you left the truck. Parked at home, they stand side by side
+    const home = HOUSE && { x: px(HOUSE.x), y: pz(HOUSE.z) + 7 }, left = { x: px(o.truck.x), y: pz(o.truck.z) };
+    if (home) {
+      const dx = left.x - home.x || -1, dy = left.y - home.y, d = Math.hypot(dx, dy);
+      if (d < 24) { left.x = home.x + dx / d * 24; left.y = home.y + dy / d * 24; }
+      taken.push([home.x, home.y, 11]);
+    }
+    if (!o.driving) taken.push([left.x, left.y, 12]);
     if (!near) write('Shiomi Island', px(78), pz(330), 13, '#33413d');
     for (const p of [...PLACES].sort((a, b) => b.r - a.r)) if (seen(p) && (near || !onIsland(p))) { const town = p.r > 85; write(p.name, px(p.x), pz(p.z) - 14, town ? 16 : 13, town ? '#33413d' : '#5b6a66'); }
+    // Before the neighbours' names, so these two get the room
+    if (near && home && HOUSE && seen(HOUSE)) write('Home', home.x, home.y + 17, 11.5, '#33413d', [0, 7, 15, 30]);
+    if (near && !o.driving && seen(o.truck)) write('Truck', left.x, left.y + 17, 11.5, '#33413d', [0, -35, 15, -50]);
     if (s > 0.36) for (const p of o.people) {
       if (!seen(p)) continue;
       const x = px(p.x), y = pz(p.z);
       g.beginPath(); g.arc(x, y, 4.4, 0, 7); g.fillStyle = '#3f6f8f'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fbf5e4'; g.stroke();
       write(CAST.find((v) => v.id === p.id)!.name, x, y + 13, 11.5, '#2c536e');
     }
-    if (!o.driving) {
-      const x = px(o.truck.x), y = pz(o.truck.z);
-      g.beginPath(); g.roundRect(x - 8, y - 5.5, 16, 11, 3); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.8; g.strokeStyle = '#33413d'; g.stroke();
-      write('Truck', x, y + 14, 11.5, '#33413d');
-    }
-    // The one being followed goes on last, in red, over the others
-    for (const t of [...o.goals].filter((t) => !Number.isNaN(t.x) && seen(t)).sort((a, b) => +a.on - +b.on)) pin(g, px(t.x), pz(t.z), t.on);
+    // The ones you aren't following, then what's yours, then the red one over the lot
+    const goals = o.goals.filter((t) => !Number.isNaN(t.x) && seen(t)), pins = (on: boolean) => { for (const t of goals) if (t.on === on) pin(g, px(t.x), pz(t.z), on); };
+    pins(false);
+    if (HOUSE && home && seen(HOUSE)) house(g, home.x, home.y);
+    if (!o.driving && seen(o.truck)) parked(g, left.x, left.y);
+    pins(true);
     g.beginPath(); g.arc(you.x, you.y, 21, 0, 7); g.fillStyle = '#e8a52e3d'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#e8a52ecc'; g.stroke();
     arrow(g, you.x, you.y, Math.PI - o.yaw, 1.25);
   }
@@ -150,6 +161,26 @@ export const pin = (g: CanvasRenderingContext2D, x: number, y: number, on: boole
   g.beginPath(); g.arc(x, y - 13, 7.5, Math.PI * 0.85, Math.PI * 0.15); g.lineTo(x, y); g.closePath();
   g.fillStyle = on ? '#c8412e' : '#8a7f6c'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#fbf5e4'; g.stroke();
   g.beginPath(); g.arc(x, y - 13, 2.6, 0, 7); g.fillStyle = '#fbf5e4'; g.fill();
+};
+const ink = (g: CanvasRenderingContext2D, fill: string) => { g.fillStyle = fill; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#33413d'; g.stroke(); };
+/** Where you live. */
+export const house = (g: CanvasRenderingContext2D, x: number, y: number, k = 1) => {
+  g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = 'round';
+  // A pale edge round the lot, so it stands out from the roofs and roads
+  g.beginPath(); g.moveTo(-10, 0); g.lineTo(0, -9); g.lineTo(10, 0); g.lineTo(7, 0); g.lineTo(7, 8); g.lineTo(-7, 8); g.lineTo(-7, 0); g.closePath(); g.lineWidth = 5; g.strokeStyle = '#fbf5e4'; g.stroke();
+  g.beginPath(); g.rect(-6.5, -1, 13, 9); ink(g, '#fffaf0');
+  g.beginPath(); g.rect(-1.8, 2.6, 3.6, 5.4); g.fillStyle = '#33413d'; g.fill();
+  g.beginPath(); g.moveTo(-10, 0.4); g.lineTo(0, -9); g.lineTo(10, 0.4); g.closePath(); ink(g, '#c8412e');
+  g.restore();
+};
+/** The truck, from the side, with nobody in it. */
+export const parked = (g: CanvasRenderingContext2D, x: number, y: number, k = 1) => {
+  g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = 'round';
+  const body = () => { g.beginPath(); g.moveTo(-11, 4.5); g.lineTo(-11, -1.5); g.lineTo(2, -1.5); g.lineTo(2, -7); g.lineTo(8, -7); g.lineTo(10.5, -1); g.lineTo(10.5, 4.5); g.closePath(); };
+  body(); g.lineWidth = 5; g.strokeStyle = '#fbf5e4'; g.stroke(); body(); ink(g, '#fff');
+  g.beginPath(); g.moveTo(4, -5.2); g.lineTo(7, -5.2); g.lineTo(8.6, -1.2); g.lineTo(4, -1.2); g.closePath(); g.fillStyle = '#7fb0c4'; g.fill();
+  for (const at of [-6.5, 6]) { g.beginPath(); g.arc(at, 5, 2.9, 0, 7); g.fillStyle = '#33413d'; g.fill(); g.beginPath(); g.arc(at, 5, 1.1, 0, 7); g.fillStyle = '#fbf5e4'; g.fill(); }
+  g.restore();
 };
 /** You. Points up the paper until it's turned. */
 export const arrow = (g: CanvasRenderingContext2D, x: number, y: number, turn: number, k = 1) => {

@@ -1,5 +1,5 @@
 import type { XZ } from '../world/layout';
-import { arrow, trace, type IslandMap } from './IslandMap';
+import { arrow, house, HOUSE, parked, trace, type IslandMap } from './IslandMap';
 
 /** Metres across the window, across the piece of land kept behind it, and how far you go before it needs another. */
 const SPAN = 300, KEPT = 620, SLACK = 140;
@@ -51,7 +51,9 @@ export class CornerMap {
     if (way.length > 1) {
       g.save(); g.beginPath(); g.arc(half, half, half, 0, 7); g.clip(); g.translate(half, half); g.rotate(turn); trace(g, way, (x) => (x - at.x) * s, (z) => (z - at.z) * s, 3.4, SPAN); g.restore();
     }
-    if (truck) { const [x, y] = place(truck, half - 9); g.beginPath(); g.roundRect(x - 6, y - 4.5, 12, 9, 2.5); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#33413d'; g.stroke(); }
+    const near = HOUSE && Math.hypot(HOUSE.x - at.x, HOUSE.z - at.z) * s < half - 8, [hx, hy] = near ? place(HOUSE!, half) : [-99, -99];
+    if (near) house(g, hx, hy, 0.72);
+    if (truck) { let [x, y] = place(truck, half - 10); const d = Math.hypot(x - hx, y - hy) || 1; if (d < 17) { x = hx + (x - hx) / d * 17; y = hy + (y - hy) / d * 17; } parked(g, x, y, 0.75); }
     if (goal) { const [x, y] = place(goal, half - 8); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#c8412e'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fbf5e4'; g.stroke(); }
     const [nx, ny] = [half + Math.sin(turn) * (half - 9), half - Math.cos(turn) * (half - 9)];
     g.font = "900 11px 'Zen Maru', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = '#22364b'; g.strokeText('N', nx, ny); g.fillStyle = '#fdf6e6'; g.fillText('N', nx, ny);
