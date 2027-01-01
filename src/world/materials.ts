@@ -1,5 +1,5 @@
 import {
-  Color, DoubleSide, Material, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, Matrix4, ShaderChunk, Texture, Vector2, Vector3, Vector4,
+  Color, DoubleSide, Material, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, Matrix4, RepeatWrapping, ShaderChunk, Texture, Vector2, Vector3, Vector4,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { aged, noiseTexture, windowGlass, type Surface } from './ageing';
@@ -168,7 +168,7 @@ export const terrainMaterial = () => once('terrain', () => {
   });
 });
 
-type SurfaceName = 'plain' | 'auto' | 'leaves' | 'needles' | 'florets' | 'rock' | 'netting' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'lining' | 'block' | 'stone' | 'glass' | 'glow' | 'lit' | 'metal' | 'thatch' | 'turf' | 'soil';
+type SurfaceName = 'plain' | 'clear' | 'tarmac' | 'auto' | 'leaves' | 'needles' | 'florets' | 'rock' | 'netting' | 'timber' | 'plaster' | 'planks' | 'tiles' | 'corrugated' | 'concrete' | 'lining' | 'block' | 'stone' | 'glass' | 'glow' | 'lit' | 'metal' | 'thatch' | 'turf' | 'soil';
 export type BuildMaterial = SurfaceName | `sign:${string}`;
 
 const signs = new Map<string, Texture>();
@@ -196,6 +196,8 @@ export const buildMaterial = (name: BuildMaterial): Material => once(`build:${na
     case 'tiles': return aged(new MeshStandardMaterial({ vertexColors: true, map: tex.roofTiles(), bumpMap: tex.roofBump(), bumpScale: 3.4, roughness: 0.55, envMapIntensity: 0.6 }), 'tiles');
     case 'corrugated': return rough('corrugated', tex.corrugated(), 3, 0.6);
     case 'concrete': return rough('concrete', tex.concrete(), 1.2);
+    case 'tarmac': { const m = tex.roadSurface('paved', 5.4, false, true).clone(); m.wrapS = m.wrapT = RepeatWrapping; m.repeat.set(1 / 5.4, 1 / 10.8); m.needsUpdate = true; return rough('plain', m, 1.2, 0.95); }
+    case 'clear': return new MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.2, depthWrite: false, roughness: 0.04, envMapIntensity: 1.6 });
     case 'lining': return aged(new MeshStandardMaterial({ vertexColors: true, map: tex.concrete(), bumpMap: tex.heightOf(tex.concrete()), bumpScale: 1.2, roughness: 0.92, envMapIntensity: 0.4 }), 'concrete', 'deck');
     case 'block': return rough('block', tex.blockWall(), 2.5);
     case 'stone': return rough('stone', tex.stoneWall(), 5);

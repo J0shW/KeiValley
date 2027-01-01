@@ -45,7 +45,7 @@ const DRIVE = { x: 72.4, z: 118, along: 5.4 };
 
 export function edgeLanes(kit: Kit, terrain: Terrain, clear: { x: number; z: number; r: number }[]) {
   const moulds = new Map<string, Mould>(), get = (name: string, n: number) => { const key = name + n; let m = moulds.get(key); if (!m) moulds.set(key, (m = Kit.mould((k) => PIECES[name](k, n)))); return m; };
-  const channel = Kit.mould((k) => { k.box('concrete', '#aaa598', LONG + 0.02, 0.16, 0.11, 0, 0.02, -0.17); k.box('concrete', '#aaa598', LONG + 0.02, 0.16, 0.11, 0, 0.02, 0.17); k.box('plain', '#25292a', LONG + 0.02, 0.026, 0.24, 0, -0.005, 0); k.fine(() => { for (const x of [-0.8, 0.35]) k.box('concrete', '#b7b2a6', 0.6, 0.05, 0.4, x, 0.1, 0); }); });
+  const channel = Kit.mould((k) => k.lie(() => { k.box('concrete', '#aaa598', LONG + 0.02, 0.16, 0.11, 0, 0.02, -0.17); k.box('concrete', '#aaa598', LONG + 0.02, 0.16, 0.11, 0, 0.02, 0.17); k.box('plain', '#25292a', LONG + 0.02, 0.026, 0.24, 0, -0.005, 0); k.fine(() => { for (const x of [-0.8, 0.35]) k.box('concrete', '#b7b2a6', 0.6, 0.05, 0.4, x, 0.1, 0); }); }));
   const r = seeded(311), homes = terrain.land.sites.filter((s) => s.kind !== 'pond');
   for (const lane of LANES) {
     const road = terrain.road(lane.road), [a, b] = road.between(lane.from, lane.to), n = Math.abs(b - a), way = Math.sign(b - a);

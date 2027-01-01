@@ -206,7 +206,7 @@ export class Country {
 
   /** Roads, bridges, buildings, paddies and rivers. */
   private *solid(c: Cell, l: Layer): Generator<void> {
-    const { terrain } = this, kit = new Kit(this.physics, Infinity), first = terrain.roads.findIndex((r) => r.def.mainland);
+    const { terrain } = this, kit = new Kit(this.physics, Infinity, terrain.lie), first = terrain.roads.findIndex((r) => r.def.mainland);
     yield* carving();
     l.lamps = kit.lamps; l.seats = kit.seats; l.colliders = kit.colliders;
     for (const run of c.runs) for (let i = run.from; i < run.to; i += 40) { l.group.add(roadRibbon(terrain, run.road, terrain.roads.indexOf(run.road) - first, i, Math.min(run.to, i + 40))); yield; }
@@ -223,7 +223,7 @@ export class Country {
 
   /** What people have put outside their doors. */
   private *dress(c: Cell, l: Layer): Generator<void> {
-    const kit = new Kit(null, Infinity);
+    const kit = new Kit(null, Infinity, this.terrain.lie);
     for (const put of c.dressing) put(kit);
     yield* kit.assemble(l.group);
     this.own(l);
@@ -291,7 +291,7 @@ export class Country {
 
   /** Rails, poles, bushes, rocks and rice: things too small to see from far off. */
   private *trim(c: Cell, l: Layer): Generator<void> {
-    const { terrain } = this, kit = new Kit(this.physics, Infinity), x0 = c.ix * TILE, z0 = c.iz * TILE, r = seeded(c.ix * 31 + c.iz * 977 + 5);
+    const { terrain } = this, kit = new Kit(this.physics, Infinity, terrain.lie), x0 = c.ix * TILE, z0 = c.iz * TILE, r = seeded(c.ix * 31 + c.iz * 977 + 5);
     l.lamps = kit.lamps; l.seats = kit.seats; l.colliders = kit.colliders;
     for (const run of c.runs) { yield* rails(kit, terrain, run); yield* reflectors(kit, terrain, run); yield* poles(kit, terrain, l.group, run); }
     if (c.paint.length) l.group.add(paintMesh(c.paint));

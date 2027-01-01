@@ -39,6 +39,13 @@ export function metreBox(w: number, h: number, d: number) {
   return g;
 }
 
+/** The same, with enough corners along it to bend over the ground. */
+function longBox(w: number, h: number, d: number) {
+  const n = (l: number) => Math.max(1, Math.min(40, Math.ceil(l / 0.8))), nw = n(w), nd = n(d), g = new BoxGeometry(w, h, d, nw, 1, nd), uv = g.attributes.uv as BufferAttribute, dims = [[d, h, nd, 1], [d, h, nd, 1], [w, d, nw, nd], [w, d, nw, nd], [w, h, nw, 1], [w, h, nw, 1]];
+  let i = 0; for (const [a, b, p, q] of dims) for (let k = (p + 1) * (q + 1); k > 0; k--, i++) uv.setXY(i, uv.getX(i) * a, uv.getY(i) * b);
+  return g;
+}
+
 /** Which way each of a box's 24 corners faces: axis, then the two axes across it. */
 const AXES = [[0, 2, 1], [1, 0, 2], [2, 0, 1]];
 
@@ -84,13 +91,17 @@ export function bevelBox(w: number, h: number, d: number, b: number) {
 }
 
 /** Something solid, remembered so that copies of it can be put down elsewhere. */
-interface Solid { desc: RAPIER.ColliderDesc; at: Matrix4; kind: SolidKind }
+interface Solid { desc: RAPIER.ColliderDesc; at: Matrix4; kind: SolidKind; foot?: Foot }
+/** Where something touches the ground, as [x, z] on the plot. */
+type Foot = [number, number] | null;
+/** What the land does around a building. */
+export interface Lie { /** Height of whatever you'd stand on. */ height(x: number, z: number): number; /** Metres to the edge of the nearest road; less than nothing on it. */ road(x: number, z: number): number }
 /** `sight` is a roof, an awning or a sign: nothing bumps into it, but the camera has to keep out from behind it. */
 type SolidKind = 'wall' | 'thin' | 'sight';
 /** How high something has to come, and how broad it has to be, to hide anybody; and how big a lump can be, in metres. */
 const TALL = 1.15, BROAD = 0.45, LONG = 1, LUMP = 2.4;
 /** One building, sign or post, worked out once and then stamped wherever it's wanted. */
-export interface Mould { parts: Part[]; /** Things too small to be worth drawing from down the street. */ fine: Part[]; solids: Solid[]; lamps: Lamp[]; seats: Seat[] }
+export interface Mould { parts: Part[]; /** Things too small to be worth drawing from down the street. */ fine: Part[]; solids: Solid[]; lamps: (Lamp & { foot?: Foot })[]; seats: (Seat & { foot?: Foot })[] }
 interface Part { mat: BuildMaterial; geo: BufferGeometry }
 
 /** Geometry already in place, or a stamp still to be moved to where it goes. */
@@ -118,9 +129,44 @@ export class Kit {
   /** Everything solid put down so far, so it can be taken up again. */
   readonly colliders: RAPIER.Collider[] = [];
   private solids: Solid[] | null = null;
+  /** While making a mould: where the thing being made will touch the ground, or 'all' for something that lies along it. */
+  private foot: Foot | 'all' = null;
+  private lying = false;
 
-  /** `chunk` is how wide a piece of map goes into one mesh. */
-  constructor(private physics: Physics | null, private chunk = CHUNK) {}
+  /** How far the ground here is above (or below) the level of the plot. */
+  private rise(x: number, z: number, level: number) { if (!this.land) return 0; const d = this.land.height(x, z) - level; return Math.abs(d) < 1.6 ? d : 0; }
+  /** Like `at`, for something that stands on the ground by itself: it goes wherever the ground is, not the building's floor. */
+  stand(x: number, z: number, ry: number, fn: () => void) {
+    const o = this.toWorld(x, 0, z), loose = !this.foot && !this.lying && this.floor > -1e3 && Math.abs(o.y - this.floor) < 0.02;
+    if (!loose) { this.at(x, 0, z, ry, fn); return; }
+    if (this.solids) { this.foot = [o.x, o.z]; this.at(x, 0, z, ry, fn); this.foot = null; return; }
+    const up = this.rise(o.x, o.z, this.floor), was = this.floor; this.floor += up; this.foot = [o.x, o.z]; this.at(x, up, z, ry, fn); this.foot = null; this.floor = was;
+  }
+  /** Everything `fn` makes lies along the ground and bends with it: paving, gutters, paint. Heights are above the ground. */
+  lie(fn: () => void) { const was = this.lying, foot = this.foot; this.lying = true; this.foot = 'all'; fn(); this.lying = was; this.foot = foot; }
+  /** Paving: `w` by `d` metres of it, `lift` above the ground. `reach` carries the front on until it meets a road, if there's one within so many metres. */
+  lay(mat: BuildMaterial, color: string, w: number, d: number, x: number, z: number, o: { lift?: number; deep?: number; reach?: number; tone?: Place['tone'] } = {}) {
+    const lift = o.lift ?? 0.035, deep = o.deep ?? 0.3, nx = Math.max(2, Math.ceil(w / 0.75)), nz = Math.max(2, Math.ceil(d / 0.75)), ahead = o.reach && this.land ? Math.ceil(o.reach / 0.4) : 0, rows = nz + ahead, W = nx + 1;
+    const pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [], level = this.floor;
+    for (let i = 0; i <= nx; i++) { // how far this strip goes before it's on the road
+      const u = x - w / 2 + (w * i) / nx; let end = 0;
+      for (let k = 1; k <= ahead; k++) { const p = this.toWorld(u, 0, z + d / 2 + k * 0.4); if (this.land!.road(p.x, p.z) < -0.35) { end = k * 0.4; break; } }
+      for (let j = 0; j <= rows; j++) {
+        const v = z - d / 2 + (j <= nz ? (d * j) / nz : d + (end * (j - nz)) / ahead), p = this.toWorld(u, 0, v), on = this.land && !this.solids ? this.land.road(p.x, p.z) : 9;
+        pos[(j * W + i) * 3] = u; pos[(j * W + i) * 3 + 1] = on < -0.3 ? -0.12 : lift; pos[(j * W + i) * 3 + 2] = v; uv[(j * W + i) * 2] = u; uv[(j * W + i) * 2 + 1] = -v;
+      }
+    }
+    for (let k = 0; k < pos.length; k += 3) nor.push(0, 1, 0);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < nx; i++) { const q = j * W + i; if (pos[q * 3 + 1] + pos[q * 3 + 4] + pos[(q + W) * 3 + 1] + pos[(q + W) * 3 + 4] < -0.4) continue; idx.push(q, q + W, q + 1, q + 1, q + W, q + W + 1); }
+    // The cut edge, going down into the ground
+    const side = (a: number, b: number, nX: number, nZ: number) => { const o = pos.length / 3; for (const [k, y] of [[a, 0], [b, 0], [a, -deep], [b, -deep]]) { pos.push(pos[k * 3], pos[k * 3 + 1] + y, pos[k * 3 + 2]); nor.push(nX, 0, nZ); uv.push(pos[k * 3] + pos[k * 3 + 2], y); } idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); };
+    for (let i = 0; i < nx; i++) { side(i + 1, i, 0, -1); side(rows * W + i, rows * W + i + 1, 0, 1); } for (let j = 0; j < rows; j++) { side(j * W, (j + 1) * W, -1, 0); side((j + 1) * W + nx, j * W + nx, 1, 0); }
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx);
+    this.lie(() => this.geo(mat, color, g, 0, 0, 0, { tone: o.tone })); this.floor = level;
+  }
+
+  /** `chunk` is how wide a piece of map goes into one mesh. Anything that has to fit the `land` does, if it's given; without it the ground is flat. */
+  constructor(private physics: Physics | null, private chunk = CHUNK, private land: Lie | null = null) {}
 
   /** Build something once, at the origin, to make copies of. */
   static mould(fn: (kit: Kit) => void): Mould {
@@ -135,7 +181,7 @@ export class Kit {
   /** Where small things go, if they are being kept apart to be drawn only from close by. */
   private tiny: Kit | null = null;
   private small = false;
-  split() { return (this.tiny ??= new Kit(null, this.chunk)); }
+  split() { const t = (this.tiny ??= new Kit(null, this.chunk, this.land)); return t; }
   /** Everything `fn` makes is small: pots, bottles, bicycles. */
   fine(fn: () => void) { const was = this.small; this.small = true; fn(); this.small = was; }
   /** Put down a copy, or only its large or small parts. `shade` lightens or darkens it a little. */
@@ -144,13 +190,14 @@ export class Kit {
     if (which !== 'main') this.fine(() => { for (const p of m.fine) this.bucket(p.mat, at).geos.push({ geo: p.geo, at, base, shade }); });
     if (which === 'fine') return;
     for (const p of m.parts) this.bucket(p.mat, at).geos.push({ geo: p.geo, at, base, shade });
-    for (const s of m.solids) this.settle(s.desc, at.clone().multiply(s.at), s.kind);
-    for (const l of m.lamps) this.lamps.push({ ...l, at: l.at.clone().applyMatrix4(at) });
-    for (const s of m.seats) this.seats.push({ ...s, at: s.at.clone().applyMatrix4(at), yaw: s.yaw + turn(at) });
+    const up = (f?: Foot) => { if (!f || !this.land) return 0; const p = new Vector3(f[0], 0, f[1]).applyMatrix4(at); return this.rise(p.x, p.z, base); }, put = (v: Vector3, f?: Foot) => { const p = v.clone().applyMatrix4(at); p.y += up(f); return p; };
+    for (const s of m.solids) { const to = at.clone().multiply(s.at); to.elements[13] += up(s.foot); this.settle(s.desc, to, s.kind); }
+    for (const { foot, ...l } of m.lamps) this.lamps.push({ ...l, at: put(l.at, foot) });
+    for (const { foot, ...s } of m.seats) this.seats.push({ ...s, at: put(s.at, foot), yaw: s.yaw + turn(at) });
   }
-  private bucket(mat: BuildMaterial, m: Matrix4): { mat: BuildMaterial; geos: Piece[] } {
-    if (this.small && this.tiny) return this.tiny.bucket(mat, m);
-    const key: string = this.chunk === Infinity ? mat : `${mat}|${Math.floor(m.elements[12] / this.chunk)}|${Math.floor(m.elements[14] / this.chunk)}`;
+  private bucket(mat: BuildMaterial, m: Matrix4, loose = false): { mat: BuildMaterial; geos: Piece[] } {
+    if (this.small && this.tiny) return this.tiny.bucket(mat, m, loose);
+    const key: string = this.chunk === Infinity ? mat + (loose ? '~' : '') : `${mat}|${Math.floor(m.elements[12] / this.chunk)}|${Math.floor(m.elements[14] / this.chunk)}`;
     let b = this.buckets.get(key);
     if (!b) this.buckets.set(key, (b = { mat, geos: [] }));
     return b;
@@ -166,10 +213,11 @@ export class Kit {
     this.floor = floor; this.depth--;
   }
 
-  lamp(x: number, y: number, z: number, power = 1, always = false, deck = false) { const at = this.toWorld(x, y, z); this.lamps.push({ at, power, always, up: this.floor > -1e3 && !deck ? at.y - this.floor : y, deck }); }
+  lamp(x: number, y: number, z: number, power = 1, always = false, deck = false) { const at = this.toWorld(x, y, z); this.lamps.push({ at, power, always, up: this.floor > -1e3 && !deck ? at.y - this.floor : y, deck, ...this.mark() }); }
 
   /** Something that can be sat on, with its top at `y`, facing along `ry`. */
-  seat(x: number, y: number, z: number, ry = 0, wide = 0.4, open = false) { this.seats.push({ at: this.toWorld(x, y, z), yaw: ry + turn(this.frame), wide, open }); }
+  seat(x: number, y: number, z: number, ry = 0, wide = 0.4, open = false) { this.seats.push({ at: this.toWorld(x, y, z), yaw: ry + turn(this.frame), wide, open, ...this.mark() }); }
+  private mark() { return this.solids && this.foot && this.foot !== 'all' ? { foot: this.foot } : {}; }
 
   toWorld(x: number, y: number, z: number) { return new Vector3(x, y, z).applyMatrix4(this.frame); }
 
@@ -181,7 +229,7 @@ export class Kit {
 
   geo(mat: BuildMaterial, color: string, g: BufferGeometry, x = 0, y = 0, z = 0, p: Place = {}) {
     const m = this.matrix(x, y, z, p);
-    if (!p.solid && !p.thin) this.screen(mat, g, m);
+    if (!p.solid && !p.thin && !this.lying) this.screen(mat, g, m);
     const raw = p.tone ? Float32Array.from(g.attributes.position.array) : null;
     g.applyMatrix4(m);
     if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
@@ -193,12 +241,17 @@ export class Kit {
     g.setAttribute('color', new BufferAttribute(c, 3));
     g.setAttribute('aBase', new BufferAttribute(new Float32Array(n).fill(this.floor), 1));
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color', 'aBase'].includes(k)) g.deleteAttribute(k);
-    this.bucket(mat, m).geos.push({ geo: g });
+    const at = g.attributes.position as BufferAttribute;
+    if (this.solids && this.foot) { // worked out later, wherever the copies end up
+      const f = new Float32Array(n * 2); for (let i = 0; i < n; i++) { f[i * 2] = this.foot === 'all' ? at.getX(i) : this.foot[0]; f[i * 2 + 1] = this.foot === 'all' ? at.getZ(i) : this.foot[1]; }
+      g.setAttribute('foot', new BufferAttribute(f, 2));
+    } else if (this.lying && this.land) { const b = g.attributes.aBase as BufferAttribute; for (let i = 0; i < n; i++) { const up = this.rise(at.getX(i), at.getZ(i), this.floor); at.setY(i, at.getY(i) + up); b.setX(i, this.floor + up); } }
+    this.bucket(mat, m, !!g.attributes.foot).geos.push({ geo: g });
   }
 
   box(mat: BuildMaterial, color: string, w: number, h: number, d: number, x: number, y: number, z: number, p: Place = {}) {
     const least = Math.min(w, h, d), most = Math.max(w, h, d);
-    const g = BEVELLED.has(mat) && least > (this.solids ? 0.085 : 0.028) ? bevelBox(w, h, d, Math.min(least * 0.2, 0.004 + most * 0.012, 0.03)) : metreBox(w, h, d);
+    const g = this.lying ? longBox(w, h, d) : BEVELLED.has(mat) && least > (this.solids ? 0.085 : 0.028) ? bevelBox(w, h, d, Math.min(least * 0.2, 0.004 + most * 0.012, 0.03)) : metreBox(w, h, d);
     if (mat === 'timber') { // grain runs along the longest side
       const uv = g.attributes.uv as BufferAttribute, pos = g.attributes.position, long = most === w ? 0 : most === h ? 1 : 2, off = (this.parts * 0.37) % 7;
       for (let i = 0; i < uv.count; i++) { const v = [pos.getX(i), pos.getY(i), pos.getZ(i)], l = v[long]; v[long] = 0; uv.setXY(i, v[0] + v[1] + v[2] + off, l + off * 3); }
@@ -226,17 +279,17 @@ export class Kit {
 
   private collide(desc: RAPIER.ColliderDesc, x: number, y: number, z: number, p: Place) {
     const at = this.matrix(x, y, z, p);
-    if (this.solids) this.solids.push({ desc, at, kind: p.thin ? 'thin' : 'wall' }); else this.settle(desc, at, p.thin ? 'thin' : 'wall');
+    if (this.solids) this.solids.push({ desc, at, kind: p.thin ? 'thin' : 'wall', foot: this.foot === 'all' ? null : this.foot }); else this.settle(desc, at, p.thin ? 'thin' : 'wall');
   }
   /** Work out whether a shape would hide somebody standing behind it, and if so let the camera know. */
   private screen(mat: BuildMaterial, g: BufferGeometry, at: Matrix4) {
-    if (this.small || (!this.solids && !this.physics) || mat === 'glass' || mat === 'glow' || mat === 'lit' || mat === 'leaves' || mat === 'needles' || mat === 'florets') return;
+    if (this.small || (!this.solids && !this.physics) || mat === 'glass' || mat === 'clear' || mat === 'glow' || mat === 'lit' || mat === 'leaves' || mat === 'needles' || mat === 'florets') return;
     g.computeBoundingBox(); const { min, max } = g.boundingBox!, w = max.x - min.x, h = max.y - min.y, d = max.z - min.z, least = Math.min(w, h, d), most = Math.max(w, h, d), e = at.elements;
     // Flat and broad, like a roof or a sign, or a lump, like a clipped bush. Never an arch: there's a way through those
     if (w + h + d - least - most < BROAD || (least < 0.35 ? most < LONG : most > LUMP)) return;
     const c = new Vector3().addVectors(min, max).multiplyScalar(0.5).applyMatrix4(at); if (c.y + (Math.abs(e[1]) * w + Math.abs(e[5]) * h + Math.abs(e[9]) * d) / 2 - this.floor < TALL) return;
     const q = new Quaternion().setFromRotationMatrix(at), desc = RAPIER.ColliderDesc.cuboid(Math.max(w, 0.02) / 2, Math.max(h, 0.02) / 2, Math.max(d, 0.02) / 2), to = new Matrix4().compose(c, q, new Vector3(1, 1, 1));
-    if (this.solids) this.solids.push({ desc, at: to, kind: 'sight' }); else this.settle(desc, to, 'sight');
+    if (this.solids) this.solids.push({ desc, at: to, kind: 'sight', foot: this.foot === 'all' ? null : this.foot }); else this.settle(desc, to, 'sight');
   }
   private settle(desc: RAPIER.ColliderDesc, at: Matrix4, kind: SolidKind) {
     const pos = new Vector3(), q = new Quaternion();
@@ -250,10 +303,10 @@ export class Kit {
   /** The same, stopping for breath every so often. */
   *assemble(parent: Group): Generator<void> {
     for (const { mat, geos } of this.buckets.values()) {
-      const merged = geos.every((g) => !g.at) ? mergeGeometries(geos.map((g) => g.geo))! : yield* join(geos);
+      const merged = geos.every((g) => !g.at) ? mergeGeometries(geos.map((g) => g.geo))! : yield* join(geos, this.land);
       merged.computeBoundingSphere();
       const mesh = new Mesh(merged, buildMaterial(mat));
-      mesh.castShadow = mat !== 'glow' && mat !== 'lit';
+      mesh.castShadow = mat !== 'glow' && mat !== 'lit' && mat !== 'clear';
       mesh.receiveShadow = true;
       parent.add(mesh);
       for (const g of geos) if (!g.at) g.geo.dispose();
@@ -267,7 +320,7 @@ export class Kit {
 const turn = (m: Matrix4) => Math.atan2(m.elements[8], m.elements[10]);
 
 /** Copy pieces into one geometry, moving the stamps into place on the way. */
-function* join(pieces: Piece[]): Generator<void, BufferGeometry> {
+function* join(pieces: Piece[], land: Lie | null): Generator<void, BufferGeometry> {
   let verts = 0, tris = 0;
   for (const { geo } of pieces) { verts += geo.attributes.position.count; tris += geo.index!.count; }
   const pos = new Float32Array(verts * 3), nor = new Float32Array(verts * 3), uv = new Float32Array(verts * 2), col = new Float32Array(verts * 3), base = new Float32Array(verts), idx = new Uint32Array(tris);
@@ -282,6 +335,13 @@ function* join(pieces: Piece[]): Generator<void, BufferGeometry> {
         nor[o] = e[0] * p + e[4] * q + e[8] * r; nor[o + 1] = e[1] * p + e[5] * q + e[9] * r; nor[o + 2] = e[2] * p + e[6] * q + e[10] * r;
         col[o] = C[a] * k; col[o + 1] = C[a + 1] * k; col[o + 2] = C[a + 2] * k;
         base[v + i] = A.aBase.array[i] + floor!;
+      }
+      if (A.foot && land) { // goes where the ground is, which for most of these is one spot each
+        const F = A.foot.array; let fx = NaN, fz = NaN, up = 0;
+        for (let i = 0; i < n; i++) {
+          if (F[i * 2] !== fx || F[i * 2 + 1] !== fz) { fx = F[i * 2]; fz = F[i * 2 + 1]; const d = land.height(e[0] * fx + e[8] * fz + e[12], e[2] * fx + e[10] * fz + e[14]) - floor!; up = Math.abs(d) < 1.6 ? d : 0; }
+          pos[(v + i) * 3 + 1] += up; base[v + i] += up;
+        }
       }
     } else { pos.set(P, v * 3); nor.set(N, v * 3); col.set(C, v * 3); base.set(A.aBase.array, v); }
     uv.set(A.uv.array, v * 2);

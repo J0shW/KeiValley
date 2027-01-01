@@ -24,7 +24,7 @@ type Front = 'greens' | 'timber' | 'glass' | 'eatery' | 'shut' | 'bottles' | 'ca
 
 /** Paving from the back of the plot out to the edge of the road, with a covered gutter. */
 function apron(kit: Kit, w: number, seed: number, wood = false) {
-  kit.box('concrete', pick(['#a9a59b', '#b1aca1', '#a19e96'], seed), w + 0.42, 0.3, 11.6, 0, -0.12, 0.25);
+  kit.lay('concrete', pick(['#a9a59b', '#b1aca1', '#a19e96'], seed), w + 0.42, 11.6, 0, 0.25);
   gutterRun(kit, w + 0.35, FRONT + 1.45, wood, seed);
 }
 
@@ -185,7 +185,7 @@ const DARK = ['#5a4332', '#4a382b', '#664e3b', '#523d2e'], WARM = '#9a5f38';
 /** The old street of a mountain town: black timber, deep eaves, lattice windows and water running past the door. */
 export function townhouse(kit: Kit, n: number) {
   const w = 7.3, d = 9, z = FRONT - d / 2, wood = pick(DARK, n), h = 2.5, up = 1.95 + (n % 3) * 0.2, f = FRONT, right = n % 2 ? 1 : -1, shop = n % 3 !== 1;
-  kit.box('concrete', '#9f998c', w + 0.42, 0.3, 11.6, 0, -0.12, 0.25); kit.box('stone', '#8f8a7e', w, 0.34, d + 0.2, 0, 0.05, z);
+  kit.lay('concrete', '#9f998c', w + 0.42, 11.6, 0, 0.25); kit.box('stone', '#8f8a7e', w, 0.8, d + 0.2, 0, -0.18, z);
   gutterRun(kit, w + 0.35, FRONT + 1.4, true, n);
   kit.box('planks', wood, w, h, d, 0, 0.15 + h / 2, z, { solid: true });
   kit.box(n % 4 === 2 ? 'plaster' : 'planks', n % 4 === 2 ? '#d9cfb9' : wood, w - 0.06, up, d - 0.5, 0, h + 0.15 + up / 2, z - 0.25, { solid: true });

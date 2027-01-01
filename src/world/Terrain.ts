@@ -3,11 +3,15 @@ import {
 } from 'three';
 import { clamp, lerp } from '../core/math';
 import { Physics, RAPIER } from '../core/Physics';
-import { CELL, CELLS, Land, locate, quayAt, type Patch } from './Land';
-import { BOUNDS, TUNNEL_HEIGHT, type Site } from './layout';
+import { CELL, CELLS, Land, locate, quayAt, rectDistance, type Patch } from './Land';
+import type { Lie } from './Kit';
+import { BOUNDS, SITES, TUNNEL_HEIGHT, type Site } from './layout';
+
 import { terrainMaterial } from './materials';
 import { Surveyor } from './Surveyor';
 
+/** Plots that are all forecourt. */
+const LOTS = SITES.filter((s) => ['petrol', 'konbini', 'depot', 'station'].includes(s.kind));
 export type Surface = 'paved' | 'gravel' | 'grass' | 'sand' | 'mud';
 
 /** Metres along one side of the finest tiles. */
@@ -191,6 +195,8 @@ export class Terrain {
     return Math.hypot(this.heightAt(x + 1.5, z) - this.heightAt(x - 1.5, z), this.heightAt(x, z + 1.5) - this.heightAt(x, z - 1.5)) / 3;
   }
   get roads() { return this.land.roads; }
+  /** What anything being built needs to know about the ground. */
+  readonly lie: Lie = { height: (x, z) => quayAt(x, z)?.y ?? this.heightAt(x, z), road: (x, z) => this.roadClearance(x, z) };
   siteHeight(site: Site) { return this.land.siteHeight(site); }
   road(id: string) { return this.land.road(id); }
 
@@ -199,6 +205,7 @@ export class Terrain {
     const deck = this.deckAt(x, z);
     if (deck && Math.abs(y - deck.y) < 1.6) return 'paved';
     if (this.sample('paved', x, z) < 0) return 'paved';
+    if (LOTS.some((s) => Math.abs(s.x - x) < 24 && Math.abs(s.z - z) < 24 && rectDistance(x, z, s) < 0)) return 'paved';
     if (this.sample('gravel', x, z) < 0 || this.sample('plot', x, z) < 0) return 'gravel';
     if (this.sample('paddy', x, z) < 0) return 'mud';
     if (this.coastAt(x, z) < 13 && this.heightAt(x, z) < 2.4) return 'sand';

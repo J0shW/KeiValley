@@ -65,7 +65,7 @@ export class Island {
     this.group.add(terrain.group, createSea(terrain.maps));
     buildRoadMeshes(terrain, this.group);
 
-    const kit = new Kit(physics), tiny = kit.split(), dressing = new Group();
+    const kit = new Kit(physics, undefined, terrain.lie), tiny = kit.split(), dressing = new Group();
     this.buildSites(kit);
     this.buildPaddies(kit);
     this.buildSteps(kit);

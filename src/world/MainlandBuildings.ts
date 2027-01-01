@@ -1,8 +1,9 @@
 import { plinth, stoneFox } from './Statues';
-import { COUNTERS, office, type Counter } from './counters';
+import { COUNTERS, office } from './counters';
 import { SphereGeometry } from 'three';
+import { around, lot } from './Forecourts';
 import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, vendingMachine, WOOD } from './Buildings';
-import { bicycle, downpipe, gasBottles, weeds, woodpile } from './Details';
+import { downpipe, gasBottles, weeds, woodpile } from './Details';
 import type { Kit } from './Kit';
 import { boulder } from './lumps';
 import { heapShape, heapSize } from '../vehicle/earth';
@@ -29,14 +30,11 @@ export function crates(kit: Kit, x: number, z: number, n: number, ry = 0) {
     }
   });
 }
-/** White lines on the forecourt. */
-function bays(kit: Kit, x: number, z: number, n: number, depth = 4.6) { for (let i = 0; i <= n; i++) kit.box('plain', '#e4e2d8', 0.1, 0.015, depth, x + (i - n / 2) * 2.7, 0.045, z); }
 
 /** Nogawa's roadside station: a long tiled hall, an open market under the eaves, and somewhere to sit. */
 export function station(kit: Kit) {
   const w = 19, d = 7.4, h = 3.3;
-  kit.box('concrete', '#a9a69c', 32, 0.3, 11, 0, -0.12, 6.2, { solid: true });
-  bays(kit, 6, 8.6, 6);
+  lot(kit, { w: 32, d: 11, z: 6.2, bays: { n: 6, x: 6, z: 9.2, stops: false }, kerb: ['left', 'right'] });
   kit.at(-2, 0, -5.4, 0, () => {
     kit.box('concrete', '#bdb6a8', w + 0.6, 0.6, d + 0.6, 0, -0.14, 0, { solid: true });
     body(kit, w, h, d, 0.16, { wall: '#ece3cc', board: '#5a4232', boards: 1.1 });
@@ -72,7 +70,7 @@ export function station(kit: Kit) {
 /** Hamasaki's fish hall: a big open shed with its back to the water. */
 export function fishHall(kit: Kit) {
   const w = 22, d = 10, h = 4.6;
-  kit.box('concrete', '#c3beb1', w + 1, 0.2, d + 1.4, 0, -0.02, 0);
+  kit.lay('concrete', '#c3beb1', w + 1, d + 1.4, 0, 0, { lift: 0.06 });
   for (let i = 0; i < 6; i++) for (const s of [-1, 1]) kit.box('metal', '#6f8790', 0.26, h, 0.26, -w / 2 + (i * w) / 5, h / 2, (s * d) / 2, { solid: true });
   kit.box('corrugated', '#9db4ba', w, h - 1.4, 0.1, 0, h / 2 + 0.7, -d / 2); kit.box('concrete', '#c9c4b7', w, 1.4, 0.2, 0, 0.7, -d / 2, { solid: true });
   for (const s of [-1, 1]) kit.box('corrugated', '#9db4ba', 0.1, h, d, (s * w) / 2, h / 2, 0, { solid: true });
@@ -91,7 +89,7 @@ export function fishHall(kit: Kit) {
 /** Timber, tools, tiles and paint, stacked where you can back a truck up to it. */
 export function depot(kit: Kit) {
   const w = 15, d = 8, h = 4.2;
-  kit.box('concrete', '#a9a69c', 25, 0.3, 9, 0, -0.12, 4.6, { solid: true }); bays(kit, 6, 6.2, 3);
+  lot(kit, { w: 25, d: 9, z: 4.6, of: 'concrete', bays: { n: 3, x: 6, z: 6.2 }, kerb: ['left', 'right'] });
   kit.at(-3.6, 0, -4, 0, () => {
     kit.box('concrete', '#b3ad9f', w + 0.3, 0.6, d + 0.3, 0, -0.14, 0, { solid: true });
     // The front is in pieces, round a little office that serves through a window
@@ -150,69 +148,6 @@ export function earthYard(kit: Kit) {
   for (const x of [-4.6, 6]) { kit.cyl('plain', '#d9562f', 0.03, 0.16, 0.55, x, 0.29, 7.4, { seg: 14 }); kit.box('plain', '#c94c28', 0.38, 0.04, 0.38, x, 0.03, 7.4); kit.cyl('plain', '#f3efe4', 0.085, 0.108, 0.11, x, 0.34, 7.4, { seg: 14 }); }
 }
 
-/** A small petrol station with its canopy lit after dark. */
-export function petrol(kit: Kit) {
-  kit.box('concrete', '#aaa79d', 21, 0.3, 15.5, 0, -0.12, 0.4, { solid: true });
-  kit.at(0, 0, -5.4, 0, () => {
-    around(kit, COUNTERS.petrol!, 0, { w: 8.4, h: 3, d: 4, y: 1.5 }, 'concrete', '#ece8dc', '#2f6b8c'); kit.box('plain', '#2f6b8c', 8.8, 0.5, 4.4, 0, 3.1, 0);
-    sash(kit, 2.5, 1.5, -2.7, 1.6, 2.05, { panes: 2, frame: STEEL }); sash(kit, 1.15, 2.1, -0.55, 1.15, 2.05, { panes: 1, frame: STEEL }); kit.lamp(0, 2, 3, 0.8);
-  });
-  for (const x of [-4.6, 4.6]) kit.cyl('metal', '#e8e6dc', 0.17, 0.17, 4.6, x, 2.3, 2, { seg: 12, solid: true });
-  kit.box('plain', '#f0ede2', 13, 0.7, 7, 0, 4.9, 2); kit.box('plain', '#d9562f', 13.1, 0.28, 7.1, 0, 4.82, 2);
-  for (const x of [-3, 3]) { kit.box('glow', '#fffaf0', 2.6, 0.05, 0.6, x, 4.53, 2); kit.lamp(x, 4.3, 2, 1.3); }
-  board(kit, 'petrol', 'はまさき石油', 0, 4.95, 5.52, 5, '#f0ede2', '#2f6b8c');
-  for (const x of [-2.4, 2.4]) {
-    kit.box('concrete', '#c9c4b7', 1.2, 0.18, 2.6, x, 0.12, 2, { solid: true });
-    kit.box('plain', '#d9562f', 0.7, 1.7, 0.5, x, 1.02, 2, { solid: true }); kit.box('plain', '#24272a', 0.5, 0.3, 0.52, x, 1.55, 2); kit.box('plain', '#f3efe4', 0.72, 0.3, 0.52, x, 1.1, 2);
-    kit.cyl('plain', '#26272a', 0.03, 0.03, 0.9, x + 0.38, 0.9, 2, { seg: 6 });
-  }
-  for (let i = 0; i < 5; i++) kit.cyl('plain', '#26272a', 0.3, 0.3, 0.2, 7.4 + (i > 2 ? 0.7 : 0), 0.12 + (i % 3) * 0.2, -4.2, { seg: 16 });
-  kit.cyl('metal', '#c9ccc6', 0.1, 0.12, 6.6, -9.4, 3.3, 6.6, { seg: 10, solid: true }); kit.at(-9.4, 0, 6.6, Math.PI / 2, () => { for (const r of [0, Math.PI]) kit.at(0, 0, 0, r, () => board(kit, 'petrolTall', '給油', 0, 6, 0.14, 2, '#d9562f', '#fff', 1.2)); });
-}
-
-/** The walls of a shop with an office let into the front of it, `at` off the plot's middle. */
-function around(kit: Kit, c: Counter, at: number, b: { w: number; h: number; d: number; y: number }, mat: 'concrete' | 'corrugated', wall: string, trim: string) {
-  const deep = 1.9, high = 2.5, x = c.x - at, top = b.y + b.h / 2, l = x - c.w / 2 + b.w / 2, r = b.w / 2 - x - c.w / 2, z = (b.d - deep) / 2;
-  kit.box(mat, wall, b.w, b.h, b.d - deep, 0, b.y, -deep / 2, { solid: true });
-  kit.box(mat, wall, l, b.h, deep, -b.w / 2 + l / 2, b.y, z, { solid: true }); kit.box(mat, wall, r, b.h, deep, b.w / 2 - r / 2, b.y, z, { solid: true });
-  kit.box(mat, wall, c.w, top - high, deep, x, (top + high) / 2, z);
-  kit.at(x, 0, b.d / 2, 0, () => office(kit, c, deep, high, wall, trim, mat));
-}
-
-/** Two of them, one on top of the other, full of little plastic eggs. */
-function capsules(kit: Kit, x: number, z: number) {
-  kit.at(x, 0, z, 0, () => {
-    kit.solid(0.62, 1.45, 0.5, 0, 0.75, 0);
-    for (const [k, color] of [[0, '#d5402f'], [1, '#e0a63c']] as const) kit.at(0, 0.06 + k * 0.7, 0, 0, () => {
-      kit.box('plain', color, 0.58, 0.3, 0.46, 0, 0.15, 0); kit.box('plain', color, 0.58, 0.05, 0.46, 0, 0.67, 0); kit.box('plain', color, 0.56, 0.36, 0.03, 0, 0.47, -0.21);
-      for (const s of [-1, 1]) for (const t of [-1, 1]) kit.box('plain', color, 0.03, 0.4, 0.03, s * 0.275, 0.47, t * 0.215);
-      kit.fine(() => { for (let i = 0; i < 24; i++) kit.geo('plain', ['#f3efe4', '#3c78b8', '#d5402f', '#4c9a5c', '#e9b53a', '#d98b80'][(i * 5 + k) % 6], new SphereGeometry(0.052, 8, 6), -0.21 + (i % 5) * 0.105, 0.355 + Math.floor(i / 10) * 0.085, i % 10 < 5 ? 0.12 : 0.01); });
-      kit.cyl('metal', '#d6d9d4', 0.075, 0.075, 0.03, 0.02, 0.17, 0.24, { rx: Math.PI / 2, seg: 18 }); kit.box('metal', '#b9bdb8', 0.12, 0.025, 0.03, 0.02, 0.17, 0.265); kit.box('plain', '#2c2d30', 0.13, 0.1, 0.02, -0.19, 0.1, 0.232); kit.box('plain', '#f6f1e2', 0.12, 0.13, 0.012, 0.2, 0.16, 0.232);
-    });
-    kit.lamp(0, 1.2, 0.8, 0.35);
-  });
-}
-
-/** Open all hours. The brightest thing on the coast after dark. */
-export function konbini(kit: Kit) {
-  const w = 13, d = 7.6, h = 3.5;
-  kit.box('concrete', '#a5a299', 19.5, 0.3, 8.6, 0, -0.12, 3.6, { solid: true }); bays(kit, 0, 5.4, 6, 4);
-  kit.at(0, 0, -4, 0, () => {
-    // Served through a window at the end, so nobody has to park, get out and go in
-    around(kit, COUNTERS.konbini!, 0, { w, h, d, y: h / 2 + 0.1 }, 'concrete', '#e8e5da', '#2f7d5c');
-    const f = d / 2 + 0.05;
-    kit.box('glow', '#fdf8ea', 8.5, 2.1, 0.04, -1.75, 1.35, f); kit.box('glow', '#fdf8ea', 0.75, 2.1, 0.04, 5.65, 1.35, f); for (let i = 0; i <= 5; i++) kit.box('metal', '#c9cdc9', 0.08, 2.3, 0.1, -6 + i * 1.7, 1.35, f + 0.03);
-    capsules(kit, 1.5, f + 0.42);
-    for (let i = 0; i < 6; i++) kit.box('plain', ['#c8574a', '#4d7a8c', '#e0b04a', '#6b8f5a'][i % 4], 0.8, 0.75, 0.03, -5.4 + i * 1.02, 0.7, f + 0.02);
-    kit.box('plain', '#f4f1e6', w + 0.3, 0.95, 0.4, 0, 3.1, f + 0.12); kit.box('plain', '#2f7d5c', w + 0.32, 0.18, 0.42, 0, 3.3, f + 0.12); kit.box('plain', '#d9782f', w + 0.32, 0.12, 0.42, 0, 2.82, f + 0.12);
-    board(kit, 'konbini', 'マルハマ', 0, 3.06, f + 0.34, 3.6, '#f4f1e6', '#2f7d5c', 0.42);
-    for (const x of [-4, 0, 4]) kit.lamp(x, 2, f + 1.6, 1.1);
-    kit.box('metal', '#b4bab6', 2, 0.9, 1.4, 3, h + 0.6, -1);
-    for (let i = 0; i < 3; i++) kit.box('plain', ['#4d7a8c', '#c8574a', '#6b8f5a'][i], 0.55, 0.95, 0.5, -5.5 + i * 0.6, 0.55, f + 0.5);
-  });
-  bicycle(kit, -7.2, 1.4, 0.2, '#b8b4a2'); bench(kit, 7.6, 0.4, 0);
-}
-
 /** Okuyama's one shop: everything from rice crackers to roof nails, and a stove in the corner. */
 export function upStore(kit: Kit) {
   const w = 9.6, d = 6, h = 2.9;
@@ -243,7 +178,7 @@ export function foxShrine(kit: Kit) {
 
 /** A lay-by on the way up to the pass, where the hill drops away: a rail, a map board and the whole valley. */
 export function passView(kit: Kit) {
-  kit.box('concrete', '#b1ab9d', 16, 0.3, 6, 0, -0.12, 2.6, { solid: true }); bays(kit, 2.4, 3, 3, 4.4);
+  lot(kit, { w: 16, d: 6, z: 2.6, bays: { n: 3, x: 2.4, z: 3, long: 4.4 } });
   // Most of the rail. The far end is somebody's job, some day
   for (let i = -4; i <= 2; i++) kit.cyl('timber', '#8a6a4c', 0.08, 0.09, 1.1, i * 1.9, 0.5, -4.8, { seg: 7 });
   for (const y of [0.5, 0.95]) kit.box('timber', '#a07c58', 11.6, 0.11, 0.08, -2, y, -4.8); kit.solid(15.6, 1.2, 0.2, 0, 0.6, -4.8);
@@ -254,7 +189,7 @@ export function passView(kit: Kit) {
 
 /** Two benches, a shower tap and the smell of somebody's sunscreen. */
 export function beachStop(kit: Kit) {
-  kit.box('concrete', '#c4bca8', 16, 0.3, 5.4, 0, -0.12, 3.6, { solid: true });
+  lot(kit, { w: 16, d: 5.4, z: 3.6, of: 'concrete', color: '#c4bca8' });
   for (const s of [-1, 1]) kit.at(s * 4.2, 0, -2.6, 0, () => {
     for (const x of [-1.5, 1.5]) for (const z of [-1.1, 1.1]) kit.box('timber', WOOD, 0.13, 2.4, 0.13, x, 1.2, z, { thin: true });
     kit.box('thatch', '#b89f6c', 3.9, 0.22, 3.1, 0, 2.5, 0); kit.box('timber', '#a07c58', 2.2, 0.07, 0.8, 0, 0.72, 0, { solid: true }); for (const z of [-0.8, 0.8]) kit.box('timber', '#8f6c4b', 2.2, 0.06, 0.34, 0, 0.42, z, { solid: true }); for (const s of [-1, 1]) kit.seat(0, 0.45, s * 0.84, s > 0 ? Math.PI : 0, 2.2, true);

@@ -209,7 +209,7 @@ export function laundry(kit: Kit, x: number, z: number) {
 }
 
 export function vendingMachine(kit: Kit, x: number, z: number, color: string, ry = 0) {
-  kit.at(x, 0, z, ry, () => {
+  kit.stand(x, z, ry, () => {
     kit.box('plain', color, 1, 1.85, 0.72, 0, 0.98, 0, { solid: true });
     kit.box('plain', '#3a3a3c', 0.96, 0.08, 0.66, 0, 0.04, 0);
     kit.box('glow', '#fbfaf2', 0.84, 0.92, 0.03, 0, 1.36, 0.36);
@@ -268,7 +268,7 @@ export function signFace(kit: Kit, mat: BuildMaterial, w: number, h: number, x: 
 }
 
 export function bench(kit: Kit, x: number, z: number, ry: number) {
-  kit.at(x, 0, z, ry, () => {
+  kit.stand(x, z, ry, () => {
     kit.box('plain', '#5f9bb0', 1.7, 0.05, 0.42, 0, 0.44, 0);
     kit.box('plain', '#5f9bb0', 1.7, 0.34, 0.05, 0, 0.74, -0.22, { rx: -0.12 });
     for (const s of [-0.7, 0.7]) kit.box('metal', '#c9ccc8', 0.05, 0.44, 0.38, s, 0.22, 0);

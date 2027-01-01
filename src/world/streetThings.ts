@@ -23,9 +23,11 @@ export function heap(kit: Kit, x: number, y: number, z: number, r: number, n: nu
 export const pots = small((kit: Kit, x: number, z: number, n: number, seed: number = 0) => {
   for (let i = 0; i < n; i++) {
     const s = seed * 7 + i * 5, px = x + i * 0.46, pz = z + (s % 3) * 0.09, h = 0.24 + (s % 4) * 0.05, r = 0.13 + (s % 3) * 0.02, big = s % 3 === 0;
-    kit.cyl('plain', pick(['#a85d3e', '#8f8b7d', '#5a6f78', '#b4714f', '#3f4a4c'], s), r + 0.03, r * 0.78, h, px, h / 2, pz, { seg: 9 });
-    leafy(kit, px, h + (big ? 0.24 : 0.13), pz, big ? 0.27 : 0.19, s);
-    if (s % 4 !== 1) for (let k = 0; k < 5; k++) { const a = k * 1.26 + s, R = big ? 0.17 : 0.11; bloom(kit, pick(BLOOMS, s >> 1), big ? 0.095 : 0.06, px + Math.cos(a) * R, h + (big ? 0.4 : 0.24) + (k % 2) * 0.05, pz + Math.sin(a) * R); }
+    kit.stand(px, pz, 0, () => {
+    kit.cyl('plain', pick(['#a85d3e', '#8f8b7d', '#5a6f78', '#b4714f', '#3f4a4c'], s), r + 0.03, r * 0.78, h, 0, h / 2, 0, { seg: 9 });
+    leafy(kit, 0, h + (big ? 0.24 : 0.13), 0, big ? 0.27 : 0.19, s);
+    if (s % 4 !== 1) for (let k = 0; k < 5; k++) { const a = k * 1.26 + s, R = big ? 0.17 : 0.11; bloom(kit, pick(BLOOMS, s >> 1), big ? 0.095 : 0.06, Math.cos(a) * R, h + (big ? 0.4 : 0.24) + (k % 2) * 0.05, Math.sin(a) * R); }
+    });
   }
 });
 /** Something climbing the wall, or a post. */
@@ -72,12 +74,12 @@ export const sugidama = small((kit: Kit, x: number, y: number, z: number) => { l
 /** Door curtain. */
 export const curtain = small((kit: Kit, n: number, w: number, x: number, y: number, z: number) => { cloth(kit, n, w, w * 0.36, x, y, z); cloth(kit, n, w, w * 0.36, x, y, z - 0.012, Math.PI); kit.cyl('timber', '#7d5f42', 0.018, 0.018, w + 0.2, x, y + w * 0.18, z, { rz: Math.PI / 2, seg: 5 }); });
 /** Folding board on the pavement. */
-export const easel = small((kit: Kit, n: number, x: number, z: number, ry: number = 0) => { kit.at(x, 0, z, ry, () => { for (const s of [-1, 1]) { kit.box('timber', '#5d4431', 0.62, 0.98, 0.027, 0, 0.48, s * 0.16, { rx: -s * 0.24 }); } bill(kit, n, 0.54, 0.68, 0, 0.55, 0.185); }); });
+export const easel = small((kit: Kit, n: number, x: number, z: number, ry: number = 0) => { kit.stand(x, z, ry, () => { for (const s of [-1, 1]) { kit.box('timber', '#5d4431', 0.62, 0.98, 0.027, 0, 0.48, s * 0.16, { rx: -s * 0.24 }); } bill(kit, n, 0.54, 0.68, 0, 0.55, 0.185); }); });
 /** Banner on a pole in a concrete foot. */
-export function banner(kit: Kit, n: number, x: number, z: number, ry = 0) { kit.at(x, 0, z, ry, () => { kit.cyl('concrete', '#a9a498', 0.16, 0.18, 0.1, 0, 0.05, 0, { seg: 9 }); kit.cyl('plain', '#ddd9cc', 0.014, 0.014, 2.3, 0, 1.15, 0, { seg: 5 }); kit.box('plain', '#ddd9cc', 0.5, 0.02, 0.02, 0.24, 2.28, 0); upright(kit, n, 0.46, 1.6, 0.25, 1.46, 0.012); upright(kit, n, 0.46, 1.6, 0.25, 1.46, -0.012, { ry: Math.PI }); }); }
+export function banner(kit: Kit, n: number, x: number, z: number, ry = 0) { kit.stand(x, z, ry, () => { kit.cyl('concrete', '#a9a498', 0.16, 0.18, 0.1, 0, 0.05, 0, { seg: 9 }); kit.cyl('plain', '#ddd9cc', 0.014, 0.014, 2.3, 0, 1.15, 0, { seg: 5 }); kit.box('plain', '#ddd9cc', 0.5, 0.02, 0.02, 0.24, 2.28, 0); upright(kit, n, 0.46, 1.6, 0.25, 1.46, 0.012); upright(kit, n, 0.46, 1.6, 0.25, 1.46, -0.012, { ry: Math.PI }); }); }
 
 export const pushbike = small((kit: Kit, x: number, z: number, ry: number, color: string) => {
-  kit.at(x, 0, z, ry, () => {
+  kit.stand(x, z, ry, () => {
     const rod = (ax: number, ay: number, bx: number, by: number, c = color, r = 0.016, dz = 0) => kit.cyl('plain', c, r, r, Math.hypot(bx - ax, by - ay), (ax + bx) / 2, (ay + by) / 2, dz, { rz: Math.atan2(-(bx - ax), by - ay), seg: 5 });
     for (const s of [-0.5, 0.5]) { kit.geo('plain', '#26282a', new TorusGeometry(0.31, 0.02, 5, 16), s, 0.33, 0); for (const a of [0, 1.05, 2.1]) rod(s - Math.cos(a) * 0.3, 0.33 - Math.sin(a) * 0.3, s + Math.cos(a) * 0.3, 0.33 + Math.sin(a) * 0.3, '#b6bab8', 0.004); }
     rod(-0.5, 0.33, -0.12, 0.3); rod(-0.12, 0.3, -0.2, 0.82); rod(-0.5, 0.33, -0.18, 0.68); rod(-0.12, 0.34, 0.36, 0.72); rod(0.5, 0.33, 0.33, 0.95);
@@ -86,7 +88,7 @@ export const pushbike = small((kit: Kit, x: number, z: number, ry: number, color
   });
 });
 export const moped = small((kit: Kit, x: number, z: number, ry: number, color: string) => {
-  kit.at(x, 0, z, ry, () => {
+  kit.stand(x, z, ry, () => {
     for (const s of [-0.58, 0.6]) { kit.geo('plain', '#222425', new TorusGeometry(0.19, 0.06, 6, 14), s, 0.25, 0); kit.cyl('metal', '#9a9f9c', 0.1, 0.1, 0.06, s, 0.25, 0, { rx: Math.PI / 2, seg: 9 }); }
     kit.box('plain', color, 0.74, 0.3, 0.3, -0.38, 0.52, 0); kit.box('plain', '#2a2626', 0.66, 0.1, 0.28, -0.34, 0.73, 0); kit.box('plain', '#3b3e3f', 0.5, 0.07, 0.3, 0.14, 0.3, 0);
     kit.box('plain', color, 0.1, 0.62, 0.36, 0.43, 0.6, 0, { rz: 0.28 }); kit.box('plain', color, 0.34, 0.06, 0.16, 0.6, 0.48, 0); kit.cyl('metal', '#9a9f9c', 0.03, 0.03, 0.36, 0.33, 0.96, 0, { rz: 0.28, seg: 6 });
@@ -97,18 +99,20 @@ export const moped = small((kit: Kit, x: number, z: number, ry: number, color: s
 });
 /** Boxes of vegetables, or fish on ice. */
 export const display = small((kit: Kit, w: number, x: number, z: number, seed: number, fish: boolean = false) => {
+  kit.stand(x, z, 0, () => {
   const n = Math.round(w / 0.62), tints = fish ? ['#8fa3ae', '#b8c4c8', '#c9775c'] : ['#d8452f', '#5d8f3c', '#5a3a6e', '#e2812f', '#efeee2', '#efc23a'];
   for (let row = 0; row < 2; row++) for (let i = 0; i < n; i++) {
-    const px = x - w / 2 + (i + 0.5) * (w / n), y = 0.42 + (1 - row) * 0.2, pz = z + row * 0.44, c = pick(tints, i * 2 + row * 3 + seed);
+    const px = -w / 2 + (i + 0.5) * (w / n), y = 0.42 + (1 - row) * 0.2, pz = row * 0.44, c = pick(tints, i * 2 + row * 3 + seed);
     kit.box('plain', fish ? '#dfe5e4' : '#b98f5e', w / n - 0.05, 0.13, 0.4, px, y, pz, { rx: 0.22 });
     for (let k = 0; k < 6; k++) kit.geo('plain', c, new SphereGeometry(fish ? 0.06 : 0.075, 6, 4).scale(fish ? 0.7 : 1, 0.8, fish ? 2.2 : 1), px + ((k % 3) - 1) * 0.15, y + 0.09 - (k > 2 ? 0.035 : 0), pz + (k > 2 ? 0.09 : -0.09));
   }
-  kit.box('timber', '#6d4f38', w, 0.34, 0.8, x, 0.17, z + 0.2, { solid: true });
+  kit.box('timber', '#6d4f38', w, 0.34, 0.8, 0, 0.17, 0.2, { solid: true });
+  });
 });
-export const stool = small((kit: Kit, x: number, z: number, c: string = '#3f6f9a') => { kit.seat(x, 0.455, z); kit.cyl('plain', c, 0.17, 0.17, 0.05, x, 0.43, z, { seg: 10 }); kit.cyl('metal', '#9a9f9c', 0.03, 0.12, 0.42, x, 0.21, z, { seg: 7 }); });
-export const crateStack = small((kit: Kit, x: number, z: number, n: number, c: string = '#d8b23c') => { for (let i = 0; i < n; i++) { kit.box('plain', pick([c, c, '#b8432f', '#3f6f5a'], i), 0.44, 0.27, 0.34, x, 0.14 + i * 0.285, z, { ry: (i * 37) % 7 * 0.03 }); kit.box('plain', '#2c2a28', 0.36, 0.02, 0.27, x, 0.28 + i * 0.285, z); } });
+export const stool = small((kit: Kit, x: number, z: number, c: string = '#3f6f9a') => kit.stand(x, z, 0, () => { kit.seat(0, 0.455, 0); kit.cyl('plain', c, 0.17, 0.17, 0.05, 0, 0.43, 0, { seg: 10 }); kit.cyl('metal', '#9a9f9c', 0.03, 0.12, 0.42, 0, 0.21, 0, { seg: 7 }); }));
+export const crateStack = small((kit: Kit, x: number, z: number, n: number, c: string = '#d8b23c') => kit.stand(x, z, 0, () => { for (let i = 0; i < n; i++) { kit.box('plain', pick([c, c, '#b8432f', '#3f6f5a'], i), 0.44, 0.27, 0.34, 0, 0.14 + i * 0.285, 0, { ry: (i * 37) % 7 * 0.03 }); kit.box('plain', '#2c2a28', 0.36, 0.02, 0.27, 0, 0.28 + i * 0.285, 0); } }));
 /** Round red box, still collected twice a day. */
-export function postBox(kit: Kit, x: number, z: number) { kit.cyl('plain', '#c2331f', 0.2, 0.2, 1.05, x, 0.72, z, { seg: 16, thin: true }); kit.cyl('plain', '#a52a1a', 0.24, 0.26, 0.2, x, 0.1, z, { seg: 16 }); kit.geo('plain', '#c2331f', new SphereGeometry(0.24, 14, 6, 0, 6.29, 0, 1.57).scale(1, 0.6, 1), x, 1.25, z); kit.box('plain', '#1e1b1a', 0.22, 0.035, 0.03, x, 1.08, z + 0.19); }
+export function postBox(kit: Kit, x: number, z: number) { kit.stand(x, z, 0, () => { kit.cyl('plain', '#c2331f', 0.2, 0.2, 1.05, 0, 0.72, 0, { seg: 16, thin: true }); kit.cyl('plain', '#a52a1a', 0.24, 0.26, 0.2, 0, 0.1, 0, { seg: 16 }); kit.geo('plain', '#c2331f', new SphereGeometry(0.24, 14, 6, 0, 6.29, 0, 1.57).scale(1, 0.6, 1), 0, 1.25, 0); kit.box('plain', '#1e1b1a', 0.22, 0.035, 0.03, 0, 1.08, 0.19); }); }
 export const bamboo = small((kit: Kit, w: number, h: number, x: number, y: number, z: number) => { for (let i = 0; i < Math.round(h / 0.09); i++) kit.box('timber', i % 7 === 3 ? '#7d6a3e' : '#c0a765', w, 0.075, 0.02, x, y - i * 0.09, z + i * 0.035); });
 /** Striped pole, always turning somewhere. */
 export const barber = small((kit: Kit, x: number, y: number, z: number) => { kit.cyl('glow', '#f3f3ee', 0.1, 0.1, 0.8, x, y, z, { seg: 10 }); for (let i = 0; i < 6; i++) kit.geo('plain', i % 2 ? '#c4362c' : '#2f5fa0', new TorusGeometry(0.1, 0.022, 4, 10).rotateX(Math.PI / 2 + 0.6), x, y - 0.33 + i * 0.13, z); for (const s of [-1, 1]) kit.cyl('metal', '#c3c8c4', 0.13, 0.13, 0.1, x, y + s * 0.45, z, { seg: 10 }); });
@@ -118,9 +122,9 @@ export const cat = small((kit: Kit, x: number, y: number, z: number, ry: number,
   const [a, b] = pick(FUR, n); moggy(kit, x, y, z, ry, a, b, n, asleep);
 });
 /** Open gutter along the front with a plank or a slab over it wherever someone needs to cross. */
-export const gutterRun = small((kit: Kit, w: number, z: number, wood: boolean, seed: number) => {
+export const gutterRun = small((kit: Kit, w: number, z: number, wood: boolean, seed: number) => kit.lie(() => {
   kit.box('concrete', '#a7a296', w, 0.16, 0.12, 0, 0.02, z - 0.22); kit.box('concrete', '#a7a296', w, 0.16, 0.12, 0, 0.02, z + 0.22); kit.box('plain', '#24282a', w, 0.027, 0.34, 0, 0.005, z);
   for (let x = -w / 2 + 0.45, i = 0; x < w / 2 - 0.3; x += wood ? 1.15 : 0.62, i++) if ((i + seed) % (wood ? 3 : 7) !== 1) { if (wood) kit.box('planks', pick(['#8f8271', '#7a6c5b', '#a08f79'], i + seed), 0.95, 0.06, 0.62, x, 0.13, z, { ry: ((i * 7 + seed) % 5 - 2) * 0.02 }); else kit.box('concrete', pick(['#b5b0a4', '#a9a498', '#bdb8ab'], i + seed), 0.59, 0.06, 0.42, x, 0.085, z); }
-});
+}));
 
 export const poster = bill;
