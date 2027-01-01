@@ -21,10 +21,10 @@ function carve(form: Form, min: V3, max: V3, cell: number, tall: number): Carvin
   return { geo, tone };
 }
 /** Put a copy of one down. Left- and right-handed pairs are the same carving, mirrored. */
-function set(kit: Kit, color: string, { geo, tone }: Carving, size: number, flip = false) {
+function set(kit: Kit, color: string, { geo, tone }: Carving, size: number, flip = false, mat: 'concrete' | 'plain' = 'concrete', patch?: (x: number, y: number, z: number) => string | undefined) {
   const g = geo.clone().scale(flip ? -size : size, size, size);
   if (flip) { const i = g.index!.array as Uint16Array; for (let k = 0; k < i.length; k += 3) { const t = i[k]; i[k] = i[k + 1]; i[k + 1] = t; } }
-  kit.geo('concrete', color, g);
+  kit.geo(mat, color, g, 0, 0, 0, { tone: patch });
   const c = g.attributes.color; for (let i = 0; i < tone.length; i++) c.setXYZ(i, c.getX(i) * tone[i], c.getY(i) * tone[i], c.getZ(i) * tone[i]);
 }
 
@@ -157,5 +157,30 @@ export function house(kit: Kit, x: number, y: number, z: number, k = 1) {
     }
     kit.box('plain', '#3f4744', 1.08 * k, 0.07 * k, 0.1 * k, 0, 1.05 * k, 0);
     kit.cyl('plain', '#d8c07c', 0.022 * k, 0.022 * k, 0.6 * k, 0, 0.64 * k, 0.26 * k, { rz: Math.PI / 2, seg: 8 }); for (const s of [-0.18, 0, 0.18]) kit.box('plain', '#fbfaf4', 0.05 * k, 0.11 * k, 0.008, s * k, 0.575 * k, 0.265 * k);
+  });
+}
+
+// Not stone, but made the same way: cats, sitting up with their tails round their feet, or asleep in a ring
+const sitting = blend(0.03,
+  blend(0.05, ball([0, 0.1, -0.055], [0.085, 0.1, 0.095]), limb([0, 0.13, -0.03], [0, 0.235, 0.035], 0.07, 0.05)),
+  pair(blend(0.018, limb([0.032, 0.18, 0.06], [0.03, 0.03, 0.085], 0.027, 0.018), ball([0.03, 0.014, 0.1], [0.02, 0.015, 0.028]))), pair(ball([0.062, 0.065, -0.015], [0.036, 0.06, 0.062])),
+  limb([0.02, 0.025, -0.15], [0.1, 0.02, -0.09], 0.02, 0.02), limb([0.1, 0.02, -0.09], [0.112, 0.018, 0.03], 0.02, 0.018), limb([0.112, 0.018, 0.03], [0.05, 0.016, 0.125], 0.018, 0.013));
+const face = (x: number, y: number, z: number, turn = 0): Form => {
+  const c = Math.cos(turn), s = Math.sin(turn), f = blend(0.016, ball([0, 0, 0], [0.056, 0.048, 0.05]), ball([0, -0.014, 0.042], [0.026, 0.019, 0.02]), pair(ball([0.026, -0.016, 0.018], [0.026, 0.022, 0.026])), pair(limb([0.033, 0.03, -0.004], [0.041, 0.073, -0.01], 0.02, 0.004)));
+  return (px, py, pz) => { const a = px - x, b = pz - z; return f(a * c - b * s, py - y, a * s + b * c); };
+};
+const ring = blend(0.03, blend(0.04, limb([-0.085, 0.07, -0.03], [0.03, 0.078, -0.085], 0.066, 0.07), limb([0.03, 0.078, -0.085], [0.1, 0.062, 0], 0.07, 0.055)), limb([-0.1, 0.055, -0.01], [-0.06, 0.05, 0.075], 0.055, 0.04), limb([0.1, 0.05, 0.01], [0.075, 0.04, 0.08], 0.045, 0.03), limb([-0.1, 0.025, 0.05], [-0.02, 0.02, 0.125], 0.022, 0.02), limb([-0.02, 0.02, 0.125], [0.09, 0.018, 0.115], 0.02, 0.012));
+const CATS = {
+  up: () => keep('cat-up', () => carve(blend(0.02, sitting, face(0, 0.3, 0.058)), [-0.11, -0.005, -0.19], [0.15, 0.4, 0.16], 0.0215, 0.4)),
+  down: () => keep('cat-down', () => carve(blend(0.02, ring, face(0.03, 0.085, 0.065, 0.5)), [-0.19, -0.005, -0.18], [0.18, 0.18, 0.17], 0.0225, 0.2)),
+};
+/** `a` is most of it and `b` is wherever it has patches. */
+export function cat(kit: Kit, x: number, y: number, z: number, ry: number, a: string, b: string, n: number, asleep: boolean) {
+  kit.at(x, y, z, ry, () => {
+    const blot = (px: number, py: number, pz: number) => Math.sin(px * 31 + n * 2.1) + Math.sin(py * 27 + n) + Math.sin(pz * 24 + n * 3.7) > 0.55;
+    set(kit, a, asleep ? CATS.down() : CATS.up(), 1, n % 2 === 1, 'plain', (px, py, pz) => (blot(px, py, pz) && !(py < 0.05 && pz > 0.06 && !asleep) ? b : undefined));
+    if (asleep) return;
+    for (const s of [-1, 1]) { kit.geo('plain', '#c9b24a', new SphereGeometry(0.0095, 8, 6).scale(1, 1, 0.5), s * 0.021, 0.306, 0.1, { ry: s * 0.35 }); kit.geo('plain', '#1b1a18', new SphereGeometry(0.0075, 7, 5).scale(0.5, 1, 0.5), s * 0.0215, 0.306, 0.1032, { ry: s * 0.35 }); }
+    kit.geo('plain', '#b9776c', new SphereGeometry(0.006, 7, 5).scale(1.2, 0.8, 0.8), 0, 0.293, 0.12);
   });
 }

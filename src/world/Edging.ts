@@ -2,6 +2,7 @@ import { SphereGeometry, type Vector3 } from 'three';
 import { seeded } from '../core/math';
 import { bloom, clippedPine, GREENS, hedge, leafy } from './greenery';
 import { Kit, type Mould } from './Kit';
+import { boulder } from './lumps';
 import { rectDistance } from './Land';
 import type { XZ } from './layout';
 import { upright } from './signs';
@@ -27,7 +28,7 @@ const PIECES: Record<string, (kit: Kit, n: number) => void> = {
   crates(k, n) { crateStack(k, -0.9, 0, 4, '#e2ddcf'); crateStack(k, -0.4, 0.1, 2, '#5f8fa3'); crateStack(k, 0.15, 0, 3); k.cyl('plain', '#4a7f96', 0.3, 0.27, 0.86, 0.85, 0.43, 0, { seg: 14, solid: true }); if (n % 2) cat(k, -0.38, 0.58, 0.1, 0.3, n); },
   bench(k, n) { k.box('timber', '#8f6c4b', 1.9, 0.08, 0.44, 0, 0.46, 0, { solid: true }); k.seat(0, 0.5, 0, 0, 1.9); k.box('timber', '#8f6c4b', 1.9, 0.3, 0.05, 0, 0.8, -0.24, { rx: -0.12 }); for (const s of [-0.75, 0.75]) k.box('timber', '#6d5340', 0.08, 0.46, 0.4, s, 0.22, 0); if (n % 3 === 0) cat(k, 0.5, 0.5, 0, 0.6, n, true); pots(k, 1.12, 0, 1, n); },
   bikes(k, n) { pushbike(k, -0.5, 0, 0.12, pick(['#3e6f7e', '#8c3b34', '#b8b4a2'], n)); pushbike(k, 0.6, 0.12, 0.05, '#4d6a4a'); stool(k, 1.15, -0.2); },
-  pine(k, n) { clippedPine(k, 0, -0.5, 3.1, n); for (let i = 0; i < 5; i++) k.geo('stone', pick(['#9d998c', '#8b877a'], i), new SphereGeometry(0.24, 7, 5).scale(1.2, 0.8, 1), -1 + i * 0.5, 0.08, 0.2); },
+  pine(k, n) { clippedPine(k, 0, -0.5, 3.1, n); for (let i = 0; i < 5; i++) boulder(k, pick(['#aaa698', '#98948a'], i), 0.62, 0.42, 0.5, -1 + i * 0.5, 0.08, 0.2, i + n, i, 0, 2); },
   flags(k, n) { // hoisted when the boats come home full
     k.cyl('timber', '#b9a784', 0.035, 0.05, 6, 0, 3, 0, { seg: 7, thin: true });
     for (let i = 0; i < 2; i++) for (const s of [-1, 1]) upright(k, pick([25, 12, 23, 24], n + i), 0.95, 2.1, 0.52, 4.75 - i * 2.2, s * 0.012, { ry: s < 0 ? Math.PI : 0 }); pots(k, -0.9, 0.1, 3, n);

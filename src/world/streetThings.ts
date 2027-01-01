@@ -1,4 +1,5 @@
 import { CylinderGeometry, IcosahedronGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { cat as moggy } from './Statues';
 import { bloom, climber, leafy } from './greenery';
 import type { Kit } from './Kit';
 import { bill, cloth, upright } from './signs';
@@ -15,7 +16,7 @@ const small = <A extends unknown[]>(fn: (kit: Kit, ...a: A) => void) => (kit: Ki
 export function heap(kit: Kit, x: number, y: number, z: number, r: number, n: number, color: string) {
   const g = new IcosahedronGeometry(r, 2), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const a = p.getX(i) / r, b = p.getY(i) / r, c = p.getZ(i) / r, k = 1 + Math.sin(a * 5 + n) * Math.cos(c * 6 + n * 2) * 0.13 + Math.sin(b * 9 + n * 3 + a * 4) * 0.06, h = p.getY(i) * k * 0.86; p.setXYZ(i, p.getX(i) * k * (h < 0 ? 1.15 : 1), h < 0 ? h * 0.5 : h, p.getZ(i) * k * (h < 0 ? 1.15 : 1)); }
-  g.computeVertexNormals(); kit.geo('thatch', color, g, x, y, z);
+  g.computeVertexNormals(); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) * 2 + p.getY(i), p.getZ(i) * 2 + p.getY(i)); kit.geo('netting', color, g, x, y, z);
 }
 
 /** Pots in a line, no two alike: hydrangeas, ferns, something tall that has got away. */
@@ -114,13 +115,7 @@ export const barber = small((kit: Kit, x: number, y: number, z: number) => { kit
 const FUR = [['#e8e0d2', '#c98a4c'], ['#33302e', '#33302e'], ['#c98a4c', '#e8e0d2'], ['#8d8a83', '#5c5a55'], ['#efe9dd', '#33302e']];
 /** Cats keep their own hours. */
 export const cat = small((kit: Kit, x: number, y: number, z: number, ry: number, n: number = 0, asleep: boolean = false) => {
-  const [a, b] = pick(FUR, n);
-  kit.at(x, y, z, ry, () => {
-    if (asleep) { kit.geo('plain', a, new SphereGeometry(0.17, 10, 7).scale(1.25, 0.58, 1), 0, 0.09, 0); kit.geo('plain', b, new SphereGeometry(0.085, 8, 6), 0.13, 0.1, 0.1); kit.geo('plain', b, new TorusGeometry(0.15, 0.028, 5, 10, 2.6).rotateX(Math.PI / 2), 0, 0.05, 0.03); }
-    else { kit.geo('plain', a, new SphereGeometry(0.12, 9, 7).scale(0.85, 1.35, 1), 0, 0.15, -0.02); kit.geo('plain', a, new SphereGeometry(0.075, 8, 6), 0, 0.2, 0.05); kit.geo('plain', b, new SphereGeometry(0.085, 9, 7), 0, 0.35, 0.06); for (const s of [-1, 1]) { kit.cyl('plain', a, 0.022, 0.026, 0.2, s * 0.05, 0.1, 0.09, { seg: 6 }); } kit.geo('plain', b, new TorusGeometry(0.11, 0.022, 5, 9, 2.4).rotateX(Math.PI / 2), 0.08, 0.03, -0.1); }
-    const hx = asleep ? 0.13 : 0, hy = asleep ? 0.17 : 0.43, hz = asleep ? 0.1 : 0.06;
-    for (const s of [-1, 1]) kit.cyl('plain', b, 0.002, 0.03, 0.06, hx + s * 0.045, hy, hz, { seg: 4 });
-  });
+  const [a, b] = pick(FUR, n); moggy(kit, x, y, z, ry, a, b, n, asleep);
 });
 /** Open gutter along the front with a plank or a slab over it wherever someone needs to cross. */
 export const gutterRun = small((kit: Kit, w: number, z: number, wood: boolean, seed: number) => {

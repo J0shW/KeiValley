@@ -9,7 +9,10 @@ import type { BuildMaterial } from './materials';
  * the `head` and `tail` materials given, so that parked ones can be left dark.
  */
 export type VehicleKind = 'hatch' | 'kvan' | 'sedan' | 'taxi' | 'ktruck' | 'lorry' | 'bus' | 'motorbike' | 'scooter';
-export interface Build { color: string; head: BuildMaterial; tail: BuildMaterial; wheels: boolean; seed?: number }
+export interface Build {
+  /** For a bus: below the windows, and the stripe. */
+  skirt?: string; band?: string;
+  color: string; head: BuildMaterial; tail: BuildMaterial; wheels: boolean; seed?: number }
 type P = [z: number, y: number];
 interface Plan { L: number; W: number; H: number; r: number; axles: [front: number, rear: number]; colors: string[] }
 

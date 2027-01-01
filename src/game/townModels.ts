@@ -1,6 +1,7 @@
 import { SphereGeometry } from 'three';
 import { seeded } from '../core/math';
-import { busStop, laundry, netPile, pottedPlants, signFace, vendingMachine } from '../world/Buildings';
+import { busStop, laundry, pottedPlants, signFace, vendingMachine } from '../world/Buildings';
+import { netPile } from '../world/lumps';
 import { bicycle } from '../world/Details';
 import type { Kit } from '../world/Kit';
 import { QUAY, site } from '../world/layout';

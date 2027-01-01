@@ -4,6 +4,7 @@ import { SphereGeometry } from 'three';
 import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, vendingMachine, WOOD } from './Buildings';
 import { bicycle, downpipe, gasBottles, weeds, woodpile } from './Details';
 import type { Kit } from './Kit';
+import { boulder } from './lumps';
 import { heapShape, heapSize } from '../vehicle/earth';
 import { registerSign } from './materials';
 import { signTexture } from './textures';
@@ -122,7 +123,7 @@ export function earthYard(kit: Kit) {
   const mound = (x: number, z: number, r: number, h: number) => { const g = heapShape(1, Math.round(r * 90), () => 0), k = heapSize(1); g.scale(r / k.r, h / k.h, (r * 0.86) / k.r); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r / k.r, uv.getY(i) * r / k.r); kit.geo('soil', '#efe4d6', g, x, -0.02, z); };
   mound(-6.4, -4.7, 2.9, 1.8); mound(-8.7, -6.2, 2.6, 1.4); mound(-4, -7, 2.4, 1.05);
   kit.solid(3.4, 1.6, 2.8, -6.6, 0.5, -5); kit.solid(3, 1.2, 2.4, -8.7, 0.3, -6.3); kit.solid(2.6, 0.9, 2, -4, 0.2, -7.1);
-  kit.geo('stone', '#b9b0a0', new SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.9, 0.8, 1.65), 9, -0.06, -6.2); kit.solid(2.2, 0.9, 1.8, 9, 0.2, -6.2);
+  boulder(kit, '#b9b0a0', 3.4, 2, 3, 9, 0.1, -6.2, 3); boulder(kit, '#aaa294', 1.3, 0.9, 1.1, 10.6, 0.12, -4.9, 8); boulder(kit, '#b3ab9c', 0.8, 0.6, 0.7, 7.3, 0.1, -5, 11, 0, 0, 2); kit.solid(2.2, 0.9, 1.8, 9, 0.2, -6.2);
   // Old sleepers along the sides
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) kit.box('timber', i % 2 ? '#5a4636' : '#665040', 0.24, 0.24, 2.4, s * 11.8, 0.1, -7 + i * 2.6, { solid: true, ry: 0.03 * (i % 3 - 1) });
   kit.at(7.4, 0, -4, -0.22, () => {

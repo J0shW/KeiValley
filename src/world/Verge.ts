@@ -6,6 +6,9 @@ import type { XZ } from './layout';
 import { registerSign } from './materials';
 import { wide } from './signs';
 import type { Road } from './Road';
+import { boulder, paperStreamer, strawRope, tie } from './lumps';
+import { CARS } from './cars';
+import { climber, leafy } from './greenery';
 import { hang, utilityPole, type Wire } from './Roadside';
 import { sweep, type Feature } from './Spans';
 import { wayTo, type Place } from './Signposts';
@@ -254,22 +257,28 @@ function honestyStand(kit: Kit) {
   signFace(kit, registerSign('honesty', signTexture('ナス 百円', { bg: '#fbf6e6', fg: '#4a2f5c', w: 384, h: 160 })), 0.95, 0.4, 0, 1.55, -0.38);
 }
 /** It broke down here in 1974, and the forest has been getting on with it. */
-function oldBus(kit: Kit) {
-  kit.at(0, -0.35, -2.4, 0.08, () => {
-    kit.box('plain', '#9fb3a4', 7.2, 1.05, 2.2, 0, 0.95, 0, { solid: true, rz: 0.03 }); kit.box('plain', '#d9d2ba', 7.1, 1.0, 2.14, 0, 1.95, 0, { solid: true, rz: 0.03 }); kit.box('plain', '#b8b6a2', 7, 0.16, 2.06, 0, 2.5, 0, { rz: 0.03 });
-    for (let i = 0; i < 6; i++) kit.box('plain', i === 3 ? '#1f2a28' : '#3f5552', 0.86, 0.6, 2.2, -2.8 + i * 1.08, 1.98 + (-2.8 + i * 1.08) * 0.03, 0);
-    kit.box('plain', '#8a5a3c', 7.24, 0.12, 2.24, 0, 0.55, 0, { rz: 0.03 }); for (const x of [-2.3, 2.3]) kit.cyl('plain', '#2b2c2c', 0.42, 0.42, 2.26, x, 0.42, 0, { rx: Math.PI / 2, seg: 16 });
-    signFace(kit, registerSign('oldbus', signTexture('奥山', { bg: '#efe8d2', fg: '#3b4a4a', w: 256, h: 96 })), 0.8, 0.3, -2.7, 2.38, 1.13);
-    for (let i = 0; i < 34; i++) { const a = i * 2.4, x = Math.sin(a * 1.7) * 3.6, side = i % 2 ? 1.25 : -1.25; for (let k = 0; k < 4; k++) kit.at(x, 0.35, side, a + k * 1.5, () => kit.geo('plain', ['#4e7d3a', '#5e8f45', '#3f6a33'][(i + k) % 3], new SphereGeometry(1, 6, 4).scale(0.4, 0.015, 0.09), 0.28, 0.18, 0, { rz: 0.6 })); }
-    for (let i = 0; i < 9; i++) kit.geo('plain', i % 2 ? '#5e8f45' : '#4a7538', new SphereGeometry(0.4 + (i % 3) * 0.14, 8, 5).scale(1.4, 0.22, 1), -3 + i * 0.75, 2.62 + (-3 + i * 0.75) * 0.03, Math.sin(i * 2) * 0.6);
+export function oldBus(kit: Kit) {
+  kit.at(0, -0.42, -2.6, Math.PI / 2 + 0.08, () => {
+    // Same bus as the one that still runs, a long time ago: on its rims, paint gone to chalk, and moss along the gutters
+    CARS.bus(kit, { color: '#cfc9b2', skirt: '#8fa596', band: '#9a7a5e', wheels: true, head: 'auto', tail: 'auto' } as never); kit.solid(2.3, 2.9, 8.6, 0, 1.5, 0);
+    for (let i = 0; i < 16; i++) { const z = -3.9 + i * 0.52, s = i % 2 ? 1 : -1; kit.box('timber', ['#7d4a2e', '#8f5a38', '#6b4230'][i % 3], 0.012, 0.1 + (i % 4) * 0.07, 0.2 + (i % 3) * 0.16, s * 1.122, 0.5 + (i % 3) * 0.06, z); }
+    signFace(kit, registerSign('oldbus', signTexture('奥山', { bg: '#efe8d2', fg: '#3b4a4a', w: 256, h: 96 })), 0.9, 0.26, 0, 2.64, 4.17);
+    for (let i = 0; i < 17; i++) leafy(kit, Math.sin(i * 2.3) * 0.75, 2.93 + (i % 3) * 0.03, -4 + i * 0.47, 0.3 + (i % 4) * 0.08, i, ['#6b8a48', '#7f9a55', '#5c7a40'][i % 3]);
   });
+  // Up the back corner and along the side, and bracken all round its feet
+  for (const [x, n] of [[3.55, 2], [2.5, 5], [-1.1, 7], [-3.2, 4]]) climber(kit, x, -1.42, 1.9 + (n % 3) * 0.45, n, '#739447');
+  for (let i = 0; i < 20; i++) leafy(kit, -4.5 + (i % 10) * 0.98, 0.12 + (i % 3) * 0.08, i < 10 ? -1.1 + Math.sin(i * 2) * 0.25 : -4.1 + Math.sin(i) * 0.3, 0.34 + (i % 4) * 0.08, i, ['#6f9144', '#84a254', '#5e7f3b'][i % 3]);
 }
 /** Two boulders and the rope between them. */
 function marriedRocks(kit: Kit) {
-  kit.geo('stone', '#8d877a', new SphereGeometry(1.25, 12, 9).scale(1, 1.35, 0.95), -1.5, 0.9, -0.8); kit.solid(2, 2.6, 1.9, -1.5, 1, -0.8);
-  kit.geo('stone', '#9a9486', new SphereGeometry(0.75, 11, 8).scale(1, 1.3, 1), 1.5, 0.55, -0.6, { rz: 0.16 }); kit.solid(1.2, 1.6, 1.2, 1.5, 0.6, -0.6);
-  for (let i = 0; i < 12; i++) { const t = i / 11; kit.cyl('plain', i % 2 ? '#d9c48e' : '#cdb67c', 0.075, 0.075, 0.27, -0.75 + t * 1.85, 1.72 - t * 0.5 - Math.sin(t * Math.PI) * 0.28, -0.35, { rz: Math.PI / 2 + 0.25 - Math.cos(t * Math.PI) * 0.4, seg: 8 }); }
-  for (const t of [0.3, 0.5, 0.7]) kit.box('plain', '#f7f4ea', 0.13, 0.36, 0.02, -0.75 + t * 1.85, 1.28 - t * 0.5, -0.33);
+  const he = boulder(kit, '#a39c8e', 2.7, 3.7, 2.4, -1.6, 1.05, -0.8, 21, 0.3, 0, 4); kit.solid(2, 2.6, 1.9, -1.5, 1, -0.8);
+  const she = boulder(kit, '#aea799', 1.6, 2.1, 1.5, 1.5, 0.6, -0.6, 26, 1, -0.1); kit.solid(1.2, 1.6, 1.2, 1.5, 0.6, -0.6);
+  boulder(kit, '#99937f', 1.2, 0.7, 1, -0.1, 0.1, -1.3, 31, 0, 0, 2); boulder(kit, '#a39c8e', 0.7, 0.45, 0.6, -3.1, 0.08, 0.2, 33, 0, 0, 2); boulder(kit, '#aea799', 0.6, 0.4, 0.5, 2.6, 0.08, 0, 35, 0, 0, 2);
+  // Round the big one, across, and round the small one
+  tie(kit, he, -1.55, 1.75, -0.8, 0.085); tie(kit, she, 1.5, 1.05, -0.6, 0.07);
+  const rope = strawRope(kit, new Vector3(-0.56, 1.75, -0.62), new Vector3(0.86, 1.08, -0.45), 0.3, 0.1);
+  for (const t of [0.22, 0.5, 0.78]) { const p = rope.getPointAt(t); for (const s of [0, Math.PI]) paperStreamer(kit, p.x, p.y - 0.08, p.z + (s ? -0.1 : 0.1), s, 1.7); }
+  for (const t of [0.36, 0.64]) { const p = rope.getPointAt(t); kit.cyl('thatch', '#cdb67c', 0.018, 0.05, 0.3, p.x, p.y - 0.2, p.z, { seg: 7 }); }
 }
 /** A penny telescope. */
 function viewer(kit: Kit, x: number, z: number) {

@@ -2,6 +2,7 @@ import { CapsuleGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { bench, body, gable, pent, pottedPlants, sash, signFace, TILE, torii, WOOD } from './Buildings';
 import { bicycle, doorway, downpipe, gasBottles, letterbox, meter, waterButt, weeds, woodpile } from './Details';
 import type { Kit } from './Kit';
+import { boulder } from './lumps';
 import { registerSign } from './materials';
 import { signTexture } from './textures';
 import { lantern, noren } from './VillageBuildings';
@@ -104,7 +105,7 @@ export function onsen(kit: Kit) {
   });
   // Pool walled with boulders and a bamboo screen
   kit.at(7.4, 0, -1.6, 0, () => {
-    for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283, r = 0.55 + ((i * 7) % 5) * 0.09, g = new SphereGeometry(r, 10, 8).scale(1.1, 0.75, 1); kit.geo('stone', ['#97928a', '#aaa498', '#837f78'][i % 3], g, Math.cos(a) * 3.5, 0.18, Math.sin(a) * 2.9, { ry: i }); }
+    for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283, r = 0.55 + ((i * 7) % 5) * 0.09; boulder(kit, ['#a7a298', '#b6b0a2', '#938f86'][i % 3], r * 2.3, r * 1.7, r * 2, Math.cos(a) * 3.5, 0.16, Math.sin(a) * 2.9, i, i, 0, 2); }
     kit.cyl('glass', '#a9d3cf', 1, 1, 0.03, 0, 0, 0, { seg: 4 });
     for (const s of [-1, 1]) kit.solid(7.4, 0.9, 0.9, 0, 0.3, s * 2.9);
     for (const s of [-1, 1]) kit.solid(0.9, 0.9, 5.4, s * 3.5, 0.3, 0);

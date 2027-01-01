@@ -1,6 +1,7 @@
-import { BufferAttribute, BufferGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, LatheGeometry, SphereGeometry, TorusGeometry, Vector2 } from 'three';
 import { bicycle, doorway, downpipe, eaves, gasBottles, gutter, letterbox, meter, tapAndHose, waterButt, weeds, woodpile } from './Details';
 import { bloom, leafy } from './greenery';
+import { netPile } from './lumps';
 import type { Kit } from './Kit';
 import type { Site } from './layout';
 import { registerSign, type BuildMaterial } from './materials';
@@ -294,12 +295,12 @@ export function coop(kit: Kit) {
   for (const s of [-1, 1]) downpipe(kit, s * (w / 2 - 0.2), h - 0.1, d / 2 + 0.14, 0.4);
 }
 
-export function netPile(kit: Kit, x: number, z: number, r: number) {
-  kit.geo('stone', '#5f8f86', new SphereGeometry(r, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.42, 0.85), x, 0, z);
-  for (let i = 0; i < 9; i++) {
-    const a = i * 0.72;
-    kit.geo('plain', i % 3 ? '#e8743b' : '#f2ede0', new SphereGeometry(0.12, 9, 7).scale(1, 1, 1.3), x + Math.cos(a) * r * 0.75, 0.2 + (i % 2) * 0.1, z + Math.sin(a) * r * 0.62);
-  }
+/** Rolled up by machine: wound straw at the ends, and tied round with twine. */
+function strawBale(kit: Kit, x: number, y: number, z: number, n: number) {
+  const g = new LatheGeometry([[0, 0.43], [0.1, 0.45], [0.38, 0.46], [0.445, 0.42], [0.46, 0.3], [0.455, 0], [0.46, -0.3], [0.445, -0.42], [0.38, -0.46], [0.1, -0.45], [0, -0.43]].map(([a, b]) => new Vector2(a, b)).reverse(), 26), p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), r = Math.hypot(p.getX(i), p.getZ(i)), h = p.getY(i), k = 1 + Math.sin(a * 9 + h * 11 + n) * 0.012 + Math.sin(a * 2 + n) * 0.02; p.setXYZ(i, p.getX(i) * k, h, p.getZ(i) * k); uv.setXY(i, (a / Math.PI) * 1.4, Math.abs(h) > 0.4 ? r * 3 : h * 1.2); }
+  const shade = new Float32Array(p.count); for (let i = 0; i < p.count; i++) shade[i] = 0.84 + 0.16 * Math.sin(Math.atan2(p.getZ(i), p.getX(i)) * 23 + p.getY(i) * 31 + n); g.setAttribute('shade', new BufferAttribute(shade, 1)); g.computeVertexNormals(); kit.geo('plain', ['#d9bd78', '#cfae66', '#dcc486'][n % 3], g, x, y, z, { rx: Math.PI / 2, ry: n * 0.07 });
+  kit.fine(() => { for (const s of [-0.24, 0, 0.24]) kit.geo('plain', '#e9e2cc', new TorusGeometry(0.463, 0.006, 4, 26), x, y, z + s); for (let t = 0; t < 3; t++) kit.geo('plain', '#a98a4c', new TorusGeometry(0.11 + t * 0.11, 0.008, 4, 22), x, y, z + 0.455); });
 }
 
 /** Big old thatched farmhouse with a mossy, steep roof. */
@@ -352,7 +353,7 @@ export function barn(kit: Kit) {
     for (const s of [-1, 1]) kit.box('planks', '#7d5b42', 0.12, h, d, (s * w) / 2, h / 2, 0, { solid: true });
     for (const x of [-w / 2, 0, w / 2]) kit.box('timber', DARK, 0.18, h, 0.18, x, h / 2, d / 2, { solid: true });
     gable(kit, { w, d, y: h, rise: 1.5, over: 0.7, tile: '#a9583f', mat: 'corrugated', wall: 'planks', wallColor: '#7d5b42' });
-    for (let i = 0; i < 6; i++) kit.cyl('plain', '#d9b964', 0.45, 0.45, 0.9, -3 + (i % 3) * 0.95, 0.46 + Math.floor(i / 3) * 0.8, -2.1, { rx: Math.PI / 2, seg: 14 }); // straw bales
+    for (let i = 0; i < 6; i++) strawBale(kit, -3 + (i % 3) * 0.95 + Math.floor(i / 3) * 0.05, 0.46 + Math.floor(i / 3) * 0.84, -2.1, i);
     kit.solid(2.9, 1.6, 0.9, -2, 0.8, -2.1);
     for (let i = 0; i < 4; i++) kit.cyl('timber', '#8a6a48', 0.025, 0.025, 1.7, 2 + i * 0.35, 0.9, -2.8, { rx: 0.12, seg: 5 });
   });
@@ -373,7 +374,7 @@ export function greenhouse(kit: Kit) {
     kit.box('plain', '#6f5236', 0.8, 0.2, len - 1.5, row * 1.6, 0.08, 0);
     for (let i = 0; i < 12; i++) {
       const z = -6 + i * 1.1;
-      kit.geo('plain', '#4f8538', new SphereGeometry(0.34, 7, 6).scale(1, 1.7, 1), row * 1.6, 0.75, z);
+      for (const [y, r] of [[0.48, 0.3], [0.92, 0.34], [1.3, 0.25]]) leafy(kit, row * 1.6, y, z, r, i + Math.round(y * 9), '#6a9a48'); kit.cyl('timber', '#a58d55', 0.012, 0.012, 1.7, row * 1.6, 0.85, z, { seg: 5 });
       for (let k = 0; k < 3; k++) kit.geo('plain', '#dc4a34', new SphereGeometry(0.07, 6, 5), row * 1.6 + Math.cos(k * 2.3 + i) * 0.32, 0.5 + k * 0.28, z + Math.sin(k * 2.3 + i) * 0.3);
     }
   }

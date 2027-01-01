@@ -426,3 +426,11 @@ export const roadPaint = () => canvasTexture(1024, 1024, (g, W, H) => {
   for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(0,0,0,${0.2 + r() * 0.6})`; g.fillRect(r() * W, r() * 880, 1 + r() * 4, 1 + r() * 7); }
   g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(0, 0, W, 884);
 });
+
+let net: CanvasTexture | null = null;
+/** Knotted mesh, one layer lying over another. */
+export const netting = () => (net ??= canvasTexture(256, 256, (g, w, h) => {
+  g.fillStyle = '#77776f'; g.fillRect(0, 0, w, h); const n = 8, s = w / n;
+  const layer = (off: number, color: string, wide: number) => { g.strokeStyle = color; g.lineWidth = wide; for (let i = -n; i <= n * 2; i++) for (const d of [-1, 1]) { g.beginPath(); for (let y = 0; y <= h; y += 4) { const x = i * s + off + d * (y % (h * 2)) + Math.sin(((y + off) / h) * Math.PI * 4) * 3; if (y) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke(); } };
+  layer(9, '#a9a99f', 3); layer(0, '#f3f3e8', 3.6); g.fillStyle = '#ffffff'; for (let i = 0; i <= n * 2; i++) for (let k = 0; k <= n * 2; k++) if ((i + k) % 2 === 0) { g.beginPath(); g.arc((i * s) / 2, (k * s) / 2, 3.4, 0, 7); g.fill(); }
+}));

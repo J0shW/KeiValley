@@ -125,7 +125,8 @@ export function zakkyo(kit: Kit, n: number) {
   kit.box('plaster', pick(WALLS, n), w, 3, d, 0, 1.55, z, { solid: true });
   kit.box(face, color, w, h - 3, d, 0, 3.05 + (h - 3) / 2, z, { solid: true });
   shopFront(kit, n % 3 === 1 ? 'lobby' : shop.front === 'barber' ? 'eatery' : shop.front, w, n);
-  kit.box('plain', '#33383a', w - 0.3, 0.8, 0.18, 0, 3.3, FRONT + 0.08); wide(kit, n * 7 + 3, w - 0.5, 0.66, 0, 3.3, FRONT + 0.18, { lit: true });
+  // Where it can be read from the road: on the front of the balcony if there is one, or out as far as the awning under it
+  const hung = n % 3 === 2, out = hung ? 1.02 : n % 2 ? 0.74 : 0.16, sy = hung ? 3.78 : 3.3; kit.box('plain', '#33383a', w - 0.3, 0.8, hung ? 0.14 : out, 0, sy, FRONT + (hung ? out - 0.07 : out / 2)); wide(kit, n * 7 + 3, w - 0.5, 0.66, 0, sy, FRONT + out + 0.02, { lit: true });
   if (n % 2) things.awning(kit, w - 0.4, 0, 2.85, FRONT + 0.05, 0.85, pick(awningOf, n + 1), n % 4 === 1);
   for (let k = 1; k < floors; k++) {
     const y = 3.05 + (k - 0.5) * fl + 0.15;

@@ -1,21 +1,43 @@
-import { CylinderGeometry, Group, SphereGeometry, TorusGeometry } from 'three';
+import { CylinderGeometry, Group, LatheGeometry, SphereGeometry, TorusGeometry, Vector2 } from 'three';
 import type { Physics } from '../core/Physics';
 import { seeded } from '../core/math';
-import { netPile, signFace } from './Buildings';
+import { signFace } from './Buildings';
 import { Kit, metreBox } from './Kit';
+import { driedSquid, netPile } from './lumps';
 import { PIER, QUAY } from './layout';
 import { registerSign } from './materials';
 import { signTexture } from './textures';
 
+/** Cast in a mould, so the ends are chamfered, and stained by the tide. */
+const LEG = (() => { const g = new LatheGeometry([[0, 1.26], [0.19, 1.26], [0.255, 1.19], [0.33, 0.4], [0.4, 0.13], [0.36, -0.08]].map(([a, b]) => new Vector2(a, b)).reverse(), 14), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, uv.getX(i) * 2, p.getY(i)); return g; })();
+const TETRA = ['#c6c1b5', '#b9b4a6', '#cdc8bb', '#aeaa9c'];
 /** Four stubby legs: the wave breakers found on every Japanese shoreline. */
-function tetrapod(kit: Kit, x: number, y: number, z: number, s: number, ry: number, rx: number) {
+export function tetrapod(kit: Kit, x: number, y: number, z: number, s: number, ry: number, rx: number) {
   kit.at(x, y, z, ry, () => {
-    kit.geo('concrete', '#c6c1b5', new SphereGeometry(0.42 * s, 8, 6), 0, 0, 0);
-    kit.geo('concrete', '#c6c1b5', new CylinderGeometry(0.27 * s, 0.4 * s, 1.1 * s, 9).translate(0, 0.62 * s, 0), 0, 0, 0, { rx });
+    const leg = () => LEG.clone().scale(s, s, s), color = TETRA[Math.round(Math.abs(x * 7 + z * 3)) % 4];
+    kit.geo('concrete', color, leg(), 0, 0, 0, { rx });
     for (let i = 0; i < 3; i++) {
-      const g = new CylinderGeometry(0.27 * s, 0.4 * s, 1.1 * s, 9).translate(0, 0.62 * s, 0).rotateX(1.91).rotateY((i * Math.PI * 2) / 3);
-      kit.geo('concrete', '#c6c1b5', g, 0, 0, 0, { rx });
+      kit.geo('concrete', color, leg().rotateX(1.91).rotateY((i * Math.PI * 2) / 3), 0, 0, 0, { rx });
     }
+  });
+}
+
+/** Red, because it's on the right as you come in. */
+export function harbourLight(kit: Kit, x: number, y: number, z: number) {
+  const red = '#c8402f', post = '#eceae0';
+  kit.at(x, y, z, 0.4, () => {
+    kit.cyl('concrete', '#cfc9bb', 1.15, 1.25, 0.5, 0, 0.25, 0, { seg: 24, solid: true });
+    kit.geo('metal', red, new LatheGeometry([[0.72, 0.5], [0.72, 0.62], [0.6, 0.72], [0.5, 2.9], [0.52, 3.05], [0.78, 3.25]].map(([a, b]) => new Vector2(a, b)), 28)); kit.solid(1.1, 3.4, 1.1, 0, 2, 0);
+    kit.cyl('metal', red, 0.86, 0.8, 0.09, 0, 3.3, 0, { seg: 28 }); kit.cyl('metal', post, 0.57, 0.575, 0.34, 0, 1.9, 0, { seg: 28 });
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; kit.cyl('metal', post, 0.014, 0.014, 0.62, Math.cos(a) * 0.8, 3.65, Math.sin(a) * 0.8, { seg: 5 }); }
+    for (const h of [3.66, 3.95]) kit.geo('metal', post, new TorusGeometry(0.8, 0.016, 5, 30).rotateX(Math.PI / 2), 0, h, 0);
+    kit.cyl('metal', red, 0.36, 0.38, 0.3, 0, 3.5, 0, { seg: 20 }); kit.cyl('glow', '#ff9a78', 0.2, 0.2, 0.42, 0, 3.86, 0, { seg: 14 });
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; kit.cyl('metal', red, 0.016, 0.016, 0.5, Math.cos(a) * 0.32, 3.88, Math.sin(a) * 0.32, { seg: 5 }); }
+    kit.geo('metal', red, new LatheGeometry([[0.42, 4.1], [0.4, 4.17], [0.22, 4.34], [0.07, 4.4], [0.07, 4.5], [0.1, 4.56], [0.06, 4.63], [0.001, 4.66]].map(([a, b]) => new Vector2(a, b)), 22)); kit.cyl('metal', '#55595a', 0.01, 0.014, 0.6, 0, 4.9, 0, { seg: 5 });
+    // A door, and rungs up the side for whoever changes the bulb
+    kit.box('metal', '#9c2f22', 0.44, 0.98, 0.06, 0, 1.15, 0.63, { rx: -0.05 }); kit.box('metal', post, 0.04, 0.1, 0.03, 0.14, 1.15, 0.67);
+    for (const s of [-1, 1]) kit.cyl('metal', '#8f9694', 0.016, 0.016, 2.75, 0.66, 1.95, s * 0.17, { seg: 5 }); for (let i = 0; i < 10; i++) kit.cyl('metal', '#8f9694', 0.011, 0.011, 0.34, 0.66, 0.72 + i * 0.27, 0, { rx: Math.PI / 2, seg: 5 });
+    for (const a of [1.2, 2.6, 4]) kit.geo('metal', '#6d3a2e', new TorusGeometry(0.1, 0.024, 6, 14), Math.cos(a) * 1.0, 0.56, Math.sin(a) * 1.0, { rx: Math.PI / 2 });
   });
 }
 
@@ -54,9 +76,7 @@ export function buildHarbour(kit: Kit) {
       tetrapod(kit, ax + (bx - ax) * t + Math.cos(ry) * off, 1.15 - row * 0.85 + r() * 0.3, az + (bz - az) * t - Math.sin(ry) * off, 1.25, r() * 6.28, r() * 1.3 - 0.3);
     }
   }
-  kit.cyl('plain', '#d3483a', 0.55, 0.75, 3.4, 111, 3.2, 194, { seg: 14, solid: true });
-  kit.cyl('glow', '#ff9a78', 0.28, 0.28, 0.6, 111, 5.2, 194);
-  kit.geo('plain', '#d3483a', new SphereGeometry(0.42, 12, 6, 0, 6.3, 0, 1.57), 111, 5.5, 194);
+  harbourLight(kit, 111, 1.5, 194);
   for (let i = 0; i < 26; i++) tetrapod(kit, 17 - (i % 9) * 1.5 + r() * 0.6, 0.5 + (i % 3) * 0.1, 151 + Math.floor(i / 9) * 1.6 + r() * 0.5 + (i % 9) * 0.5, 1.15, r() * 6.3, r());
 
   // Working clutter
@@ -69,7 +89,7 @@ export function buildHarbour(kit: Kit) {
       for (const x of [-1.4, 1.4]) { kit.box('timber', '#8a6a4c', 0.07, 1.8, 0.07, x, 0.9, 0); kit.box('timber', '#8a6a4c', 0.07, 0.07, 1, x, 0.04, 0); }
       for (const h of [1.1, 1.7]) {
         kit.box('timber', '#8a6a4c', 3, 0.04, 0.04, 0, h, 0);
-        for (let i = 0; i < 9; i++) kit.box('plain', '#f0d9b8', 0.2, 0.38, 0.02, -1.2 + i * 0.3, h - 0.23, 0, { rz: ((i * 37) % 5) * 0.03 - 0.06 });
+        for (let i = 0; i < 11; i++) { const x = -1.3 + i * 0.26; driedSquid(kit, x, h - 0.03, 0.02, i + k * 4 + Math.round(h * 3)); kit.box('plain', '#c9a877', 0.02, 0.06, 0.03, x, h - 0.01, 0.01); }
       }
       kit.solid(3, 1.8, 0.3, 0, 0.9, 0);
     });
