@@ -110,6 +110,7 @@ import { Story, type Task, type TaskKind } from './story/Story';
 import { Whale } from './story/Whale';
 import { Card } from './ui/Card';
 import { Dialogue, type Choice } from './ui/Dialogue';
+import { Opening } from './game/Opening';
 import { Hud, type Slip } from './ui/Hud';
 import { IslandMap, type Marks } from './ui/IslandMap';
 import { CornerMap } from './ui/CornerMap';
@@ -132,7 +133,7 @@ import { pullIn } from './world/Verge';
 import { by, onIsland, PLACES, SITES, type SiteId } from './world/layout';
 import { BOARD_AT } from './world/VillageBuildings';
 import { shared } from './world/materials';
-import { season, SEASON_DAYS, year, SEASON_NAMES, type SeasonId } from './world/Season';
+import { season, seasonOf, SEASON_DAYS, year, SEASON_NAMES, type SeasonId } from './world/Season';
 import { PICNICS, Seasonal } from './world/Seasonal';
 import { Sky } from './world/Sky';
 import { tracks } from './world/Tracks';
@@ -193,58 +194,58 @@ const intoDay = (hour: number) => (hour + 19) % 24;
 export class Game {
   /** Automated tests start from a clean slate, unless they're testing saves. */
   private debug = (new URLSearchParams(location.search).get('debug') ?? 'keep') !== 'keep';
-  readonly renderer: WebGLRenderer;
+  renderer!: WebGLRenderer;
   readonly scene = new Scene();
   private film: Film | null = null;
   private mood = new Mood();
   private darkUnder = underTruck();
   readonly physics = new Physics();
-  readonly input: Input;
-  readonly sky: Sky;
+  input!: Input;
+  sky!: Sky;
   readonly weather = new Weather();
-  readonly island: Island;
-  readonly player: Player;
-  readonly truck: Truck;
-  readonly cargo: Cargo;
-  readonly rig: CameraRig;
-  readonly hud: Hud;
-  readonly touch: TouchControls;
+  island!: Island;
+  player!: Player;
+  truck!: Truck;
+  cargo!: Cargo;
+  rig!: CameraRig;
+  hud!: Hud;
+  touch!: TouchControls;
   readonly villagers = new Map<VillagerId, Villager>();
-  readonly story: Story;
+  story!: Story;
   readonly coach = new Coach(this);
   readonly card = new Card();
-  readonly portraits: Portraits;
-  readonly truckPicture: TruckPicture;
-  private bubbles: Bubbles;
-  private whale: Whale;
+  portraits!: Portraits;
+  truckPicture!: TruckPicture;
+  private bubbles!: Bubbles;
+  private whale!: Whale;
   /** The task the marker is showing, by title. */
   readonly settings = new Settings();
-  readonly dialogue: Dialogue;
+  dialogue!: Dialogue;
   readonly state = new State();
   readonly spots = new Spots();
   readonly friends = new Friendship(this.state);
-  readonly deliveries: Deliveries;
+  deliveries!: Deliveries;
   readonly market = new Market(this.state, (id) => this.friends.tier(id));
-  readonly works: Works;
-  readonly boat: CoastBoat;
-  readonly town: Town;
-  readonly grandpa: Grandpa;
+  works!: Works;
+  boat!: CoastBoat;
+  town!: Town;
+  grandpa!: Grandpa;
   private life!: Life;
   private paths!: Paths;
   private ways!: Paths;
   private route!: Route;
   /** What the mist goes by. */
   private get air() { const w = this.weather; return [w.hour, w.wet, w.now.rain, w.now.wind, w.now.mist] as const; }
-  private shelves: Shelves;
-  readonly garden: Garden;
+  private shelves!: Shelves;
+  garden!: Garden;
   private gates!: Gates;
-  readonly gathering: Gathering;
-  readonly fishing: Fishing;
+  gathering!: Gathering;
+  fishing!: Fishing;
   private rear!: RearView;
   readonly panel = new Panel();
-  readonly menus: Menus;
-  private yard: HomeYard;
-  private map: IslandMap;
+  menus!: Menus;
+  private yard!: HomeYard;
+  private map!: IslandMap;
   mapView!: MapView;
   private corner!: CornerMap;
   private readonly ticker = new Ticker();
@@ -282,7 +283,8 @@ export class Game {
   private from = 0;
   private settled = false;
 
-  constructor(canvas: HTMLCanvasElement) {
+  /** Everything, a piece at a time, so there's room to show how it's coming along. Each yield is how far through that is. */
+  private *raise(canvas: HTMLCanvasElement): Generator<number, void> {
     const r = (this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
     r.setPixelRatio(Math.min(devicePixelRatio, QUALITY[0].pixelRatio));
     r.setSize(innerWidth, innerHeight);
@@ -298,11 +300,15 @@ export class Game {
     if (this.input.touch) this.setQuality(1); // phones start a step down
     this.sky = new Sky(this.scene, r);
     this.weather.onThunder = (delay, near) => this.sound.thunder(delay, near);
-    this.island = new Island(this.physics, this.input.touch ? 1 : 3);
+    const sky = [...this.scene.children];
+    yield 0.01;
+    this.island = new Island(this.physics);
+    yield* this.island.raise(this.physics, this.input.touch ? 1 : 3);
     this.setQuality(this.quality);
     this.scene.add(this.island.group);
 
     const t = this.island.terrain, ground = (x: number, z: number) => new Vector3(x, t.heightAt(x, z) + 0.05, z);
+    yield 0.82;
     this.truck = new Truck(this.physics, t, ground(TRUCK_SPAWN.x, TRUCK_SPAWN.z), TRUCK_SPAWN.yaw);
     this.island.prepare(ground(PLAYER_SPAWN.x, PLAYER_SPAWN.z));
     this.player = new Player(this.physics, t, ground(PLAYER_SPAWN.x, PLAYER_SPAWN.z), PLAYER_SPAWN.yaw);
@@ -349,6 +355,7 @@ export class Game {
     });
     this.life.traffic.onHorn = (where) => { const d = where.distanceTo(this.driving ? this.truck.model.group.position : this.player.position); if (d < 70) this.sound.toot(1 / (1 + d / 12)); };
     this.scene.add(this.life.group);
+    yield 0.88;
     this.bubbles = new Bubbles(this.scene, this.villagers);
     this.portraits = new Portraits(r, this.villagers);
     this.truckPicture = new TruckPicture(r, this.truck.model.group);
@@ -409,6 +416,7 @@ export class Game {
     this.town.onTalk = (r, lines) => { r.talking = true; this.dialogue.start(r.who.name, lines, () => { r.talking = false; }); };
     this.spots.add({ x: 82.8, z: 135.9, r: 3.2, prompt: () => (this.town.has('morning') && !this.town.hush && this.weather.hour >= 6 && this.weather.hour < 13 ? 'Look round the market' : null), use: () => this.panel.show(this.menus.trade('morning')) });
     this.spots.add({ x: 66.1, z: 136.6, r: 1.7, prompt: () => (this.town.has('noodles') && !this.town.hush && this.weather.hour >= 17 && this.weather.hour < 23.4 ? 'Have a bowl of noodles (¥400)' : null), use: () => this.noodles() });
+    yield 0.9;
     this.boat = new CoastBoat(this.physics, this.scene, this.truck, this.cargo, this.island.lamps, this.spots);
     this.boat.onBell = () => { if (this.typhoon.raging) { this.hud.toast('It\'s too rough to go out'); return; } this.sound.bell(); this.panel.show(this.menus.boat); };
     this.boat.onRing = (at) => { if (this.typhoon.raging) { this.hud.toast('It\'s too rough to go out'); return; } this.sound.bell(); this.transition(() => { this.boat.summon(at); this.state.s.boat = at; this.later(0.4); }); };
@@ -555,6 +563,7 @@ export class Game {
     this.potato.crowd = () => this.snow.crowd && Math.hypot(this.truck.model.group.position.x - PLACE.upstore.drop.x, this.truck.model.group.position.z - PLACE.upstore.drop.z) < 90;
     this.potato.onFit = () => { this.applyTruck(); this.sound.thud(2.2); this.save(); };
     this.potato.onBlocked = () => this.hud.toast('Clear the front of the bed first. It goes behind the cab');
+    yield 0.93;
     this.ride = new Ride(this.truck);
     this.benches = new Benches(this.state, this.truck, this.ride, this.cargo, this.scene, fares, floor);
     this.benches.onSay = (who, text) => this.bubbles.say(who, text);
@@ -585,6 +594,7 @@ export class Game {
     this.gathering = new Gathering(this.state, this.island.group, t, this.spots);
     this.fishing = new Fishing(this.state, this.scene, this.player, t);
     this.yard = new HomeYard(this.scene, t);
+    yield 0.97;
     this.map = new IslandMap(t);
     this.corner = new CornerMap(this.map, () => { if (this.free) this.menus.open('map'); });
     this.mapView = new MapView(this.map, () => this.marks, { get: () => this.settings.now.corner, flip: () => this.settings.set('corner', !this.settings.now.corner) });
@@ -595,7 +605,7 @@ export class Game {
     this.fishing.onCatch = () => { this.story.deed('catch'); if (this.skiff.aboard && this.fishing.amongBirds) this.gulls.took(); };
     this.gathering.onPick = () => this.sound.rustle();
     this.fishing.onSplash = (big) => this.sound.splash(big);
-    this.panel.onClose = () => { this.input.lockPointer(); this.menus.leaving(); };
+    this.panel.onClose = () => { if (this.opening) { this.hud.aside(false); this.menus.front = false; return; } this.input.lockPointer(); this.menus.leaving(); };
     // Escape belongs to the browser while it holds the mouse; letting go of the mouse is how we hear about it
     document.addEventListener('pointerlockchange', () => { if (!this.input.locked && !this.input.touch && this.free && !this.auction.on) this.menus.open(); });
     this.dialogue.onAnswered = () => { if (!this.panel.open && !this.dialogue.open) this.input.lockPointer(); };
@@ -608,22 +618,17 @@ export class Game {
     this.rig.view = this.settings.now.view; // before you're put back in your seat
     const saved = this.state.load(), found = saves.now;
     if (saved && this.debug) this.state.clear();
+    yield 0.98;
     this.applyState();
+    if (!this.debug) this.opening = new Opening(this.island.terrain, this.scene, this.rig.camera, this.truck.model.group, [...sky, this.island.group, this.darkUnder, this.seasonal.group]);
     this.hud = new Hud(saved && !this.debug ? `day ${this.state.s.day}` : null, (fresh) => {
       // Played somewhere else since this page was opened
       if (!fresh && !this.debug && saves.now !== found) { location.reload(); return; }
-      if (fresh) this.startAgain();
-      saves.claim(); this.unsaved.show(this.state.trouble);
-      if (this.state.rescued) this.hud.toast(`Your last save wouldn't open, so this is the spare copy, from day ${this.state.rescued}`);
-      this.input.lockPointer();
-      this.sound.start(); this.radio.begin();
-      this.playing = true;
-      if (this.state.rescued) this.save();
-      if (this.debug) return;
-      if (!this.state.s.met) setTimeout(() => this.openChapter(0), 700);
-      // Finished before there was any more of it: his last letter has come since
-      else if (this.story.chapter === BY_SEA && this.story.offers()[0]?.id === 'coast' && this.state.s.following !== this.story.offers()[0].title) setTimeout(() => this.openChapter(BY_SEA), 1200);
-    });
+      // These want the tap itself
+      this.input.lockPointer(); this.sound.start(); this.radio.begin();
+      if (!this.opening) { this.begin(fresh); return; }
+      this.transition(() => { this.opening!.end(); this.opening = null; this.island.adrift = 0.12; if (!fresh) this.applyState(); this.begin(fresh); });
+    }, () => { this.hud.aside(true); this.menus.front = true; this.menus.open('options'); });
     if (!saved && !this.debug) void this.radio.fresh();
     this.radio.onChange = () => { if (this.menus.tuning) this.panel.refresh(); };
     // Two pictures it would be a pity to stop and draw on the road
@@ -640,6 +645,22 @@ export class Game {
     addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); this.rig.resize(); });
     this.physics.world.step(); // prime the query structures before the first frame
   }
+
+  /** Off you go, from wherever the game was left or from the first morning. */
+  private begin(fresh: boolean) {
+    if (fresh) this.startAgain();
+    saves.claim(); this.unsaved.show(this.state.trouble);
+    if (this.state.rescued) this.hud.toast(`Your last save wouldn't open, so this is the spare copy, from day ${this.state.rescued}`);
+    this.playing = true;
+    if (this.state.rescued) this.save();
+    if (this.debug) return;
+    if (!this.state.s.met) setTimeout(() => this.openChapter(0), 700);
+    // Finished before there was any more of it: his last letter has come since
+    else if (this.story.chapter === BY_SEA && this.story.offers()[0]?.id === 'coast' && this.state.s.following !== this.story.offers()[0].title) setTimeout(() => this.openChapter(BY_SEA), 1200);
+  }
+
+  /** Build it all. `on` hears how far along it is, and can hold things up while that's shown. */
+  async build(canvas: HTMLCanvasElement, on: (done: number) => Promise<void>) { for (const done of this.raise(canvas)) await on(done); await on(1); }
 
   /** Fetch whoever is needed for the first look round. */
   async meet() {
@@ -1599,7 +1620,27 @@ export class Game {
     if (filmed.value) { this.film ??= new Film(this.renderer, this.sky.sun); this.film.lens = much > 1; this.film.quick = much < 2; } else { this.film?.dispose(); this.film = null; }
   }
 
+  /** The coast road behind the title, until somebody starts. */
+  private opening: Opening | null = null;
+  private frontPage(dt: number, view: Opening) {
+    this.radio.update(dt, false, 0);
+    if (this.panel.pausing) { this.panel.keys(this.input); this.input.takeLook(); this.input.takeWheel(); this.input.endFrame(); return; }
+    this.time += dt; shared.uTime.value = this.time;
+    // Whatever the season, at its best, so it's what was photographed
+    const day = this.state.s.day + (this.state.s.shift ?? 0), { season: held } = this.settings.now;
+    season.set(day, 0, held === 'auto' ? seasonOf(day) : held);
+    view.light(this.weather); this.weather.update(dt); this.mood.update(this.weather); this.island.mist.update(...this.air);
+    view.frame(this.time);
+    const at = view.at, { camera, look } = this.rig;
+    this.lens(dt, at);
+    this.sky.shade = 1; this.sky.update(at.clone().addScaledVector(look.setY(0).normalize(), 20), camera, this.weather);
+    this.seasonal.update(); this.island.snowing = this.island.fireflies = 0; this.island.adrift = 0.7;
+    this.island.update(this.time, camera.position, this.rig.look, at, this.weather.lit, this.renderer.domElement.height);
+    this.input.takeLook(); this.input.takeWheel(); this.input.endFrame();
+  }
+
   update(dt: number) {
+    if (this.opening) { this.frontPage(dt, this.opening); return; }
     this.sound.hush(this.panel.pausing);
     this.radio.update(dt, this.driving || this.menus.tuning, this.playing ? this.sound.volume : 0);
     if (this.panel.pausing) {

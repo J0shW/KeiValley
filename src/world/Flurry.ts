@@ -28,7 +28,7 @@ export class Flurry {
           void main() {
             vec3 box = vec3(${box.map((v) => v.toFixed(1)).join(', ')}), p = aSeed.xyz * box, right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), at;
             float t = uTime, w = aSeed.w * 6.283; vQ = position.xy; vWho = fract(aSeed.w * 13.7);
-            #define PLACE p = mod(p - uCentre + box * 0.5, box) - box * 0.5 + uCentre; float dist = length(cameraPosition - p); vA = step(aSeed.x * 0.999, uMuch) * smoothstep(0.5 + uClear, 1.8 + uClear, dist) * (1.0 - smoothstep(box.x * 0.34, box.x * 0.5, dist));
+            #define PLACE p = mod(p - uCentre + box * 0.5, box) - box * 0.5 + uCentre; float dist = length(cameraPosition - p); vA = step(fract(aSeed.x * 53.0) * 0.999, uMuch) * smoothstep(0.5 + uClear, 1.8 + uClear, dist) * (1.0 - smoothstep(box.x * 0.34, box.x * 0.5, dist));
             ${body}
             vRay = at - cameraPosition;
             gl_Position = vA > 0.0 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);

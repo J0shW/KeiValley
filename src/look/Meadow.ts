@@ -43,9 +43,9 @@ export class Meadow {
     g.setAttribute('aSeed', new InstancedBufferAttribute(seed, 4)); g.instanceCount = COUNT;
     const map = sheet(); map.anisotropy = 4;
     const m = patch(new MeshLambertMaterial({ map, alphaTest: 0.3, side: DoubleSide }), 'meadow', (s) => {
-      Object.assign(s.uniforms, { uBreeze: shared.uBreeze, uGust: shared.uGust, uCentre: this.centre, uTruck: grown.uTruck, uPlumes: grown.uPlumes, uFlowers: grown.uFlowers }, terrain.maps);
+      Object.assign(s.uniforms, { uBreeze: shared.uBreeze, uGust: shared.uGust, uCentre: this.centre, uTruck: grown.uTruck, uPlumes: grown.uPlumes, uFlowers: grown.uFlowers, uRoom: grown.uRoom }, terrain.maps);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', `#include <common>\n${WIND}\n${GROUND_GLSL}\nattribute vec4 aSeed; uniform vec2 uCentre; uniform mat4 uTruck; uniform float uPlumes, uFlowers; varying vec3 vWash;
+        .replace('#include <common>', `#include <common>\n${WIND}\n${GROUND_GLSL}\nattribute vec4 aSeed; uniform vec2 uCentre; uniform mat4 uTruck; uniform float uPlumes, uFlowers, uRoom; varying vec3 vWash;
           float gh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
           float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + 1.0), f.x), f.y); }`)
         .replace('#include <uv_vertex>', `#include <uv_vertex>
@@ -53,6 +53,7 @@ export class Meadow {
           float silver = gn(at * 0.05 + 30.0) * 0.6 + gn(at * 0.19 + 11.0) * 0.4, bed = gn(at * 0.09 + 50.0) * 0.55 + gn(at * 0.33 + 3.0) * 0.45, kind = 1.0 + floor(min(gn(at * 0.07 + 90.0) * 3.9 - 0.45, 2.99));
           kind = clamp(kind, 1.0, 3.0);
           float plume = step(aSeed.z, smoothstep(0.58 - uPlumes * 0.14, 0.74 - uPlumes * 0.1, silver) * uPlumes * 0.62), bloom = step(aSeed.z, smoothstep(0.42, 0.66, bed) * uFlowers * 0.85) * (1.0 - plume);
+          if (uRoom > 0.0) plume *= step(uRoom, distance(at, cameraPosition.xz)); // somebody is taking a photograph
           if (plume > 0.5) kind = 0.0;
           vMapUv = vec2((vMapUv.x * 0.96 + 0.02 + kind) * 0.25, vMapUv.y);`)
         .replace('#include <begin_vertex>', `

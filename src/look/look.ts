@@ -2,7 +2,7 @@ import { Color, Matrix4 } from 'three';
 
 /** How plants stand and take the light. */
 export const grown = {
-  uTall: { value: 1 }, uThrough: { value: 1 }, uWrap: { value: 1 }, uGrassTint: { value: new Color(1, 1, 1) }, uFlowers: { value: 0 }, uPlumes: { value: 0 },
+  uTall: { value: 1 }, uThrough: { value: 1 }, uWrap: { value: 1 }, uGrassTint: { value: new Color(1, 1, 1) }, uFlowers: { value: 0 }, uPlumes: { value: 0 }, uRoom: { value: 0 },
   /** Turns a place in the world into one beneath the truck, where nothing stands up. */
   uTruck: { value: new Matrix4() },
 };

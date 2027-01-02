@@ -58,7 +58,7 @@ export class Hud {
   private money = NaN;
 
   /** `saved` names the game waiting to be continued, if there is one. */
-  constructor(saved: string | null, onStart: (fresh: boolean) => void) {
+  constructor(saved: string | null, onStart: (fresh: boolean) => void, onOptions: () => void) {
     this.speed.innerHTML = DIAL;
     const unit = document.createElement('span');
     unit.textContent = 'km/h';
@@ -69,22 +69,36 @@ export class Hud {
     this.speedText.textContent = '0';
     this.clock.innerHTML = '<i></i><div><b></b><span></span></div>';
 
-    const title = el('title');
+    const title = el('title'), choices = document.createElement('div');
+    choices.className = 'choices';
     const start = (fresh = false) => {
       if (title.classList.contains('gone')) return;
       title.classList.add('gone');
       document.body.classList.add('playing');
       onStart(fresh);
     };
-    title.addEventListener('click', () => start());
-    const buttons = document.createElement('div');
-    buttons.className = 'choices';
-    const button = (text: string, fresh: boolean, main: boolean) => { const b = document.createElement('button'); b.textContent = text; b.className = main ? 'main' : ''; b.addEventListener('click', (e) => { e.stopPropagation(); start(fresh); }); buttons.append(b); };
-    if (saved) { button(`Carry on from ${saved}`, false, true); button('New game', true, false); } else button('Start', false, true);
-    el('loading').replaceWith(buttons);
-    addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'Space') start(); });
-    title.classList.add('ready');
+    let since = -1e9;
+    const offer = (say: string, ...list: [string, () => void][]) => {
+      title.classList.toggle('asking', !!say);
+      choices.replaceChildren(...(say ? [Object.assign(document.createElement('p'), { textContent: say })] : []), ...list.map(([text, act]) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text });
+        // Not the second half of a double tap on what was here before
+        b.addEventListener('click', () => { if (performance.now() - since > 450) { since = performance.now(); act(); } });
+        return b;
+      }));
+    };
+    const front = () => saved
+      ? offer('', ['Carry on', () => start()], ['New game', () => offer(`Start from the first morning? Your game on ${saved} will be kept, in Options.`, ['Go back', front], ['Start again', () => start(true)])], ['Options', onOptions])
+      : offer('', ['Start', () => start()], ['Options', onOptions]);
+    front();
+    addEventListener('keydown', (e) => { if ((e.code === 'Enter' || e.code === 'Space') && title.classList.contains('ready') && !title.classList.contains('aside') && !(e.target instanceof HTMLButtonElement)) start(); });
+    title.querySelector('.card')!.append(choices);
   }
+
+  /** The island is there behind the picture, so the picture can go. */
+  ready() { el('title').classList.add('ready'); el('loading').setAttribute('aria-hidden', 'true'); setTimeout(() => el('still').remove(), 2000); }
+  /** Out of the way of a page opened from the title, and back again. */
+  aside(on: boolean) { el('title').classList.toggle('aside', on); }
 
   private extra: string | null = null;
   /** `extra` is whatever the T key does in the truck just now: a song, or tipping the bed. */

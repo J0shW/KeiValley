@@ -44,31 +44,35 @@ const KEEP = [{ ...by('hall', -3, 8), r: 4.5 }, { x: 62, z: 128, r: 9 }, { ...by
 export class Island {
   readonly group = new Group();
   readonly terrain: Terrain;
-  private grass: Grass;
+  private grass!: Grass;
   private boats: Boat[] = [];
   /** Boats that only tie up here once there's a reason to. */
   private visiting: Group[] = [];
   moor(on: boolean) { for (const b of this.visiting) b.visible = on; }
-  private rain: Rain;
+  private rain!: Rain;
   private meadow!: Meadow;
   private flurry = new Flurry();
-  private carpet: Carpet;
-  readonly lamps: Lamps;
-  readonly mist: ValleyMist;
-  readonly country: Country;
+  private carpet!: Carpet;
+  lamps!: Lamps;
+  mist!: ValleyMist;
+  country!: Country;
   private parts: Mesh[] = [];
   /** Small things, by the square. */
   private near: Mesh[] = [];
 
-  constructor(physics: Physics, lights: number) {
-    const terrain = (this.terrain = new Terrain(physics));
+  constructor(physics: Physics) { this.terrain = new Terrain(physics); }
+  /** Put up everything that stands on it. Each yield is how far through the whole game that is. */
+  *raise(physics: Physics, lights: number): Generator<number, void> {
+    const { terrain } = this; yield 0.07;
     this.group.add(terrain.group, createSea(terrain.maps));
-    buildRoadMeshes(terrain, this.group);
+    for (const k of buildRoadMeshes(terrain, this.group)) yield 0.07 + k * 0.4;
 
+    yield 0.5;
     const kit = new Kit(physics, undefined, terrain.lie), tiny = kit.split(), dressing = new Group();
     this.buildSites(kit);
     this.buildPaddies(kit);
     this.buildSteps(kit);
+    yield 0.62;
     buildHarbour(kit);
     buildPowerLines(kit, terrain, this.group);
     buildGuardRails(kit, terrain);
@@ -78,7 +82,9 @@ export class Island {
     kit.build(this.group); tiny.build(dressing); this.group.add(dressing);
     this.near = dressing.children as Mesh[];
 
+    yield 0.72;
     buildVegetation(terrain, physics, this.group);
+    yield 0.77;
     this.grass = new Grass(terrain);
     this.rain = new Rain(terrain); this.meadow = new Meadow(terrain); this.group.add(this.meadow.mesh); crown(terrain, this.group);
     this.carpet = new Carpet(terrain);
@@ -99,6 +105,7 @@ export class Island {
       const group = createBoat(physics, style); group.position.set(x, 0, z); group.rotation.y = ry; group.visible = false;
       this.group.add(group); this.boats.push({ group, y: 0.05, phase: x }); this.visiting.push(group);
     }
+    yield 0.81;
     this.country = new Country(terrain, physics, this.lamps);
     this.group.add(this.country.group);
     // What can be left out once the island is only a shape on the horizon
@@ -221,6 +228,8 @@ export class Island {
   sheltered = false;
   /** How hard it's snowing, and how many fireflies there are about. */
   snowing = 0; fireflies = 0;
+  /** How much blossom and leaf is in the air at the very least, however far off the trees are. */
+  adrift = 0.12;
   private lastEye = new Vector3(Infinity, 0, 0);
   private placed = false;
 
@@ -256,7 +265,7 @@ export class Island {
     this.rain.update(eye, look); this.meadow.update(eye.clone().addScaledVector(look, 24));
     this.carpet.update(eye);
     const a = this.flurry.amount, { petals, leaves } = season.falling, still = roof > 4 ? 0 : 0.35 + Math.min(1, shared.uGust.value) * 0.65;
-    a.snow.value = this.snowing; a.petals.value = petals * Math.max(0.12, this.carpet.cherries) * still; a.leaves.value = leaves * this.carpet.leaves * still;
+    a.snow.value = this.snowing; a.petals.value = petals * Math.max(this.adrift, this.carpet.cherries) * still; a.leaves.value = leaves * Math.max(this.adrift - 0.12, this.carpet.leaves) * still;
     a.motes.value = film.motes * still;
     a.fireflies.value = Math.min(1, this.fireflies * 1.6) * (1 - Math.min(1, year.uCold.value + shared.uRain.value * 3));
     this.flurry.update(eye, look, a.fireflies.value > 0 ? this.terrain.heightAt(player.x, player.z) : 0);

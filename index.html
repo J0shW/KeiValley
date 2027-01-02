@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <title>Kei Truck Island</title>
+    <title>Keitora Days</title>
     <meta name="claude:search" content="A cozy 3D driving and exploration game. Mind your grandfather's house and the only truck on a small Japanese island while he is away, finish his last page of deliveries, make friends, and bring back the summer festival. Third-person, bright summer countryside look. Plays with keyboard and mouse, or touch controls on a phone." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛻</text></svg>" />
   </head>
@@ -22,10 +22,21 @@
     <div id="toast" role="status"></div>
     <div id="fader"></div>
     <div id="title">
+      <img id="still" alt="" />
+      <script>
+        // The view from the title, photographed in whichever season the game was left in, so there's something to look at from the start
+        (function () {
+          var get = function (k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
+          var game = get('kei-truck-island' + (get('kei-truck-island-testing') === 1 ? '-test' : '')), kept = get('kei-truck-island-settings').season, all = ['spring', 'summer', 'autumn', 'winter'];
+          var day = (game.day || 1) + (game.shift || 0), season = all.indexOf(kept) < 0 ? all[Math.floor((day - 1) / 5) % 4] || 'spring' : kept, title = document.getElementById('title');
+          document.getElementById('still').src = './title/' + season + '-' + (innerWidth / innerHeight < 0.95 ? 'tall' : 'wide') + '.jpg';
+          requestAnimationFrame(function () { title.style.setProperty('--done', '0.08'); });
+        })();
+      </script>
       <div class="card">
-        <p class="jp">軽トラの島</p>
-        <h1>Kei Truck <span>Island</span></h1>
-        <p id="loading">Waking up the island…</p>
+        <h1><span>Keitora</span> <span>Days</span></h1>
+        <p class="jp" lang="ja">軽トラ日和</p>
+        <div id="loading" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><span>Raising the hills</span><i></i></div>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

@@ -110,12 +110,15 @@ export function junctionMesh(terrain: Terrain, j: Junction) {
 }
 
 /** The island's roads, each in one piece. */
-export function buildRoadMeshes(terrain: Terrain, parent: Group) {
-  terrain.roads.forEach((road, rank) => {
-    if (road.def.kind === 'steps' || road.def.mainland) return;
+/** Slow enough to be worth stopping for breath: yields how much of it is done, 0 to 1. */
+export function* buildRoadMeshes(terrain: Terrain, parent: Group): Generator<number, void> {
+  const all = terrain.roads.map((road, rank) => ({ road, rank })).filter(({ road }) => road.def.kind !== 'steps' && !road.def.mainland), long = all.reduce((n, { road }) => n + road.count, 0);
+  let done = 0;
+  for (const { road, rank } of all) {
     const end = road.def.closed ? road.count : road.count - 1;
-    for (let from = 0, i = 1; i <= end; i++) if (i === end || road.paved(i) !== road.paved(from)) { parent.add(roadRibbon(terrain, road, rank, from, i)); from = i; }
-  });
+    for (let from = 0, i = 1; i <= end; i++) if (i === end || road.paved(i) !== road.paved(from)) { parent.add(roadRibbon(terrain, road, rank, from, i)); from = i; yield (done + i) / long; }
+    done += road.count;
+  }
   for (const j of terrain.land.junctions) if (!j.arms.some((m) => m.road.def.mainland)) parent.add(junctionMesh(terrain, j));
 }
 

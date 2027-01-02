@@ -267,5 +267,5 @@ export class Radio {
    * on silent, so the island has to be told it may as well, or there's nothing but radio.
    */
   private share() { const s = (navigator as { audioSession?: { type: string } }).audioSession; if (s) try { s.type = this.own ? 'ambient' : this.station ? 'playback' : 'auto'; } catch { /* as it was, then */ } }
-  private label(s: Station) { if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata(this.song ? { title: this.song.title, artist: this.song.artist, album: s.name } : { title: s.name, artist: 'Kei Truck Island' }); }
+  private label(s: Station) { if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata(this.song ? { title: this.song.title, artist: this.song.artist, album: s.name } : { title: s.name, artist: 'Keitora Days' }); }
 }

@@ -415,10 +415,12 @@ export class Menus {
 
   open(tab: Tab = 'quests') { this.tab = tab; this.reading = ''; this.sure = false; this.brought = null; this.pasted = this.saveSays = ''; if (tab === 'map') this.g.mapView.home(); this.g.panel.show(this.notebook, true); }
 
+  /** Opened from the title, where there isn't a game going on to do anything to. */
+  front = false;
   private notebook = (): View => {
     const tabs = ([['quests', 'Notes'], ['map', 'Map'], ['bag', 'Bag'], ['people', 'People'], ['ledger', 'Ledger'], ['radio', 'Radio'], ['options', 'Options']] as [Tab, string][]).map(([id, label]) => ({ label, icon: id, on: this.tab === id, go: () => { this.tab = id; this.reading = ''; this.sure = false; if (id === 'map') this.g.mapView.home(); } }));
     if (this.reading === 'test' && saves.testing) return this.test.view(); // has a row of its own
-    return { tabs, ...(this.reading === 'help' ? this.help() : this.reading === 'save' ? this.saving() : this.reading === 'test' ? this.test.view() : this[this.tab]()) };
+    return { tabs: this.front ? undefined : tabs, ...(this.reading === 'help' ? this.help() : this.reading === 'save' ? this.saving() : this.reading === 'test' ? this.test.view() : this[this.tab]()) };
   };
 
   private bag(): View {
@@ -597,17 +599,17 @@ export class Menus {
   /** The radio page is up, so whatever is picked ought to be heard. */
   get tuning() { return this.tab === 'radio' && !this.reading && this.g.panel.pausing; }
   private options(): View {
-    const { g } = this, { touch } = g.input;
+    const { g, front } = this, { touch } = g.input;
     return {
-      title: 'Options', onTitle: () => this.knock(), rows: [
-        ...(saves.testing ? [{ title: 'Testing', detail: 'This is a test game. Your own is safe.', buttons: [{ label: 'Open', act: () => { this.reading = 'test'; } }] }] : []),
+      title: 'Options', onTitle: front ? undefined : () => this.knock(), rows: [
+        ...(saves.testing && !front ? [{ title: 'Testing', detail: 'This is a test game. Your own is safe.', buttons: [{ label: 'Open', act: () => { this.reading = 'test'; } }] }] : []),
         { title: 'On the road', head: true },
         this.choose('view', 'Driving view', (Object.keys(VIEWS) as DrivingView[]).map((v) => [v, VIEWS[v].name]), touch ? 'The View button steps through these.' : 'V steps through these.'),
-        { title: 'The truck', detail: 'Stuck somewhere? The load comes too.', buttons: [{ label: 'Back to the road', act: () => g.toRoad() }] },
+        ...(front ? [] : [{ title: 'The truck', detail: 'Stuck somewhere? The load comes too.', buttons: [{ label: 'Back to the road', act: () => g.toRoad() }] }]),
         { title: 'Screen', head: true },
         this.choose('calm', touch ? 'Buttons and notes' : 'Keys, map and notes', [['auto', 'Settle'], ['show', 'Always show'], ['quiet', 'Hide']], `Settle fades them once you're moving. ${touch ? 'Tap the view' : 'Tab'} brings them back.`),
         this.choose('picture', 'Light and air', [['full', 'Full'], ['simple', 'Simple']], 'Simple leaves out the haze, glow and lens flare. It\'s easier on an older computer or a warm phone.'),
-        { title: 'Speed check', detail: g.speed.result.length ? g.speed.result.join('\n') : 'Draws the spot you\'re in over and over, a few different ways, and times them. About fifteen seconds.', buttons: [{ label: g.speed.result.length ? 'Again' : 'Check', act: () => { g.panel.close(); g.hud.toast('Checking the speed. Back in a moment'); setTimeout(() => g.speed.start(() => this.open('options')), 350); } }] },
+        ...(front ? [] : [{ title: 'Speed check', detail: g.speed.result.length ? g.speed.result.join('\n') : 'Draws the spot you\'re in over and over, a few different ways, and times them. About fifteen seconds.', buttons: [{ label: g.speed.result.length ? 'Again' : 'Check', act: () => { g.panel.close(); g.hud.toast('Checking the speed. Back in a moment'); setTimeout(() => g.speed.start(() => this.open('options')), 350); } }] }]),
         this.choose('notes', 'Notes on screen', [['one', 'What I follow'], ['all', 'All'], ['none', 'None']]),
         this.choose('lead', 'Directions', [['road', 'Follow the road'], ['straight', 'Point straight']], 'Follow the road leads you turn by turn and draws the way on the map. Point straight leaves the way to you.'),
         this.choose('corner', 'Small map', [[true, 'Show'], [false, 'Hide']], touch ? 'Tap it to open the big one.' : 'G shows and hides it.'),
@@ -624,10 +626,10 @@ export class Menus {
         { title: 'The game', head: true },
         { title: 'How to play', detail: 'Boxes, the garden, fishing and friends.', go: () => { this.reading = 'help'; }, buttons: [{ label: 'Read', act: () => { this.reading = 'help'; } }] },
         { title: 'Your save', detail: g.state.trouble ? 'It isn\'t saving just now. Keep a copy.' : 'Keep a copy, take it to another device, or go back to yesterday.', go: () => { this.reading = 'save'; }, buttons: [{ label: 'Open', act: () => { this.reading = 'save'; } }] },
-        { title: 'Rest your eyes', detail: `${SEASON_NAMES[season.id].name} ${season.day}, ${g.weather.sort.toLowerCase()}. Until when? Crops keep growing.`, pick: ([['Morning', 6], ['Noon', 12], ['Evening', 17], ['Night', 21]] as const).map(([label, h]) => ({ label, act: () => g.rest(h) })) },
+        ...(front ? [] : [{ title: 'Rest your eyes', detail: `${SEASON_NAMES[season.id].name} ${season.day}, ${g.weather.sort.toLowerCase()}. Until when? Crops keep growing.`, pick: ([['Morning', 6], ['Noon', 12], ['Evening', 17], ['Night', 21]] as const).map(([label, h]) => ({ label, act: () => g.rest(h) })) }]),
         this.choose('day', 'Length of a day', [['long', 'Long'], ['medium', 'Medium'], ['short', 'Short']], 'About 90, 45 or 20 minutes from one morning to the next.'),
         this.choose('season', 'Season', [['auto', 'Goes by'], ['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']], 'Five days of each. Or stay in the one you like best.'),
-        { title: 'Start again', detail: 'Puts everything back to the first morning. This game is put aside, under Your save.', buttons: [{ label: this.sure ? 'Really?' : 'New game', act: () => { if (this.sure) g.startAgain(); this.sure = !this.sure; } }] },
+        ...(front ? [] : [{ title: 'Start again', detail: 'Puts everything back to the first morning. This game is put aside, under Your save.', buttons: [{ label: this.sure ? 'Really?' : 'New game', act: () => { if (this.sure) g.startAgain(); this.sure = !this.sure; } }] }]),
       ],
     };
   }
@@ -644,7 +646,7 @@ export class Menus {
   }
   private saving(): View {
     const g = this.g, { state } = g, touch = g.input.touch, c = this.brought, about = (t: string | null) => { const q = glance(t); return q && `Day ${q.day}, with ${yen(q.money)}.`; };
-    const name = `kei-truck-island-day-${state.s.day}.json`, back = { title: 'Back to options', go: () => { this.reading = ''; this.brought = null; }, buttons: [{ label: 'Back', act: () => { this.reading = ''; this.brought = null; } }] };
+    const name = `keitora-days-day-${state.s.day}.json`, back = { title: 'Back to options', go: () => { this.reading = ''; this.brought = null; }, buttons: [{ label: 'Back', act: () => { this.reading = ''; this.brought = null; } }] };
     const say = (t: string) => { this.saveSays = t; g.panel.refresh(); };
     if (c) return { title: 'Your save', rows: [back, { title: 'Use this one?', head: true },
       { title: `Day ${c.day}, with ${yen(c.money)}`, detail: `${c.from}${c.made ? `, made ${c.made.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}` : ''}. It takes the place of the game you're in, day ${state.s.day} with ${yen(state.s.money)}, which is put aside in case you want it back.`,

@@ -1,4 +1,4 @@
-# Kei Truck Island
+# Keitora Days
 
 You've inherited your grandfather's house, and the only truck on the island. Word gets round. Haul
 rice, parcels and fish for the neighbours in a rusty Subaru Sambar, grow a few vegetables, cast a line,
