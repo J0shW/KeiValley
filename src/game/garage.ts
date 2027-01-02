@@ -47,7 +47,7 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'tea-tin', name: 'A tin of the new tea', note: 'From the year you gave it its name', slot: 'extra', from: 'Kiyo' },
   { id: 'race-plate', name: 'Number six', note: 'A painted board for each door, from the mud race', slot: 'extra', from: 'Mr. Shimizu' },
   { id: 'race-cup', name: 'The mud cup', note: 'It\'s brass, and about as big as an egg cup', slot: 'extra', from: 'winning the mud race' },
-  ...TOYS.map((t): Cosmetic => ({ ...t, slot: 'extra', from: 'The machine outside the convenience store' })),
+  ...TOYS.map((t): Cosmetic => ({ ...t, slot: 'extra', from: 'the machine outside the convenience store' })),
   { id: 'sticker-wave', name: 'Wave stripe', note: 'Leftover boat paint', slot: 'side', from: 'Genzo' },
   { id: 'sticker-sakura', name: 'Cherry blossoms', note: 'Painted by hand', slot: 'side', from: 'Mika' },
   { id: 'sticker-stamps', name: 'Stamped all over', note: 'A label from every place in the stamp book, down both sides', slot: 'side', from: 'Grandpa\'s stamp book' },

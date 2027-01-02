@@ -1,8 +1,8 @@
-import { ACESFilmicToneMapping, Box3, Color, DirectionalLight, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, Vector3, WebGLRenderer, type Object3D } from 'three';
-import { THINGS } from './things';
+import { ACESFilmicToneMapping, Box3, Color, DirectionalLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, Vector3, WebGLRenderer, type Object3D } from 'three';
+import { THINGS } from './list';
 import { rough, blend, hue, sheet, skin, step } from './shapes';
 
-const SIZE = 512, TIMES = 40;
+const quick = location.search.includes('quick'), SIZE = quick ? 256 : 512, TIMES = quick ? 12 : 30;
 const r = new WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: true });
 r.setSize(SIZE, SIZE); r.shadowMap.enabled = true; r.toneMapping = ACESFilmicToneMapping; r.toneMappingExposure = 0.92; document.body.append(r.domElement);
 /** A dim, warm room with a paper screen to one side, and a little light back off the wall on the other. */
@@ -14,6 +14,10 @@ function room() {
   return s;
 }
 const env = new PMREMGenerator(r).fromScene(room(), 0.015).texture;
+
+const M = new Matrix4(), taken = new Map<string, HTMLCanvasElement>();
+/** A picture already taken, to print on something else. */
+export const photo = (name: string) => { if (!taken.has(name)) shoot(name, false); return taken.get(name)!; };
 
 /** Old boards, for standing things on. */
 function boards() {
@@ -32,19 +36,23 @@ function shoot(name: string, wood: boolean) {
   const sun = lamp('#ffd9a6', 2.3), sky = lamp('#d3dcec', 0.75);
   const cam = new PerspectiveCamera(22, 1, 0.1, 60), d = new Vector3(0, Math.sin(tip), Math.cos(tip)), up = new Vector3(0, 1, 0), p = new Vector3();
   // As big as will fit, with a little room round it
-  const fit = () => { let most = 0; const lo = new Vector3(9, 9), hi = new Vector3(-9, -9); cam.updateMatrixWorld(true); thing.traverse((o) => { const g = (o as Mesh).geometry?.attributes.position; if (g) for (let i = 0; i < g.count; i += 7) { p.fromBufferAttribute(g as never, i).applyMatrix4(o.matrixWorld).project(cam); lo.min(p); hi.max(p); } }); most = Math.max(hi.x - lo.x, hi.y - lo.y) / 2; return { most, cx: (lo.x + hi.x) / 2, cy: (lo.y + hi.y) / 2 }; };
+  const fit = () => { let most = 0; const lo = new Vector3(9, 9), hi = new Vector3(-9, -9); cam.updateMatrixWorld(true); thing.traverse((o) => { const g = (o as Mesh).geometry?.attributes.position; if (g) for (let i = 0, n = Math.max(1, Math.floor(g.count / 900)); i < g.count; i += n) { p.fromBufferAttribute(g as never, i).applyMatrix4(o.matrixWorld).project(cam); lo.min(p); hi.max(p); } const many = o as InstancedMesh; if (many.isInstancedMesh) for (let i = 0; i < many.count; i += 3) { many.getMatrixAt(i, M); p.set(0, 0.5, 0).applyMatrix4(M).applyMatrix4(o.matrixWorld).project(cam); lo.min(p); hi.max(p); } }); most = Math.max(hi.x - lo.x, hi.y - lo.y) / 2; return { most, cx: (lo.x + hi.x) / 2, cy: (lo.y + hi.y) / 2 }; };
   let far = 9; const look = at.clone();
   for (let i = 0; i < 6; i++) { cam.position.copy(look).addScaledVector(d, far); cam.up.copy(up); cam.lookAt(look); const f = fit(), h = Math.tan((11 * Math.PI) / 180) * far; look.x += f.cx * h; look.addScaledVector(new Vector3(0, Math.cos(tip), -Math.sin(tip)), f.cy * h); far *= f.most / ((wood ? 0.72 : 0.86) * zoom); }
   cam.position.copy(look).addScaledVector(d, far); cam.lookAt(look);
-  const gl = r.getContext(), px = new Uint8Array(SIZE * SIZE * 4), sum = new Float32Array(SIZE * SIZE * 4);
+  const gl = r.getContext(), only = new Uint8Array(SIZE * SIZE * 4), px = new Uint8Array(SIZE * SIZE * 4), sum = new Float32Array(SIZE * SIZE * 4);
   for (let i = 0; i < TIMES; i++) {
     const a = i * 2.39996, q = Math.sqrt((i + 0.5) / TIMES), y = 1 - ((i + 0.5) / TIMES) * 0.93, s = Math.sqrt(1 - y * y);
     sun.position.copy(at).add(p.set(-4.6 + Math.cos(a) * q * 1.5, 6 + Math.sin(a) * q * 1.3, 3.4 + Math.sin(a * 1.7) * q * 1.3)); sky.position.copy(at).add(p.set(Math.cos(a) * s * 8, y * 8, Math.sin(a) * s * 8));
     cam.setViewOffset(SIZE, SIZE, Math.cos(a) * 0.4, Math.sin(a) * 0.4, SIZE, SIZE); r.render(scene, cam);
     gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, px); for (let j = 0; j < px.length; j++) sum[j] += px[j];
   }
+  // Where it's only shadow, it dies away before the edge of the picture
+  floor.visible = false; cam.clearViewOffset(); r.render(scene, cam); gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, only);
   const c = document.createElement('canvas'); c.width = c.height = SIZE; const x = c.getContext('2d')!, im = x.createImageData(SIZE, SIZE);
-  for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) { const f = ((SIZE - 1 - j) * SIZE + i) * 4, t = (j * SIZE + i) * 4, al = sum[f + 3] / TIMES / 255; for (let n = 0; n < 3; n++) im.data[t + n] = al > 0 ? Math.min(255, sum[f + n] / TIMES / al) : 0; im.data[t + 3] = al * 255; }
-  x.putImageData(im, 0, 0); return c.toDataURL('image/png');
+  for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) { const f = ((SIZE - 1 - j) * SIZE + i) * 4, t = (j * SIZE + i) * 4, whole = sum[f + 3] / TIMES / 255, body = only[f + 3] / 255, al = wood || whole <= body ? whole : body + (whole - body) * step(0, 0.16, Math.min(i, j, SIZE - 1 - i, SIZE - 1 - j) / SIZE); for (let n = 0; n < 3; n++) im.data[t + n] = whole > 0 ? Math.min(255, sum[f + n] / TIMES / whole) : 0; im.data[t + 3] = al * 255; }
+  x.putImageData(im, 0, 0); taken.set(name, c); return c.toDataURL('image/png');
 }
-Object.assign(window, { shoot, names: Object.keys(THINGS) });
+/** As small as the game needs it. */
+function small(name: string) { const c = document.createElement('canvas'), from = photo(name); let w = SIZE; c.width = c.height = 192; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; let s = from; while (w > 384) { const h = document.createElement('canvas'); h.width = h.height = w /= 2; const q = h.getContext('2d')!; q.imageSmoothingQuality = 'high'; q.drawImage(s, 0, 0, w, w); s = h; } g.drawImage(s, 0, 0, 192, 192); return c.toDataURL('image/webp', 0.86); }
+Object.assign(window, { photo, small, shoot, names: Object.keys(THINGS) });

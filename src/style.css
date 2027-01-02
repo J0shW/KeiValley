@@ -282,7 +282,10 @@ body:is(.reading, .paneled, .film)::before { opacity: 0; }
 #panel .row { display: flex; align-items: center; gap: 14px; padding: 12px 0 13px; border-bottom: 1px solid #fff0d626; }
 #panel .row:last-child { border-bottom: 0; }
 #panel .row.quiet { opacity: 0.68; }
-#panel .row > i { flex: none; width: 17px; height: 17px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--hair); }
+/* Cut out, and a little bigger than the line of words, so it can lean out over the edge of its row */
+#panel .item { flex: none; width: 64px; height: 64px; margin: -6px -2px -6px -6px; object-fit: contain; }
+#panel .row.quiet .item { filter: saturate(0.4); }
+@media (max-width: 350px) { #panel .item { width: 52px; height: 52px; } }
 #panel .fit { flex: none; width: 72px; height: 96px; object-fit: cover; border-radius: 8px; box-shadow: 0 2px 6px #24160840; }
 #panel .stamped { flex: none; border-radius: 50%; background: #f3e7cf; }
 #panel .unstamped { flex: none; width: 66px; height: 66px; margin: 3px; border: 2px dashed var(--hair); border-radius: 50%; }
@@ -502,10 +505,14 @@ body:not(.touch).quiet #tasks > p { opacity: 0; }
   #panel .pages { gap: 20px; }
   /* A stamp and a button as well leave no room to read */
   #panel .row:has(.stamp):has(.do) { flex-wrap: wrap; }
-  #panel .row:has(.stamp):has(.do) .text { flex: 1 1 calc(100% - 60px); }
+  #panel .row:has(.stamp):has(.do) .text { flex: 1 1 calc(100% - 82px); }
   #panel .row:has(.stamp):has(.do) .do { margin-left: auto; }
+  /* Nor does a price and a button */
+  #panel .row:has(.right):has(.do) { flex-wrap: wrap; }
+  #panel .row:has(.right):has(.do) .text { flex: 1 1 calc(100% - 82px); }
+  #panel .row:has(.right):has(.do) .right { margin-left: auto; }
   #panel .row:has(.many) { flex-wrap: wrap; }
-  #panel .row:has(.many) .text { flex-basis: calc(100% - 60px); }
+  #panel .row:has(.many) .text { flex-basis: calc(100% - 82px); }
   #panel .do { flex-direction: column; align-items: stretch; }
   #panel .do.many { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; }
   #dialogue { min-height: 170px; padding: 50px 18px calc(52px + env(safe-area-inset-bottom)) 20px; }
@@ -703,7 +710,8 @@ body:not(.touch) #lots .out { flex-basis: 98px; }
 #testing { position: fixed; z-index: 3; left: env(safe-area-inset-left); top: 50%; padding: 10px 7px; border: 0; border-radius: 0 9px 9px 0; writing-mode: vertical-rl; background: #a5322a; color: var(--ink); font: 700 12.5px/1 inherit; font-family: inherit; letter-spacing: 0.04em; cursor: pointer; opacity: 0.85; transform: translateY(-50%); touch-action: manipulation; border-radius: 0 4px 4px 0; }
 #testing::after { content: ''; position: absolute; inset: -10px -14px -10px 0; }
 .paneled #testing, .reading #testing { display: none; }
-.touch #panel .pages:has(button:nth-child(5)) button { padding-inline: 8px; }
+/* Five pages to a card, as at the garage, and every one of them in sight */
+@media (max-width: 560px) { #panel .pages:has(button:nth-child(5)) { gap: 4px; justify-content: space-between; } #panel .pages:has(button:nth-child(5)) button { font-size: clamp(14.5px, 4.4vw, 18px); white-space: nowrap; } }
 .racing:not(.film) #toast { top: calc(var(--t) + 82px); }
 
 /* A line under a heading, to say what it's about */

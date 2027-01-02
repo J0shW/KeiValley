@@ -1,11 +1,12 @@
 import type { Input } from '../core/Input';
 import { ICONS, type Icon } from './icons';
+import { itemPicture, pictured } from './itemPictures';
 import { ownClicks } from './ownClicks';
 
 export interface Button { label: string; act: () => void; off?: boolean; /** The one in force, out of a set. */ on?: boolean }
 /** Something to slide along. `done` is when it's let go of. */
 export interface Slide { value: number; set: (v: number) => void; done?: () => void }
-export interface Row { title: string; /** How far along something is, 0 to 1. */ bar?: number; slide?: Slide; detail?: string; /** A swatch beside the title. */ color?: string; /** A likeness beside the title. */ face?: HTMLElement; /** Something to type into. */ field?: { value: string; hint: string; go: string; input: (v: string) => void; submit: () => void }; /** Stamped on the right. */ stamp?: string; /** Written on the right: what it fetches. */ right?: string; /** Out of five. */ hearts?: number; quiet?: boolean; buttons?: Button[]; /** A set of buttons to choose one from. */ pick?: Button[]; /** Touching anywhere on the row does this. */ go?: () => void; /** Marked out from the rest. */ on?: boolean; /** Section heading. */ head?: boolean }
+export interface Row { title: string; /** How far along something is, 0 to 1. */ bar?: number; slide?: Slide; detail?: string; /** What it is, by name: its picture goes beside the title. */ item?: string; /** A likeness beside the title. */ face?: HTMLElement; /** Something to type into. */ field?: { value: string; hint: string; go: string; input: (v: string) => void; submit: () => void }; /** Stamped on the right. */ stamp?: string; /** Written on the right: what it fetches. */ right?: string; /** Out of five. */ hearts?: number; quiet?: boolean; buttons?: Button[]; /** A set of buttons to choose one from. */ pick?: Button[]; /** Touching anywhere on the row does this. */ go?: () => void; /** Marked out from the rest. */ on?: boolean; /** Section heading. */ head?: boolean }
 /** One side of a card that has several, picked along the top. */
 export interface Page { label: string; /** How many things there are to do on it. */ count?: number; tone?: 'buy' | 'sell'; rows: Row[]; /** Drawn when the page is turned to, and stays put above the rows. */ picture?: () => HTMLElement }
 export interface View {
@@ -123,7 +124,7 @@ export class Panel {
       row.classList.toggle('on', !!r.on);
       if (r.go) { const go = r.go; row.classList.add('go'); row.onclick = (e) => { if (!(e.target as HTMLElement).closest('button')) { go(); this.draw(); } }; }
       if (r.face) row.append(r.face);
-      else if (r.color) { const s = make('i'); s.style.background = r.color; row.append(s); }
+      else if (r.item && pictured(r.item)) row.append(itemPicture(r.item));
       text.append(name);
       if (r.hearts !== undefined) { const h = make('div', 'hearts'); h.setAttribute('aria-label', `${r.hearts} of 5 towards the next step`); for (let i = 0; i < 5; i++) h.append(make('i', i < r.hearts ? 'on' : '')); name.append(h); }
       if (r.detail) text.append(make('span', '', r.detail));

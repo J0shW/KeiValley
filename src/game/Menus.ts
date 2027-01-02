@@ -47,7 +47,8 @@ const RECEPTION: Record<Reception, string> = { off: 'Starts when you drive', tun
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** One of each, for quoting a price. */
 const SAMPLE: Record<Line, CargoKind> = { veg: 'tomato', fish: 'mackerel', wild: 'mushroom', rice: 'rice', tea: 'tea', lumber: 'lumber', net: 'net' };
-const WARE_COLOR: Record<Ware, string> = { rice: '#e8dcbc', tea: '#3f6b46', lumber: '#d9b27c', beam: '#b5714a', bamboo: '#a8ad5c', rope: '#d8c79c', net: '#4f7d72', tiles: '#636e76', paint: '#c7392c', bulbs: '#f2d48a', diesel: '#4f7a5c', tuna: '#22374f' };
+/** Nagi's net for a truck bed isn't the sort you fish with. */
+const part = (id: string) => (id === 'net' ? 'bed-net' : id);
 const WARE_NOTE: Record<Ware, string> = { rice: 'New rice. Hamasaki and the mountains pay well for it.', tea: 'Second flush, straight off the hill.', lumber: 'For building. Lay it along the bed.', beam: 'The best timber, and very long. Let the tailgate down before you load.', bamboo: 'For fences, frames and posts. Light, and it bends before it breaks.', rope: 'For lashing things to other things.', net: 'For fishing, or for goals.', tiles: 'For roofs. Heavy.', tuna: 'All of it.', paint: 'Six colours to a tray.', bulbs: 'For anything that needs lighting. They break, so drive gently.', diesel: 'A second-hand boat engine. It\'s very heavy.' };
 const SOLD_FROM = 16; // metres: near enough to carry in
 
@@ -125,14 +126,14 @@ export class Menus {
     const sold = (l: Line, boxes: number, price: number) => { market.sold(b, l, boxes); this.earn(price); if (this.s.following === market.name(b, l)) this.g.follow(''); };
     for (const i of yours(this.g.cargo.items, this.g.cargo.held, at, SOLD_FROM, (k) => !!market.box(b, k))) {
       const l = lineOf(i.kind)!, price = market.box(b, i.kind), due = market.order(b, l);
-      rows.push({ title: cap(this.g.cargo.label(i)), color: isGood(i.kind) ? GOODS[i.kind].color : '#b98d60', detail: due ? `For the regular order. ${due.left} to go` : 'Outside, ready to hand over', buttons: [{ label: `Sell ${yen(price)}`, act: () => {
+      rows.push({ title: cap(this.g.cargo.label(i)), item: i.kind, detail: due ? `For the regular order. ${due.left} to go` : 'Outside, ready to hand over', buttons: [{ label: `Sell ${yen(price)}`, act: () => {
         this.g.cargo.remove(i); sold(l, 1, price);
         if (due && market.filled(b, l)) this.g.orderFilled(b);
       } }] });
     }
     for (const id of goodIds) {
       const n = this.g.state.has(id), price = n ? market.loose(b, id, n) : 0;
-      if (price) rows.push({ title: cap(count(n, id)), detail: `Loose, from your bag. About ${yen(price / n)} each`, color: GOODS[id].color, buttons: [{ label: `Sell ${yen(price)}`, act: () => { if (this.g.state.take(id, n)) sold(GOODS[id].group, n / (GOODS[id].box ?? 6), price); } }] });
+      if (price) rows.push({ title: cap(count(n, id)), detail: `Loose, from your bag. About ${yen(price / n)} each`, item: id, buttons: [{ label: `Sell ${yen(price)}`, act: () => { if (this.g.state.take(id, n)) sold(GOODS[id].group, n / (GOODS[id].box ?? 6), price); } }] });
     }
     const wants = market.lines(b).map((l) => { const due = market.order(b, l); return { title: cap(LINES[l]), quiet: market.level(b, l) > 0.75, right: `about ${yen(market.box(b, SAMPLE[l]))} a box`, detail: `On their shelves: ${market.mood(b, l)}.${due ? ` Your regular order: ${due.left} ${due.left > 1 ? 'boxes' : 'box'}, a little extra for each.` : ''}` }; });
     return [{ title: 'Yours to sell', head: true }, ...(rows.length ? rows : [{ title: 'Nothing with you that they would take', quiet: true, detail: 'Bring boxes on the truck, or carry it loose in your bag.' }]), { title: 'What they buy', head: true }, ...wants];
@@ -161,7 +162,7 @@ export class Menus {
     const now = this.g.list.sold(place), later = this.g.list.sold(place, 'later');
     return [{ title: 'By the box, set down outside for you', head: true }, ...this.lot(place), ...list.map((s) => {
       const price = this.cost(s), needed = now.find((q) => q.ware === s.ware), soon = later.find((q) => q.ware === s.ware);
-      return { title: s.ware === 'tea' && this.g.teaName ? `“${this.g.teaName}”, this year's tea` : cap(CARGO[s.ware].label), color: WARE_COLOR[s.ware], detail: `${WARE_NOTE[s.ware]}${needed ? ` You still need ${howMany(s.ware, needed.n)}: ${needed.for.join(', ')}.` : ''}${soon ? ` ${needed ? 'And l' : 'L'}ater, ${howMany(s.ware, soon.n)}: ${soon.for.join(', ')}.` : ''}`, buttons: [{ label: `Buy ${yen(price)}`, off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
+      return { title: s.ware === 'tea' && this.g.teaName ? `“${this.g.teaName}”, this year's tea` : cap(CARGO[s.ware].label), item: s.ware, detail: `${WARE_NOTE[s.ware]}${needed ? ` You still need ${howMany(s.ware, needed.n)}: ${needed.for.join(', ')}.` : ''}${soon ? ` ${needed ? 'And l' : 'L'}ater, ${howMany(s.ware, soon.n)}: ${soon.for.join(', ')}.` : ''}`, buttons: [{ label: `Buy ${yen(price)}`, off: this.s.money < price, act: () => this.buy(price, () => this.g.setOut(s.ware, place)) }] };
     })];
   }
   /** The bell on the coast boat. */
@@ -192,28 +193,28 @@ export class Menus {
     if (!q || (q.id === 'hotshelf' && only.has(q))) return [];
     const have = only.has(q), left = only.left(q), cost = this.price(q);
     return [{ title: 'Only made here', head: true },
-      { title: q.name, detail: `${q.note}.${have || left.length === q.wants.length ? '' : left.length ? ' Half of it\'s here already.' : ' Everything\'s here.'}`,
+      { title: q.name, item: part(q.id), detail: `${q.note}.${have || left.length === q.wants.length ? '' : left.length ? ' Half of it\'s here already.' : ' Everything\'s here.'}`,
         ...(have ? { stamp: '済' } : { right: cost ? yen(cost) : undefined, buttons: [left.length ? { label: only.asked(q) ? 'In your notebook' : 'Find what they need', off: only.asked(q), act: () => { only.ask(q); this.g.follow(q.name); this.g.sound.paper(); this.g.sendAlong(true); } } : { label: q.verb, off: this.s.money < cost, act: () => { if (only.make(q, cost) && cost) this.g.sound.coin(); } }] }) },
       ...(have ? [] : q.wants.map((w): Row => {
         const need = left.includes(w), near = need && only.find(q, w.of);
-        return { title: `${need ? 'Wanted: ' : ''}${need ? WANTS[w.of].box.toLowerCase() : WANTS[w.of].box}`, quiet: !need, detail: need ? `${w.why}\n${WANTS[w.of].from}.` : 'Handed over', buttons: need ? [{ label: 'Hand it over', off: !near, act: () => { if (only.hand(q, w.of)) this.g.sound.thud(1.1); } }] : [] };
+        return { title: `${need ? 'Wanted: ' : ''}${need ? WANTS[w.of].box.toLowerCase() : WANTS[w.of].box}`, item: WANTS[w.of].item, quiet: !need, detail: need ? `${w.why}\n${WANTS[w.of].from}.` : 'Handed over', buttons: need ? [{ label: 'Hand it over', off: !near, act: () => { if (only.hand(q, w.of)) this.g.sound.thud(1.1); } }] : [] };
       })),
     ];
   }
   private price(q: Special) { return q.who ? this.off(q.who, q.cost) : q.cost; }
   private refill(place: PlaceId): Row[] {
     const { only } = this.g;
-    return place !== 'teahouse' || !only.has('flask') ? [] : [{ title: 'Your flask', color: '#3f6b46', detail: `${only.cups} of ${FLASK.cups} cups left`, buttons: [{ label: `Fill it, ${yen(FLASK.fill)}`, off: only.cups >= FLASK.cups || this.s.money < FLASK.fill, act: () => { if (only.fill()) this.g.sound.coin(); } }] }];
+    return place !== 'teahouse' || !only.has('flask') ? [] : [{ title: 'Your flask', item: 'flask', detail: `${only.cups} of ${FLASK.cups} cups left`, buttons: [{ label: `Fill it, ${yen(FLASK.fill)}`, off: only.cups >= FLASK.cups || this.s.money < FLASK.fill, act: () => { if (only.fill()) this.g.sound.coin(); } }] }];
   }
   private hot(place: PlaceId): Row[] {
     if (place !== 'konbini' || !this.g.only.has('hotshelf')) return [];
-    return [{ title: 'The hot shelf', head: true }, ...SNACKS.map((f): Row => ({ title: f.name, color: f.color, detail: f.id === 'riceball' ? 'Your rice, and your fish, more or less' : f.id === 'bun' ? 'Out of the steamer' : 'Two minutes old', buttons: [{ label: `Have one, ${yen(f.price)}`, off: this.s.money < f.price, act: () => this.buy(f.price, () => this.g.haveHot(f.says)) }] }))];
+    return [{ title: 'The hot shelf', head: true }, ...SNACKS.map((f): Row => ({ title: f.name, item: f.id, detail: f.id === 'riceball' ? 'Your rice, and your fish, more or less' : f.id === 'bun' ? 'Out of the steamer' : 'Two minutes old', buttons: [{ label: `Have one, ${yen(f.price)}`, off: this.s.money < f.price, act: () => this.buy(f.price, () => this.g.haveHot(f.says)) }] }))];
   }
   /** Everything there's only one place for, and how far off having it you are. */
   worthTheDrive = (): View => {
     const { g } = this, { only } = g, row = (q: Special): Row => {
       const left = only.left(q), on = this.s.following === q.name;
-      return { title: q.name, on, detail: `${cap(PLACE[q.place].name)}. ${only.has(q) ? `${q.note}.` : `${q.maker} still needs ${left.length ? left.map((w) => WANTS[w.of].box.toLowerCase()).join(' and ') : 'nothing. It\'s ready'}.`}`,
+      return { title: q.name, item: part(q.id), on, detail: `${cap(PLACE[q.place].name)}. ${only.has(q) ? `${q.note}.` : `${q.maker} still needs ${left.length ? left.map((w) => WANTS[w.of].box.toLowerCase()).join(' and ') : 'nothing. It\'s ready'}.`}`,
         ...(only.has(q) ? { stamp: '済' } : { buttons: [{ label: on ? 'Stop following' : 'Follow', act: () => { only.ask(q); g.follow(on ? '' : q.name); g.sound.paper(); if (!on) g.sendAlong(true); } }] }) };
     };
     const mine = SPECIALS.filter((q) => only.has(q)), rest = SPECIALS.filter((q) => !only.has(q)), sky = this.s.sky ?? [];
@@ -226,7 +227,7 @@ export class Menus {
   stall = (at: StallId = 'station') => (): View => {
     const { market, cargo } = this.g, own = market.own(at), { title, room } = STALLS[at], up = at === 'upstore', full = own.boxes.length >= room, shelf = this.s.shelf;
     const sells = (k: CargoKind) => !!lineOf(k) && lineOf(k) !== 'lumber' && lineOf(k) !== 'net', price = (k: CargoKind) => `${yen(market.stallPrice(k, at))}${up && lineOf(k) === market.asked ? ', and somebody has asked for it' : ''}`;
-    const near = yours(cargo.items, cargo.held, PLACE[at].drop, SOLD_FROM, sells), color = (k: CargoKind) => (isGood(k) ? GOODS[k].color : '#b98d60');
+    const near = yours(cargo.items, cargo.held, PLACE[at].drop, SOLD_FROM, sells);
     // Enough loose in the bag to make up a box of it
     const loose = goodIds.filter((g) => GOODS[g].box && sells(g as CargoKind) && (this.s.bag[g] ?? 0) >= GOODS[g].box!);
     const collect = () => { this.earn(own.cash); own.cash = 0; if (up && shelf) shelf.gone = []; };
@@ -236,8 +237,8 @@ export class Menus {
         ...(own.cash ? [{ title: 'In the honesty box', detail: up ? this.uphill() : 'Everybody has paid. Somebody left a sweet, too.', buttons: [{ label: `Take ${yen(own.cash)}`, act: collect }] }] : []),
         ...(up ? [{ title: `Asked for: ${LINES[market.asked]}`, detail: 'It\'s written on the slate by the door. It sells first, and for a third more.' }] : []),
         ...(near.length || loose.length ? [{ title: 'Set out', head: true }] : []),
-        ...near.map((i) => ({ title: cap(cargo.label(i)), color: color(i.kind), detail: `Sells for ${price(i.kind)}`, buttons: [{ label: 'Set out', off: full, act: () => { own.boxes.push(i.kind); cargo.remove(i); this.g.sound.step(true); } }] })),
-        ...loose.map((g) => ({ title: `${GOODS[g].box} ${GOODS[g].many}, from your bag`, color: GOODS[g].color, detail: `Sells for ${price(g as CargoKind)}`, buttons: [{ label: 'Set out', off: full, act: () => { if (!this.g.state.take(g, GOODS[g].box!)) return; own.boxes.push(g as CargoKind); this.g.sound.rustle(); } }] })),
+        ...near.map((i) => ({ title: cap(cargo.label(i)), item: i.kind, detail: `Sells for ${price(i.kind)}`, buttons: [{ label: 'Set out', off: full, act: () => { own.boxes.push(i.kind); cargo.remove(i); this.g.sound.step(true); } }] })),
+        ...loose.map((g) => ({ title: `${GOODS[g].box} ${GOODS[g].many}, from your bag`, item: g, detail: `Sells for ${price(g as CargoKind)}`, buttons: [{ label: 'Set out', off: full, act: () => { if (!this.g.state.take(g, GOODS[g].box!)) return; own.boxes.push(g as CargoKind); this.g.sound.rustle(); } }] })),
         ...(own.boxes.length ? [{ title: up ? 'On the shelf' : 'On the table', head: true }, ...own.boxes.map((k, n) => ({ title: cap(CARGO[k].label), detail: price(k), buttons: [{ label: 'Take back', off: !this.g.canPack, act: () => { own.boxes.splice(n, 1); this.g.pack(k); } }] }))] : []),
       ],
       empty: 'A table, some shade and an honesty box. Bring anything you\'ve boxed up, set it out, and come back later for the money. A box sells every couple of hours.',
@@ -258,7 +259,7 @@ export class Menus {
     return cropIds.map((c) => {
       const cost = this.off(from, CROPS[c].seed), have = this.s.seeds[c] ?? 0;
       return {
-        title: cap(GOODS[c].name) + ' seeds', color: GOODS[c].color, detail: `${CROPS[c].days} days, ${CROPS[c].yield} to a bed.${thrives(c, season.id) ? ' In season: one more.' : sulks(c, season.id) ? ' Slow in the cold, but scarce.' : ''}${have ? ` You have ${have}.` : ''}`,
+        title: cap(GOODS[c].name) + ' seeds', item: `seed-${c}`, detail: `${CROPS[c].days} days, ${CROPS[c].yield} to a bed.${thrives(c, season.id) ? ' In season: one more.' : sulks(c, season.id) ? ' Slow in the cold, but scarce.' : ''}${have ? ` You have ${have}.` : ''}`,
         buttons: [1, 5].map((n) => ({ label: `${n} for ${yen(cost * n)}`, off: this.s.money < cost * n, act: () => this.buy(cost * n, () => { this.s.seeds[c] = (this.s.seeds[c] ?? 0) + n; }) })),
       };
     });
@@ -280,7 +281,7 @@ export class Menus {
   private fittings(list: Upgrade[], owned: string[], from: VillagerId, apply: () => void): Row[] {
     return list.map((u) => {
       const cost = this.off(from, u.cost), have = owned.includes(u.id);
-      return { title: u.name, detail: u.note, buttons: [{ label: have ? 'Fitted' : `Buy ${yen(cost)}`, off: have || this.s.money < cost, act: () => this.buy(cost, () => { owned.push(u.id); apply(); }) }] };
+      return { title: u.name, item: u.id, detail: u.note, buttons: [{ label: have ? 'Fitted' : `Buy ${yen(cost)}`, off: have || this.s.money < cost, act: () => this.buy(cost, () => { owned.push(u.id); apply(); }) }] };
     });
   }
 
@@ -323,7 +324,7 @@ export class Menus {
       title: 'Shaved ice', aside: this.purse,
       rows: [
         ...(free ? [{ title: 'On the house', stamp: '氷', detail: '"Don\'t be silly, it\'s your ice. Which one would you like?"' }] : []),
-        ...stand.flavours.map((f): Row => ({ title: f.name, color: f.color, detail: f.note, stamp: log.tried.includes(f.id) ? '済' : undefined, buttons: [{ label: free ? 'Have it' : `Have it, ${yen(PRICE)}`, off: !free && this.s.money < PRICE, act: () => this.g.haveIce(f) }] })),
+        ...stand.flavours.map((f): Row => ({ title: f.name, item: `ice-${f.id}`, detail: f.note, stamp: log.tried.includes(f.id) ? '済' : undefined, buttons: [{ label: free ? 'Have it' : `Have it, ${yen(PRICE)}`, off: !free && this.s.money < PRICE, act: () => this.g.haveIce(f) }] })),
         { title: stand.flavours.length > 4 ? 'There\'s a bench round the back, facing the sea.' : 'Natsue says there\'s one more, once you\'ve tried all four.', quiet: true },
       ],
     };
@@ -335,11 +336,11 @@ export class Menus {
     if (!mine.length) return [{ title: 'Nothing that comes off', quiet: true, detail: 'The truck is just as he left it. Anything you\'ve fitted can come off again here, and go back on, for nothing.' }];
     return mine.map((id): Row => {
       const { name, note } = all.find((u) => u.id === id)!, on = this.g.state.fits(id), why = this.g.stuck(id), when = WHEN[id];
-      return { title: name, on, quiet: !on, detail: !on ? 'On Daigo\'s shelf' : why ?? (when && !season.is(when as SeasonId) ? `Goes on by itself in ${when}` : note), buttons: [{ label: on ? 'Take off' : 'Put on', off: !!why, act: () => { s.off = on ? [...(s.off ?? []), id] : (s.off ?? []).filter((o) => o !== id); this.g.applyTruck(); this.g.refitted(); } }] };
+      return { title: name, item: part(id), on, quiet: !on, detail: !on ? 'On Daigo\'s shelf' : why ?? (when && !season.is(when as SeasonId) ? `Goes on by itself in ${when}` : note), buttons: [{ label: on ? 'Take off' : 'Put on', off: !!why, act: () => { s.off = on ? [...(s.off ?? []), id] : (s.off ?? []).filter((o) => o !== id); this.g.applyTruck(); this.g.refitted(); } }] };
     });
   }
   garage = (): View => {
-    const part = (c: Cosmetic): Row => {
+    const extra = (c: Cosmetic): Row => {
       const owned = this.s.owned.includes(c.id), on = this.s.worn.includes(c.id), cost = this.off('daigo', c.cost ?? 0);
       const wear = () => {
         const sameSlot = COSMETICS.filter((o) => o.slot === c.slot && c.slot !== 'extra').map((o) => o.id);
@@ -347,7 +348,7 @@ export class Menus {
         this.g.applyTruck();
       };
       return {
-        title: c.name, color: c.color, detail: c.id === 'rack' && this.g.state.fits('camp') ? 'The camping rack is in the way of this one' : owned || !c.from ? c.note : `${c.from} might know something about this one`,
+        title: c.name, item: c.id, quiet: !owned && !!c.from, detail: c.id === 'rack' && this.g.state.fits('camp') ? 'The camping rack is in the way of this one' : owned || !c.from ? c.note : `You can get this from ${c.from}`,
         buttons: owned ? [{ label: on ? (c.slot === 'paint' ? 'On' : 'Take off') : 'Put on', off: on && c.slot === 'paint', act: wear }]
           : c.from ? [] : [{ label: `Buy ${yen(cost)}`, off: this.s.money < cost, act: () => this.buy(cost, () => { this.s.owned.push(c.id); wear(); }) }],
       };
@@ -356,10 +357,10 @@ export class Menus {
       title: 'Daigo Motors', aside: this.purse,
       pages: [
         { label: 'Parts', tone: 'buy', rows: [...this.fittings(UPGRADES, this.s.upgrades, 'daigo', () => this.g.applyTruck()), { title: 'Not made here', head: true },
-          ...SPECIALS.filter((q) => ['boards', 'net', 'winter', 'spots'].includes(q.id)).map((q): Row => ({ title: q.name, quiet: !this.g.only.has(q), detail: this.g.only.has(q) ? q.note : `Ask ${q.maker}, at ${PLACE[q.place].name}`, stamp: this.g.only.has(q) ? '済' : undefined }))] },
+          ...SPECIALS.filter((q) => ['boards', 'net', 'winter', 'spots'].includes(q.id)).map((q): Row => ({ title: q.name, item: part(q.id), quiet: !this.g.only.has(q), detail: this.g.only.has(q) ? q.note : `Ask ${q.maker}, at ${PLACE[q.place].name}`, stamp: this.g.only.has(q) ? '済' : undefined }))] },
         { label: 'Fitted', picture: () => this.g.truckPicture.draw(), rows: this.onTruck() },
-        { label: 'Paint', tone: 'buy', picture: () => this.g.truckPicture.draw(), rows: COSMETICS.filter((c) => c.slot === 'paint').map(part) },
-        { label: 'Extras', tone: 'buy', picture: () => this.g.truckPicture.draw(), rows: COSMETICS.filter((c) => c.slot !== 'paint').map(part) },
+        { label: 'Paint', tone: 'buy', picture: () => this.g.truckPicture.draw(), rows: COSMETICS.filter((c) => c.slot === 'paint').map(extra) },
+        { label: 'Extras', tone: 'buy', picture: () => this.g.truckPicture.draw(), rows: COSMETICS.filter((c) => c.slot !== 'paint').map(extra) },
         { label: 'To wear', tone: 'buy', rows: this.clothing('garage', 'daigo') },
       ],
     };
@@ -395,7 +396,7 @@ export class Menus {
       const bag = state.has(id), kept = s.store[id] ?? 0, box = GOODS[id].box ?? 0;
       if (!bag && !kept) continue;
       rows.push({
-        title: cap(GOODS[id].many), color: GOODS[id].color, detail: `${bag} in your bag, ${kept} on the shelf${box ? `, ${box} fill a box` : ''}`,
+        title: cap(GOODS[id].many), item: id, detail: `${bag} in your bag, ${kept} on the shelf${box ? `, ${box} fill a box` : ''}`,
         buttons: [
           { label: 'Put away', off: !bag || held >= state.storeRoom, act: () => move(id, Math.min(bag, state.storeRoom - held)) },
           { label: 'Take', off: !kept || State.total(s.bag) >= state.bagRoom, act: () => move(id, -Math.min(kept, state.bagRoom - State.total(s.bag))) },
@@ -408,7 +409,7 @@ export class Menus {
 
   gift = (id: VillagerId) => (): View => ({
     title: `For ${NAMES[id]}`,
-    rows: goodIds.filter((g) => this.g.state.has(g)).map((g) => ({ title: cap(GOODS[g].name), color: GOODS[g].color, detail: `You have ${this.g.state.has(g)}`, buttons: [{ label: 'Give', act: () => this.g.give(id, g) }] })),
+    rows: goodIds.filter((g) => this.g.state.has(g)).map((g) => ({ title: cap(GOODS[g].name), item: g, detail: `You have ${this.g.state.has(g)}`, buttons: [{ label: 'Give', act: () => this.g.give(id, g) }] })),
     empty: 'Your bag is empty.',
   });
 
@@ -427,11 +428,11 @@ export class Menus {
   private bag(): View {
     const s = this.s, rows: Row[] = goodIds.filter((id) => this.g.state.has(id)).map((id) => {
       const n = this.g.state.has(id), box = GOODS[id].box;
-      return { title: cap(count(n, id)), color: GOODS[id].color, detail: box ? n >= box ? 'Enough to fill a box' : `${box - n} more to fill a box` : 'Worth keeping, or giving', buttons: box ? [{ label: 'Box up', off: n < box || !this.g.canPack, act: () => { this.g.state.take(id, box); this.g.pack(id); } }] : [] };
+      return { title: cap(count(n, id)), item: id, detail: box ? n >= box ? 'Enough to fill a box' : `${box - n} more to fill a box` : 'Worth keeping, or giving', buttons: box ? [{ label: 'Box up', off: n < box || !this.g.canPack, act: () => { this.g.state.take(id, box); this.g.pack(id); } }] : [] };
     });
-    if (s.flask) rows.push({ title: 'Flask of mountain tea', color: '#3f6b46', detail: s.flask.cups ? `${s.flask.cups} of ${FLASK.cups} cups left. Pour one for somebody when you stop to talk` : 'Empty. Kiyo fills it, up at the tea hills' });
+    if (s.flask) rows.push({ title: 'Flask of mountain tea', item: 'flask', detail: s.flask.cups ? `${s.flask.cups} of ${FLASK.cups} cups left. Pour one for somebody when you stop to talk` : 'Empty. Kiyo fills it, up at the tea hills' });
     const seeds = cropIds.filter((c: CropId) => s.seeds[c]);
-    if (seeds.length) rows.push({ title: 'Seeds', head: true }, ...seeds.map((c) => ({ title: `${cap(GOODS[c].name)} seeds`, color: GOODS[c].color, detail: `${s.seeds[c]}` })));
+    if (seeds.length) rows.push({ title: 'Seeds', head: true }, ...seeds.map((c) => ({ title: `${cap(GOODS[c].name)} seeds`, item: `seed-${c}`, detail: `${s.seeds[c]}` })));
     return { title: 'Your bag', aside: `${State.total(s.bag)} of ${this.g.state.bagRoom} · ${this.purse}`, rows, empty: 'Nothing in it yet. The hedgerows are a good place to start.' };
   }
   /** A row of buttons for one setting. */

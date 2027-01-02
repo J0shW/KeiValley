@@ -1,0 +1,24 @@
+import type { Group } from 'three';
+import * as food from './food';
+import * as goods from './goods';
+import * as first from './things';
+import * as small from './trinkets';
+
+export interface Thing { make: () => Group; /** Radians down from level. */ tip?: number; zoom?: number }
+export const THINGS: Record<string, Thing> = {
+  tomato: { make: first.tomato }, cucumber: { make: food.cucumbers, tip: 0.8 }, eggplant: { make: first.aubergine }, carrot: { make: food.carrots, tip: 0.8 }, daikon: { make: first.daikon }, negi: { make: food.negi, tip: 0.8 },
+  mackerel: { make: food.mackerel, tip: 0.95 }, seabream: { make: food.seabream, tip: 0.95 }, sardine: { make: food.sardines, tip: 0.95 }, squid: { make: food.squid, tip: 0.85 }, trout: { make: food.trout, tip: 0.95 }, yellowtail: { make: food.yellowtail, tip: 0.95 }, tuna: { make: food.tuna, tip: 0.95 },
+  mushroom: { make: first.mushroom, tip: 0.35 }, loquat: { make: food.loquats, tip: 0.3 }, flower: { make: food.flowers, tip: 0.15 }, herb: { make: food.herbs, tip: 0.5 }, shoot: { make: food.shoots, tip: 0.3 }, chestnut: { make: food.chestnuts, tip: 0.5 }, persimmon: { make: first.persimmon }, yuzu: { make: food.yuzu, tip: 0.5 }, shell: { make: food.shell, tip: 0.45 },
+  bun: { make: food.bun }, chicken: { make: food.chicken, tip: 0.55 }, riceball: { make: food.riceball, tip: 0.2 },
+  'ice-strawberry': { make: food.ice('#e2475a'), tip: 0.2 }, 'ice-melon': { make: food.ice('#4fb850'), tip: 0.2 }, 'ice-lemon': { make: food.ice('#f0c42c'), tip: 0.2 }, 'ice-blue': { make: food.ice('#2f8fd8'), tip: 0.2 }, 'ice-isamu': { make: food.ice('#e2475a', '#4fb850', '#f0c42c', '#2f8fd8'), tip: 0.2 },
+  'seed-tomato': { make: goods.seeds('tomato', 'トマト'), tip: 0.15 }, 'seed-cucumber': { make: goods.seeds('cucumber', 'きゅうり'), tip: 0.15 }, 'seed-eggplant': { make: goods.seeds('eggplant', 'なす'), tip: 0.15 }, 'seed-carrot': { make: goods.seeds('carrot', 'にんじん'), tip: 0.15 }, 'seed-daikon': { make: goods.seeds('daikon', 'だいこん'), tip: 0.15 }, 'seed-negi': { make: goods.seeds('negi', 'ねぎ'), tip: 0.15 },
+  rice: { make: first.rice, tip: 0.3 }, tea: { make: goods.tea }, lumber: { make: goods.lumber, tip: 0.45 }, beam: { make: goods.beam }, bamboo: { make: goods.bamboo }, rope: { make: goods.rope, tip: 0.55 }, net: { make: goods.nets }, tiles: { make: goods.tiles }, paint: { make: first.paint, tip: 0.5 }, bulbs: { make: goods.bulbs, tip: 0.5 }, diesel: { make: goods.diesel, tip: 0.35 },
+  camp: { make: goods.camp, tip: 0.3 }, tyres: { make: first.tyre, tip: 0.2 }, plough: { make: goods.plough, tip: 0.3 }, icebed: { make: goods.icebed }, oven: { make: goods.oven, tip: 0.2 }, benches: { make: goods.bench, tip: 0.35 }, removal: { make: goods.quilts, tip: 0.35 }, tipper: { make: goods.truck({ fitted: ['tipper'], lift: 0.75, earth: 0.9, turn: 2.35 }), tip: 0.2 }, springs: { make: goods.springs, tip: 0.3 }, brakes: { make: goods.brakes, tip: 0.2 }, engine: { make: goods.engine, tip: 0.35 }, bag: { make: goods.satchel, tip: 0.2 },
+  boards: { make: goods.boards, tip: 0.2 }, 'bed-net': { make: goods.cargonet }, winter: { make: goods.winter, tip: 0.2 }, spots: { make: goods.spots, tip: 0.15 }, 'glass': { make: goods.glassScope, tip: 0.1 }, flask: { make: goods.flask, tip: 0.3 }, hotshelf: { make: goods.hotshelf, tip: 0.2 }, rod: { make: goods.rod, tip: 0.2 },
+  'paint-white': { make: goods.colour('#eceae2') }, 'paint-sky': { make: goods.colour('#7fa9bf') }, 'paint-moss': { make: goods.colour('#7c8f62') }, 'paint-cream': { make: goods.colour('#e8d6a8') }, 'paint-brick': { make: goods.colour('#b2503d') },
+  bodywork: { make: goods.truck({ worn: ['bodywork'] }), tip: 0.2 }, rack: { make: goods.rack }, covers: { make: goods.seat, tip: 0.25 }, 'lucky-cat': { make: goods.luckyCat, tip: 0.1 }, 'fox-bell': { make: goods.foxBell, tip: 0.1 }, mirrors: { make: goods.mirrors, tip: 0.1 }, 'bed-lanterns': { make: goods.lanterns, tip: 0.05 }, 'cab-stars': { make: goods.stars, tip: 0 },
+  'star-stone': { make: small.meteorite }, 'snow-light': { make: small.snowLantern, tip: 0.2 }, 'cedar-bed': { make: goods.cedarBoards }, 'tea-tin': { make: small.teaTin, tip: 0.25 }, 'race-plate': { make: goods.plate, tip: 0.1 }, 'race-cup': { make: small.cup, tip: 0.2 },
+  'toy-daruma': { make: small.daruma, tip: 0.1 }, 'toy-frog': { make: small.frog, tip: 0.15 }, 'toy-truck': { make: small.tinTruck, tip: 0.3 }, 'toy-onigiri': { make: small.happyRice, tip: 0.1 }, 'toy-squid': { make: small.littleSquid, tip: 0.15 }, 'toy-duck': { make: small.duck, tip: 0.2 },
+  'sticker-wave': { make: goods.sticker('wave'), tip: 0.1 }, 'sticker-sakura': { make: goods.sticker('sakura'), tip: 0.1 }, 'sticker-stamps': { make: goods.sticker('stamps'), tip: 0.1 },
+  shelves: { make: goods.shelves, tip: 0.2 }, beds: { make: goods.beds }, furniture: { make: goods.furniture, tip: 0.15 }, sprinkler: { make: goods.sprinkler, tip: 0.15 }, greenhouse: { make: goods.greenhouse, tip: 0.35 },
+};

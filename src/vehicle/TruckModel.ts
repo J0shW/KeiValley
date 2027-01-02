@@ -785,7 +785,7 @@ export class TruckModel {
 /** Painted down the side of the bed. */
 /** All twelve, stuck along the side like labels on a suitcase. */
 let printed: CanvasTexture | undefined;
-const stampArt = () => printed ??= (() => {
+export const stampArt = () => printed ??= (() => {
   const t = canvasTexture(2048, 224, () => {}), g = (t.image as HTMLCanvasElement).getContext('2d')!;
   lettered(STAMPS.map((s) => s.jp).join(''), () => {
     g.clearRect(0, 0, 2048, 224);
@@ -794,7 +794,7 @@ const stampArt = () => printed ??= (() => {
   });
   return t;
 })();
-const sideArt = (kind: 'wave' | 'sakura') => canvasTexture(1024, 112, (g) => {
+export const sideArt = (kind: 'wave' | 'sakura') => canvasTexture(1024, 112, (g) => {
   g.clearRect(0, 0, 1024, 112);
   if (kind === 'wave') {
     for (const [y, w, c] of [[70, 20, '#2f6f93'], [92, 9, '#7fb0c4']] as const) {
