@@ -4,8 +4,8 @@ import { BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, Doub
 interface Run { [kind: string]: [start: number, count: number] }
 interface Trinkets { part: (name: string) => Group; at: (name: string) => [number, number, number] }
 let coming: Promise<Trinkets> | null = null;
-/** Fetched the first time something's put up in the cab. If that fails, the next change of clothes tries again. */
-const trinkets = () => (coming ??= fetchThem().catch((e) => { coming = null; throw e; }));
+/** Fetched the first time something's put up in the cab, and again every few seconds if the signal's gone. */
+const trinkets = () => (coming ??= (async () => { for (;;) try { return await fetchThem(); } catch { await new Promise((r) => setTimeout(r, 6000)); } })());
 async function fetchThem(): Promise<Trinkets> {
   const [raw, map] = await Promise.all([fetch(new URL('./trinkets/all.bin', import.meta.url).href).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); }), new TextureLoader().loadAsync(new URL('./trinkets/all.webp', import.meta.url).href)]);
   map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
@@ -31,7 +31,7 @@ const CAT = [0.22, 1.405], MIRROR = [0.075, 1.5, 1.12];
 /** Everything standing on the dashboard or hanging from the mirror. `arm` is the lucky cat's, for waving. */
 export function buildToys(worn: string[], arm: Group) {
   const all = new Group(), put = (id: string, x: number, y: number, z: number, turn: number, full?: (g: Group, t: Trinkets) => void) => {
-    const g = new Group(); g.position.set(x, y, z); g.rotation.y = turn; all.add(g); trinkets().then((t) => { g.add(t.part(id)); full?.(g, t); }, () => {});
+    const g = new Group(); g.position.set(x, y, z); g.rotation.y = turn; all.add(g); trinkets().then((t) => { g.add(t.part(id)); full?.(g, t); });
   };
   for (const [id, [x, z]] of Object.entries(PLACE)) if (worn.includes(id)) put(id, x, 1.1, z, Math.PI + 0.25 + x * 0.5);
   if (worn.includes('lucky-cat')) put('lucky-cat', CAT[0], 1.1, CAT[1], Math.PI + 0.35, (g, t) => { arm.position.set(...t.at('lucky-cat/arm')); arm.add(t.part('lucky-cat/arm')); g.add(arm); });
