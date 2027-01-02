@@ -1,3 +1,4 @@
+import { tall } from '../core/home';
 import { CanvasTexture, Group, Sprite, SpriteMaterial, Vector3, type PerspectiveCamera, type Scene } from 'three';
 import { canvasTexture } from '../world/textures';
 import type { VillagerId } from './cast';
@@ -54,7 +55,7 @@ export class Bubbles {
       at.project(camera);
       if ((s.t -= dt) < 0 || s.v.indoors || s.v.talking || at.z > 1 || far > 32) { this.drop(i); continue; }
       const half = s.el.offsetWidth / 2 + 8, x = ((at.x + 1) / 2) * innerWidth;
-      s.el.style.transform = `translate(-50%, -100%) translate(${Math.abs(at.x) < 1.15 ? Math.max(half, Math.min(innerWidth - half, x)) : x}px, ${((1 - at.y) / 2) * innerHeight}px) scale(${Math.max(0.72, Math.min(1, 9 / far)).toFixed(2)})`;
+      s.el.style.transform = `translate(-50%, -100%) translate(${Math.abs(at.x) < 1.15 ? Math.max(half, Math.min(innerWidth - half, x)) : x}px, ${((1 - at.y) / 2) * tall()}px) scale(${Math.max(0.72, Math.min(1, 9 / far)).toFixed(2)})`;
       s.el.style.opacity = String(Math.min(1, s.t * 3));
     }
   }

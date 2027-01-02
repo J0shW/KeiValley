@@ -125,6 +125,8 @@ export interface GameState {
   benches?: { day: number; done: number[]; on: number | null; ease: number };
   /** Families moved in, and the day the last one was. */
   moved?: { done: string[]; day: number };
+  /** What there's been to hear today. */
+  news?: { day: number; text: string; stamp: string }[];
   /** This summer's typhoon: what got tied down, and which trees are still across the road once it's been. */
   typhoon?: { day: number; tied: string[]; trees: number[]; down: boolean };
   /** How many things have changed in Minato, and how many of them you've been to see. */

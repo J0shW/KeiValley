@@ -1,3 +1,4 @@
+import { tall } from '../core/home';
 import { Euler, PerspectiveCamera, Quaternion, Vector3, type Object3D } from 'three';
 import { angleDelta, clamp, damp, lerp, smoothstep } from '../core/math';
 import { ALL, groups, Layer, Physics, RAPIER } from '../core/Physics';
@@ -54,7 +55,7 @@ const BALL = new RAPIER.Ball(0.18), STILL = { x: 0, y: 0, z: 0, w: 1 }, ROUND = 
  * there is never a cut.
  */
 export class CameraRig {
-  readonly camera = new PerspectiveCamera(WALK.fov, innerWidth / innerHeight, 0.12, 5000);
+  readonly camera = new PerspectiveCamera(WALK.fov, innerWidth / tall(), 0.12, 5000);
   yaw = 0;
   pitch = 0.22;
   private zoom = 1;
@@ -240,7 +241,7 @@ export class CameraRig {
   }
 
   resize() {
-    this.camera.aspect = innerWidth / innerHeight;
+    this.camera.aspect = innerWidth / tall();
     this.camera.updateProjectionMatrix();
   }
 }

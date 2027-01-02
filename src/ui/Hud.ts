@@ -29,6 +29,8 @@ const DIAL = (() => {
 const ROUND = 2 * Math.PI * 40;
 const RING = `<svg class="ring" viewBox="0 0 90 90" aria-hidden="true"><g transform="rotate(135 45 45)"><circle cx="45" cy="45" r="40" stroke-dasharray="${ROUND * 0.75} ${ROUND}"/><circle class="now" cx="45" cy="45" r="40" stroke-dasharray="0 ${ROUND}"/></g></svg><p><strong>0</strong> km/h</p>`;
 
+interface Note { text: string; stamp: string; news: boolean; at: number }
+
 /** Thin DOM overlay. Only touches the page when something actually changes. */
 export class Hud {
   private guide = el('guide');
@@ -226,18 +228,50 @@ export class Hud {
     this.purse.textContent = text;
   }
 
-  /** News, newest at the bottom, a few at a time. */
   /** Days are going by too quickly to talk about. */
   hush = false;
-  toast(text: string, stamp = '') {
-    if (this.hush) return;
+  /** Told about everything worth looking up later. */
+  onNews: (text: string, stamp: string) => void = () => {};
+  private waiting: Note[] = [];
+  private up: { note: Note; p: HTMLElement; until: number; since: number } | null = null;
+  private clear = 0;
+  /** Some of it was only counted, and not read out. */
+  private missed = false;
+  private dot() { document.body.classList.toggle('unread', this.missed || this.waiting.some((n) => n.news)); }
+  /** The notebook's been opened at today's page, so there's nothing left to tell. */
+  read() { this.missed = false; this.waiting = this.waiting.filter((n) => !n.news); this.dot(); }
+  /** Something that's just happened, because of something you did. It's said straight away. */
+  toast(text: string, stamp = '') { this.say({ text, stamp, news: false, at: performance.now() }); if (stamp && !this.hush) this.onNews(text, stamp); }
+  /** Something you'd like to know, but not at sixty on a bend: it waits for a quiet moment, and it's in the notebook either way. */
+  news(text: string, stamp = '') { if (this.hush) return; this.say({ text, stamp, news: true, at: performance.now() }); this.onNews(text, stamp); }
+  private say(n: Note) {
+    if (this.hush || this.waiting.some((w) => w.text === n.text)) return;
+    if (this.up?.note.text === n.text) { this.up.until = Math.max(this.up.until, n.at + 2200); return; }
+    this.waiting.push(n); this.dot();
+  }
+  /** One note at a time, and never two. `busy` is driving along, or talking; `covered` is anything over the whole screen. */
+  flow(busy: boolean, covered: boolean) {
+    const now = performance.now(), { up } = this;
+    if (up) {
+      const next = this.waiting.some((n) => !n.news), quick = up.since + 1500 + up.note.text.length * 20;
+      if (now < (next ? Math.min(up.until, quick) : up.until) && !covered) return;
+      up.p.classList.remove('on'); setTimeout(() => up.p.remove(), 350); this.up = null; this.clear = now + 300; document.body.classList.remove('noting');
+    }
+    if (covered || now < this.clear || !this.waiting.length) return;
+    this.waiting = this.waiting.filter((n) => n.news || now - n.at < 12000);
+    let note = this.waiting.find((n) => !n.news);
+    if (note) this.waiting.splice(this.waiting.indexOf(note), 1);
+    else {
+      // Give the rest of the morning's news a moment to arrive, so it can all be counted
+      if (!this.waiting.length || busy || this.announcing || now - this.waiting[this.waiting.length - 1].at < 500) return;
+      const n = this.waiting.length; note = n > 2 ? { text: `${n} new things in your notebook`, stamp: '新', news: true, at: now } : this.waiting.shift()!; if (n > 2) { this.waiting = []; this.missed = true; }
+    }
+    this.dot();
     const p = document.createElement('p');
-    if (stamp) { const s = document.createElement('i'); s.textContent = stamp; p.append(s); }
-    p.append(text);
-    this.notes.append(p);
-    while (this.notes.children.length > 3) this.notes.firstElementChild!.remove();
+    if (note.stamp) { const s = document.createElement('i'); s.textContent = note.stamp; p.append(s); }
+    p.append(note.text); this.notes.replaceChildren(p); document.body.classList.add('noting');
     requestAnimationFrame(() => p.classList.add('on'));
-    setTimeout(() => { p.classList.remove('on'); setTimeout(() => p.remove(), 400); }, 4200 + this.notes.children.length * 500);
+    this.up = { note, p, since: now, until: now + Math.min(7500, 2600 + note.text.length * 45) };
   }
 
   announce(jp: string, name: string) {

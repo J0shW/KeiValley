@@ -110,7 +110,7 @@ import { Story, type Task, type TaskKind } from './story/Story';
 import { Whale } from './story/Whale';
 import { Card } from './ui/Card';
 import { Dialogue, type Choice } from './ui/Dialogue';
-import { fromHome } from './core/home';
+import { fromHome, tall } from './core/home';
 import { Opening } from './game/Opening';
 import { Hud, type Slip } from './ui/Hud';
 import { IslandMap, type Marks } from './ui/IslandMap';
@@ -288,7 +288,7 @@ export class Game {
   private *raise(canvas: HTMLCanvasElement): Generator<number, void> {
     const r = (this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
     r.setPixelRatio(Math.min(devicePixelRatio, QUALITY[0].pixelRatio));
-    r.setSize(innerWidth, innerHeight);
+    r.setSize(innerWidth, tall());
     r.toneMapping = ACESFilmicToneMapping;
     r.toneMappingExposure = 0.82;
     r.shadowMap.enabled = true;
@@ -369,8 +369,8 @@ export class Game {
       // The first chapter shows you round; after that, what to follow is up to you
       if (this.story.chapter === 0 && this.state.s.following === q.title) this.follow(this.story.offers()[0]?.title ?? '');
       this.hud.toast(q.title, '済');
-      if (q.id === 'board') setTimeout(() => this.hud.toast('New in your notebook: other ways to find work', '受'), 7000);
-      if (this.mailbox) { this.yard.post(true); if (!q.side && POSTCARDS.some((c) => c.done === this.story.ticked)) setTimeout(() => this.hud.toast('There\'s a postcard from Grandpa in the letterbox by the road'), 6000); }
+      if (q.id === 'board') setTimeout(() => this.hud.news('New in your notebook: other ways to find work', '受'), 7000);
+      if (this.mailbox) { this.yard.post(true); if (!q.side && POSTCARDS.some((c) => c.done === this.story.ticked)) setTimeout(() => this.hud.news('There\'s a postcard from Grandpa in the letterbox by the road'), 6000); }
       this.yard.settle(this.story.chapter);
       this.sound.done();
       for (const id of new Set([q.from, ...q.steps.flatMap((s) => ('who' in s && s.who ? [s.who] : []))])) { this.friends.add(id, id === q.from ? 8 : 12); this.villagers.get(id)!.cheer(); }
@@ -413,7 +413,7 @@ export class Game {
 
     this.works = new Works(this.state, this.scene, this.cargo, this.truck, this.physics, this.island.lamps, this.spots, floor, fares, paths);
     this.town = new Town(this.state, this.physics, this.island.lamps, this.island.terrain, this.scene, this.spots, floor, () => [...this.villagers.keys()].reduce((n, id) => n + (this.state.s.bonds[id] ? this.friends.tier(id) : 0), 0));
-    this.town.onSeen = (c) => { this.sound.done(); this.hud.announce(c.jp, c.title); if (c.people) this.hud.toast(`${this.town.people} people live in Minato now`, '新'); if (this.state.s.following === NEWS) this.follow(''); };
+    this.town.onSeen = (c) => { this.sound.done(); this.hud.announce(c.jp, c.title); if (c.people) this.hud.news(`${this.town.people} people live in Minato now`, '新'); if (this.state.s.following === NEWS) this.follow(''); };
     this.town.onTalk = (r, lines) => { r.talking = true; this.dialogue.start(r.who.name, lines, () => { r.talking = false; }); };
     this.spots.add({ x: 82.8, z: 135.9, r: 3.2, prompt: () => (this.town.has('morning') && !this.town.hush && this.weather.hour >= 6 && this.weather.hour < 13 ? 'Look round the market' : null), use: () => this.panel.show(this.menus.trade('morning')) });
     this.spots.add({ x: 66.1, z: 136.6, r: 1.7, prompt: () => (this.town.has('noodles') && !this.town.hush && this.weather.hour >= 17 && this.weather.hour < 23.4 ? 'Have a bowl of noodles (¥400)' : null), use: () => this.noodles() });
@@ -582,7 +582,7 @@ export class Game {
         this.moves.restore(); this.town.look(); this.sound.done(); this.hud.announce('引越し', `Home, for ${f.name}`);
         setTimeout(() => this.dialogue.start(f.folk[0].name, f.thanks), 1400);
         // Once the title has gone, since on a phone they'd sit on top of it
-        setTimeout(() => { this.hud.toast(`${Math.round(whole * 100)}% in one piece. ${yen(pay)}`, '済'); this.hud.toast(`${this.town.people} people live here now`, '新'); }, 3600); this.save();
+        setTimeout(() => { this.hud.toast(`${Math.round(whole * 100)}% in one piece. ${yen(pay)}`, '済'); this.hud.news(`${this.town.people} people live here now`, '新'); }, 3600); this.save();
       });
     };
     this.typhoon = new Typhoon(this.state, this.physics, t, this.truck, this.cargo, this.weather, this.scene, this.spots, floor);
@@ -624,6 +624,7 @@ export class Game {
     if (!this.debug) this.opening = new Opening(this.island.terrain, this.scene, this.rig.camera, this.truck.model.group, [...sky, this.island.group, this.darkUnder, this.seasonal.group]);
     const front = () => { this.hud.aside(true); this.menus.front = true; };
     this.hud = new Hud(saved && !this.debug ? `day ${this.state.s.day}` : null, (fresh) => {
+    this.hud.onNews = (text, stamp) => { const s = this.state.s, day = (s.news ?? []).filter((n) => n.day === s.day && n.text !== text); s.news = [...day, { day: s.day, text, stamp }].slice(-14); };
       // Played somewhere else since this page was opened
       if (!fresh && !this.debug && saves.now !== found) { location.reload(); return; }
       // These want the tap itself
@@ -644,7 +645,7 @@ export class Game {
     addEventListener('pagehide', () => this.save());
     canvas.addEventListener('webglcontextlost', () => this.blackout());
     new Update(() => (this.boat.voyage ? 'Once the boat has tied up' : this.save() ? true : 'Not while it can\'t save'));
-    addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); this.rig.resize(); });
+    addEventListener('resize', () => { r.setSize(innerWidth, tall()); this.rig.resize(); });
     this.physics.world.step(); // prime the query structures before the first frame
   }
 
@@ -840,7 +841,7 @@ export class Game {
   /** Whatever has to be fetched, the board has something going the same way. */
   sendAlong(tell = false) {
     const to = this.deliveries.errands(this.list.seeking.map((q) => q.place));
-    if (tell && to.length) this.hud.toast(`On the board: something for ${PLACE[to[0]].name}, if you're going that way`, '荷');
+    if (tell && to.length) this.hud.news(`On the board: something for ${PLACE[to[0]].name}, if you're going that way`, '荷');
   }
   /** Stand and look at something that wants doing. */
   private lookAt(f: Fix) {
@@ -1065,10 +1066,9 @@ export class Game {
   private wake() {
     const { camp } = this, { x, z, yaw } = camp.outside, { at, first } = camp.slept(), line = waking(at, this.weather.now.rain > 0.12), left = at ? NIGHTS[at].left : undefined;
     this.player.teleport(new Vector3(x, this.floor(x, z) + 0.05, z), yaw); this.rig.cut(yaw - camp.side * 0.6, false);
-    // Once the rest of the morning's news has been and gone
-    setTimeout(() => this.hud.toast(line, '朝'), 7000);
-    if (left && this.state.add(left, 2)) setTimeout(() => this.hud.toast(`2 ${GOODS[left].many} for the bag`), 12500);
-    if (first) setTimeout(() => this.hud.toast(`${at}: your first night here is in the ledger`, '野'), left ? 17000 : 12500);
+    this.hud.toast(line, '朝');
+    if (left && this.state.add(left, 2)) this.hud.toast(`2 ${GOODS[left].many} for the bag`);
+    if (first) this.hud.toast(`${at}: your first night here is in the ledger`, '野');
     this.save();
   }
   /** If there's something on at dawn, there's an alarm clock. */
@@ -1096,21 +1096,21 @@ export class Game {
     for (const v of this.villagers.values()) v.follow(until, this.player.position, false, true);
     this.makeWay();
   }
-  private ripe(ready: CropId[]) { if (ready.length) this.hud.toast(`Ready to harvest: ${ready.map((c) => GOODS[c].many).join(', ')}`); }
+  private ripe(ready: CropId[]) { if (ready.length) this.hud.news(`Ready to harvest: ${ready.map((c) => GOODS[c].many).join(', ')}`); }
   /** Five o'clock: things have grown back, and there may be new notes up. */
   private evening() {
     this.state.s.picked = [];
     if (falls('stars', this.state)) { this.dusk = this.state.s.day; this.applyTruck(); }
-    if (this.deliveries.topUp(this.state.s.day)) this.hud.toast('A few new notes on the board');
+    if (this.deliveries.topUp(this.state.s.day)) this.hud.news('A few new notes on the board');
     this.sendAlong();
     for (const id of eventIds) if (falls(id, this.state, 1)) this.notice(id);
-    if (this.films.tonight) this.hud.toast(`Film night at the hall, from seven: ${this.films.film.title}`, '映');
+    if (this.films.tonight) this.hud.news(`Film night at the hall, from seven: ${this.films.film.title}`, '映');
   }
 
   /** On the local news, the evening before. */
   private notice(id: EventId) {
     const what = eveOf(id);
-    this.hud.toast(what, EVENTS[id].stamp);
+    this.hud.news(what, EVENTS[id].stamp);
     if (this.driving && this.settings.now.songs) this.ticker.say('Local news', `${what}. ${EVENTS[id].hint}`);
   }
   /** Both of them, soonest first, for the board. */
@@ -1130,16 +1130,16 @@ export class Game {
     this.deliveries.post(s.day); this.sendAlong();
     this.festival.visible = false;
     this.called.clear(); this.refused.clear(); this.applyTruck();
-    for (const id of eventIds) { const says = falls(id, this.state) && morningOf(id); if (says) this.hud.toast(says, EVENTS[id].stamp); }
+    for (const id of eventIds) { const says = falls(id, this.state) && morningOf(id); if (says) this.hud.news(says, EVENTS[id].stamp); }
     if (this.told !== season.id) this.turnOver(slept); else this.hud.announce(`${s.day}日目`, `Day ${s.day}`);
     const fresh = this.town.dawn();
-    if (fresh) { this.hud.toast(`${fresh.news}.`, '新'); if (!s.following) this.follow(NEWS); }
-    if (s.owedVeg === s.day - 1) { const c = cropIds[s.day % cropIds.length]; if (this.state.add(c, 3)) this.hud.toast(`Tomoe has left you 3 ${GOODS[c].many}. The label says "thanks for the boar"`); }
-    if (this.mailbox) { this.yard.post(true); if (this.mail.waiting) this.hud.toast('There\'s a letter for you in the box by the road', '〒'); }
+    if (fresh) { this.hud.news(`${fresh.news}.`, '新'); if (!s.following) this.follow(NEWS); }
+    if (s.owedVeg === s.day - 1) { const c = cropIds[s.day % cropIds.length]; if (this.state.add(c, 3)) this.hud.news(`Tomoe has left you 3 ${GOODS[c].many}. The label says "thanks for the boar"`); }
+    if (this.mailbox) { this.yard.post(true); if (this.mail.waiting) this.hud.news('There\'s a letter for you in the box by the road', '〒'); }
     const blow = this.typhoon.dawn();
     if (blow) this.stormNews(blow, slept);
     const saved = this.save(), news = ready.length ? `Ready to harvest: ${ready.map((c) => GOODS[c].many).join(', ')}` : `${s.board.length} new notes on the board`;
-    this.hud.toast(saved || this.debug ? news : `${news}. (This browser isn't keeping saves)`);
+    this.hud.news(saved || this.debug ? news : `${news}. (This browser isn't keeping saves)`);
   }
 
   // ---- used by the menus ----
@@ -1600,7 +1600,7 @@ export class Game {
     draw: (shadows) => { this.sky.sun.shadow.needsUpdate = shadows && this.sky.sun.intensity > 0.12; this.draw(); },
     look: (picture, scale) => { this.trying = picture; this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[this.quality].pixelRatio) * scale); this.develop(); },
     hide: (what, off) => { if (what === 'grass') this.island.grassy = !off; else this.island.leafy = !off; },
-    about: () => `${Math.round(innerWidth)} by ${Math.round(innerHeight)}, level ${this.quality + 1} of ${QUALITY.length}, ${this.settings.now.picture}`,
+    about: () => `${Math.round(innerWidth)} by ${Math.round(innerHeight)}${tall() > innerHeight ? ` (and ${tall() - innerHeight} under)` : ''}, level ${this.quality + 1} of ${QUALITY.length}, ${this.settings.now.picture}`,
   });
   private trying: 'full' | 'simple' | null = null;
 
@@ -1746,6 +1746,7 @@ export class Game {
     this.hud.setMode(mode, this.potato.aboard && this.potato.left > 0 ? 'Song' : this.tipReady ? 'Tip bed' : null);
     this.touch.setMode(mode);
     if (this.driving) this.hud.setSpeed(this.truck.speed);
+    this.hud.flow((this.driving && Math.abs(this.truck.speed) > 3) || this.dialogue.open, this.panel.open || this.card.open);
     this.calm.update(dt, this.settings.now.calm, {
       playing: this.playing && !this.panel.open && !this.dialogue.open && !this.card.open, driving: this.driving, reversing: this.reversing, news: this.hud.said,
       speed: this.driving ? Math.abs(this.truck.speed) : this.skiff.aboard ? this.skiff.speed : Math.hypot(this.input.moveX, this.input.moveY),
@@ -1770,8 +1771,8 @@ export class Game {
     const was = intoDay(this.lastHour), now = intoDay(h), hours = Math.max(0, (h - this.lastHour + 24) % 24), ready = this.garden.grow(hours);
     this.market.pass(hours);
     const went = this.market.tend(hours), { stall, shelf } = this.state.s;
-    if (went.station && !stall.boxes.length) this.hud.toast(`Your stall at Nogawa has sold out. ${yen(stall.cash)} in the box`);
-    if (went.upstore && shelf && !shelf.boxes.length) this.hud.toast(`Your shelf in Okuyama is empty. ${yen(shelf.cash)} in the box`);
+    if (went.station && !stall.boxes.length) this.hud.news(`Your stall at Nogawa has sold out. ${yen(stall.cash)} in the box`);
+    if (went.upstore && shelf && !shelf.boxes.length) this.hud.news(`Your shelf in Okuyama is empty. ${yen(shelf.cash)} in the box`);
     this.works.update(this.rig.camera.position);
     this.shelves.update(this.rig.camera.position);
     if (now < was - 0.01) this.newDay(ready); else { this.ripe(ready); if (was < EVENING && now >= EVENING) this.evening(); }
@@ -2185,7 +2186,7 @@ export class Game {
   private pinTo(t: Task | null) {
     if (!t || Number.isNaN(t.x)) { this.hud.setPin(null); return; }
     const p = new Vector3(t.x, Math.max(this.island.terrain.heightAt(t.x, t.z), quayAt(t.x, t.z)?.y ?? 0) + 2.7, t.z).project(this.rig.camera);
-    this.hud.setPin(p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 ? { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight } : null);
+    this.hud.setPin(p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 ? { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * tall() } : null);
   }
 
   /** Lanterns up, everyone down to the quay. */

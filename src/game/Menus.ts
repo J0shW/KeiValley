@@ -289,8 +289,9 @@ export class Menus {
   earth = (): View => {
     const run = this.g.earthRun, on = run.current;
     return {
-      title: "Iwata's earth yard", aside: 'The earth is free. You\'re paid for getting it there',
+      title: "Iwata's earth yard",
       rows: [
+        { title: 'The earth is free', head: true, detail: 'You\'re paid for getting it there.' },
         ...(on ? [{ title: on.title, stamp: '土', detail: `A bed of earth to ${PLACE[on.to].name}. Stop beside the digger to fill up, as often as you need.`, buttons: [{ label: 'Give it up', act: () => this.g.dropEarth() }] }] : []),
         ...run.orders.filter((o) => o.i !== on?.i).map((o): Row => ({
           title: o.title, quiet: o.done, detail: `${o.note}\nTo ${PLACE[o.to].name}. ${yen(o.pay)} for a full bed.`,
@@ -447,6 +448,7 @@ export class Menus {
   }
   /** What you've said you'll do, where to find more, and what's behind you. The arrow only follows something if you ask it to. */
   private quests(): View {
+    this.g.hud.read();
     return { title: 'Notebook', aside: `Day ${this.s.day} · ${this.purse}`, pages: [{ label: 'To do', rows: this.todo() }, { label: 'Find work', rows: this.findWork() }, { label: 'Done', rows: this.behind() }] };
   }
   private follows(title: string) { const on = this.s.following === title; return { on, flip: () => { this.g.follow(on ? '' : title); this.g.sound.paper(); } }; }
@@ -464,6 +466,8 @@ export class Menus {
     const rows: Row[] = on ? [{ title: 'Following now', head: true }, this.task(on)] : [];
     for (const [kind, title] of SORTS) { const some = rest.filter((t) => t.kind === kind); if (some.length) rows.push({ title, head: true }, ...some.map((t) => this.task(t))); }
     const find = () => this.g.panel.turn(1);
+    const news = (this.s.news ?? []).filter((n) => n.day === this.s.day).reverse();
+    if (news.length) rows.push({ title: 'Today so far', head: true }, ...news.map((n): Row => ({ title: n.text, stamp: n.stamp || undefined, small: true })));
     rows.push({ title: rows.length ? 'Looking for more?' : 'Nothing on at the moment', head: true }, {
       title: leads.length ? `${leads.length === 1 ? 'Somebody has' : 'Some people have'} something to ask you` : 'There\'s always something that needs moving', go: find,
       detail: leads.length ? `${listed2(leads.map((t) => t.detail.replace(/^Talk to /, '')))}. The next page has other kinds of work too.` : this.g.story.isDone('board') ? 'The next page has every kind of work there is.' : 'More kinds of work turn up after your first delivery or two.', buttons: [{ label: 'Find work', act: find }],
