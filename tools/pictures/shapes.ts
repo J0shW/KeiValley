@@ -16,10 +16,12 @@ export const ramp = (t: number, ...stops: [number, string][]) => { let i = 0; wh
 export const skin = (o: MeshPhysicalMaterialParameters = {}) => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, side: DoubleSide, ...o });
 
 /** Turned on to make the same things with as few points as will do. `n` is how many there would have been. */
-export const lite: { on: boolean; /** For the truck bed rather than the dashboard: wood keeps its grain and rope its twist. */ load: boolean; as: [number, number] | null } = { on: false, load: false, as: null };
+export const lite: { on: boolean; /** For the truck bed rather than the dashboard: wood keeps its grain and rope its twist. */ load: boolean; as: [number, number] | null; /** How many of the usual points, for the smallest things. */ share: number } = { on: false, load: false, as: null, share: 1 };
+/** For round things made in the kit. */
+export const segs = (n: number) => Math.max(4, Math.round(n * lite.share));
 /** For when just so many points are wanted in the light copy. The paint's as fine as ever. */
 export const lean = <T>(nu: number, nv: number, make: () => T) => { lite.as = [nu, nv]; const m = make(); lite.as = null; return m; };
-export const few = (n: number, k = 2.2) => (lite.on ? Math.max(3, Math.min(n, Math.round(k * Math.pow(n, 0.43)))) : n);
+export const few = (n: number, k = 2.2) => (lite.on ? Math.max(3, Math.min(n, Math.round(k * Math.pow(n, 0.43) * lite.share))) : n);
 
 /** A sheet of points, u across and v along, each with a place and a colour. Fine enough that the colour can carry the detail. */
 export function sheet(nu: number, nv: number, at: (u: number, v: number, out: Vector3) => void, paint: (u: number, v: number, p: Vector3) => Color, material = skin()) {

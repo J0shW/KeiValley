@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, Line, LineBasicMaterial, Mesh, MeshStandardMaterial, SphereGeometry, Vector3, type Scene } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fishParts } from '../cargo/CrateModels';
+import { single } from '../cargo/produce';
 import { clamp, damp } from '../core/math';
 import type { Player } from '../player/Player';
 import { PIER, QUAY, SITES } from '../world/layout';
@@ -35,7 +35,7 @@ export class Fishing {
   private rod = new Group();
   private float = new Mesh(mergeFloat(), new MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }));
   private line = new Line(new BufferGeometry(), new LineBasicMaterial({ color: '#f4f4ee', transparent: true, opacity: 0.75 }));
-  private caught: Mesh | null = null;
+  private caught: Group | null = null;
   private at = new Vector3();
   private from = new Vector3();
   private water: Water = 'harbour';
@@ -118,9 +118,7 @@ export class Fishing {
     if (!this.state.add(kind, 1)) { this.say(`${title}, ${cm} cm. Your bag is full, so you let it go`); } else this.say(`${title}, ${cm} cm${!best ? '. A first!' : cm > best ? '. Your biggest yet!' : ''}`);
     this.state.s.caught[kind] = Math.max(best, cm);
     this.onCatch();
-    const g = mergeGeometries(fishParts(kind, 0.75 + (cm - a) / (b - a) * 0.5).map(({ g, color }) => tinted(g, color)))!;
-    this.caught = new Mesh(g, new MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.15 }));
-    this.caught.castShadow = true;
+    this.caught = single(kind, 0.75 + (cm - a) / (b - a) * 0.5);
     this.scene.add(this.caught);
   }
 
@@ -129,7 +127,7 @@ export class Fishing {
     this.phase = 'idle';
     this.player.carrying = false;
     this.rod.visible = this.float.visible = this.line.visible = false;
-    if (this.caught) { this.scene.remove(this.caught); this.caught.geometry.dispose(); this.caught = null; }
+    if (this.caught) { this.scene.remove(this.caught); this.caught = null; }
   }
 
   update(dt: number, time: number) {

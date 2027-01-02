@@ -1,5 +1,5 @@
 import { Color, Group, InstancedMesh, ConeGeometry, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, SphereGeometry, Vector3 } from 'three';
-import { along, blend, group, hue, leaf, mix, noise, ramp, rough, sheet, skin, step, turned } from './shapes';
+import { along, blend, group, hue, leaf, lite, mix, noise, ramp, rough, sheet, skin, step, turned } from './shapes';
 import { PI, V, abs, all, ball, box, cos, cut, cyl, drawn, glass, lathe, many, max, min, plain, pow, put, sign, sin, some, sqrt, tied, tube, twine, wood } from './kit';
 import { fruit, green } from './things';
 
@@ -19,10 +19,10 @@ export function carrots() {
     const line = (t: number) => V(mix(-1.9, 0.95, t), 0.4 - 0.1 * (1 - t), 0.1 * sin(t * 4 + k));
     const ringed = (t: number, a: number) => step(0.3, 0.65, noise(t * 40, a * 0.8 + k * 7));
     const body = along(line, (t, a) => (0.44 * pow(step(-0.1, 1.05, t), 0.62) * sqrt(max(0, 1 - pow(step(0.88, 1.03, t), 2))) + 0.004) * (1 + 0.03 * noise(t * 7, a)) - 0.012 * ringed(t, a), (t, a) => blend(blend(blend(hue('#d9600f'), '#ef8a2c', 0.5 + noise(t * 6, a) * 0.5), '#8f3c0c', ringed(t, a) * 0.55), '#7a7030', step(0.94, 1, t) * 0.7), skin({ roughness: 0.5, clearcoat: 0.25 }), 110, 240);
-    const tops = group(...[...Array(8)].map((_, i) => {
+    const tops = group(...[...Array(lite.on ? 5 : 8)].map((_, i) => {
       const a = i * 2.4, long = 0.95 + some(i, k) * 0.5, d = V(1, 0.22 + 0.36 * cos(a), 0.42 * sin(a)), at = (t: number) => V(0.9, 0.4, 0.1 * sin(4 + k)).add(V(0, cos(a) * 0.07, sin(a) * 0.07)).addScaledVector(d, t * long);
       const g = group(along(at, (t) => mix(0.05, 0.016, t), (t, s) => green(t * 3, s / 3, '#4c7a2c', '#8fb454'), skin({ roughness: 0.6 }), 10, 20));
-      for (let j = 0; j < 9; j++) for (const s of [-1, 1]) { const t = 0.36 + j * 0.075, l = leaf({ long: 0.36 * (1.2 - t * 0.55), wide: 0.1, droop: 0.4, lift: 0.3, ruffle: 0.06, shape: (q) => sin(PI * pow(q, 0.7)) * (0.55 + 0.45 * sin(q * 26)), paint: (q, r) => green(q, r, '#35661f', '#6f9c3c') }); l.position.copy(at(min(1, t))); l.rotation.set(s * 0.5 * cos(a), -s * 0.75, 0.2, 'YXZ'); g.add(l); }
+      for (let j = lite.on ? 1 : 0; j < 9; j += lite.on ? 4 : 1) for (const s of [-1, 1]) { const t = 0.36 + j * 0.075, l = leaf({ long: (lite.on ? 0.44 : 0.36) * (1.2 - t * 0.55), wide: lite.on ? 0.2 : 0.1, droop: 0.4, lift: 0.3, ruffle: 0.06, shape: (q) => sin(PI * pow(q, 0.7)) * (0.55 + 0.45 * sin(q * 26)), paint: (q, r) => green(q, r, '#35661f', '#6f9c3c') }); l.position.copy(at(min(1, t))); l.rotation.set(s * 0.5 * cos(a), -s * 0.75, 0.2, 'YXZ'); g.add(l); }
       return g;
     }));
     return group(body, tops);
@@ -35,7 +35,7 @@ export function negi() {
     const white = along((t) => V(mix(-2.1, 0.5, t), y, z * (0.9 + t * 0.1) + fan * t), (t, a) => 0.16 * (1 + 0.12 * step(0.1, 0, t)) * (1 + 0.02 * cos(a * 9)), (t, a) => blend(blend(blend(hue('#f8f6ea'), '#dfe0c0', 0.25 + 0.25 * cos(a * 9 + t * 3)), '#b7d07c', step(0.55, 0.85, t)), '#5f8f3c', step(0.82, 1, t)), skin({ roughness: 0.35, clearcoat: 0.4 }), 60, 90);
     const g = group(white);
     for (const s of [-1, 0.2, 1]) { const long = 1.5 + some(i, s + 3) * 0.5; g.add(along((t) => V(0.42 + t * long, y + 0.02 + t * (0.28 + 0.2 * s) - t * t * 0.3 * (1 + some(i, 5)), z + fan + s * 0.05 + t * (fan * 1.6 + s * 0.28)), (t, a) => mix(0.1, 0.075, t) * pow(max(0, 1 - pow(t, 6)), 0.5) * (0.75 + 0.4 * abs(cos(a))) + 0.001, (t, a) => blend(blend(hue('#3f7a34'), '#6fa04c', 0.5 + 0.35 * cos(a * 5) + noise(t * 8, a) * 0.3), '#9dbd62', step(0.25, 0, t) * 0.8), skin({ roughness: 0.5, clearcoat: 0.2 }), 30, 60)); }
-    for (let r = 0; r < 16; r++) { const a = r * 2.4; g.add(tube([[-2.08, y + cos(a) * 0.07, z * 0.9 + sin(a) * 0.07], [-2.22, y + cos(a) * 0.1, z * 0.9 + sin(a) * 0.1], [-2.34 - some(r, i) * 0.14, y + cos(a) * 0.1 - 0.05, z * 0.9 + sin(a) * 0.17]], 0.009, plain('#d8cba0', 0.9))); }
+    for (let r = 0; r < (lite.on ? 4 : 16); r++) { const a = r * 2.4; g.add(tube([[-2.08, y + cos(a) * 0.07, z * 0.9 + sin(a) * 0.07], [-2.22, y + cos(a) * 0.1, z * 0.9 + sin(a) * 0.1], [-2.34 - some(r, i) * 0.14, y + cos(a) * 0.1 - 0.05, z * 0.9 + sin(a) * 0.17]], 0.009, plain('#d8cba0', 0.9))); }
     return g;
   };
   return turned(group(...[0, 1, 2, 3, 4].map(one), ...[-1.15, 0.1].map((x) => tied(x, 0.34, 0.74, 0.3, 0.035, '#7a4f9a'))), 0, 0.6, 0);
@@ -53,7 +53,7 @@ function fish(o: Swimmer) {
   }, skin({ roughness: 0.26, metalness: o.metal ?? 0.25, clearcoat: 0.9, clearcoatRoughness: 0.12, iridescence: 0.45, iridescenceIOR: 1.3, iridescenceThicknessRange: [180, 420] }), 180, 460);
   const g = group(body);
   const fin = (long: number, wide: number, c: string, rays = 30) => leaf({ long, wide, fold: 0, shape: (t) => pow(sin(PI * pow(mix(0.12, 1, t), 0.7)), 0.7), paint: (t, s) => blend(hue(c), new Color(c).multiplyScalar(0.35), (0.5 + 0.5 * sin(s * rays)) * 0.45 + t * 0.15), gloss: 0.4 });
-  const white = new Mesh(new SphereGeometry(eye, 30, 20), new MeshStandardMaterial({ color: '#d9cf9f', metalness: 0.5, roughness: 0.25 })), black = new Mesh(new SphereGeometry(eye * 0.62, 24, 16), new MeshStandardMaterial({ color: '#060809', roughness: 0.05 })), et = 0.09 + 0.02 * (o.tall / 0.56), eh = 0.26;
+  const white = new Mesh(new SphereGeometry(eye, lite.on ? 7 : 30, lite.on ? 4 : 20), new MeshStandardMaterial({ color: '#d9cf9f', metalness: 0.5, roughness: 0.25 })), black = new Mesh(new SphereGeometry(eye * 0.62, lite.on ? 6 : 24, lite.on ? 4 : 16), new MeshStandardMaterial({ color: '#060809', roughness: 0.05 })), et = 0.09 + 0.02 * (o.tall / 0.56), eh = 0.26;
   white.scale.z = black.scale.z = 0.5; white.position.set(X(et), eh * tall(et), surf(et, eh) - eye * 0.12); black.position.copy(white.position); black.position.z += eye * 0.24; g.add(white, black);
   const tail = o.tail ?? o.fin, tl = o.tailLong ?? 0.8, tf = o.forked ?? 0.72;
   for (const s of [-1, 1]) { const m = leaf({ long: tl, wide: tl * 0.23, fold: 0, shape: (t) => pow(1 - t, 0.55) * (0.55 + 0.45 * step(0, 0.25, t)), paint: (t, q) => blend(hue(tail), new Color(tail).multiplyScalar(0.3), (0.5 + 0.5 * sin(q * 26)) * 0.5 + t * 0.2), gloss: 0.4 }); m.rotation.set(PI / 2, 0, PI + s * tf, 'ZYX'); m.position.x = -L + 0.06; g.add(m); }
@@ -105,6 +105,11 @@ export function yuzu() {
   const face = sheet(260, 90, (u, v, o) => { const a = u * 2 * PI, k = 1 + 0.045 * rough(cos(a) * 3.2, sin(a) * 3.2, 0); o.set(cos(a) * v * k, 0.012 * noise(cos(a) * v * 9, sin(a) * v * 9), sin(a) * v * k); }, (u, v) => { const q = (u * 10) % 1, wall = step(0.07, 0.03, min(q, 1 - q) * v); if (v > 0.95) return hue('#e8b81e'); if (v > 0.8) return blend(hue('#fbf3d6'), '#f0dca0', step(0.9, 0.95, v)); return blend(blend(hue('#f0c24a'), '#fbe396', 0.5 + noise(u * 70, v * 5) * 0.9), '#fdf6de', max(wall, step(0.12, 0.05, v), step(0.75, 0.8, v))); }, skin({ roughness: 0.2, clearcoat: 1 }));
   return group(put(whole, -0.62, 0, -0.4), turned(group(half, face), 1.02, 0.5, 0, [1.05, 0.72, 0.75], 0.86), ...[[0.55, 1.6], [0.1, 1.55]].map(([x, z]) => put(ball(0.11, plain('#efe2b4', 0.4), 0.7, 0.5, 1.1), x, 0.05, z, 0, x * 3, 0)));
 }
+/** The island's own, in its thin loose skin. */
+export function mikan() {
+  const body = fruit({ r: 1, h: 1.42, dip: 0.1, lobes: 0.012, n: 9, paint: (_t, _a, p) => blend(blend(blend(hue('#e0690c'), '#f7982a', 0.5 + rough(p.x * 1.5, p.y * 1.5, p.z * 1.5) * 0.8), '#c4a12c', step(0.35, 0.65, rough(p.x * 2 + 5, p.y * 2, p.z * 2)) * 0.5), '#b4560c', step(0.25, 0.6, noise(p.x * 15, p.y * 15, p.z * 15)) * 0.45), roughness: 0.4, clearcoat: 0.5 });
+  return group(body, put(cyl(0.09, 0.15, 0.07, plain('#5f7a34', 0.8), 7), 0, 1.35, 0), ...[0, 1].map((i) => turned(bigLeaf(0.95, 0.3), 0, i * 2.3, 0.05, [0.02, 1.38, 0.02])));
+}
 export function chestnuts() {
   const nut = (k: number) => sheet(120, 100, (u, v, o) => { const a = u * 2 * PI, f = v * PI, r = pow(sin(f), 0.75); o.set(cos(a) * r * 0.78, 0.62 - cos(f) * 0.62 + 0.16 * pow(v, 7), sin(a) * r * 0.5 * (sin(a) > 0 ? 1 : 0.6)); }, (u, v, p) => blend(blend(blend(hue('#4a1f0e'), '#8a4420', 0.4 + 0.16 * sin(p.x * 34 + noise(p.y * 3, k) * 3) + rough(p.x * 2, p.y, k) * 0.5), '#c9a070', step(0.26, 0.2, v + noise(u * 9, k) * 0.02)), '#d9c49a', step(0.94, 0.99, v) * 0.7), skin({ roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.2 }));
   const R = 0.95, n = 1500, burr = new InstancedMesh(new ConeGeometry(0.014, 0.5, 5).translate(0, 0.25, 0), plain('#a9a04a', 0.7), n), m = new Matrix4(), q = new Quaternion(), up = V(0, 1, 0), d = V(0, 0, 0), c = new Color(), open = V(0.25, 0.75, 0.6).normalize();
@@ -117,7 +122,7 @@ export function shoots() {
   const one = (k: number) => {
     const H = 2.7, R = (t: number) => 0.72 * pow(max(0, 1 - pow(t, 1.7)), 0.8) * (0.9 + 0.1 * step(0, 0.2, t)), g = group();
     g.add(along((t) => V(0, t * H, 0), (t) => R(t) * 0.9 + 0.002, (t) => blend(hue('#efe2bb'), '#a8793c', step(0.1, 0.2, t)), skin({ roughness: 0.7 }), 60, 60), put(cyl(0.63, 0.55, 0.14, plain('#f2e6c4', 0.7)), 0, 0, 0));
-    for (let i = 0; i < 34; i++) { const a = i * 2.4; g.add(put(ball(0.045, plain('#8a4a5c', 0.6)), cos(a) * 0.62, 0.05 + (i % 3) * 0.055, sin(a) * 0.62)); }
+    if (!lite.on) for (let i = 0; i < 34; i++) { const a = i * 2.4; g.add(put(ball(0.045, plain('#8a4a5c', 0.6)), cos(a) * 0.62, 0.05 + (i % 3) * 0.055, sin(a) * 0.62)); }
     // Sheaths, each wrapped round and over the last
     for (let i = 0; i < 13; i++) { const from = 0.05 + i * 0.066, face = i * 2.6 + k, up = 0.4 + i * 0.012; g.add(sheet(60, 46, (u, v, o) => { const s = u * 2 - 1, w = 1.75 * pow(max(0, 1 - pow(v, 2.2)), 0.75), a = face + s * w, t = from + v * up, r = R(min(0.995, t)) * 1.03 + 0.05 * (1 - v * 0.5) * (1 - 0.5 * s * s) + 0.1 * step(0.9, 1, v) * (1 - abs(s)) + i * 0.0015; o.set(cos(a) * r, min(t, 1.06) * H + (t > 1.06 ? (t - 1.06) * 1.2 : 0), sin(a) * r); }, (u, v, p) => { const s = u * 2 - 1; return blend(blend(blend(hue('#5a3718'), '#a87440', 0.45 + 0.3 * sin(s * 46) + rough(p.x * 3, p.y * 2, p.z * 3) * 0.5), '#dcc08a', step(0.35, 0, v) * 0.55), '#6c7a34', step(0.8, 1, v) * 0.75); }, skin({ roughness: 0.85, sheen: 0.5, sheenColor: hue('#d8a86a') }))); }
     return g;
@@ -135,7 +140,7 @@ export function flowers() {
 }
 export function herbs() {
   const g = group();
-  for (let i = 0; i < 13; i++) { const a = (i - 6) * 0.145, up = 1.9 + some(i) * 0.75, z = (some(i, 2) - 0.5) * 0.7, top = V(sin(a) * up * 1.15, cos(a) * up, z + 0.25); g.add(tube([[sin(a) * -0.55, -0.75 + some(i, 6) * 0.15, z * 0.3], [0.02 * i - 0.12, 0, z * 0.25], [top.x * 0.55, top.y * 0.5, z * 0.7], [top.x, top.y, top.z]], 0.034, plain(i % 3 ? '#9db86c' : '#8a5a4c', 0.55)));
+  for (let i = 0; i < 13; i += lite.on ? 3 : 1) { const a = (i - 6) * 0.145, up = 1.9 + some(i) * 0.75, z = (some(i, 2) - 0.5) * 0.7, top = V(sin(a) * up * 1.15, cos(a) * up, z + 0.25); g.add(tube([[sin(a) * -0.55, -0.75 + some(i, 6) * 0.15, z * 0.3], [0.02 * i - 0.12, 0, z * 0.25], [top.x * 0.55, top.y * 0.5, z * 0.7], [top.x, top.y, top.z]], 0.034, plain(i % 3 ? '#9db86c' : '#8a5a4c', 0.55)));
     for (const s of [-1, 0, 1]) g.add(turned(leaf({ long: 0.72 + some(i, s + 8) * 0.16, wide: 0.3, lift: 0.25, droop: 0.8, fold: 0.2, ruffle: 0.07, shape: (t) => pow(max(0, sin(PI * pow(t, 0.72))), 0.8) * (0.86 + 0.14 * sin(t * 52)), paint: (t, q) => blend(green(t, q, '#35682a', '#7fae4c'), '#c0d890', step(0.08, 0, abs(((t * 9 - abs(q) * 1.8 + 9) % 1) - 0.5) - 0.02) * 0.3) }), 0.5, -PI / 2 + s * 1.05 - a * 0.5, 0.15, [top.x, top.y, top.z])); }
   for (const k of [0, 0.07, 0.14]) g.add(put(twine([...Array(12)].map((_, j) => [cos((j / 12) * 2 * PI) * 0.27, 0, sin((j / 12) * 2 * PI) * 0.2]), 0.03, '#d0b477', true), 0, k - 0.05, 0));
   return turned(g, -0.95, 0.35, 0);
