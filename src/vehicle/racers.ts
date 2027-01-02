@@ -78,7 +78,7 @@ export class Racer {
     let plate: [y: number, z: number, size: number, x: number];
     if (kind === 'tractor' || kind === 'turret' || kind === 'dirtbike') {
       const own = OWN[kind], parts = kind === 'tractor' ? tractor() : kind === 'turret' ? turret() : { body: (this.bike = new BikeModel()).group, front: new Group(), rear: new Group() }; this.size = own; this.r = own.r; this.front = parts.front; this.rear = parts.rear; this.group.add(parts.body); this.perch = own.perch;
-      const def = CAST.find((c) => c.id === who)!; this.rider = new CharacterModel(who, def.look); this.rider.lead = true; this.group.add(this.rider.group); if (own.perch.astride) this.rider.wear(helmet(4));
+      const def = CAST.find((c) => c.id === who)!; this.rider = new CharacterModel(who, def.look); this.rider.lead = true; this.group.add(this.rider.group); if (own.perch.astride) { this.rider.wear(helmet(4)); this.rider.tuck(true); }
       const { stands, y, z } = own.perch, tall = def.look.height ?? 1; this.rider.group.position.set(0, stands ? y : y - (HIP - 0.085) * tall, z);
       plate = kind === 'tractor' ? [1.0, 0.72, 0.32, 0.29] : kind === 'turret' ? [0.66, -0.75, 0.34, 0.545] : [0.58, -0.7, 0.19, 0.212];
       if (own.perch.astride) { const m = new Mesh(new PlaneGeometry(0.24, 0.24), numberPlate(number)); m.scale.setScalar(0.8); m.position.set(0, 0.85, 0.452); m.rotation.x = -0.08; this.group.add(m); }

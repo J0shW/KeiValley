@@ -1,4 +1,4 @@
-import { Bone as Joint, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SphereGeometry, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, Bone as Joint, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SphereGeometry, Quaternion, Vector3, type Material } from 'three';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { Arm, type Reach } from './Arm';
 import { bodyOf } from './bodies';
@@ -185,9 +185,28 @@ export class CharacterModel {
       const worn = old();
       if (worn) { if (worn.geometry !== g) worn.geometry.dispose(); worn.geometry = g; worn.boundingSphere = g.boundingSphere; }
       else if (level) this.plain = this.mesh(g); else this.fine = this.mesh(g);
-      this.shadows = this.shaded;
+      this.shadows = this.shaded; this.under();
       this.detail(this.distance);
     }, (e) => { console.warn(e); setTimeout(() => { if (who !== this.who) return; this.asked[level] = null; if (this.lead) void this.fetch(level); }, 5000); }));
+  }
+  /** Hair and hats pressed flat to the head, to go under a helmet. */
+  tuck(on: boolean) { if (on === this.tucked) return; this.tucked = on; this.under(); }
+  private tucked = false;
+  private under() {
+    for (const mesh of [this.fine, this.plain]) {
+      if (!mesh) continue; const { full, flat } = mesh.userData as { full?: BufferGeometry; flat?: BufferGeometry };
+      if (flat && mesh.geometry !== flat) { flat.dispose(); mesh.userData.flat = mesh.userData.full = undefined; } // dressed since
+      if (!this.tucked) { if (full && mesh.geometry === flat) mesh.geometry = full; continue; }
+      if (mesh.geometry === mesh.userData.flat) continue;
+      const from = (mesh.userData.full = mesh.geometry), head = mesh.skeleton.bones.indexOf(this.bones.head), inv = mesh.skeleton.boneInverses[head], back = inv.clone().invert(), p = from.attributes.position, bone = from.attributes.skinIndex, much = from.attributes.skinWeight, v = new Vector3(), out = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i); let w = 0; for (let k = 0; k < 4; k++) if (bone.getComponent(i, k) === head) w += much.getComponent(i, k);
+        if (w > 0.5) { v.applyMatrix4(inv); if (v.y > 0.15 || (v.y > 0.125 && v.z > 0.134)) { const x = v.x / 0.118, y = (v.y - 0.16) / 0.125, z = v.z / 0.128, d = Math.hypot(x, y, z); if (d > 1) v.set((x / d) * 0.118, 0.16 + (y / d) * 0.125, (z / d) * 0.128); } v.applyMatrix4(back); }
+        v.toArray(out, i * 3);
+      }
+      const to = new BufferGeometry(); to.setIndex(from.index); for (const [k, a] of Object.entries(from.attributes)) to.setAttribute(k, a); to.setAttribute('position', new BufferAttribute(out, 3)); for (const q of from.groups) to.addGroup(q.start, q.count, q.materialIndex); to.boundingSphere = from.boundingSphere; to.boundingBox = from.boundingBox;
+      mesh.userData.flat = to; mesh.geometry = to;
+    }
   }
   /** Into other clothes, built on the same bones. The old ones stay on until the new ones have arrived. */
   dress(who: string, look: Look) {

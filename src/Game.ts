@@ -340,7 +340,7 @@ export class Game {
       return Math.abs(under - near) < 0.4 ? under : near;
     };
     // The surface of a road is drawn a little above the ground it lies on, and shoes belong on top of it
-    this.player.raise = (x, z) => clamp(-t.roadClearance(x, z) / 0.3, 0, 1) * ROAD_LIFT;
+    this.player.raise = (x, z) => { const on = clamp(-t.roadClearance(x, z) / 0.3, 0, 1); return on && on * ROAD_LIFT * (t.surfaceAt(x, z) === 'paved' ? 1 : 0.35); };
     this.player.model.floor = (x, z, near) => floor(x, z, near, groups(ALL, Layer.Static | Layer.Truck)) + this.player.raise(x, z);
     const paths = (this.paths = new Paths(t));
     this.ways = waysOf(t); this.route = new Route(this.ways, paths);

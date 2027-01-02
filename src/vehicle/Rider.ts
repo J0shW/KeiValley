@@ -15,12 +15,12 @@ export type Saddle = keyof typeof SEATS;
 
 const LIDS = ['#eeece4', '#b8402f', '#2d3a44', '#e0b23c', '#5f8f9a'];
 const shell = new SphereGeometry(0.152, 22, 14, 0, Math.PI * 2, 0, 1.95).scale(0.98, 1.06, 1.12), rim = new TorusGeometry(0.141, 0.011, 6, 24).rotateX(Math.PI / 2).scale(0.98, 1, 1.12).translate(0, -0.055, 0);
-const visor = new CylinderGeometry(0.157, 0.16, 0.012, 18, 1, false, -0.85, 1.7).scale(1, 1, 1.32).translate(0, 0.03, 0.0), strap = new TorusGeometry(0.102, 0.006, 5, 20, Math.PI).rotateZ(Math.PI).rotateX(0.35).translate(0, -0.05, 0.02);
+const visor = new CylinderGeometry(0.157, 0.16, 0.012, 18, 1, false, -0.85, 1.7).scale(1, 1, 1.32).translate(0, -0.022, 0.0), strap = new TorusGeometry(0.102, 0.006, 5, 20, Math.PI).rotateZ(Math.PI).rotateX(0.35).translate(0, -0.05, 0.02);
 const paint = LIDS.map((color) => new MeshStandardMaterial({ color, roughness: 0.28, envMapIntensity: 0.9 })), dark = new MeshStandardMaterial({ color: '#26282a', roughness: 0.6 });
 export function helmet(n: number) {
   const g = new Group(), add = (geo: BufferGeometry, m: MeshStandardMaterial) => { const o = new Mesh(geo, m); o.castShadow = true; g.add(o); };
   add(shell, paint[n % paint.length]); add(rim, dark); add(visor, dark); add(strap, dark);
-  g.position.set(0, 0.158, 0.008); g.rotation.x = -0.1;
+  g.position.set(0, 0.186, 0.004); g.rotation.x = -0.14; g.scale.set(0.97, 0.93, 0.97);
   return g;
 }
 
@@ -37,7 +37,7 @@ export class Rider {
     const n = Rider.next++, id = WHO[n % WHO.length], look = CROWD[id.split('~')[0]].look;
     this.model = new CharacterModel(id, look); this.model.lead = true;
     this.tall = look.height ?? 1;
-    this.model.wear(helmet(n * 3 + (n >> 3)));
+    this.model.wear(helmet(n * 3 + (n >> 3))); this.model.tuck(true);
     void this.model.sketch();
   }
   get group() { return this.model.group; }

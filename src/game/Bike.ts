@@ -125,7 +125,7 @@ export class Bike {
   give(x: number, z: number, yaw: number) { this.state.s.bike = { at: [x, this.ground(x, z, this.terrain.groundAt(x, z) + 0.5), z, yaw] }; this.restore(); }
   restore() {
     const s = this.state.s.bike as Saved | undefined; this.climb = null; this.plank.visible = false; this.riding = false; this.speed = this.lean = this.turn = this.pitch = this.rise = 0; this.untie(); this.leaveTruck();
-    if (this.lid) this.lid.visible = false;
+    this.bare();
     if (!s) { this.body.setEnabled(false); this.group?.removeFromParent(); return; }
     const [x, y, z, yaw] = s.at; this.at.set(x, Math.max(y, this.terrain.groundAt(x, z, y + 1)), z); this.yaw = yaw; this.shownY = this.at.y; this.build();
     for (const i of this.cargo.items) if (i.racked) { i.racked = false; if (!this.parcel) this.tie(i); }
@@ -143,17 +143,18 @@ export class Bike {
 
   mount() {
     this.riding = true; this.body.setEnabled(false); this.model!.parked(false); this.speed = 0; this.turn = this.rise = this.stuck = 0; this.grounded = true; this.player.setActive(false); this.onSound('start');
-    if (!this.lid) { this.lid = helmet(0); this.player.model.wear(this.lid); } this.lid.visible = true; this.note();
+    if (!this.lid) { this.lid = helmet(0); this.player.model.wear(this.lid); } this.lid.visible = true; this.player.model.tuck(true); this.note();
   }
+  private bare() { if (!this.lid) return; this.lid.visible = false; this.player.model.tuck(false); }
   /** Left where it is, with you gone off somewhere else. */
-  abandon() { if (!this.riding) return; this.riding = false; this.climb = null; this.plank.visible = false; if (this.lid) this.lid.visible = false; this.park(); this.note(); }
+  abandon() { if (!this.riding) return; this.riding = false; this.climb = null; this.plank.visible = false; this.bare(); this.park(); this.note(); }
   /** Off to whichever side has room. */
   dismount() {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), y = this.at.y; let to: Vector3 | null = null;
     for (const [x, z] of [[0.72, -0.1], [-0.72, -0.1], [0.8, -0.9], [-0.8, -0.9], [0, -1.5], [0, 1.5]]) { const p = new Vector3(this.at.x + c * x + s * z, y, this.at.z - s * x + c * z), h = this.ground(p.x, p.z, y + 0.6); if (Math.abs(h - y) > 0.7 || h < -0.5) continue; p.y = h + 0.03; if (this.player.fits(p)) { to = p; break; } }
     this.letGo(to ?? new Vector3(this.at.x + c * 0.72, y + 0.05, this.at.z - s * 0.72)); this.park();
   }
-  private letGo(to: Vector3, yaw = this.yaw) { this.riding = false; this.speed = 0; if (this.lid) this.lid.visible = false; this.player.setActive(true); this.player.teleport(to, yaw); this.note(); }
+  private letGo(to: Vector3, yaw = this.yaw) { this.riding = false; this.speed = 0; this.bare(); this.player.setActive(true); this.player.teleport(to, yaw); this.note(); }
   private park() {
     this.aboard = false; this.speed = this.revs = this.load = 0; this.model!.parked(true); this.model!.steer(0.38); this.lean = -0.13; this.settle(1); this.draw();
     this.body.setTranslation(this.at, true); this.body.setRotation(Q.setFromAxisAngle(UP, this.yaw), true); this.body.setEnabled(true); Object.assign(this.seat, { x: this.at.x, y: this.at.y, z: this.at.z });
