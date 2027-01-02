@@ -1,5 +1,6 @@
 import { ACESFilmicToneMapping, Box3, Color, DirectionalLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, Vector3, WebGLRenderer, type Object3D } from 'three';
 import { THINGS } from './list';
+import { lighten } from './light';
 import { rough, blend, hue, sheet, skin, step } from './shapes';
 
 const quick = location.search.includes('quick'), SIZE = quick ? 256 : 512, TIMES = quick ? 12 : 30;
@@ -55,4 +56,4 @@ function shoot(name: string, wood: boolean) {
 }
 /** As small as the game needs it. */
 function small(name: string) { const c = document.createElement('canvas'), from = photo(name); let w = SIZE; c.width = c.height = 192; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; let s = from; while (w > 384) { const h = document.createElement('canvas'); h.width = h.height = w /= 2; const q = h.getContext('2d')!; q.imageSmoothingQuality = 'high'; q.drawImage(s, 0, 0, w, w); s = h; } g.drawImage(s, 0, 0, 192, 192); return c.toDataURL('image/webp', 0.86); }
-Object.assign(window, { photo, small, shoot, names: Object.keys(THINGS) });
+Object.assign(window, { lighten, photo, small, shoot, names: Object.keys(THINGS) });

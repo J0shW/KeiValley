@@ -356,21 +356,7 @@ export class TruckModel {
       for (const x of [-0.32, 0.32]) for (let i = 0; i < 4; i++) add(this.rounded(0.44, 0.02, 0.012, 0.004), weave, x, 0.85 + i * 0.09, 0.565 - i * 0.009, -0.1);
     }
     if (worn.includes('mirrors')) for (const k of [1, -1]) add(this.rounded(0.142, 0.212, 0.058, 0.03), this.chrome, k * (halfWidth(1.1) + 0.1), 1.17, 1.309, 0, k * -0.2);
-    if (worn.includes('lucky-cat')) {
-      const white = new MeshStandardMaterial({ color: '#f6f1e4', roughness: 0.35 }), red = new MeshStandardMaterial({ color: '#c33b2b', roughness: 0.4 }), x = 0.2, y = 1.1, z = 1.36;
-      add(new CylinderGeometry(0.026, 0.036, 0.07, 14), white, x, y + 0.035, z); add(new SphereGeometry(0.032, 14, 10), white, x, y + 0.088, z);
-      for (const k of [1, -1]) add(new CylinderGeometry(0.001, 0.011, 0.02, 4), white, x + k * 0.018, y + 0.12, z);
-      add(new TorusGeometry(0.025, 0.005, 6, 14).rotateX(Math.PI / 2), red, x, y + 0.066, z);
-      const arm = (this.cat = new Group());
-      arm.position.set(x + 0.034, y + 0.06, z - 0.01);
-      g.add(arm);
-      arm.add(new Mesh(new CylinderGeometry(0.008, 0.01, 0.05, 8).translate(0, 0.025, 0), white));
-    }
-    g.add(buildToys(worn)); if (worn.includes('cab-stars')) g.add(buildStars(ROOF - 0.045));
-    if (worn.includes('fox-bell')) { // hangs from the mirror
-      const red = new MeshStandardMaterial({ color: '#c0392b', roughness: 0.4 }), cord = new MeshStandardMaterial({ color: '#e9ddc4', roughness: 0.9 }), gold = new MeshStandardMaterial({ color: '#d9a93c', roughness: 0.35, metalness: 0.5 }), x = 0, y = 1.5, z = 1.12;
-      add(new CylinderGeometry(0.0022, 0.0022, 0.11, 5), cord, x, y - 0.055, z); add(new SphereGeometry(0.021, 14, 10), red, x, y - 0.128, z); add(new TorusGeometry(0.0212, 0.0024, 6, 18).rotateX(Math.PI / 2), gold, x, y - 0.128, z); add(new CylinderGeometry(0.0012, 0.009, 0.045, 7), red, x, y - 0.17, z);
-    }
+    this.cat = worn.includes('lucky-cat') ? new Group() : null; g.add(buildToys(worn, this.cat ?? new Group())); if (worn.includes('cab-stars')) g.add(buildStars(ROOF - 0.045));
     if (worn.includes('cedar-bed')) {
       const board = [0, 1, 2].map((i) => new MeshStandardMaterial({ color: ['#c98a5e', '#d29a6c', '#bd7d54'][i], roughness: 0.62 })), wide = (bed.halfWidth * 2 - 0.02) / 9, long = bed.front - bed.rear - 0.03;
       for (let i = 0; i < 9; i++) this.add(new BoxGeometry(wide - 0.007, 0.012, long), board[(i * 2 + (i >> 1)) % 3], -bed.halfWidth + 0.01 + wide * (i + 0.5), bed.floor + 0.006, (bed.front + bed.rear) / 2, 0, 0, 0, this.trayExtras);

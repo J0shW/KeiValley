@@ -1,6 +1,6 @@
 import { BoxGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshPhysicalMaterial, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3, type BufferGeometry, type Material, type MeshPhysicalMaterialParameters, type Object3D } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { blend, hue, noise, rough, step } from './shapes';
+import { blend, few, hue, lite, noise, rough, step } from './shapes';
 
 export const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 export const { sin, cos, PI, abs, pow, sqrt, max, min, sign } = Math;
@@ -9,11 +9,13 @@ export const JP = "'Noto Serif CJK JP', 'Noto Serif JP', 'Noto Sans CJK JP', ser
 // ---- stuff to make things of ----
 const kept = new Map<string, Material>();
 const keep = <T extends Material>(key: string, make: () => T) => { let m = kept.get(key) as T; if (!m) kept.set(key, (m = make())); return m; };
+/** Grain and wear that repeats, rather than something drawn to fit. */
+const grain = (t: CanvasTexture) => { t.userData.grain = true; return t; };
 /** A little picture, worked out a dot at a time. */
 export function woven(w: number, h: number, at: (x: number, y: number) => Color) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!, im = g.createImageData(w, h), q = new Color();
   for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k += 4) { q.copy(at(i / w, j / h)).convertLinearToSRGB(); im.data[k] = q.r * 255; im.data[k + 1] = q.g * 255; im.data[k + 2] = q.b * 255; im.data[k + 3] = 255; }
-  g.putImageData(im, 0, 0); return sheen(c);
+  g.putImageData(im, 0, 0); return grain(sheen(c));
 }
 const sheen = (c: HTMLCanvasElement) => { const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; return t; };
 /** Or drawn with a pen. */
@@ -29,21 +31,20 @@ export const chrome = new MeshPhysicalMaterial({ color: '#d9dadb', metalness: 1,
 
 // ---- and ways to make them ----
 export const mesh = (g: BufferGeometry, m: Material) => { const q = new Mesh(g, m); q.castShadow = m !== glass; q.receiveShadow = true; return q; };
-export const box = (w: number, h: number, d: number, m: Material, r = 0.02) => { const s = Math.min(w, h, d) * 0.49, b = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, s)); fit(b, w, h, d); return mesh(b, m); };
+export const box = (w: number, h: number, d: number, m: Material, r = 0.02) => { const s = Math.min(w, h, d) * 0.49; if (lite.on && s < 0.16) return mesh(new BoxGeometry(w, h, d), m); const b = new RoundedBoxGeometry(w, h, d, few(3, 0.3) > 2 && lite.on ? 1 : 3, Math.min(r, s)); fit(b, w, h, d); return mesh(b, m); };
 /** So that grain runs the long way on every face, at the same size. */
 function fit(b: BufferGeometry, w: number, h: number, d: number) { const p = b.attributes.position, n = b.attributes.normal, t = b.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ax = abs(n.getX(i)), ay = abs(n.getY(i)), az = abs(n.getZ(i)); let a: number, c: number, la: number, lc: number; if (ax >= ay && ax >= az) { a = z; c = y; la = d; lc = h; } else if (ay >= az) { a = x; c = z; la = w; lc = d; } else { a = x; c = y; la = w; lc = h; } if (lc > la) [a, c] = [c, a]; t.setXY(i, a * 0.42 + w * 0.37 + y * 0.013, c * 0.8 + h * 0.71); } }
-export const cyl = (a: number, b: number, h: number, m: Material, n = 48, open = false) => mesh(new CylinderGeometry(a, b, h, n, 1, open), m);
-export const ball = (r: number, m: Material, x = 1, y = 1, z = 1) => mesh(new SphereGeometry(r, 48, 32).scale(x, y, z), m);
-export const ring = (r: number, t: number, m: Material, arc = PI * 2) => mesh(new TorusGeometry(r, t, 20, 90, arc), m);
-export const tube = (p: [number, number, number][], r: number, m: Material, closed = false) => mesh(new TubeGeometry(new CatmullRomCurve3(p.map((q) => V(...q)), closed), p.length * 12, r, 14, closed), m);
-export const lathe = (p: [number, number][], m: Material, n = 72) => mesh(new LatheGeometry(p.map(([x, y]) => new Vector2(x, y)), n), m);
-export const cut = (p: [number, number][], d: number, m: Material, bevel = 0.02) => { const s = new Shape(); p.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); return mesh(new ExtrudeGeometry(s, { depth: d, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 24 }), m); };
+export const cyl = (a: number, b: number, h: number, m: Material, n = 48, open = false) => mesh(new CylinderGeometry(a, b, h, lite.on ? Math.min(n, a < 0.12 ? 8 : 20) : n, 1, open), m);
+export const ball = (r: number, m: Material, x = 1, y = 1, z = 1) => mesh(new SphereGeometry(r, lite.on ? (r < 0.15 ? 8 : 16) : 48, lite.on ? (r < 0.15 ? 6 : 12) : 32).scale(x, y, z), m);
+export const ring = (r: number, t: number, m: Material, arc = PI * 2) => mesh(new TorusGeometry(r, t, lite.on ? 5 : 20, lite.on ? 24 : 90, arc), m);
+export const tube = (p: [number, number, number][], r: number, m: Material, closed = false) => mesh(new TubeGeometry(new CatmullRomCurve3(p.map((q) => V(...q)), closed), p.length * (lite.on ? 3 : 12), r, lite.on ? 6 : 14, closed), m);
+export const lathe = (p: [number, number][], m: Material, n = lite.on ? 22 : 72) => mesh(new LatheGeometry(p.map(([x, y]) => new Vector2(x, y)), n), m);
+export const cut = (p: [number, number][], d: number, m: Material, bevel = 0.02) => { const s = new Shape(); p.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); return mesh(new ExtrudeGeometry(s, { depth: d, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: lite.on ? 1 : 3, curveSegments: 24 }), m); };
 export const put = <T extends Object3D>(o: T, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); return o; };
 export const all = (...m: Object3D[]) => { const g = new Group(); for (const o of m) g.add(o); return g; };
 export const many = (n: number, f: (i: number) => Object3D) => all(...[...Array(n)].map((_, i) => f(i)));
 /** Twine, twisted, along a line. */
-export const twine = (p: [number, number, number][], r: number, c = '#c2a56c', closed = false) => { const k = new CatmullRomCurve3(p.map((q) => V(...q)), closed), n = Math.ceil(k.getLength() / r / 1.6), f = k.computeFrenetFrames(n, closed); return all(...[0, 1, 2].map((s) => { const q = [...Array(n + (closed ? 0 : 1))].map((_, i) => { const a = i * 0.75 + s * 2.094, v = k.getPointAt(i / n); return v.addScaledVector(f.normals[i], cos(a) * r * 0.5).addScaledVector(f.binormals[i], sin(a) * r * 0.5); }); return mesh(new TubeGeometry(new CatmullRomCurve3(q, closed), n * 2, r * 0.56, 7, closed), plain(c, 0.95)); })); };
+export const twine = (p: [number, number, number][], r: number, c = '#c2a56c', closed = false) => { if (lite.on) return tube(p, r, plain(c, 0.95), closed); const k = new CatmullRomCurve3(p.map((q) => V(...q)), closed), n = Math.ceil(k.getLength() / r / 1.6), f = k.computeFrenetFrames(n, closed); return all(...[0, 1, 2].map((s) => { const q = [...Array(n + (closed ? 0 : 1))].map((_, i) => { const a = i * 0.75 + s * 2.094, v = k.getPointAt(i / n); return v.addScaledVector(f.normals[i], cos(a) * r * 0.5).addScaledVector(f.binormals[i], sin(a) * r * 0.5); }); return mesh(new TubeGeometry(new CatmullRomCurve3(q, closed), n * 2, r * 0.56, 7, closed), plain(c, 0.95)); })); };
 /** Twine round a bundle that lies along x. */
 export const tied = (x: number, h: number, d: number, y: number, r = 0.03, c?: string) => twine([...Array(20)].map((_, i) => { const a = (i / 20) * 2 * PI, k = 0.35; return [x + 0.01 * sin(i), y + sign(sin(a)) * pow(abs(sin(a)), k) * h, sign(cos(a)) * pow(abs(cos(a)), k) * d]; }), r, c, true);
 export const some = (i: number, k = 1) => { const s = sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
-void BoxGeometry;

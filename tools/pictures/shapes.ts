@@ -15,8 +15,13 @@ export const ramp = (t: number, ...stops: [number, string][]) => { let i = 0; wh
 
 export const skin = (o: MeshPhysicalMaterialParameters = {}) => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, side: DoubleSide, ...o });
 
+/** Turned on to make the same things with as few points as will do. `n` is how many there would have been. */
+export const lite = { on: false };
+export const few = (n: number, k = 2.2) => (lite.on ? Math.max(3, Math.min(n, Math.round(k * Math.pow(n, 0.43)))) : n);
+
 /** A sheet of points, u across and v along, each with a place and a colour. Fine enough that the colour can carry the detail. */
 export function sheet(nu: number, nv: number, at: (u: number, v: number, out: Vector3) => void, paint: (u: number, v: number, p: Vector3) => Color, material = skin()) {
+  const full = { nu, nv, at, paint }; nu = few(nu); nv = few(nv);
   const p = new Float32Array((nu + 1) * (nv + 1) * 3), c = new Float32Array(p.length), index: number[] = [], V = new Vector3();
   for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k += 3) { at(i / nu, j / nv, V); V.toArray(p, k); paint(i / nu, j / nv, V).toArray(c, k); }
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, d = a + nu + 1, e = d + 1; index.push(a, d, b, b, d, e); }
@@ -24,7 +29,7 @@ export function sheet(nu: number, nv: number, at: (u: number, v: number, out: Ve
   // No seam where the two edges meet
   const n = g.attributes.normal as BufferAttribute, A = new Vector3(), B = new Vector3();
   for (let j = 0; j <= nv; j++) { const a = j * (nu + 1), b = a + nu; if (new Vector3().fromArray(p, a * 3).distanceTo(new Vector3().fromArray(p, b * 3)) < 1e-4) { A.fromBufferAttribute(n, a).add(B.fromBufferAttribute(n, b)).normalize(); n.setXYZ(a, A.x, A.y, A.z); n.setXYZ(b, A.x, A.y, A.z); } }
-  const m = new Mesh(g, material); m.castShadow = m.receiveShadow = true; return m;
+  const m = new Mesh(g, material); m.castShadow = m.receiveShadow = true; m.userData.full = full; g.userData.nu = nu; return m;
 }
 
 /** Something round, along a line: `line` is where the middle goes, `r` how thick it is there and in which direction. */
