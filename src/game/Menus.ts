@@ -1,3 +1,4 @@
+import { apple, fromHome } from '../core/home';
 import { clock, ORDER } from './Race';
 import { NIGHTS } from './campNights';
 import { EVENTS } from './events';
@@ -58,7 +59,7 @@ export class Menus {
   /** When a job was last taken. The list closes up under your finger, and a second tap shouldn't take the next one too. */
   private took = -1e4;
   /** Options has a second page. */
-  private reading: '' | 'help' | 'save' | 'test' = '';
+  private reading: '' | 'help' | 'save' | 'home' | 'test' = '';
   private test: TestMenu;
   /** Touches of the word Options, and when the last was. Five in a row opens the testing page. */
   private taps = { n: 0, at: 0 };
@@ -420,7 +421,7 @@ export class Menus {
   private notebook = (): View => {
     const tabs = ([['quests', 'Notes'], ['map', 'Map'], ['bag', 'Bag'], ['people', 'People'], ['ledger', 'Ledger'], ['radio', 'Radio'], ['options', 'Options']] as [Tab, string][]).map(([id, label]) => ({ label, icon: id, on: this.tab === id, go: () => { this.tab = id; this.reading = ''; this.sure = false; if (id === 'map') this.g.mapView.home(); } }));
     if (this.reading === 'test' && saves.testing) return this.test.view(); // has a row of its own
-    return { tabs: this.front ? undefined : tabs, ...(this.reading === 'help' ? this.help() : this.reading === 'save' ? this.saving() : this.reading === 'test' ? this.test.view() : this[this.tab]()) };
+    return { tabs: this.front ? undefined : tabs, ...(this.reading === 'help' ? this.help() : this.reading === 'home' ? this.homeScreen() : this.reading === 'save' ? this.saving() : this.reading === 'test' ? this.test.view() : this[this.tab]()) };
   };
 
   private bag(): View {
@@ -624,6 +625,7 @@ export class Menus {
         this.volume('effects', 'Effects', 'Footsteps, doors, boxes and coins.'),
         this.volume('nature', 'Outdoors', 'Sea, birds, insects, wind and rain.'),
         { title: 'The game', head: true },
+        ...(touch && !fromHome() ? [{ title: 'On your Home Screen', detail: 'Its own icon, and the whole screen.', go: () => { this.reading = 'home'; }, buttons: [{ label: 'How', act: () => { this.reading = 'home'; } }] }] : []),
         { title: 'How to play', detail: 'Boxes, the garden, fishing and friends.', go: () => { this.reading = 'help'; }, buttons: [{ label: 'Read', act: () => { this.reading = 'help'; } }] },
         { title: 'Your save', detail: g.state.trouble ? 'It isn\'t saving just now. Keep a copy.' : 'Keep a copy, take it to another device, or go back to yesterday.', go: () => { this.reading = 'save'; }, buttons: [{ label: 'Open', act: () => { this.reading = 'save'; } }] },
         ...(front ? [] : [{ title: 'Rest your eyes', detail: `${SEASON_NAMES[season.id].name} ${season.day}, ${g.weather.sort.toLowerCase()}. Until when? Crops keep growing.`, pick: ([['Morning', 6], ['Noon', 12], ['Evening', 17], ['Night', 21]] as const).map(([label, h]) => ({ label, act: () => g.rest(h) })) }]),
@@ -649,22 +651,41 @@ export class Menus {
     const name = `keitora-days-day-${state.s.day}.json`, back = { title: 'Back to options', go: () => { this.reading = ''; this.brought = null; }, buttons: [{ label: 'Back', act: () => { this.reading = ''; this.brought = null; } }] };
     const say = (t: string) => { this.saveSays = t; g.panel.refresh(); };
     if (c) return { title: 'Your save', rows: [back, { title: 'Use this one?', head: true },
-      { title: `Day ${c.day}, with ${yen(c.money)}`, detail: `${c.from}${c.made ? `, made ${c.made.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}` : ''}. It takes the place of the game you're in, day ${state.s.day} with ${yen(state.s.money)}, which is put aside in case you want it back.`,
+      { title: `Day ${c.day}, with ${yen(c.money)}`, detail: `${c.from}${c.made ? `, made ${c.made.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}` : ''}. ${saves.now ? `It takes the place of the game you're in, day ${state.s.day} with ${yen(state.s.money)}, which is put aside in case you want it back.` : 'You\'ll carry on from there.'}`,
         buttons: [{ label: 'Yes, use it', act: () => g.goBackTo(c) }, { label: 'No', act: () => { this.brought = null; } }] }] };
     const old: Row[] = ([[saves.spare, 'The end of the day before', 'A spare from the day before'], [saves.before, 'The game before this one', 'The game put aside']] as const).flatMap(([t, title, from]) => {
       const detail = about(t);
       return t && detail ? [{ title, detail, buttons: [{ label: 'Go back', act: () => this.bring(t, from) }] }] : [];
     });
+    const bring: Row[] = [
+      { title: 'Bring a copy back', head: true },
+      { title: 'From a file', detail: 'One you kept from here, or from another device.', buttons: [{ label: 'Choose a file', act: () => void pickFile().then((t) => { if (t === null) return; this.bring(t, 'From your file'); g.panel.refresh(); }) }] },
+      { title: 'From text', detail: 'Paste it all in, however long it looks.', field: { value: this.pasted, hint: 'Paste it here', go: 'Look', input: (v) => { this.pasted = v; }, submit: () => { this.bring(this.pasted, 'From your text'); this.pasted = ''; } } },
+    ];
+    // On the title, before there's a game to keep
+    if (this.front && !saves.now) return { title: 'Bring my game', rows: [back, { title: 'From the browser', detail: this.saveSays || `The game you've been playing in ${apple ? 'Safari' : 'the browser'} is still there. Open it there, go to Options, then Your save, and copy it as text or save a file.` }, ...bring] };
     return { title: 'Your save', aside: `Day ${state.s.day}`, rows: [
       back,
       { title: state.trouble ? 'This browser isn\'t keeping your game' : 'It saves by itself', detail: this.saveSays || (state.trouble ? 'It may be a private window, or out of room. Keep a copy before you close the page.' : `But only in this browser, on this ${touch ? 'device' : 'computer'}. Some browsers clear out games that haven't been opened for a while, so keep a copy now and then.`) },
       { title: 'Keep a copy', head: true },
       { title: 'As a file', detail: touch ? 'Save it to your files, or send it to yourself.' : 'Put it somewhere safe.', buttons: [{ label: 'Save a file', act: () => void giveFile(name, g.copy(), touch).then((ok) => { if (ok) say(touch ? 'Handed over.' : `Look for ${name} with your downloads.`); }) }] },
-      { title: 'As text', detail: 'To paste into a note or a message.', buttons: [{ label: 'Copy', act: () => { const t = g.copy(); void (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => say('Copied. Paste it somewhere safe.'), () => say('This browser won\'t copy text. Try a file.')); } }] },
-      { title: 'Bring a copy back', head: true },
-      { title: 'From a file', detail: 'One you kept from here, or from another device.', buttons: [{ label: 'Choose a file', act: () => void pickFile().then((t) => { if (t === null) return; this.bring(t, 'From your file'); g.panel.refresh(); }) }] },
-      { title: 'From text', detail: 'Paste it all in, however long it looks.', field: { value: this.pasted, hint: 'Paste it here', go: 'Look', input: (v) => { this.pasted = v; }, submit: () => { this.bring(this.pasted, 'From your text'); this.pasted = ''; } } },
+      { title: 'As text', detail: 'To paste into a note or a message.', buttons: [{ label: 'Copy', act: () => this.copyOut('Copied. Paste it somewhere safe.') }] },
+      ...bring,
       ...(old.length ? [{ title: 'Go back', head: true }, ...old] : []),
+    ] };
+  }
+  private copyOut(done: string) {
+    const say = (t: string) => { this.saveSays = t; this.g.panel.refresh(); };
+    void (navigator.clipboard?.writeText(this.g.copy()) ?? Promise.reject()).then(() => say(done), () => say('This browser won\'t copy text. Try a file, from Your save.'));
+  }
+  private homeScreen(): View {
+    return { title: 'On your Home Screen', rows: [
+      { title: 'Back to options', go: () => { this.reading = ''; this.saveSays = ''; }, buttons: [{ label: 'Back', act: () => { this.reading = ''; this.saveSays = ''; } }] },
+      ...(apple ? [
+        ...(saves.now ? [{ title: '1. Copy your game', detail: this.saveSays || 'The one on your Home Screen starts out empty. It can\'t see the game you have here, so take a copy with you.', buttons: [{ label: 'Copy', act: () => this.copyOut('Copied. Don\'t copy anything else until you\'ve pasted it.') }] }] : []),
+        { title: `${saves.now ? '2. ' : ''}Add it`, detail: 'Tap Share in Safari, then Add to Home Screen. Leave Open as Web App on, if it asks.' },
+        ...(saves.now ? [{ title: '3. Bring your game', detail: 'Open it from your Home Screen, tap Bring my game, and paste.' }] : []),
+      ] : [{ title: 'Add it', detail: 'Open the browser\'s menu, then tap Add to Home screen or Install. Your game comes with it.' }]),
     ] };
   }
   private help(): View {

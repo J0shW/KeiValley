@@ -58,7 +58,7 @@ export class Hud {
   private money = NaN;
 
   /** `saved` names the game waiting to be continued, if there is one. */
-  constructor(saved: string | null, onStart: (fresh: boolean) => void, onOptions: () => void) {
+  constructor(saved: string | null, onStart: (fresh: boolean) => void, onOptions: () => void, onBring: (() => void) | null) {
     this.speed.innerHTML = DIAL;
     const unit = document.createElement('span');
     unit.textContent = 'km/h';
@@ -89,7 +89,7 @@ export class Hud {
     };
     const front = () => saved
       ? offer('', ['Carry on', () => start()], ['New game', () => offer(`Start from the first morning? Your game on ${saved} will be kept, in Options.`, ['Go back', front], ['Start again', () => start(true)])], ['Options', onOptions])
-      : offer('', ['Start', () => start()], ['Options', onOptions]);
+      : offer('', ['Start', () => start()], ...(onBring ? [['Bring my game', onBring] as [string, () => void]] : []), ['Options', onOptions]);
     front();
     addEventListener('keydown', (e) => { if ((e.code === 'Enter' || e.code === 'Space') && title.classList.contains('ready') && !title.classList.contains('aside') && !(e.target instanceof HTMLButtonElement)) start(); });
     title.querySelector('.card')!.append(choices);

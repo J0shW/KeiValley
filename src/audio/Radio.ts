@@ -1,3 +1,4 @@
+import { apple } from '../core/home';
 import { Stream } from './Stream';
 import { NowPlaying, type Song } from './NowPlaying';
 
@@ -112,7 +113,7 @@ export class Radio {
   private stiff: boolean | null = null;
   /** Setting it and looking won't do: an iPhone says yes, and puts it back a moment later. */
   private test() {
-    if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return true;
+    if (apple) return true;
     try { return this.element().matches(':volume-locked'); } catch { return false; } // a browser that has never heard of it
   }
   /** Whether the game is playing what's on itself, on a phone where that matters. */

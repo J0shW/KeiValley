@@ -110,6 +110,7 @@ import { Story, type Task, type TaskKind } from './story/Story';
 import { Whale } from './story/Whale';
 import { Card } from './ui/Card';
 import { Dialogue, type Choice } from './ui/Dialogue';
+import { fromHome } from './core/home';
 import { Opening } from './game/Opening';
 import { Hud, type Slip } from './ui/Hud';
 import { IslandMap, type Marks } from './ui/IslandMap';
@@ -621,6 +622,7 @@ export class Game {
     yield 0.98;
     this.applyState();
     if (!this.debug) this.opening = new Opening(this.island.terrain, this.scene, this.rig.camera, this.truck.model.group, [...sky, this.island.group, this.darkUnder, this.seasonal.group]);
+    const front = () => { this.hud.aside(true); this.menus.front = true; };
     this.hud = new Hud(saved && !this.debug ? `day ${this.state.s.day}` : null, (fresh) => {
       // Played somewhere else since this page was opened
       if (!fresh && !this.debug && saves.now !== found) { location.reload(); return; }
@@ -628,7 +630,7 @@ export class Game {
       this.input.lockPointer(); this.sound.start(); this.radio.begin();
       if (!this.opening) { this.begin(fresh); return; }
       this.transition(() => { this.opening!.end(); this.opening = null; this.island.adrift = 0.12; if (!fresh) this.applyState(); this.begin(fresh); });
-    }, () => { this.hud.aside(true); this.menus.front = true; this.menus.open('options'); });
+    }, () => { front(); this.menus.open('options'); }, saved || this.debug || !fromHome() ? null : () => { front(); this.menus.openSave(); });
     if (!saved && !this.debug) void this.radio.fresh();
     this.radio.onChange = () => { if (this.menus.tuning) this.panel.refresh(); };
     // Two pictures it would be a pity to stop and draw on the road
