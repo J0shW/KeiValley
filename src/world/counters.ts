@@ -37,7 +37,8 @@ export const COUNTERS: Partial<Record<SiteId, Counter>> = {
   grocer: { x: -0.1, z: 3.3, yaw: 0, w: 1.5, laid: 'greens' },
 };
 
-const TOP = 0.92, DEEP = 0.56;
+export const TOP = 0.92;
+const DEEP = 0.56;
 /** Whatever is for sale, a till and a bell, on a top that's already there. */
 function dress(kit: Kit, c: Counter) {
   LAY[c.laid](kit, c.w);
@@ -46,7 +47,7 @@ function dress(kit: Kit, c: Counter) {
   kit.geo('metal', '#d9b45a', new SphereGeometry(0.05, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), x - 0.32, 0.012, 0.12); kit.cyl('metal', '#5a4a32', 0.055, 0.055, 0.012, x - 0.32, 0.006, 0.12, { seg: 14 });
 }
 const LAY: Record<Laid, (kit: Kit, w: number) => void> = {
-  fish: (kit, w) => { for (let i = 0; i < 2; i++) { const x = -w / 2 + 0.42 + i * 0.66; kit.box('plain', '#f1efe8', 0.6, 0.1, 0.4, x, 0.05, 0); for (let k = 0; k < 3; k++) kit.geo('plain', ['#7f98a6', '#d98b80', '#5d7f92'][(i + k) % 3], new SphereGeometry(0.05, 8, 5).scale(1, 0.6, 3), x - 0.17 + k * 0.17, 0.12, 0); } },
+  fish: () => {}, // real ones, from `FishTables`
   tiles: (kit, w) => { for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) kit.box('plain', ['#56616a', '#a2563c', '#4f7f7a'][i], 0.2, 0.03, 0.26, -w / 2 + 0.24 + i * 0.27, 0.02 + k * 0.034, 0, { ry: (k - 1) * 0.07 }); },
   greens: (kit, w) => { for (let i = 0; i < 2; i++) { const x = -w / 2 + 0.3 + i * 0.44; kit.cyl('planks', '#c8a878', 0.19, 0.15, 0.1, x, 0.05, 0, { seg: 12 }); for (let k = 0; k < 5; k++) kit.geo('plain', i ? '#d5472f' : '#6b9a45', new SphereGeometry(0.065, 7, 5), x + Math.cos(k * 1.26) * 0.09, 0.13, Math.sin(k * 1.26) * 0.09); } },
   timber: (kit, w) => { for (let i = 0; i < 4; i++) kit.box('timber', ['#d3ac78', '#8f5f3c', '#dbb888', '#a8744a'][i], 0.09, 0.035, 0.36, -w / 2 + 0.25 + i * 0.15, 0.02, 0.02, { ry: 0.1 * (i - 1.5) }); kit.cyl('plain', '#d9a23a', 0.06, 0.06, 0.05, -w / 2 + 0.95, 0.025, 0, { seg: 12 }); },

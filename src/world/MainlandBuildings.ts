@@ -79,6 +79,8 @@ export function station(kit: Kit) {
   kit.at(-14.6, 0, 9.6, Math.PI / 2, () => { for (const r of [0, Math.PI]) kit.at(0, 0, 0, r, () => { board(kit, 'stationTall', '道の駅', 0, 5.8, 0.14, 2.6, '#1f4f86', '#fff', 1); board(kit, 'stationTall2', '野川', 0, 4.7, 0.14, 2.6, '#3f6b46', '#fff', 0.9); }); });
 }
 
+/** The tables in the fish hall, and how high their tops are. What's on them is in `FishTables`. */
+export const HALL_TABLES = { x: [-7.5, -2.5, 2.5, 7.5], z: -1.4, top: 0.86 };
 /** Hamasaki's fish hall: a big open shed with its back to the water. */
 export function fishHall(kit: Kit) {
   const w = 22, d = 10, h = 4.6;
@@ -89,9 +91,8 @@ export function fishHall(kit: Kit) {
   gable(kit, { w, d, y: h, rise: 2.2, over: 0.9, tile: '#5f7f8c', mat: 'corrugated', wall: 'corrugated', wallColor: '#9db4ba' });
   ribbed(kit, w, h, d, '#5f7a84', { from: 1.4 });
   board(kit, 'fishhall', '浜崎魚市場', 0, h - 0.75, d / 2 + 1, 9, '#245a78');
-  for (const x of [-7.5, -2.5, 2.5, 7.5]) {
+  for (const x of HALL_TABLES.x) {
     kit.box('metal', '#c3cac9', 3.4, 0.08, 1.3, x, 0.82, -1.4, { solid: true }); for (const u of [-1.5, 1.5]) kit.box('metal', '#9aa3a2', 0.08, 0.8, 1.1, x + u, 0.4, -1.4);
-    for (let i = 0; i < 4; i++) { kit.box('plain', '#f1efe8', 0.7, 0.16, 1, x - 1.2 + i * 0.8, 0.94, -1.4); for (let k = 0; k < 3; k++) kit.geo('plain', ['#7f98a6', '#d98b80', '#5d7f92'][(i + k) % 3], new SphereGeometry(0.08, 8, 5).scale(1, 0.6, 2.9), x - 1.4 + i * 0.8 + k * 0.2, 1.04, -1.4); }
   }
   for (let i = 0; i < 7; i++) kit.box('plain', i % 2 ? '#e08a3c' : '#3f7fa0', 0.95, 0.5, 0.7, 8.6 - (i % 2) * 1.05, 0.25 + Math.floor(i / 2) * 0.5, -3.7);
   kit.solid(2.1, 2, 0.8, 8.1, 1, -3.7);

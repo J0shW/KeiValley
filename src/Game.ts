@@ -131,7 +131,8 @@ import { Island } from './world/Island';
 import { quayAt } from './world/Land';
 import { openness } from './world/mainland';
 import { pullIn } from './world/Verge';
-import { by, onIsland, PLACES, SITES, type SiteId } from './world/layout';
+import { FishTables } from './world/FishTables';
+import { by, onIsland, PLACES, site, SITES, type SiteId } from './world/layout';
 import { BOARD_AT } from './world/VillageBuildings';
 import { shared } from './world/materials';
 import { season, seasonOf, SEASON_DAYS, year, SEASON_NAMES, type SeasonId } from './world/Season';
@@ -238,6 +239,7 @@ export class Game {
   /** What the mist goes by. */
   private get air() { const w = this.weather; return [w.hour, w.wet, w.now.rain, w.now.wind, w.now.mist] as const; }
   private shelves!: Shelves;
+  private fishTables!: FishTables;
   garden!: Garden;
   private gates!: Gates;
   gathering!: Gathering;
@@ -426,6 +428,7 @@ export class Game {
     this.spots.add({ x: MEET.x, z: MEET.z, r: 2.4, prompt: () => (this.grandpa.whereabouts === 'landing' ? 'Talk to Grandpa' : null), use: () => this.meetGrandpa() });
     this.spots.add({ x: this.grandpa.step.x, z: this.grandpa.step.z, r: 2.1, prompt: () => (this.grandpa.whereabouts === 'home' && !this.grandpa.indoors ? 'Sit with Grandpa' : null), use: () => { this.grandpa.talking = true; this.dialogue.start('Grandpa', this.grandpa.chat(this.state.s.day), () => { this.grandpa.talking = false; }); } });
     this.shelves = new Shelves(this.scene, this.market, this.state, floor);
+    this.fishTables = new FishTables(this.scene, (id) => this.island.terrain.siteHeight(site(id)));
     this.works.onLook = (f) => this.lookAt(f);
     this.works.onSwing = (_, at) => { this.sound.knock(); for (let i = 0; i < 5; i++) this.dust.emit(at.clone().add(new Vector3(Math.random() - 0.5, 0.2, Math.random() - 0.5)), new Vector3(0, 0.5, 0), '#cbb994', 0.3, 0.4, 0.9); };
     this.works.onStage = (f, stage, earned, done) => {
@@ -1774,7 +1777,7 @@ export class Game {
     if (went.station && !stall.boxes.length) this.hud.news(`Your stall at Nogawa has sold out. ${yen(stall.cash)} in the box`);
     if (went.upstore && shelf && !shelf.boxes.length) this.hud.news(`Your shelf in Okuyama is empty. ${yen(shelf.cash)} in the box`);
     this.works.update(this.rig.camera.position);
-    this.shelves.update(this.rig.camera.position);
+    this.shelves.update(this.rig.camera.position); this.fishTables.update(this.rig.camera.position);
     if (now < was - 0.01) this.newDay(ready); else { this.ripe(ready); if (was < EVENING && now >= EVENING) this.evening(); }
     this.lastHour = h;
     if (this.weather.raining > 0.25) this.garden.waterAll();
