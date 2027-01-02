@@ -1,28 +1,7 @@
-import { BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, SRGBColorSpace, TextureLoader } from 'three';
+import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import { baked, type Baked } from '../core/baked';
 
-/** The same models the menu pictures were taken of, made light by `tools/pictures/lighten.mjs`: one file, one sheet of paint. */
-interface Run { [kind: string]: [start: number, count: number] }
-interface Trinkets { part: (name: string) => Group; at: (name: string) => [number, number, number] }
-let coming: Promise<Trinkets> | null = null;
-/** Fetched the first time something's put up in the cab, and again every few seconds if the signal's gone. */
-const trinkets = () => (coming ??= (async () => { for (;;) try { return await fetchThem(); } catch { await new Promise((r) => setTimeout(r, 6000)); } })());
-async function fetchThem(): Promise<Trinkets> {
-  const [raw, map] = await Promise.all([fetch(new URL('./trinkets/all.bin', import.meta.url).href).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); }), new TextureLoader().loadAsync(new URL('./trinkets/all.webp', import.meta.url).href)]);
-  map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
-  const HEAD = 8192, { n, i, s, parts } = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 0, HEAD)).trimEnd()) as { n: number; i: number; s: number; parts: Record<string, { at: [number, number, number]; of: Run }> };
-  let o = HEAD; const take = <T>(make: (at: number) => T, bytes: number) => { const a = make(o); o += bytes; return a; };
-  const where = take((at) => new Int16Array(raw, at, n * 3), n * 6), uv = take((at) => new Uint16Array(raw, at, n * 2), n * 4), index = take((at) => new Uint16Array(raw, at, i), i * 2), normal = take((at) => new Int8Array(raw, at, n * 3), n * 3), shade = take((at) => new Uint8Array(raw, at, n), n);
-  const position = new Float32Array(n * 3), colour = new Uint8Array(n * 3); for (let q = 0; q < n * 3; q++) { position[q] = (where[q] / 32767) * s; colour[q] = shade[(q / 3) | 0]; }
-  const all = { position: new BufferAttribute(position, 3), normal: new BufferAttribute(normal, 3, true), uv: new BufferAttribute(uv, 2, true), color: new BufferAttribute(colour, 3, true) }, faces = new BufferAttribute(index, 1);
-  const look: Record<string, MeshStandardMaterial> = {
-    plain: new MeshStandardMaterial({ map, vertexColors: true, side: DoubleSide, roughness: 0.45 }), metal: new MeshStandardMaterial({ map, vertexColors: true, side: DoubleSide, roughness: 0.3, metalness: 0.7 }),
-    lit: new MeshStandardMaterial({ map, roughness: 0.6, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 1.1 }),
-  };
-  return {
-    at: (name) => parts[name].at,
-    part: (name) => { const g = new Group(); for (const [kind, [start, count]] of Object.entries(parts[name].of)) { const geo = new BufferGeometry(); for (const [k, a] of Object.entries(all)) geo.setAttribute(k, a); geo.setIndex(faces); geo.setDrawRange(start, count); const m = new Mesh(geo, look[kind]); m.frustumCulled = false; g.add(m); } return g; },
-  };
-}
+const trinkets = baked(new URL('./trinkets/all.bin', import.meta.url).href, new URL('./trinkets/all.webp', import.meta.url).href);
 
 /** Where each has settled along the dashboard, on the passenger's side of the dials. */
 const PLACE: Record<string, [number, number]> = { 'toy-duck': [-0.01, 1.35], 'toy-squid': [0.125, 1.43], 'toy-daruma': [0.35, 1.38], 'toy-frog': [0.415, 1.345], 'toy-truck': [0.49, 1.345], 'toy-onigiri': [0.55, 1.36], 'star-stone': [0.15, 1.335], 'snow-light': [0.07, 1.34], 'tea-tin': [0.285, 1.345], 'race-cup': [0.455, 1.43] };
@@ -30,7 +9,7 @@ const CAT = [0.22, 1.405], MIRROR = [0.075, 1.5, 1.12];
 
 /** Everything standing on the dashboard or hanging from the mirror. `arm` is the lucky cat's, for waving. */
 export function buildToys(worn: string[], arm: Group) {
-  const all = new Group(), put = (id: string, x: number, y: number, z: number, turn: number, full?: (g: Group, t: Trinkets) => void) => {
+  const all = new Group(), put = (id: string, x: number, y: number, z: number, turn: number, full?: (g: Group, t: Baked) => void) => {
     const g = new Group(); g.position.set(x, y, z); g.rotation.y = turn; all.add(g); trinkets().then((t) => { g.add(t.part(id)); full?.(g, t); });
   };
   for (const [id, [x, z]] of Object.entries(PLACE)) if (worn.includes(id)) put(id, x, 1.1, z, Math.PI + 0.25 + x * 0.5);

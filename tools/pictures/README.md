@@ -14,6 +14,11 @@ though the game never loads them. Anything here can be photographed again, or ma
     node tools/pictures/take.mjs src/ui/items webp duck       # or just some
     QUICK=1 node tools/pictures/take.mjs /tmp/look cut tea    # a rough look at one
     node tools/pictures/lighten.mjs                           # light copies for the dashboard
+    node tools/pictures/lighten.mjs loads                     # and for what you carry on the truck bed
 
 `lighten.mjs` keeps the shape, puts the painted detail and the shade into one small picture shared by all of them, and
 writes `src/vehicle/trinkets/`. To add something, put it in `LIGHT` in `light.ts`.
+
+What's bought by the load is the same model in the picture and on the truck, so change both together: take the picture again
+and run `lighten.mjs loads`, which writes `src/cargo/loads/`. Each is stretched to fill its box in `CARGO`, and the script
+says by how much: keep the three numbers near 1, or it won't look like its picture.

@@ -16,7 +16,7 @@ import { testBadge } from './ui/testBadge';
 import { RearView } from './camera/RearView';
 import { CameraRig, VIEWS, type DrivingView } from './camera/CameraRig';
 import { Cargo, type CargoItem } from './cargo/Cargo';
-import { CARGO, type CargoKind } from './cargo/CrateModels';
+import { CARGO, type CargoKind, loads } from './cargo/CrateModels';
 import { Input } from './core/Input';
 import { STATIONS } from './audio/Music';
 import { Radio } from './audio/Radio';
@@ -110,7 +110,7 @@ import { Story, type Task, type TaskKind } from './story/Story';
 import { Whale } from './story/Whale';
 import { Card } from './ui/Card';
 import { Dialogue, type Choice } from './ui/Dialogue';
-import { fromHome, tall } from './core/home';
+import { fromHome } from './core/home';
 import { Opening } from './game/Opening';
 import { Hud, type Slip } from './ui/Hud';
 import { IslandMap, type Marks } from './ui/IslandMap';
@@ -288,7 +288,7 @@ export class Game {
   private *raise(canvas: HTMLCanvasElement): Generator<number, void> {
     const r = (this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
     r.setPixelRatio(Math.min(devicePixelRatio, QUALITY[0].pixelRatio));
-    r.setSize(innerWidth, tall());
+    r.setSize(innerWidth, innerHeight);
     r.toneMapping = ACESFilmicToneMapping;
     r.toneMappingExposure = 0.82;
     r.shadowMap.enabled = true;
@@ -645,7 +645,7 @@ export class Game {
     addEventListener('pagehide', () => this.save());
     canvas.addEventListener('webglcontextlost', () => this.blackout());
     new Update(() => (this.boat.voyage ? 'Once the boat has tied up' : this.save() ? true : 'Not while it can\'t save'));
-    addEventListener('resize', () => { r.setSize(innerWidth, tall()); this.rig.resize(); });
+    addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); this.rig.resize(); });
     this.physics.world.step(); // prime the query structures before the first frame
   }
 
@@ -663,12 +663,12 @@ export class Game {
   }
 
   /** Build it all. `on` hears how far along it is, and can hold things up while that's shown. */
-  async build(canvas: HTMLCanvasElement, on: (done: number) => Promise<void>) { for (const done of this.raise(canvas)) await on(done); await on(1); }
+  async build(canvas: HTMLCanvasElement, on: (done: number) => Promise<void>) { void loads(); for (const done of this.raise(canvas)) await on(done); await on(1); }
 
   /** Fetch whoever is needed for the first look round. */
   async meet() {
     const at = this.player.position;
-    await Promise.all([this.player.model.sketch(), this.player.model.refine(), ...[...this.villagers.values()].filter((v) => v.position.distanceTo(at) < 60).map((v) => v.model.sketch())]);
+    await Promise.all([Promise.race([loads(), new Promise((r) => setTimeout(r, 4000))]), this.player.model.sketch(), this.player.model.refine(), ...[...this.villagers.values()].filter((v) => v.position.distanceTo(at) < 60).map((v) => v.model.sketch())]);
   }
 
   // ---- days, saves and starting over -------------------------------------------------
@@ -1600,7 +1600,7 @@ export class Game {
     draw: (shadows) => { this.sky.sun.shadow.needsUpdate = shadows && this.sky.sun.intensity > 0.12; this.draw(); },
     look: (picture, scale) => { this.trying = picture; this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[this.quality].pixelRatio) * scale); this.develop(); },
     hide: (what, off) => { if (what === 'grass') this.island.grassy = !off; else this.island.leafy = !off; },
-    about: () => `${Math.round(innerWidth)} by ${Math.round(innerHeight)}${tall() > innerHeight ? ` (and ${tall() - innerHeight} under)` : ''}, level ${this.quality + 1} of ${QUALITY.length}, ${this.settings.now.picture}`,
+    about: () => `${Math.round(innerWidth)} by ${Math.round(innerHeight)}${fromHome() ? ` on a screen of ${Math.max(screen.width, screen.height)}` : ''}, level ${this.quality + 1} of ${QUALITY.length}, ${this.settings.now.picture}`,
   });
   private trying: 'full' | 'simple' | null = null;
 
@@ -2186,7 +2186,7 @@ export class Game {
   private pinTo(t: Task | null) {
     if (!t || Number.isNaN(t.x)) { this.hud.setPin(null); return; }
     const p = new Vector3(t.x, Math.max(this.island.terrain.heightAt(t.x, t.z), quayAt(t.x, t.z)?.y ?? 0) + 2.7, t.z).project(this.rig.camera);
-    this.hud.setPin(p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 ? { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * tall() } : null);
+    this.hud.setPin(p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 ? { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight } : null);
   }
 
   /** Lanterns up, everyone down to the quay. */

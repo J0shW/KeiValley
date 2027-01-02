@@ -23,9 +23,11 @@
   --l: calc(20px + env(safe-area-inset-left)); --r: calc(20px + env(safe-area-inset-right)); --b: calc(18px + env(safe-area-inset-bottom)); --t: calc(16px + env(safe-area-inset-top));
 }
 * { box-sizing: border-box; }
-html { height: calc(100% + var(--under, 0px)); }
 html, body { margin: 0; overflow: hidden; background: #2b2118; color: var(--ink); font: 500 14px/1.4 'Zen Kaku', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Segoe UI', sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
-body { height: 100%; }
+html, body { height: 100%; }
+/* From an iPhone's Home Screen the page starts out short by the height of the clock, and a bare strip is left along the bottom.
+   Asking for 100vh here, and not 100%, is what makes it grow to fill the screen. WebKit bugs 313800 and 301994 */
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; } }
 canvas#game { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none; }
 button { font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; }
 button:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
@@ -144,11 +146,11 @@ body:is(.reading, .paneled, .film)::before { opacity: 0; }
 #toast .on i { animation: stamp 0.4s 0.12s both; }
 @keyframes stamp { from { transform: rotate(8deg) scale(2.3); opacity: 0; } }
 
-#fader { position: fixed; inset: 0 0 calc(-1 * var(--under, 0px)); background: #1f160e; opacity: 0; pointer-events: none; transition: opacity 0.36s; z-index: 4; }
+#fader { position: fixed; inset: 0; background: #1f160e; opacity: 0; pointer-events: none; transition: opacity 0.36s; z-index: 4; }
 #fader.on { opacity: 1; }
 
 /* ---- title ---- */
-#title { position: fixed; inset: 0 0 calc(-1 * var(--under, 0px)); z-index: 7; overflow: hidden; --done: 0; color: var(--ink); background: #3b2e28; text-shadow: var(--shade); transition: opacity 0.38s; }
+#title { position: fixed; inset: 0; z-index: 7; overflow: hidden; --done: 0; color: var(--ink); background: #3b2e28; text-shadow: var(--shade); transition: opacity 0.38s; }
 #title.ready { background: none; }
 #title.gone { opacity: 0; pointer-events: none; }
 #title.aside { z-index: 5; pointer-events: none; }
@@ -158,7 +160,7 @@ body:is(.reading, .paneled, .film)::before { opacity: 0; }
 #title::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, #241608c4, #24160800 40%); }
 #title::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(to top, #241608d9 30%, #24160800 62%); opacity: 0; transition: opacity 0.35s; }
 #title.asking::before { opacity: 1; }
-#title .card { position: absolute; z-index: 1; inset: calc(env(safe-area-inset-top) + 8.6vh) calc(env(safe-area-inset-right) + 5.6vw) calc(env(safe-area-inset-bottom) + 5.4vh + var(--under, 0px)) calc(env(safe-area-inset-left) + 5.6vw); font-family: var(--mincho); font-weight: 600; transition: opacity 0.4s; }
+#title .card { position: absolute; z-index: 1; inset: calc(env(safe-area-inset-top) + 8.6vh) calc(env(safe-area-inset-right) + 5.6vw) calc(env(safe-area-inset-bottom) + 5.4vh) calc(env(safe-area-inset-left) + 5.6vw); font-family: var(--mincho); font-weight: 600; transition: opacity 0.4s; }
 #title.aside .card { opacity: 0; }
 #title h1, #title .jp, #title .choices { opacity: 0; transition: opacity 1.4s 0.3s; }
 #title.ready :is(h1, .jp, .choices) { opacity: 1; }
@@ -183,7 +185,7 @@ body:is(.reading, .paneled, .film)::before { opacity: 0; }
 }
 
 /* ---- letters and chapters ---- */
-#card { position: fixed; inset: 0 0 calc(-1 * var(--under, 0px)); z-index: 8; display: grid; place-items: center; padding: 14px; background: linear-gradient(to right, #1f160ee0, #1f160eb8); opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0.5s; cursor: pointer; }
+#card { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: 14px; background: linear-gradient(to right, #1f160ee0, #1f160eb8); opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0.5s; cursor: pointer; }
 #card.on { opacity: 1; visibility: visible; }
 #card .sheet { display: flex; gap: 34px; width: min(680px, 100%); max-height: calc(100dvh - 28px); overflow-y: auto; padding: 30px 28px; transform: translateY(20px); transition: transform 0.6s ease-out; }
 #card.on .sheet { transform: none; }
@@ -224,7 +226,7 @@ body:is(.reading, .paneled, .film)::before { opacity: 0; }
 
 /* ---- talk ---- */
 .talking :is(#clock, #purse, #corner, #speed, #touch, #coach), .talking #tasks, .talking #prompt, .talking #hold, .talking #guide { opacity: 0 !important; }
-#dialogue { box-shadow: 0 var(--under, 0px) 0 #1f160ee6; position: fixed; left: 50%; bottom: 0; width: 100vw; min-height: 176px; padding: 54px max(28px, calc(50vw - 350px)) calc(52px + env(safe-area-inset-bottom)); text-shadow: var(--shade); background: linear-gradient(to top, #1f160ee6, #1f160ecc 55%, #1f160e00); transform: translate(-50%, 14px); opacity: 0; pointer-events: none; cursor: pointer; transition: opacity 0.25s, transform 0.25s; touch-action: none; }
+#dialogue { position: fixed; left: 50%; bottom: 0; width: 100vw; min-height: 176px; padding: 54px max(28px, calc(50vw - 350px)) calc(52px + env(safe-area-inset-bottom)); text-shadow: var(--shade); background: linear-gradient(to top, #1f160ee6, #1f160ecc 55%, #1f160e00); transform: translate(-50%, 14px); opacity: 0; pointer-events: none; cursor: pointer; transition: opacity 0.25s, transform 0.25s; touch-action: none; }
 #dialogue.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; z-index: 5; }
 #dialogue.faced { padding-left: calc(max(28px, 50vw - 350px) + 152px); }
 #dialogue .face { position: absolute; left: max(28px, calc(50vw - 350px)); bottom: calc(34px + env(safe-area-inset-bottom)); width: 128px; }
@@ -240,7 +242,7 @@ body:is(.reading, .paneled, .film)::before { opacity: 0; }
 #dialogue .answers button.focus { color: var(--night); background: var(--cream); box-shadow: none; }
 
 /* ---- the notebook, counters and boards ---- */
-#panel { position: fixed; inset: 0 0 calc(-1 * var(--under, 0px)); border-bottom: var(--under, 0px) solid transparent; z-index: 6; display: flex; flex-direction: column; padding: max(2.5vh, env(safe-area-inset-top)) max(calc(50vw - 430px), 20px, env(safe-area-inset-right)) 0 max(calc(50vw - 430px), 20px, env(safe-area-inset-left)); color: var(--ink); background: linear-gradient(to right, #1f160eee, #1f160edb 60%, #1f160ec2); opacity: 0; visibility: hidden; transition: opacity 0.22s, visibility 0.22s; }
+#panel { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; padding: max(2.5vh, env(safe-area-inset-top)) max(calc(50vw - 430px), 20px, env(safe-area-inset-right)) 0 max(calc(50vw - 430px), 20px, env(safe-area-inset-left)); color: var(--ink); background: linear-gradient(to right, #1f160eee, #1f160edb 60%, #1f160ec2); opacity: 0; visibility: hidden; transition: opacity 0.22s, visibility 0.22s; }
 .paneled #panel { opacity: 1; visibility: visible; }
 .paneled :is(#clock, #purse, #touch, #corner, #speed, #toast, #coach), .paneled #prompt, .paneled #hold, .paneled #guide, .paneled #tasks, .paneled #place { opacity: 0 !important; }
 .touch.paneled #touch { opacity: 0; visibility: hidden; }

@@ -1,6 +1,7 @@
-import { Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
+import { BoxGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { along, blend, group, hue, leaf, mix, noise, ramp, rough, sheet, skin, step, turned } from './shapes';
+import { along, blend, group, hue, leaf, lean, lite, mix, noise, ramp, rough, sheet, skin, step, turned } from './shapes';
+import { box, put, wood } from './kit';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z), { sin, cos, PI, abs, pow, sqrt, max } = Math;
 /** Half of a rounded outline: nought at both ends. */
@@ -87,11 +88,11 @@ function ink(wide: number, high: number, draw: (g: CanvasRenderingContext2D) => 
 const JP = "'Noto Serif CJK JP', 'Noto Serif JP', 'Noto Sans CJK JP', serif";
 export function rice() {
   const word = ink(300, 420, (g) => { g.textAlign = 'center'; g.font = `700 150px ${JP}`; g.fillText('新', 150, 150); g.fillText('米', 150, 300); g.font = `700 40px ${JP}`; g.fillText('潮見島産 10kg', 150, 385); g.lineWidth = 7; g.strokeRect(8, 8, 284, 404); });
-  const H = 2.1, sack = sheet(420, 360, (u, v, o) => {
+  const H = 2.1, sack = lean(42, 30, () => sheet(420, 360, (u, v, o) => {
     const A = u * 2 * PI, e = 0.42, a = Math.atan2(Math.sign(sin(A)) * pow(abs(sin(A)), 1 / e), Math.sign(cos(A)) * pow(abs(cos(A)), 1 / e)), c = cos(a), q = sin(a), neck = step(0.8, 0.9, v), fat = pow(step(-0.1, 0.13, v), 0.45) * (1 - 0.1 * v), w = mix(0.72 * fat, 0.17, neck), t = mix(0.44 * fat, 0.13, neck), flare = step(0.9, 1, v) * 0.34;
     const pleat = neck * 0.035 * sin(A * 17), crease = 0.05 * rough(c * 1.6, v * 4.5, q * 1.6) * (1 - neck) + 0.02 * noise(c * 4, v * 11, q * 4) + step(0.58, 0.84, v) * (1 - neck) * 0.045 * sin(A * 13 + sin(A * 3) * 2);
     const base = step(0, 0.03, v); o.set(Math.sign(c) * pow(abs(c), e + neck * 0.58) * (w + flare + pleat + crease) * base, v * H - 0.07 * step(0.94, 1, v) * (1 + sin(a * 5)), Math.sign(q) * pow(abs(q), e + neck * 0.58) * (t + flare * 0.5 + pleat + crease) * base);
-  }, (_u, v, p) => { const k = p.z > 0 ? word(p.x / 1.02 + 0.5, 1 - (p.y - 0.28) / 1.18) : 0, paper = blend(blend(hue('#a97d4c'), '#c79c68', 0.5 + rough(p.x * 2, p.y * 2, p.z * 2) * 0.7), '#8d6237', step(0.25, 0.6, noise(p.x * 30, p.y * 5, p.z * 30)) * 0.25); return blend(paper, '#9a2216', k * (0.82 + 0.15 * noise(p.x * 20, p.y * 20)) * step(0.8, 0.74, v)); }, skin({ roughness: 0.82 }));
+  }, (_u, v, p) => { const k = p.z > 0 ? word(p.x / 1.02 + 0.5, 1 - (p.y - 0.28) / 1.18) : 0, paper = blend(blend(hue('#a97d4c'), '#c79c68', 0.5 + rough(p.x * 2, p.y * 2, p.z * 2) * 0.7), '#8d6237', step(0.25, 0.6, noise(p.x * 30, p.y * 5, p.z * 30)) * 0.25); return blend(paper, '#9a2216', k * (0.82 + 0.15 * noise(p.x * 20, p.y * 20)) * step(0.8, 0.74, v)); }, skin({ roughness: 0.82 })));
   const cord = group(...[0, 1, 2].map((i) => along((t) => V(cos(t * 2 * PI) * 0.205, H * 0.885 + i * 0.045, sin(t * 2 * PI) * 0.165), () => 0.026, (t, a) => blend(hue('#8f1f16'), '#c94a36', 0.5 + 0.5 * sin(t * 150 + a)), skin({ roughness: 0.85 }), 12, 120)));
   const ends = group(...[-1, 1].map((s) => along((t) => V(0.02 + s * t * 0.2, H * 0.9 - t * t * 0.34, 0.18 + 0.12 * sin(t * 2)), () => 0.026, (t, a) => blend(hue('#8f1f16'), '#c94a36', 0.5 + 0.5 * sin(t * 40 + a)), skin({ roughness: 0.85 }), 12, 30)));
   return turned(group(sack, cord, ends), 0, 0.38, 0);
@@ -99,17 +100,19 @@ export function rice() {
 /** A tin of it, with the lid on or off. */
 export const tin = (c: string, lid: boolean) => {
     const steel = skin({ roughness: 0.28, metalness: 0.85 }), R = 0.62, H = 1.16, run = (a: number) => lid ? 0 : 0.1 + 0.34 * pow(max(0, noise(a * 2.6, 4)), 0.8) + 0.05 * noise(a * 7, 1);
-    const wall = sheet(240, 200, (u, v, o) => { const a = u * 2 * PI, y = v * H, rim = 0.03 * (step(0.035, 0.02, v) + step(0.955, 0.97, v)), wet = a > 0.4 && a < 2.9 ? step(0, 0.03, run(a) - (1 - v)) * 0.016 : 0; o.set(cos(a) * (R + rim + wet), y, sin(a) * (R + rim + wet)); },
-      (u, v, p) => { const a = u * 2 * PI, wet = a > 0.4 && a < 2.9 && run(a) > 1 - v; if (wet) return hue(c); if (v < 0.045 || v > 0.945) return blend(hue('#9b968b'), '#6d675d', 0.5 + rough(p.x * 6, p.y * 20) * 0.6); const band = v > 0.24 && v < 0.62; return blend(blend(hue(band ? c : '#e6dcc2'), '#8a7a5c', 0.12 + step(0.25, 0.55, rough(p.x * 4, p.y * 4, p.z * 4)) * 0.35), '#5d3a20', step(0.45, 0.62, rough(p.x * 7 + 2, p.y * 7, p.z * 7)) * 0.5); }, skin({ roughness: 0.42, metalness: 0.12, clearcoat: 0.25 }));
-    const top = sheet(160, 50, (u, v, o) => { const a = u * 2 * PI, r = v * (R + 0.01); o.set(cos(a) * r, lid ? H - 0.035 + 0.05 * step(0.8, 0.86, v) * step(1, 0.94, v) : H - 0.12 + 0.006 * sin(r * 30 + cos(a) * 3) * (1 - v), sin(a) * r); }, (_u, v, p) => lid ? blend(hue('#a8a398'), '#6f695f', 0.45 + rough(p.x * 5, p.z * 5) * 0.8) : blend(hue(c), '#ffffff', 0.06 * (1 - v)), lid ? steel : skin({ roughness: 0.14, clearcoat: 1 }));
-    const wire = along((t) => { const a = t * PI; return V(cos(a) * (R + 0.05), H * 0.84 - sin(a) * 0.52, sin(a) * 0.42 + 0.32 * sin(a)); }, () => 0.017, () => hue('#8d8980'), steel, 12, 80);
+    const wall = lean(18, 12, () => sheet(240, 200, (u, v, o) => { const a = u * 2 * PI, y = v * H, rim = 0.03 * (step(0.035, 0.02, v) + step(0.955, 0.97, v)), wet = a > 0.4 && a < 2.9 ? step(0, 0.03, run(a) - (1 - v)) * 0.016 : 0; o.set(cos(a) * (R + rim + wet), y, sin(a) * (R + rim + wet)); },
+      (u, v, p) => { const a = u * 2 * PI, wet = a > 0.4 && a < 2.9 && run(a) > 1 - v; if (wet) return hue(c); if (v < 0.045 || v > 0.945) return blend(hue('#9b968b'), '#6d675d', 0.5 + rough(p.x * 6, p.y * 20) * 0.6); const band = v > 0.24 && v < 0.62; return blend(blend(hue(band ? c : '#e6dcc2'), '#8a7a5c', 0.12 + step(0.25, 0.55, rough(p.x * 4, p.y * 4, p.z * 4)) * 0.35), '#5d3a20', step(0.45, 0.62, rough(p.x * 7 + 2, p.y * 7, p.z * 7)) * 0.5); }, skin({ roughness: 0.42, metalness: 0.12, clearcoat: 0.25 })));
+    const top = lean(18, 5, () => sheet(160, 50, (u, v, o) => { const a = u * 2 * PI, r = v * (R + 0.01); o.set(cos(a) * r, lid ? H - 0.035 + 0.05 * step(0.8, 0.86, v) * step(1, 0.94, v) : H - 0.12 + 0.006 * sin(r * 30 + cos(a) * 3) * (1 - v), sin(a) * r); }, (_u, v, p) => lid ? blend(hue('#a8a398'), '#6f695f', 0.45 + rough(p.x * 5, p.z * 5) * 0.8) : blend(hue(c), '#ffffff', 0.06 * (1 - v)), lid ? steel : skin({ roughness: 0.14, clearcoat: 1 })));
+    const wire = lean(4, 12, () => along((t) => { const a = t * PI; return V(cos(a) * (R + 0.05), H * 0.84 - sin(a) * 0.52, sin(a) * 0.42 + 0.32 * sin(a)); }, () => 0.017, () => hue('#8d8980'), steel, 12, 80));
     return group(wall, top, wire);
   };
 export function paint() {
-  const hairs = sheet(160, 60, (u, v, o) => { const a = u * 2 * PI, c = cos(a), q = sin(a), k = 1 + 0.1 * v; o.set(Math.sign(c) * pow(abs(c), 0.4) * 0.2 * k, -v * (0.52 + 0.04 * noise(a * 9, 2)), Math.sign(q) * pow(abs(q), 0.5) * mix(0.075, 0.03, step(0.5, 1, v))); }, (u, v) => blend(blend(hue('#d9c08a'), '#8a6a3c', 0.5 + noise(u * 90, v * 2) * 0.8), '#2f6c8c', step(0.35, 0.5, v + noise(u * 14, 1) * 0.1)), skin({ roughness: 0.6 }));
-  const ferrule = new Mesh(new RoundedBoxGeometry(0.43, 0.24, 0.17, 3, 0.02), new MeshStandardMaterial({ color: '#b8b2a4', metalness: 0.85, roughness: 0.3 })); ferrule.position.y = 0.1; ferrule.castShadow = true;
-  const grip = along((t) => V(0, 0.2 + t * 0.95, 0), (t, a) => (0.19 * step(0.5, 0, t) + 0.07 + 0.045 * sin(t * PI) * step(0.3, 0.7, t)) * step(1.03, 0.94, t) * (1 - 0.45 * abs(sin(a))), (t, a) => blend(hue('#a05a2a'), '#6f3a1a', 0.5 + noise(a, t * 3, 1) * 0.5), skin({ roughness: 0.35, clearcoat: 0.6 }), 40, 60);
-  const brush = group(hairs, ferrule, grip); brush.rotation.set(0, 0, 0); const held = new Group(); held.add(brush); brush.rotation.set(-PI / 2 - 0.06, 0, 0); held.rotation.y = -1.05; held.position.set(0.75, 0.1, 1.05);
-  return group(turned(tin('#2f6c8c', false), 0, 0.15, 0, [0.35, 0, 0.1]), turned(tin('#b2452f', true), 0, -0.5, 0, [-0.82, 0, -0.62]), held);
+  const hairs = lean(10, 4, () => sheet(160, 60, (u, v, o) => { const a = u * 2 * PI, c = cos(a), q = sin(a), k = 1 + 0.1 * v; o.set(Math.sign(c) * pow(abs(c), 0.4) * 0.2 * k, -v * (0.52 + 0.04 * noise(a * 9, 2)), Math.sign(q) * pow(abs(q), 0.5) * mix(0.075, 0.03, step(0.5, 1, v))); }, (u, v) => blend(blend(hue('#d9c08a'), '#8a6a3c', 0.5 + noise(u * 90, v * 2) * 0.8), '#2f6c8c', step(0.35, 0.5, v + noise(u * 14, 1) * 0.1)), skin({ roughness: 0.6 })));
+  const ferrule = new Mesh(lite.on ? new BoxGeometry(0.43, 0.24, 0.17) : new RoundedBoxGeometry(0.43, 0.24, 0.17, 3, 0.02), new MeshStandardMaterial({ color: '#b8b2a4', metalness: 0.85, roughness: 0.3 })); ferrule.position.y = 0.1; ferrule.castShadow = true;
+  const grip = lean(7, 9, () => along((t) => V(0, 0.2 + t * 0.95, 0), (t, a) => (0.19 * step(0.5, 0, t) + 0.07 + 0.045 * sin(t * PI) * step(0.3, 0.7, t)) * step(1.03, 0.94, t) * (1 - 0.45 * abs(sin(a))), (t, a) => blend(hue('#a05a2a'), '#6f3a1a', 0.5 + noise(a, t * 3, 1) * 0.5), skin({ roughness: 0.35, clearcoat: 0.6 }), 40, 60));
+  const brush = group(hairs, ferrule, grip), held = new Group(); held.add(brush); brush.rotation.set(-PI / 2 - 0.03, 0, 0); held.rotation.y = -PI / 2 + 0.1; held.position.set(0.3, 0.34, 0.66);
+  // Two tins and a brush, in a low crate to keep them upright
+  const pine = wood('#d8b27c', '#7a5128'), crate = [-1, 1].flatMap((s) => [put(box(2.95, 0.3, 0.06, pine), 0, 0.3, s * 0.97), put(box(0.06, 0.3, 1.9, pine), s * 1.45, 0.3, 0), put(box(0.24, 0.14, 1.9, pine), s * 1.05, 0.07, 0)]);
+  return turned(group(turned(tin('#2f6c8c', true), 0, 0.15, 0, [0.72, 0.21, -0.24]), turned(tin('#b2452f', true), 0, -0.5, 0, [-0.72, 0.21, -0.24]), held, put(box(2.9, 0.07, 1.9, pine), 0, 0.17, 0), ...crate), 0, 0.35, 0);
 }
 

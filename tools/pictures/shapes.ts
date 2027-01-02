@@ -16,12 +16,14 @@ export const ramp = (t: number, ...stops: [number, string][]) => { let i = 0; wh
 export const skin = (o: MeshPhysicalMaterialParameters = {}) => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, side: DoubleSide, ...o });
 
 /** Turned on to make the same things with as few points as will do. `n` is how many there would have been. */
-export const lite = { on: false };
+export const lite: { on: boolean; /** For the truck bed rather than the dashboard: wood keeps its grain and rope its twist. */ load: boolean; as: [number, number] | null } = { on: false, load: false, as: null };
+/** For when just so many points are wanted in the light copy. The paint's as fine as ever. */
+export const lean = <T>(nu: number, nv: number, make: () => T) => { lite.as = [nu, nv]; const m = make(); lite.as = null; return m; };
 export const few = (n: number, k = 2.2) => (lite.on ? Math.max(3, Math.min(n, Math.round(k * Math.pow(n, 0.43)))) : n);
 
 /** A sheet of points, u across and v along, each with a place and a colour. Fine enough that the colour can carry the detail. */
 export function sheet(nu: number, nv: number, at: (u: number, v: number, out: Vector3) => void, paint: (u: number, v: number, p: Vector3) => Color, material = skin()) {
-  const full = { nu, nv, at, paint }; nu = few(nu); nv = few(nv);
+  const full = { nu, nv, at, paint }; [nu, nv] = lite.on && lite.as ? lite.as : [few(nu), few(nv)];
   const p = new Float32Array((nu + 1) * (nv + 1) * 3), c = new Float32Array(p.length), index: number[] = [], V = new Vector3();
   for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k += 3) { at(i / nu, j / nv, V); V.toArray(p, k); paint(i / nu, j / nv, V).toArray(c, k); }
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, d = a + nu + 1, e = d + 1; index.push(a, d, b, b, d, e); }

@@ -1,4 +1,3 @@
-import { tall } from '../core/home';
 import {
   BufferAttribute, BufferGeometry, FramebufferTexture, LinearFilter, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, type Object3D, type WebGLRenderer,
 } from 'three';
@@ -133,7 +132,7 @@ export class RearView {
     r.autoClear = false; r.render(this.guide, cam); r.autoClear = true;
     r.copyFramebufferToTexture(this.picture);
     for (const o of left) o.visible = true;
-    r.setScissorTest(false); r.setViewport(0, 0, innerWidth, tall());
+    r.setScissorTest(false); r.setViewport(0, 0, innerWidth, innerHeight);
     r.shadowMap.autoUpdate = autoUpdate; scene.matrixWorldAutoUpdate = true;
     this.scales.forEach((s, i) => (s.value = sizes[i]));
   }
@@ -141,8 +140,8 @@ export class RearView {
   after(r: WebGLRenderer) {
     if (!this.shown || !this.picture) return;
     const { x, y, w, h } = this.box;
-    r.autoClear = false; r.setViewport(x, tall() - y - h, w, h);
+    r.autoClear = false; r.setViewport(x, innerHeight - y - h, w, h);
     r.render(this.glass, this.flat);
-    r.setViewport(0, 0, innerWidth, tall()); r.autoClear = true;
+    r.setViewport(0, 0, innerWidth, innerHeight); r.autoClear = true;
   }
 }

@@ -3,6 +3,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { baked, type Baked } from '../core/baked';
 import { mergeByMaterial } from '../core/merge';
 import { canvasTexture, crateWood, JP_FONT } from '../world/textures';
 
@@ -267,6 +268,14 @@ function rowingBoat(w: number, h: number, d: number) {
   return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!;
 }
 
+/** These were sculpted for their pictures in the menus, so they're the same thing in both. See `tools/pictures`. */
+const LOADS = new Set<CargoKind>(['rice', 'tea', 'lumber', 'beam', 'bamboo', 'rope', 'net', 'tiles', 'paint', 'bulbs', 'diesel']);
+let ready: Baked | null = null;
+const fetched = baked(new URL('./loads/all.bin', import.meta.url).href, new URL('./loads/all.webp', import.meta.url).href, true);
+/** Asked for while the island's being built. Anything put out before they've come fills in when they do. */
+export const loads = () => fetched().then((b) => (ready = b));
+function load(b: Baked, kind: CargoKind) { const g = b.part(kind); for (const m of g.children) m.castShadow = m.receiveShadow = true; return g; }
+
 export function createCargoModel(kind: CargoKind) {
   const group = new Group(), { size } = CARGO[kind], [w, h, d] = size;
   const plain = lambert('plain', () => null);
@@ -279,6 +288,7 @@ export function createCargoModel(kind: CargoKind) {
       group.add(m);
     }
   };
+  if (LOADS.has(kind)) { if (ready) group.add(load(ready, kind)); else void loads().then((b) => group.add(load(b, kind))); return group; }
   switch (kind) {
     case 'mikan':
       group.add(new Mesh(slattedCrate(size, '#e2bd86', true), wood()), new Mesh(fruit(size, '#f28c28', '#4e8a3a'), plain));
@@ -340,27 +350,8 @@ export function createCargoModel(kind: CargoKind) {
       body.add(core, block); group.add(body);
       return group;
     }
-    case 'diesel': {
-      // On a pallet, strapped down, with everything that sticks out sticking out
-      const parts = [], green = '#4f7a5c', dark = '#33393b', pale = '#b9bdb8', y = -h / 2;
-      for (const x of [-0.27, 0, 0.27]) parts.push(box(0.09, 0.08, d, x, y + 0.04, 0, '#b18d5e'));
-      for (let i = 0; i < 6; i++) parts.push(box(w, 0.022, 0.13, 0, y + 0.09, (i - 2.5) * (d / 6), '#c9a468'));
-      parts.push(box(0.4, 0.3, 0.74, 0, y + 0.27, 0.02, green), box(0.28, 0.13, 0.66, 0, y + 0.48, 0.02, '#5b8a69'), box(0.12, 0.09, 0.56, 0.23, y + 0.42, 0.02, dark));
-      for (let i = 0; i < 3; i++) parts.push(tint(new CylinderGeometry(0.052, 0.052, 0.075, 12).translate(0, y + 0.57, -0.2 + i * 0.22), pale));
-      parts.push(tint(new CylinderGeometry(0.17, 0.17, 0.07, 22).rotateX(Math.PI / 2).translate(0, y + 0.27, 0.43), dark), tint(new CylinderGeometry(0.06, 0.06, 0.1, 14).rotateX(Math.PI / 2).translate(0, y + 0.27, 0.46), pale), tint(new CylinderGeometry(0.032, 0.032, 0.2, 10).translate(0.23, y + 0.54, -0.2), '#8f6a4a'));
-      for (const z of [-0.22, 0.26]) parts.push(box(0.43, 0.012, 0.04, 0, y + 0.551, z, '#d9782f'), box(0.012, 0.44, 0.04, 0.21, y + 0.33, z, '#d9782f'), box(0.012, 0.44, 0.04, -0.21, y + 0.33, z, '#d9782f'));
-      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
-      break;
-    }
     case 'basket': { const leaf = new Mesh(heapOfLeaf(w, h), leafy); leaf.name = 'leaf'; group.add(new Mesh(wicker(w, h), plain), leaf); break; }
     case 'log': case 'trunk': group.add(new Mesh(roundwood(kind, w, h, d), plain)); break;
-    case 'beam': {
-      const parts = [box(w, h, d, 0, 0, 0, '#c99a66')];
-      for (const s of [-1, 1]) { parts.push(box(w - 0.05, h - 0.05, 0.006, 0, 0, s * (d / 2 + 0.001), '#e3bd8a')); parts.push(box(0.08, 0.075, 0.01, 0.01, -0.005, s * (d / 2 + 0.002), '#a86f42')); parts.push(box(w + 0.01, h + 0.01, 0.05, 0, 0, s * 0.85, '#d8c28e')); }
-      group.add(new Mesh(mergeGeometries(parts)!, wood()));
-      for (const s of [-1, 1]) { const m = label('beam', ['木場', '一番'], '#3a2417', null, 0.3, 0.17); m.rotation.y = s * Math.PI / 2; m.position.set(s * (w / 2 + 0.002), 0, s * 0.3); group.add(m); }
-      break;
-    }
     case 'tank': { // the round cream sort that stands behind every farm
       const r = w / 2, parts = [tint(new CylinderGeometry(r - 0.02, r, h - 0.16, 36, 1, true).translate(0, -0.08, 0), '#e6dcbf'), tint(new CylinderGeometry(r, r, 0.012, 36).translate(0, -h / 2 + 0.006, 0), '#c9bfa2'), tint(new CylinderGeometry(0.24, r - 0.02, 0.12, 36).translate(0, h / 2 - 0.1, 0), '#ece3c9'), tint(new CylinderGeometry(0.23, 0.23, 0.07, 24).translate(0, h / 2 - 0.035, 0), '#4a7f96')];
       for (const y of [-0.3, -0.12, 0.06, 0.22]) parts.push(tint(new CylinderGeometry(r - 0.005, r - 0.005, 0.035, 36).translate(0, y, 0), '#d9cfb0'));
@@ -370,61 +361,6 @@ export function createCargoModel(kind: CargoKind) {
       break;
     }
     case 'dinghy': group.add(new Mesh(rowingBoat(w, h, d), plain)); break;
-    case 'lumber': {
-      const parts = [];
-      for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) parts.push(box(w / 3 - 0.008, h / 4 - 0.006, d - ((r * 5 + c * 3) % 4) * 0.02, (c - 1) * (w / 3), (r - 1.5) * (h / 4), 0, ['#d9b27c', '#cda268', '#e2bf8c'][(r + c) % 3]));
-      for (const z of [-0.5, 0.5]) parts.push(box(w + 0.006, h + 0.006, 0.03, 0, 0, z, '#3f6f8a'));
-      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, wood()));
-      break;
-    }
-    case 'bamboo': { // green poles, each with its rings, tied in two places
-      const parts: BufferGeometry[] = [], R = 0.034;
-      for (let r = 0; r < 4; r++) for (let c = 0; c < 5 - (r % 2); c++) {
-        const x = (c - (4 - (r % 2)) / 2) * 0.072, y = -h / 2 + R + r * 0.0575, long = d - ((r * 3 + c * 5) % 4) * 0.03, green = ['#9fb05a', '#b3b766', '#8ea04e', '#c2bd74'][(r * 2 + c) % 4];
-        parts.push(tint(new CylinderGeometry(R, R, long, 9).rotateX(Math.PI / 2).translate(x, y, 0), green));
-        for (let k = 0; k < 5; k++) parts.push(tint(new CylinderGeometry(R + 0.003, R + 0.003, 0.012, 9).rotateX(Math.PI / 2).translate(x, y, -0.62 + k * 0.3 + ((r + c) % 3) * 0.05), '#d9d3a0'));
-        for (const s of [-1, 1]) parts.push(tint(new CylinderGeometry(R * 0.62, R * 0.62, 0.004, 9).rotateX(Math.PI / 2).translate(x, y, (s * long) / 2), '#5d5a34'));
-      }
-      for (const z of [-0.52, 0.52]) parts.push(box(w + 0.004, h + 0.004, 0.035, 0, 0, z, '#c9b98e'));
-      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
-      break;
-    }
-    case 'rope': {
-      const parts: BufferGeometry[] = [], R = 0.032;
-      for (let i = 0; i < 4; i++) for (const r of [w / 2 - R, w / 2 - R * 2.9]) parts.push(tint(new TorusGeometry(r, R, 7, 26).rotateX(Math.PI / 2).rotateY(i).translate(0, -h / 2 + R + i * 0.064, 0), ['#d8c79c', '#cdb98a'][(i + (r > 0.2 ? 1 : 0)) % 2]));
-      for (let k = 0; k < 3; k++) { const a = k * 2.09; parts.push(box(0.12, h + 0.002, 0.035, Math.cos(a) * (w / 2 - 0.064), 0, -Math.sin(a) * (w / 2 - 0.064), '#a5522f')); }
-      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
-      break;
-    }
-    case 'tiles': {
-      const parts = [box(w, 0.05, d, 0, -h / 2 + 0.025, 0, '#b18d5e')];
-      for (let i = 0; i < 6; i++) for (const s of [-1, 1]) parts.push(box(w / 2 - 0.02, 0.028, d - 0.04, (s * w) / 4, -h / 2 + 0.075 + i * 0.038, 0, i % 2 ? '#56616a' : '#636e76'));
-      for (const x of [-0.11, 0.11]) parts.push(box(0.02, h + 0.004, d + 0.004, x, 0, 0, '#e9e4d4'));
-      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
-      break;
-    }
-    case 'paint': {
-      const parts = [box(w, 0.09, d, 0, -h / 2 + 0.045, 0, '#c9a468')], tops = ['#c7392c', '#3f7fa0', '#efe9da', '#5d8f3c', '#efc23a', '#d9782f'];
-      for (let i = 0; i < 6; i++) { const x = ((i % 3) - 1) * 0.158, z = (Math.floor(i / 3) - 0.5) * 0.162; parts.push(tint(new CylinderGeometry(0.072, 0.072, h - 0.05, 16).translate(x, 0.02, z), '#d3d7d6'), tint(new CylinderGeometry(0.073, 0.073, 0.09, 16).translate(x, 0, z), tops[i]), tint(new CylinderGeometry(0.062, 0.062, 0.012, 16).translate(x, h / 2 - 0.004, z), '#aeb4b3')); }
-      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
-      break;
-    }
-    case 'bulbs':
-      group.add(new Mesh(tint(new RoundedBoxGeometry(w, h, d, 2, 0.008), '#d6b483'), plain), new Mesh(box(w + 0.003, h + 0.003, 0.05, 0, 0, 0, '#c8412e'), plain));
-      bothSides(() => label('bulbs', ['電球', '取扱注意'], '#7a2c20', null, 0.3, 0.19));
-      break;
-    case 'net': {
-      const parts = [];
-      for (let i = 0; i < 9; i++) parts.push(tint(new SphereGeometry(0.13, 9, 6).scale(1, 0.72, 1).translate(((i % 3) - 1) * 0.18, -h / 2 + 0.09 + (i % 2) * 0.02, (Math.floor(i / 3) - 1) * 0.12), ['#4f7d72', '#3f6b62', '#5d8a7e'][i % 3]));
-      for (let i = 0; i < 4; i++) parts.push(tint(new SphereGeometry(0.12, 9, 6).scale(1, 0.72, 1).translate(((i % 2) - 0.5) * 0.24, 0.02, (Math.floor(i / 2) - 0.5) * 0.18), '#4a756b'));
-      for (let i = 0; i < 5; i++) parts.push(tint(new SphereGeometry(0.045, 8, 6).translate(((i * 37) % 50) / 100 - 0.22, 0.09 + (i % 2) * 0.02, ((i * 23) % 34) / 100 - 0.16), '#e08a3c'));
-      group.add(new Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!, plain));
-      break;
-    }
-    case 'tea':
-      group.add(new Mesh(slattedCrate(size, '#a9764a', false), wood()));
-      bothSides(() => label('tea', ['霞茶'], '#f1ead4', '#3f6b46', 0.22, 0.14));
-      break;
     case 'tansu': { // three long drawers and two short, in black iron
       const parts = [box(w, h, d, 0, 0, 0, '#7a4326')], z = d / 2, rows = [[-0.33, 0.22], [-0.1, 0.2], [0.11, 0.18]];
       for (const [y, t] of rows) { parts.push(box(w - 0.05, t, 0.012, 0, y, z, '#94552f')); for (const x of [-0.24, 0.24]) parts.push(box(0.11, 0.022, 0.03, x, y, z + 0.006, '#26262a'), box(0.15, 0.06, 0.008, x, y, z + 0.004, '#2f2f33')); }
@@ -470,20 +406,6 @@ export function createCargoModel(kind: CargoKind) {
     }
     case 'sandbag': {
       group.add(new Mesh(tint(new SphereGeometry(0.5, 16, 10).scale(w, h * 1.12, d * 1.06), '#cbb98c'), plain), new Mesh(box(0.05, h * 0.5, d * 0.34, w / 2 - 0.02, 0, 0, '#bba878'), plain), new Mesh(box(0.012, h * 0.3, d * 0.4, w / 2 - 0.045, 0.01, 0, '#5d7a96'), plain));
-      break;
-    }
-    case 'rice': {
-      const g = new RoundedBoxGeometry(w, h, d, 6, 0.085), p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) { // slump the middle outwards
-        const z = p.getZ(i) / (d / 2), k = 1 - 0.13 * z * z * z * z;
-        p.setXYZ(i, p.getX(i) * k, p.getY(i) * (1 - 0.3 * z * z * z * z), p.getZ(i));
-      }
-      g.computeVertexNormals();
-      group.add(new Mesh(tint(g, '#e8dcbc'), plain));
-      for (const s of [-1, 1]) group.add(new Mesh(tint(new CylinderGeometry(0.012, 0.012, w * 0.8, 6).rotateZ(Math.PI / 2).translate(0, 0.02, s * (d / 2 - 0.02)), '#c8412e'), plain));
-      const l = label('rice', ['島の米'], '#2f6b45', null, 0.38, 0.24);
-      l.rotation.x = -Math.PI / 2; l.position.y = h / 2 + 0.003;
-      group.add(l);
       break;
     }
   }

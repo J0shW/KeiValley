@@ -1,9 +1,9 @@
-import { BufferAttribute, Color, DoubleSide, Group, Mesh, MeshPhysicalMaterial, PlaneGeometry, type Object3D } from 'three';
+import { BufferAttribute, Color, DoubleSide, Group, Mesh, MeshPhysicalMaterial, CircleGeometry, PlaneGeometry, type Object3D } from 'three';
 import { GOODS, type GoodId } from '../../src/game/goods';
 import { buildOven } from '../../src/vehicle/oven';
 import { numberPlate } from '../../src/vehicle/numberPlate';
 import { sideArt, stampArt, TruckModel } from '../../src/vehicle/TruckModel';
-import { along, blend, hue, leaf, mix, noise, rough, sheet, skin, step } from './shapes';
+import { along, blend, hue, leaf, lean, lite, mix, noise, rough, sheet, skin, step } from './shapes';
 import { JP, PI, V, abs, all, ball, box, brass, chrome, cloth, cos, cut, cyl, drawn, glass, iron, lathe, many, max, mesh, min, plain, pow, put, ring, rubber, sign, sin, some, steel, tied, tube, twine, wood, worn } from './kit';
 import { green, tin, tyre } from './things';
 import { bun } from './food';
@@ -11,7 +11,8 @@ import { photo } from './studio';
 
 const cedar = wood('#c98d5c', '#6e3a1e'), pine = wood('#d8b27c', '#7a5128'), old = wood('#8a6a48', '#33200f', 0.9), oak = wood('#a8764a', '#40220f');
 /** The sawn end of something. */
-const sawn = (w: number, h: number, c = '#e0b988') => { const m = drawn(128, 128, (g) => { g.fillStyle = c; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#8a5a3466'; g.lineWidth = 2; for (let i = 1; i < 14; i++) { g.beginPath(); g.ellipse(50, 150, i * 11, i * 10.5, 0, 0, 7); g.stroke(); } }); return mesh(new PlaneGeometry(w, h), m); };
+const sawnEnds = new Map<string, ReturnType<typeof drawn>>();
+const sawn = (w: number, h: number, c = '#e0b988') => { let m = sawnEnds.get(c); if (!m) sawnEnds.set(c, (m = drawn(128, 128, (g) => { g.fillStyle = c; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#8a5a3466'; g.lineWidth = 2; for (let i = 1; i < 14; i++) { g.beginPath(); g.ellipse(50, 150, i * 11, i * 10.5, 0, 0, 7); g.stroke(); } }))); return mesh(new PlaneGeometry(w, h), m); };
 
 // ---- seeds ----
 export const seeds = (id: GoodId, jp: string) => () => {
@@ -25,31 +26,35 @@ export const seeds = (id: GoodId, jp: string) => () => {
 
 // ---- bought by the load ----
 export function tea() {
-  const sign = drawn(320, 320, (g) => { g.fillStyle = '#4c2a16'; g.textAlign = 'center'; g.font = `700 220px ${JP}`; g.fillText('茶', 160, 225); g.font = `700 42px ${JP}`; g.fillText('新茶', 160, 290); }, { transparent: true }), w = 2, h = 1.35, d = 1.5, g = all();
+  const sign = drawn(320, 320, (g) => { g.fillStyle = '#4c2a16'; g.textAlign = 'center'; g.font = `700 220px ${JP}`; g.fillText('茶', 160, 225); g.font = `700 42px ${JP}`; g.fillText('新茶', 160, 290); }, { transparent: true }), w = 2, h = 1.56, d = 1.72, g = all();
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { g.add(put(box(w, h / 4 - 0.012, 0.07, pine), 0, h * (i + 0.5) / 4, s * d / 2), put(box(d, h / 4 - 0.012, 0.07, pine), s * w / 2, h * (i + 0.5) / 4, 0, 0, PI / 2)); }
   for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [0.16, h - 0.16]) g.add(put(box(0.24, 0.26, 0.24, steel, 0.02), x * (w / 2 - 0.05), y, z * (d / 2 - 0.05)));
   g.add(put(mesh(new PlaneGeometry(1, 1), sign), 0, h / 2, d / 2 + 0.04));
-  g.add(sheet(90, 70, (u, v, o) => { const x = u * 2 - 1, z = v * 2 - 1; o.set(x * 0.94, h - 0.1 + 0.42 * (1 - x * x) * (1 - z * z) + 0.03 * noise(x * 9, z * 9), z * 0.7); }, () => hue('#2c4a22'), skin({ roughness: 0.9 })));
+  g.add(sheet(90, 70, (u, v, o) => { const x = u * 2 - 1, z = v * 2 - 1; o.set(x * 0.96, h - 0.12 + 0.36 * (1 - x * x) * (1 - z * z) + 0.03 * noise(x * 9, z * 9), z * 0.82); }, (_u, _v, p) => blend(hue('#24401c'), '#5f8a3a', step(-0.1, 0.45, noise(p.x * 26, p.z * 17) + 0.5 * noise(p.x * 11, p.z * 31))), skin({ roughness: 0.9 })));
   const m = [plain('#3f6b2c', 0.75), plain('#587f36', 0.75), plain('#2c4f22', 0.8)];
-  for (let i = 0; i < 260; i++) { const x = some(i) * 1.8 - 0.9, z = some(i, 2) * 1.32 - 0.66, q = along((t) => V((t - 0.5) * 0.26, 0.04 * sin(t * 5), 0.03 * sin(t * 8 + i)), (t) => 0.022 * sin(PI * mix(0.05, 0.95, t)) + 0.004, () => new Color('#fff'), m[i % 3] as never, 6, 8); q.material = m[i % 3]; g.add(put(q, x, h - 0.05 + 0.42 * (1 - (x / 0.94) ** 2) * (1 - (z / 0.7) ** 2) + 0.03, z, some(i, 3) - 0.5, some(i, 4) * 6, some(i, 5) - 0.5)); }
-  g.add(put(box(w + 0.1, 0.08, d + 0.1, pine), -0.35, 0.78, -1.05, 1.12, 0, 0)); return put(g, 0, 0, 0, 0, 0.5);
+  for (let i = 0, n = lite.on ? 170 : 300; i < n; i++) { const x = some(i) * 1.8 - 0.9, z = some(i, 2) * 1.54 - 0.77, big = lite.on ? 1.35 : 1, q = lean(3, 3, () => along((t) => V((t - 0.5) * 0.26 * big, 0.04 * sin(t * 5), 0.03 * sin(t * 8 + i)), (t) => (0.022 * sin(PI * mix(0.05, 0.95, t)) + 0.004) * big, () => new Color('#fff'), m[i % 3] as never, 6, 8)); q.material = m[i % 3]; g.add(put(q, x, h - 0.07 + 0.36 * (1 - (x / 0.96) ** 2) * (1 - (z / 0.82) ** 2) + 0.03, z, some(i, 3) - 0.5, some(i, 4) * 6, some(i, 5) - 0.5)); }
+  return put(g, 0, 0, 0, 0, 0.5);
 }
 export function lumber() {
-  const g = all(); for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const x = (some(i, j) - 0.5) * 0.16, l = 4.4; g.add(put(box(l, 0.3, 0.52, j % 2 ? pine : wood('#cfa26a', '#7a4a22'), 0.015), x, 0.17 + j * 0.32, (i - 1) * 0.55), put(sawn(0.5, 0.28), x - l / 2 - 0.004, 0.17 + j * 0.32, (i - 1) * 0.55, 0, -PI / 2)); }
-  return put(all(g, tied(-1.25, 0.52, 0.86, 0.5, 0.045), tied(1.2, 0.52, 0.86, 0.5, 0.045)), 0, 0, 0, 0, 0.85);
+  const g = all(), long = 6.5; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const x = (some(i, j) - 0.5) * 0.16, z = (i - 1) * 0.55, y = 0.17 + j * 0.32; g.add(put(box(long, 0.3, 0.52, (i + j) % 2 ? pine : wood('#cfa26a', '#7a4a22'), 0.015), x, y, z), ...[-1, 1].map((s) => put(sawn(0.5, 0.28), x + s * (long / 2 + 0.004), y, z, 0, (s * PI) / 2))); }
+  return put(all(g, tied(-1.9, 0.5, 0.85, 0.49, 0.045), tied(1.9, 0.5, 0.85, 0.49, 0.045)), 0, 0, 0, 0, 1.1);
 }
 export function beam() {
-  const one = (k: number) => all(box(4.6, 0.62, 0.62, k ? cedar : wood('#b9774a', '#5c2c16'), 0.03), put(sawn(0.58, 0.58, '#dba276'), -2.305, 0, 0, 0, -PI / 2), put(box(0.16, 0.16, 0.16, plain('#8a5430', 0.9)), -2.26, 0.0, 0));
-  return put(all(put(one(0), 0, 0.5, -0.38), put(one(1), 0.3, 0.5, 0.36), ...[-1.3, 1.3].map((x) => put(box(0.3, 0.18, 1.7, old), x, 0.09, 0)), tied(-1.0, 0.33, 0.72, 0.5, 0.05), tied(1.3, 0.33, 0.72, 0.5, 0.05)), 0, 0, 0, 0, 0.9);
+  const long = 6.9, mark = drawn(360, 120, (g) => { g.fillStyle = '#3a1d10'; g.font = `700 92px ${JP}`; g.textAlign = 'center'; g.fillText('い 四', 180, 92); }, { transparent: true });
+  return put(all(box(long, 0.62, 0.58, cedar, 0.03), ...[-1, 1].flatMap((s) => [put(sawn(0.58, 0.54, '#dba276'), s * (long / 2 + 0.005), 0, 0, 0, (s * PI) / 2), put(box(0.02, 0.17, 0.17, plain('#6e4026', 0.95)), s * (long / 2 + 0.002), 0, 0)]),
+    ...[-1, 1].map((s) => put(mesh(new PlaneGeometry(1.2, 0.4), mark), s * 2.3, 0, s * 0.296, 0, s > 0 ? 0 : PI)), tied(-1.5, 0.33, 0.31, 0, 0.04), tied(1.5, 0.33, 0.31, 0, 0.04)), 0, 0, 0, 0, 1.25);
 }
+const cutEnd = drawn(64, 64, (g) => { g.fillStyle = '#dccf96'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#3d3216'; g.beginPath(); g.arc(32, 32, 21, 0, 7); g.fill(); });
 export function bamboo() {
-  const pole = (k: number, y: number, z: number) => { const l = 4.4 + some(k) * 0.3, n = 0.19, node = (t: number) => { const q = ((t * l) / 0.72 + some(k, 2)) % 1; return step(0.06, 0, min(q, 1 - q)); }; return all(put(along((t) => V(mix(-l / 2, l / 2, t), 0, 0), (t) => n * (1 + 0.1 * node(t)), (t, a) => blend(blend(blend(hue('#7f9a3c'), '#b9ba5c', 0.4 + noise(t * 9 + k, a * 1.5) * 0.7), '#d8cf9a', node(t) * 0.8), '#54682a', step(0.3, 0.6, noise(t * 30, a * 3 + k)) * 0.2), skin({ roughness: 0.3, clearcoat: 0.6 }), 40, 300), 0, y, z), ...[-1, 1].flatMap((s) => [put(ring(n * 0.84, n * 0.16, plain('#dccf96', 0.7)), (s * l) / 2, y, z, 0, PI / 2), put(cyl(n * 0.72, n * 0.72, 0.02, plain('#4a3c1c', 1)), (s * (l - 0.1)) / 2, y, z, 0, 0, PI / 2)])); };
+  const pole = (k: number, y: number, z: number) => { const l = 7 + some(k) * 0.25, n = 0.19, node = (t: number) => { const q = ((t * l) / 0.72 + some(k, 2)) % 1; return step(0.06, 0, min(q, 1 - q)); }; const tube = lean(8, 20, () => along((t) => V(mix(-l / 2, l / 2, t), 0, 0), (t) => n * (1 + 0.1 * node(t)), (t, a) => blend(blend(blend(hue('#7f9a3c'), '#b9ba5c', 0.4 + noise(t * 9 + k, a * 1.5) * 0.7), '#d8cf9a', node(t) * 0.8), '#54682a', step(0.3, 0.6, noise(t * 30, a * 3 + k)) * 0.2), skin({ roughness: 0.3, clearcoat: 0.6 }), 40, 300)); if (lite.on) return all(put(tube, 0, y, z), ...[-1, 1].map((s) => put(mesh(new CircleGeometry(n, 9), cutEnd), s * (l / 2 + 0.003), y, z, 0, (s * PI) / 2))); return all(put(tube, 0, y, z), ...[-1, 1].flatMap((s) => [put(ring(n * 0.84, n * 0.16, plain('#dccf96', 0.7)), (s * l) / 2, y, z, 0, PI / 2), put(cyl(n * 0.72, n * 0.72, 0.02, plain('#4a3c1c', 1)), (s * (l - 0.1)) / 2, y, z, 0, 0, PI / 2)])); };
   const g = all(); let k = 0; for (let j = 0; j < 3; j++) for (let i = 0; i < 4 - j; i++) g.add(pole(k++, 0.2 + j * 0.34, (i - (3 - j) / 2) * 0.39));
-  return put(all(g, tied(-1.35, 0.52, 0.76, 0.5, 0.045), tied(1.35, 0.52, 0.76, 0.5, 0.045)), 0, 0, 0, 0, 0.85);
+  const round: [number, number][] = [[-0.6, 0], [0, -0.01], [0.6, 0], [0.79, 0.14], [0.74, 0.34], [0.55, 0.68], [0.38, 1.0], [0.2, 1.1], [0, 1.105], [-0.2, 1.1], [-0.38, 1.0], [-0.55, 0.68], [-0.74, 0.34], [-0.79, 0.14]];
+  return put(all(g, ...[-2.1, 2.1].map((x) => twine(round.map(([z, y], i) => [x + 0.01 * sin(i), y, z]), 0.045, undefined, true))), 0, 0, 0, 0, 1.1);
 }
 export function rope() {
   const p: [number, number, number][] = []; for (let i = 0; i <= 200; i++) { const a = i * 0.25, lay = a / (2 * PI), r = 0.98 + 0.17 * sin(lay * 2.3) + 0.03 * sin(a * 3); p.push([cos(a) * r, 0.13 + lay * 0.115 + 0.03 * sin(a * 2), sin(a) * r]); }
-  const end: [number, number, number][] = [[1.05, 0.35, 0.6], [1.45, 0.14, 0.9], [1.5, 0.12, 1.4], [0.9, 0.12, 1.75], [0.2, 0.12, 1.6]];
+  // The end's tucked back over the top and down the middle
+  const last = p[200], end: [number, number, number][] = [last, [0.75, 1.13, 0.62], [0.2, 1.1, 0.85], [-0.3, 1.02, 0.55], [-0.28, 0.7, 0.2], [-0.1, 0.35, 0.1]];
   return all(twine(p, 0.125, '#cfae74'), twine(end, 0.125, '#cfae74'), ...[0.3, 2.3, 4.4].map((a) => twine([...Array(12)].map((_, i) => { const q = (i / 12) * 2 * PI, r = 1.0 + cos(q) * 0.34; return [cos(a) * r, 0.58 + sin(q) * 0.56, sin(a) * r] as [number, number, number]; }), 0.05, '#8f3b2a', true)));
 }
 /** Knotted cord, seen as holes. */
@@ -57,25 +62,26 @@ const mesh2 = (c: string, n: number) => { const m = drawn(1024, 1024, (g) => { g
 const veil = (m: MeshPhysicalMaterial, nu: number, nv: number, at: (u: number, v: number, o: ReturnType<typeof V>) => void, rep: [number, number]) => { const q = sheet(nu, nv, at, () => new Color('#fff')), uv = new Float32Array((nu + 1) * (nv + 1) * 2); for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { uv[k++] = (i / nu) * rep[0]; uv[k++] = (j / nv) * rep[1]; } q.geometry.setAttribute('uv', new BufferAttribute(uv, 2)); q.material = m; return q; };
 export function nets() {
   const g = all(), m = mesh2('#3f8f7c', 15), m2 = mesh2('#2f6f66', 15), float = plain('#e0702a', 0.4, { clearcoat: 0.6 });
-  for (let k = 0; k < 7; k++) g.add(veil(k % 2 ? m : m2, 120, 60, (u, v, o) => { const a = u * 2 * PI, r = (1.5 - k * 0.1) * v * (1 + 0.1 * sin(a * 3 + k)), folds = 0.11 * sin(a * (7 + k) + k * 2) * v; o.set(cos(a) * r, (1.0 - k * 0.1) * pow(max(0, 1 - v * v), 0.6) + 0.04 + abs(folds) + 0.1 * rough(cos(a) * v * 2 + k, sin(a) * v * 2), sin(a) * r * 0.85); }, [5, 2]));
-  const line = [...Array(26)].map((_, i) => { const a = (i / 26) * 2 * PI * 1.6, r = 1.38 - i * 0.027; return [cos(a) * r, 0.18 + i * 0.034 + 0.05 * sin(i * 2), sin(a) * r * 0.85] as [number, number, number]; }); g.add(twine(line, 0.045, '#d8cba4'));
-  line.forEach(([x, y, z], i) => { if (i % 2) return; const a = (i / 26) * 2 * PI * 1.6, f = lathe([[0, -0.24], [0.1, -0.23], [0.17, -0.1], [0.17, 0.1], [0.1, 0.23], [0, 0.24]], float, 30); g.add(put(f, x * 1.03, y + 0.05, z * 1.03, PI / 2, -a + PI * 0.5 - PI / 2, 0)); f.rotation.set(PI / 2, 0, a, 'YXZ'); });
+  // From as far off as the truck bed, the holes are as good painted on
+  if (lite.on) { const dark = hue('#143029'), cord = [hue('#3f8f7c'), hue('#2f6f66')]; for (const k of [0, 2]) g.add(lean(28, 12, () => sheet(440, 320, (u, v, o) => { const a = u * 2 * PI, r = (1.5 - k * 0.1) * v * (1 + 0.1 * sin(a * 3 + k)), folds = 0.11 * sin(a * (7 + k) + k * 2) * v; o.set(cos(a) * r, (1.3 - k * 0.12) * pow(max(0, 1 - v * v), 0.6) + 0.04 + abs(folds) + 0.1 * rough(cos(a) * v * 2 + k, sin(a) * v * 2), sin(a) * r * 0.85); }, (u, v) => { const p = abs(sin((u * 42 + v * 20) * PI)), q = abs(sin((u * 42 - v * 20) * PI)); return blend(dark, cord[k / 2], step(0.72, 0.3, min(p, q)) * (0.75 + 0.35 * noise(u * 30, v * 9))); }, skin({ roughness: 0.9 })))); }
+  else for (let k = 0; k < 7; k++) g.add(veil(k % 2 ? m : m2, 120, 60, (u, v, o) => { const a = u * 2 * PI, r = (1.5 - k * 0.1) * v * (1 + 0.1 * sin(a * 3 + k)), folds = 0.11 * sin(a * (7 + k) + k * 2) * v; o.set(cos(a) * r, (1.3 - k * 0.12) * pow(max(0, 1 - v * v), 0.6) + 0.04 + abs(folds) + 0.1 * rough(cos(a) * v * 2 + k, sin(a) * v * 2), sin(a) * r * 0.85); }, [5, 2]));
+  const line = [...Array(26)].map((_, i) => { const a = (i / 26) * 2 * PI * 1.6, r = 1.38 - i * 0.027; return [cos(a) * r, 0.2 + i * 0.046 + 0.05 * sin(i * 2), sin(a) * r * 0.85] as [number, number, number]; }); g.add(twine(line, 0.045, '#d8cba4'));
+  line.forEach(([x, y, z], i) => { if (i % 2) return; const a = (i / 26) * 2 * PI * 1.6, f = lathe([[0, -0.24], [0.1, -0.23], [0.17, -0.1], [0.17, 0.1], [0.1, 0.23], [0, 0.24]], float, lite.on ? 8 : 30); g.add(put(f, x * 1.03, y + 0.05, z * 1.03, PI / 2, -a + PI * 0.5 - PI / 2, 0)); f.rotation.set(PI / 2, 0, a, 'YXZ'); });
   return put(g, 0, 0, 0, 0, 0.4);
 }
 export function tiles() {
-  const clay = skin({ roughness: 0.38, clearcoat: 0.25, metalness: 0.25 }), one = (k: number) => { const f = (u: number) => 0.2 * sin(u * 2 * PI + 0.5) * (u < 0.55 ? 1 : 0.8), col = (p: { x: number; y: number; z: number }) => blend(blend(hue('#66727a'), '#a5b0b6', 0.4 + rough(p.x * 2 + k, p.z * 2) * 0.8), '#444b52', step(0.25, 0.5, rough(p.x * 5, p.z * 5 + k)) * 0.5), g = all(); for (const t of [0, 0.1]) g.add(sheet(60, 30, (u, v, o) => o.set((u - 0.5) * 1.9, f(u) + t, (v - 0.5) * 1.9), (_u, _v, p) => col(p), clay)); for (const s of [-1, 1]) { g.add(sheet(60, 2, (u, v, o) => o.set((u - 0.5) * 1.9, f(u) + v * 0.1, s * 0.95), (_u, _v, p) => col(p), clay), sheet(2, 30, (u, v, o) => o.set(s * 0.95, f(s > 0 ? 1 : 0) + u * 0.1, (v - 0.5) * 1.9), (_u, _v, p) => col(p), clay)); } return g; };
-  // Two piles of them, end on, so you can see the wave
-  const pile = (n: number, k: number) => many(n, (i) => put(one(i + k), (some(i, k) - 0.5) * 0.06, 0.36 + i * 0.17, (some(i, k + 2) - 0.5) * 0.06, 0, (some(i, k + 3) - 0.5) * 0.05)), g = all(put(pile(6, 0), -1, 0, -0.1), put(pile(4, 20), 1.02, 0, 0.1), ...[-0.6, 0.6].map((z) => put(box(4.1, 0.13, 0.2, old), 0, 0.065, z)));
-  return put(g, 0, 0, 0, 0, 0.3);
+  const clay = skin({ roughness: 0.38, clearcoat: 0.25, metalness: 0.25 }), one = (k: number) => { const f = (u: number) => 0.2 * sin(u * 2 * PI + 0.5) * (u < 0.55 ? 1 : 0.8), col = (p: { x: number; y: number; z: number }) => blend(blend(hue('#66727a'), '#a5b0b6', 0.4 + rough(p.x * 2 + k, p.z * 2) * 0.8), '#444b52', step(0.25, 0.5, rough(p.x * 5, p.z * 5 + k)) * 0.5), g = all(); for (const t of [0, 0.1]) g.add(lean(14, 1, () => sheet(60, 30, (u, v, o) => o.set((u - 0.5) * 1.9, f(u) + t, (v - 0.5) * 1.9), (_u, _v, p) => col(p), clay))); for (const s of [-1, 1]) { g.add(lean(14, 1, () => sheet(60, 2, (u, v, o) => o.set((u - 0.5) * 1.9, f(u) + v * 0.1, s * 0.95), (_u, _v, p) => col(p), clay)), lean(1, 1, () => sheet(2, 30, (u, v, o) => o.set(s * 0.95, f(s > 0 ? 1 : 0) + u * 0.1, (v - 0.5) * 1.9), (_u, _v, p) => col(p), clay))); } return g; };
+  return put(all(many(6, (i) => put(one(i), (some(i) - 0.5) * 0.05, 0.36 + i * 0.172, (some(i, 2) - 0.5) * 0.05, 0, (some(i, 3) - 0.5) * 0.03)), ...[-0.6, 0.6].map((z) => put(box(1.98, 0.13, 0.2, old), 0, 0.065, z)), tied(-0.45, 0.68, 0.99, 0.7, 0.035), tied(0.45, 0.68, 0.99, 0.69, 0.035)), 0, 0, 0, 0, 0.5);
 }
-const lampbulb = (c = '#ffc45c', s = 1) => { const g = all(lathe([[0.1, 0.0], [0.13, 0.12], [0.3, 0.38], [0.36, 0.62], [0.3, 0.85], [0.16, 0.99], [0, 1.03]], new MeshPhysicalMaterial({ color: c, emissive: '#ff8a1c', emissiveIntensity: 0.3, roughness: 0.12, clearcoat: 1 })), put(cyl(0.13, 0.13, 0.25, brass), 0, -0.1, 0), ...[0, 1, 2].map((i) => put(ring(0.13, 0.022, brass), 0, -0.02 - i * 0.075, 0, PI / 2)), put(cyl(0.09, 0.05, 0.08, rubber), 0, -0.26, 0)); g.scale.setScalar(s); return g; };
+const lampbulb = (c = '#ffc45c', s = 1) => { if (lite.on) return all(lathe([[0.3, 0.38], [0.36, 0.62], [0.3, 0.85], [0.16, 0.99], [0, 1.03]], plain('#ffcf78', 0.2), 10)); const g = all(lathe([[0.1, 0.0], [0.13, 0.12], [0.3, 0.38], [0.36, 0.62], [0.3, 0.85], [0.16, 0.99], [0, 1.03]], new MeshPhysicalMaterial({ color: c, emissive: '#ff8a1c', emissiveIntensity: 0.3, roughness: 0.12, clearcoat: 1 })), put(cyl(0.13, 0.13, 0.25, brass), 0, -0.1, 0), ...[0, 1, 2].map((i) => put(ring(0.13, 0.022, brass), 0, -0.02 - i * 0.075, 0, PI / 2)), put(cyl(0.09, 0.05, 0.08, rubber), 0, -0.26, 0)); g.scale.setScalar(s); return g; };
 export function bulbs() {
-  const card = worn('#c09a68', { under: '#9a7646', much: 0.3, rough: 0.95 }), w = 1.9, h = 1.0, d = 1.5, g = all(box(w, 0.04, d, card), ...[-1, 1].flatMap((s) => [put(box(w, h, 0.045, card), 0, h / 2, (s * d) / 2), put(box(0.045, h, d, card), (s * w) / 2, h / 2, 0)]), put(box(w, 0.04, 0.62, card), 0, h - 0.12, d / 2 + 0.24, 0.95), put(box(w, 0.04, 0.62, card), 0, h + 0.16, -d / 2 - 0.2, -0.85), put(box(0.56, 0.04, d, card), -w / 2 - 0.22, h + 0.03, 0, 0, 0, 0.5), put(box(0.56, 0.04, d, card), w / 2 + 0.22, h + 0.03, 0, 0, 0, -0.5));
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) g.add(put(lampbulb(), -0.66 + i * 0.44, h - 0.42, -0.46 + j * 0.46, 0.05 * (i - 1), i, 0.06 * (j - 1))); for (let i = 1; i < 4; i++) g.add(put(box(0.02, 0.5, d - 0.1, card), -0.88 + i * 0.44, h - 0.25, 0));
-  return put(all(g, put(lampbulb('#ffc45c', 1.1), 0.1, 0.38, 1.75, 1.45, 0.9, 0)), 0, 0, 0, 0, 0.45);
+  const card = worn('#c09a68', { under: '#9a7646', much: 0.3, rough: 0.95 }), w = 1.9, h = 1.2, g = all(box(w, 0.04, w, card)), says = drawn(400, 260, (q) => { q.fillStyle = '#8f2f22'; q.textAlign = 'center'; q.font = `700 118px ${JP}`; q.fillText('電球', 200, 112); q.font = `700 62px ${JP}`; q.fillText('取扱注意', 200, 210); }, { transparent: true });
+  for (const s of [-1, 1]) g.add(put(box(w, h, 0.045, card), 0, h / 2, (s * w) / 2), put(box(0.045, h, w, card), (s * w) / 2, h / 2, 0), put(box(0.04, 0.5, w - 0.04, card), s * (w / 2 + 0.06), h - 0.25, 0, 0, 0, s * 0.06), put(mesh(new PlaneGeometry(1.25, 0.8), says), 0, h * 0.48, s * (w / 2 + 0.03), 0, s > 0 ? 0 : PI));
+  for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const b = put(lampbulb(), i * 0.61, h - 0.56, j * 0.61, 0, i * 2 + j, 0); b.scale.setScalar(0.82); g.add(b); } for (const s of [-1, 1]) g.add(put(box(0.02, 0.9, w - 0.1, card), s * 0.305, h - 0.5, 0), put(box(w - 0.1, 0.9, 0.02, card), 0, h - 0.5, s * 0.305));
+  return put(g, 0, 0, 0, 0, 0.45);
 }
 /** An engine on the bench. A boat's is long and green; the truck's is small, and cleaner than it has been for years. */
-function motor(body: string, cover: string) {
+function motor(body: string, cover: string, low = 0) {
   const b = worn(body, { rough: 0.45, much: 0.35 }), c = worn(cover, { rough: 0.38, much: 0.25 }), alloy = worn('#a9aaa5', { under: '#75736c', metal: 0.7, rough: 0.45 }), g = all();
   g.add(put(box(2.3, 0.85, 0.95, b, 0.05), 0, 0.95, 0), put(box(2.1, 0.34, 0.72, iron, 0.08), 0, 0.42, 0), put(box(2.24, 0.3, 0.82, alloy, 0.05), 0, 1.5, 0), put(box(2.16, 0.26, 0.56, c, 0.1), 0, 1.76, 0), put(cyl(0.13, 0.13, 0.1, iron), 0.72, 1.92, 0), ...[0, 1, 2, 3].map((i) => put(box(0.05, 0.03, 0.5, c, 0.01), -0.78 + i * 0.28, 1.9, 0)));
   for (let i = 0; i < 5; i++) for (const s of [-1, 1]) g.add(put(cyl(0.045, 0.045, 0.07, steel, 6), -0.96 + i * 0.48, 1.66, s * 0.36)); for (let i = 0; i < 6; i++) g.add(put(box(0.05, 0.6, 0.04, b, 0.01), -0.95 + i * 0.38, 0.95, 0.49));
@@ -83,11 +89,11 @@ function motor(body: string, cover: string) {
   const wheel = (r: number, y: number, z: number) => put(all(put(cyl(r, r, 0.16, iron), 0, 0, 0, 0, 0, PI / 2), put(ring(r * 0.97, 0.03, steel), 0.07, 0, 0, 0, PI / 2), put(cyl(r * 0.3, r * 0.3, 0.24, steel), 0, 0, 0, 0, 0, PI / 2)), 1.3, y, z); g.add(wheel(0.32, 0.62, 0), wheel(0.22, 1.32, 0.34), wheel(0.2, 1.4, -0.3));
   g.add(tube([[1.3, 0.3, 0], [1.3, 0.48, 0.3], [1.3, 1.25, 0.57], [1.3, 1.54, 0.36], [1.3, 1.62, -0.28], [1.3, 1.42, -0.5], [1.3, 0.6, -0.33]], 0.045, rubber, true));
   // Pipes out of one side, and everything else bolted to the other
-  for (let i = 0; i < 3; i++) g.add(tube([[-0.7 + i * 0.66, 1.5, 0.38], [-0.7 + i * 0.66, 1.48, 0.72], [-0.6 + i * 0.52, 1.2, 0.86]], 0.1, alloy)); g.add(put(cyl(0.14, 0.14, 1.7, alloy), 0, 1.14, 0.88, 0, 0, PI / 2), put(cyl(0.19, 0.19, 0.44, worn('#d08a2a', { much: 0.15 })), -0.55, 0.6, 0.72, 0.4), put(cyl(0.24, 0.24, 0.5, alloy), 0.72, 0.66, 0.74, 0, 0, PI / 2), ...[0, 1, 2].map((i) => tube([[-0.6 + i * 0.5, 1.9, 0.1], [-0.5 + i * 0.5, 2.15, -0.1], [-0.9 + i * 0.2, 2.0, -0.5], [-0.9, 1.5, -0.56]], 0.035, rubber)));
+  for (let i = 0; i < 3; i++) g.add(tube([[-0.7 + i * 0.66, 1.5, 0.38], [-0.7 + i * 0.66, 1.48, 0.72], [-0.6 + i * 0.52, 1.2, 0.86]], 0.1, alloy)); g.add(put(cyl(0.14, 0.14, 1.7, alloy), 0, 1.14, 0.88, 0, 0, PI / 2), put(cyl(0.19, 0.19, 0.44, worn('#d08a2a', { much: 0.15 })), -0.55, 0.6, 0.72, 0.4), put(cyl(0.24, 0.24, 0.5, alloy), 0.72, 0.66, 0.74, 0, 0, PI / 2), ...[0, 1, 2].map((i) => tube([[-0.6 + i * 0.5, 1.9, 0.1], [-0.5 + i * 0.5, 2.15 - low, -0.1], [-0.9 + i * 0.2, 2.0 - low, -0.5], [-0.9, 1.5, -0.56]], 0.035, rubber)));
   return all(g, put(cyl(0.62, 0.62, 0.14, iron), -1.24, 0.85, 0, 0, 0, PI / 2), put(ring(0.6, 0.05, steel), -1.24, 0.85, 0, 0, PI / 2));
 }
 const pallet = (w: number, d: number) => all(...[-1, 0, 1].map((k) => put(box(0.16, 0.16, d, old), k * (w / 2 - 0.1), 0.08, 0)), ...[...Array(6)].map((_, i) => put(box(w, 0.06, d / 6 - 0.05, pine, 0.01), 0, 0.19, (i - 2.5) * (d / 6))));
-export const diesel = () => { const m = motor('#3f6f52', '#5b8f6e'); return put(all(pallet(2.9, 1.7), put(m, 0, 0.2, 0)), 0, 0, 0, 0, -0.6); };
+export const diesel = () => { const m = motor('#3f6f52', '#5b8f6e', 0.18); return put(all(pallet(2.9, 1.95), put(m, 0, 0.1, 0)), 0, 0, 0, 0, -0.6); };
 export const engine = () => { const m = motor('#6f7273', '#b2402c'); return put(all(...[-0.75, 0.75].map((x) => put(box(0.22, 0.2, 1.5, oak), x, 0.1, 0)), put(m, 0, 0.02, 0)), 0, 0, 0, 0, -0.6); };
 
 // ---- for the truck ----
