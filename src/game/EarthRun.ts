@@ -188,7 +188,7 @@ export class EarthRun {
     const { truck, pose } = this, here = this.inBay && Math.abs(truck.speed) < 0.25;
     if (!this.inBay) this.told = '';
     if (this.filling === null && here && this.current && this.open && truck.soil < 0.9) {
-      const why = !this.fitted ? null : truck.lift > 0 || truck.raised ? 'Iwata is waiting for the bed to come down' : this.cargo.loaded().length ? 'Iwata points at the bed. It needs to be empty first'
+      const why = !this.fitted ? null : truck.lift > 0 || truck.raised ? 'Iwata is waiting for the bed to come down' : this.cargo.loaded().length || truck.bike ? 'Iwata points at the bed. It needs to be empty first'
         : GATES.some((g) => truck.gates[g]) ? 'Iwata points at the sides. They need to be up first' : '';
       if (why) this.say(why); else if (why === '') { this.filling = 0; this.had = truck.soil; }
     }

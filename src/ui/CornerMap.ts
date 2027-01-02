@@ -1,5 +1,5 @@
 import type { XZ } from '../world/layout';
-import { arrow, house, HOUSE, parked, trace, type IslandMap } from './IslandMap';
+import { arrow, cycle, house, HOUSE, parked, trace, type IslandMap } from './IslandMap';
 
 /** Metres across the window, across the piece of land kept behind it, and how far you go before it needs another. */
 const SPAN = 300, KEPT = 620, SLACK = 140;
@@ -28,7 +28,7 @@ export class CornerMap {
   show(on: boolean) { if (on === this.shown) return; this.shown = on; document.body.classList.toggle('mapped', on); this.wait = 0; }
 
   /** `ahead` is the way the view faces, and `facing` the way you do. */
-  update(dt: number, at: At, ahead: number, facing: number, truck: At | null, goal: At | null, way: readonly XZ[] = []) {
+  update(dt: number, at: At, ahead: number, facing: number, truck: At | null, goal: At | null, way: readonly XZ[] = [], bike: At | null = null) {
     if (!this.shown || (this.wait -= dt) > 0) return;
     this.wait = EVERY;
     if (!this.wide) {
@@ -53,6 +53,7 @@ export class CornerMap {
     }
     const near = HOUSE && Math.hypot(HOUSE.x - at.x, HOUSE.z - at.z) * s < half - 8, [hx, hy] = near ? place(HOUSE!, half) : [-99, -99];
     if (near) house(g, hx, hy, 0.72);
+    if (bike) { const [x, y] = place(bike, half - 10); cycle(g, x, y, 0.75); }
     if (truck) { let [x, y] = place(truck, half - 10); const d = Math.hypot(x - hx, y - hy) || 1; if (d < 17) { x = hx + (x - hx) / d * 17; y = hy + (y - hy) / d * 17; } parked(g, x, y, 0.75); }
     if (goal) { const [x, y] = place(goal, half - 8); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#e0663a'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fbf5e4'; g.stroke(); }
     const [nx, ny] = [half + Math.sin(turn) * (half - 9), half - Math.cos(turn) * (half - 9)];

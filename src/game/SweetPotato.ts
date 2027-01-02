@@ -89,7 +89,7 @@ export class SweetPotato {
   private get home() { const t = this.truck.model.group.position; return Math.hypot(t.x - this.rack.x, t.z - this.rack.z) < 18; }
   get log() { const s = this.state.s; s.oven ??= { day: s.day, left: LOAD, took: 0, served: [] }; if (s.oven.day !== s.day) s.oven = { day: s.day, left: LOAD, took: 0, served: [], ...(s.oven.off ? { off: true } : {}) }; return s.oven; }
   /** Nothing where the oven goes. */
-  get clear() { const v = new Vector3(), z = TRUCK.bed.front - OVEN.half[2] * 2 - 0.02; return !this.cargo.loaded().some((i) => this.truck.toLocal(v.copy(i.body.translation()), v).z + Math.max(i.half.x, i.half.z) > z); }
+  get clear() { const v = new Vector3(), z = TRUCK.bed.front - OVEN.half[2] * 2 - 0.02; return !this.truck.bike && !this.cargo.loaded().some((i) => this.truck.toLocal(v.copy(i.body.translation()), v).z + Math.max(i.half.x, i.half.z) > z); }
   /** Should it be on the truck? Called whenever the truck is put together. */
   fit(winter: boolean) {
     this.winter = winter;

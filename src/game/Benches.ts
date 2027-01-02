@@ -185,7 +185,7 @@ export class Benches {
         const seen = this.fitted && waiting(o, s.hour) && Math.hypot(from.x - s.eye.x, from.z - s.eye.z) < 90;
         if (seen) this.gather(p); else if (p.people.length) { this.dismiss(p); p.people = []; }
         if (seen && this.still > WAIT && !this.riding && Math.hypot(from.x - at.x, from.z - at.z) < NEAR) {
-          if (this.cargo.loaded().length) { if (!this.told) { this.told = true; this.onSay(p.people[0], 'Is there room for us? You look full.'); this.onNote('Clear the back of the truck first, so they can sit down'); } } else this.board(p);
+          if (this.cargo.loaded().length || this.truck.bike) { if (!this.told) { this.told = true; this.onSay(p.people[0], 'Is there room for us? You look full.'); this.onNote('Clear the back of the truck first, so they can sit down'); } } else this.board(p);
         }
       } else if (p.stage === 'boarding') {
         p.t += dt;

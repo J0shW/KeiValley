@@ -127,7 +127,7 @@ export class LogDay {
     if (truck.lift > 0 || truck.raised) return 'Bed down first, please';
     if (truck.gates.left || truck.gates.right) return 'Put the sides up, or the logs will roll off';
     if (this.log.big === 'ride' && this.aboard.some((i) => i.kind === 'log')) return 'Not with those on. The big one wants the bed to itself';
-    return this.cargo.loaded().some((i) => i.job !== JOB) ? 'Empty the bed first' : '';
+    return truck.bike || this.cargo.loaded().some((i) => i.job !== JOB) ? 'Empty the bed first' : '';
   }
   /** The next place in the bed with nothing in it. */
   private get free() {

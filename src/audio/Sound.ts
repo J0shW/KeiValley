@@ -137,16 +137,16 @@ export class Sound {
   /** Quieter while the game waits. */
   hush(on: boolean) { if (on !== this.hushed) { this.hushed = on; this.adjust(); } }
 
-  update(dt: number, s: { driving: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; season: number; rice: number; station: number; /** Music is coming from outside the game. */ elsewhere: boolean; slip: number; wet: number; gear: number; inside: number; passing: { near: number; speed: number; big: number } }) {
+  update(dt: number, s: { driving: boolean; /** On the bike: one small cylinder, and no radio. */ bike?: boolean; speed: number; revs: number; load: number; rough: number; coast: number; altitude: number; rain: number; wind: number; night: number; season: number; rice: number; station: number; /** Music is coming from outside the game. */ elsewhere: boolean; slip: number; wet: number; gear: number; inside: number; passing: { near: number; speed: number; big: number } }) {
     if (!this.ctx) return;
-    this.music?.update(dt, s.station, s.driving, s.elsewhere);
+    this.music?.update(dt, s.station, s.driving && !s.bike, s.elsewhere);
     const t = this.ctx.currentTime, v = Math.abs(s.speed);
     this.rpm = lerp(this.rpm, s.driving ? 0.03 + s.revs * 1.05 : 0, damp(14, dt));
-    const f = 26 + this.rpm * 78;
+    const f = s.bike ? 34 + this.rpm * 112 : 26 + this.rpm * 78;
     this.engine.oscs.forEach((o, i) => o.frequency.setTargetAtTime(f * [1, 2, 0.5][i], t, 0.03));
     this.engine.pulse.frequency.setTargetAtTime(f * 0.5, t, 0.03);
-    this.engine.filter.frequency.setTargetAtTime(210 + this.rpm * 720 + s.load * 260, t, 0.05);
-    this.engine.gain.gain.setTargetAtTime(s.driving ? 0.15 + s.load * 0.07 : 0, t, 0.12);
+    this.engine.filter.frequency.setTargetAtTime((s.bike ? 330 : 210) + this.rpm * 720 + s.load * 260, t, 0.05);
+    this.engine.gain.gain.setTargetAtTime(s.driving ? (s.bike ? 0.11 : 0.15) + s.load * 0.07 : 0, t, 0.12);
     this.road.gain.gain.setTargetAtTime(clamp(v / 17, 0, 1) * (0.09 + s.rough * 9), t, 0.1);
     this.road.filter.frequency.setTargetAtTime(300 + v * 28 + s.rough * 26000, t, 0.1);
     this.tyres.gain.gain.setTargetAtTime(clamp(s.slip * 1.6 - 0.15, 0, 1) * clamp(v / 9, 0, 1) * (s.rough ? 0.02 : 0.16) * (1 - s.wet * 0.7), t, 0.05);

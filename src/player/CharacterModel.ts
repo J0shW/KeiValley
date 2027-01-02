@@ -89,7 +89,7 @@ export class CharacterModel {
   footfalls = 0;
 
   /** Comes with a skeleton but no body yet: `sketch` and `refine` fetch that. */
-  constructor(private who: string, private look: Look) {
+  constructor(private who: string, public look: Look) {
     const REST = (this.at = rest(look));
     const size = (look.height ?? 1) * (look.child ? 0.72 : 1);
     for (const b of BONES) {

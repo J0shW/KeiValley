@@ -16,6 +16,8 @@ export interface CameraSubject {
   body: Object3D;
   /** Sit back this far instead, to take in more than one person. */
   from?: number;
+  /** Nothing to sit in, so always from behind. */
+  open?: boolean;
   /** On foot, but aboard something: swing round behind it as it goes. */
   trail?: { yaw: number; pace: number };
 }
@@ -98,11 +100,11 @@ export class CameraRig {
   get heading() { return this.yaw; }
   get look() { return this.camera.getWorldDirection(new Vector3()); }
   /** Cut straight to the usual view of someone facing `yaw`, on foot or at the wheel. */
-  cut(yaw: number, driving: boolean) {
+  cut(yaw: number, driving: boolean, open = false) {
     this.yaw = yaw;
     this.offset = 0;
     this.mix = driving ? 1 : 0;
-    this.aboard = driving && 'eye' in VIEWS[this.view] ? 1 : 0;
+    this.aboard = driving && !open && 'eye' in VIEWS[this.view] ? 1 : 0;
     this.ready = false; Object.assign(this.peek, { yaw: 0, pitch: 0, to: AROUND[0], bad: 0, good: 0, next: 0, hung: 0 });
   }
   /** How far off whoever it's following is. */
@@ -116,7 +118,7 @@ export class CameraRig {
     // Mode blend: constant duration, eased at both ends
     this.mix = clamp(this.mix + (s.driving ? dt : -dt) / 1.1, 0, 1);
     const m = smoothstep(0, 1, this.mix);
-    const v = VIEWS[this.view], mounted = 'eye' in v;
+    const v = VIEWS[s.open && 'eye' in VIEWS[this.view] ? 'close' : this.view], mounted = 'eye' in v;
     if (mounted) this.mount = v;
     else { this.chase.dist = lerp(this.chase.dist, v.dist, damp(5, dt)); this.chase.height = lerp(this.chase.height, v.height, damp(5, dt)); }
     const riding = s.driving && mounted && this.mix > 0.5;

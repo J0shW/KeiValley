@@ -222,6 +222,8 @@ export class TruckModel {
   }
   private chainEnd = new Vector3();
   /** Tip the bed up by `angle` radians. The tailgate follows with `setHang`. */
+  /** Something strapped down in the bed, placed as if on the truck itself. */
+  carry(what: Group) { this.onTray.add(what); }
   setLift(angle: number) {
     this.lift = angle;
     this.tray.rotation.x = -angle;

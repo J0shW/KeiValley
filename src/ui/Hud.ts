@@ -2,7 +2,7 @@ import { SEASON_NAMES, type SeasonId } from '../world/Season';
 import type { Action } from '../interaction/Interaction';
 import type { Task } from '../story/Story';
 
-export type Mode = 'walk' | 'carry' | 'drive' | 'row';
+export type Mode = 'walk' | 'carry' | 'drive' | 'row' | 'ride';
 /** `short` is where it is in a word or two, for when there's little room. */
 export type Slip = Task & { distance: number; bearing: number; short?: string };
 
@@ -10,6 +10,7 @@ const GUIDE: Record<Mode, [string, string][]> = {
   walk: [['WASD', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['E', 'Interact'], ['F', 'Next note'], ['B', 'Bag'], ['L', 'Notebook'], ['J', 'Map']],
   carry: [['Mouse', 'Aim'], ['E', 'Set down'], ['R', 'Turn box'], ['WASD', 'Walk']],
   row: [['W S', 'Row'], ['A D', 'Turn'], ['Shift', 'Pull hard'], ['E', 'Cast, or ashore'], ['Mouse', 'Look'], ['B', 'Bag'], ['J', 'Map']],
+  ride: [['WASD', 'Ride'], ['Space', 'Brake'], ['V', 'View'], ['F', 'Next note'], ['R', 'Reset'], ['E', 'Get off']],
   drive: [['WASD', 'Drive'], ['Space', 'Handbrake'], ['H', 'Horn'], ['C', 'Cruise'], ['Q', 'Radio'], ['V', 'View'], ['F', 'Next note'], ['R', 'Reset'], ['E', 'Get out']],
 };
 
@@ -109,8 +110,8 @@ export class Hud {
     this.mode = mode; this.extra = extra;
     const keys = [...GUIDE[mode]]; if (extra && mode === 'drive') keys.splice(4, 0, ['T', extra]);
     this.guide.innerHTML = '<div data-key="Tab"><kbd>Tab</kbd><span>Hide</span></div>' + keys.map(([k, v]) => `<div data-key="${k}"><kbd>${k}</kbd><span>${v}</span></div>`).join('');
-    this.speed.classList.toggle('on', mode === 'drive');
-    document.body.classList.toggle('wheel', mode === 'drive');
+    this.speed.classList.toggle('on', mode === 'drive' || mode === 'ride');
+    document.body.classList.toggle('wheel', mode === 'drive' || mode === 'ride');
   }
 
   showGuide(on: boolean) { this.guide.classList.toggle('off', !on); }

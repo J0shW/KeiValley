@@ -7,6 +7,8 @@ const DEAD = 0.12;
 const RUN = 0.93; // pushing the stick to its edge runs
 const LOOK_GAIN = 2.1;
 
+/** Steered with one thumb, and pedals under the other. */
+const atWheel = (m: Mode | null) => m === 'drive' || m === 'ride';
 /** Where a left thumb rests: the bottom left corner. Everywhere else looks around. */
 const inCorner = (x: number, y: number) => x < Math.min(innerWidth * 0.46, 250) && y > innerHeight - Math.min(innerHeight * 0.55, 270);
 
@@ -17,6 +19,7 @@ const TAP = 280, STRAY = 10;
 const BUTTONS: Record<Mode, [string, string, string, (keyof typeof BUTTON_ICONS)?][]> = {
   walk: [['Space', 'Jump', 'a tool', 'jump'], ['KeyR', 'Switch seed', 'b tool swap'], ['Escape', 'Menu', 'top1', 'menu'], ['KeyB', 'Bag', 'top2', 'bag']],
   carry: [['Space', 'Jump', 'a tool', 'jump'], ['KeyR', 'Turn box', 'b tool', 'turn'], ['Escape', 'Menu', 'top1', 'menu']],
+  ride: [['KeyW', 'Go', 'gas'], ['KeyS', 'Brake', 'brake'], ['Escape', 'Menu', 'top1', 'menu'], ['KeyV', 'View', 'tool view', 'view'], ['KeyH', 'Horn', 'tool horn', 'horn'], ['KeyR', 'Get off', 'b tool swap']],
   row: [['Escape', 'Menu', 'top1', 'menu'], ['KeyB', 'Bag', 'top2', 'bag']],
   drive: [['KeyW', 'Go', 'gas'], ['KeyS', 'Brake', 'brake'], ['Escape', 'Menu', 'top1', 'menu'], ['KeyV', 'View', 'tool view', 'view'], ['KeyH', 'Horn', 'tool horn', 'horn'], ['Space', 'Park', 'tool park', 'park'], ['KeyC', 'Cruise', 'tool cruise', 'cruise'], ['KeyT', 'Song', 'tool song', 'song'], ['KeyT', 'Tip', 'tool tip', 'tip']],
 };
@@ -81,12 +84,12 @@ export class TouchControls {
 
   setMode(mode: Mode) {
     if (mode === this.mode) return;
-    const wheelChange = mode === 'drive' || this.mode === 'drive';
+    const wheelChange = atWheel(mode) || atWheel(this.mode);
     this.mode = mode;
     this.releaseKeys();
     // Picking something up mid-stride shouldn't interrupt walking; getting in or out should.
     if (wheelChange) this.releaseStick();
-    this.stick.classList.toggle('steer', mode === 'drive');
+    this.stick.classList.toggle('steer', atWheel(mode));
     this.buttons.replaceChildren(...BUTTONS[mode].map((b) => this.button(...b)));
   }
 
@@ -156,7 +159,7 @@ export class TouchControls {
   }
 
   private moveStick(dx: number, dy: number) {
-    const steering = this.mode === 'drive';
+    const steering = atWheel(this.mode);
     if (steering) dy = 0; // pedals do the rest
     const length = Math.hypot(dx, dy), k = length > RADIUS ? RADIUS / length : 1;
     this.knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;

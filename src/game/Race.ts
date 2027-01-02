@@ -30,6 +30,8 @@ const SHOW = 14.4, PODIUM = 9.5, CALLS = [3.9, 2.2, 0.7];
 
 /** `lap` is the time each would take alone, in the mud. `top` in m/s, `grip` through a bend, `slog` how much of it the mud takes away, and `climb` how much a hill does. */
 interface Entry { who: VillagerId; name: string; kind: RacerKind; what: string; color: number; lap: number; top: number; grip: number; slog: number; climb: number; pull: number; pass: string; passed: string; waiting: string[] }
+/** Nagi, once you've got the old bike. */
+const SINCE = ['I built this one out of two that didn\'t work. It\'s the same as yours, um, more or less.', 'Is the old one all right? It likes a minute to warm up when it\'s cold.'];
 const ENTRIES: Entry[] = [
   { who: 'nagi', name: 'Nagi', kind: 'dirtbike', what: 'Dirt bike', color: 0, lap: 127, top: 23, grip: 6.4, slog: 0.1, climb: 8, pull: 3.9, pass: 'Um! Sorry! On your left!', passed: 'Oh! Um. That was good!', waiting: ['Sorry, I\'m a bit nervous. Not about the riding. It\'s the people watching.', 'I ride it on Sundays, up behind Kitaura. There\'s nobody there. Um. It goes quite fast.'] },
   { who: 'kiyo', name: 'Kiyo', kind: 'ktruck', what: 'Kei truck', color: 1, lap: 133, top: 20, grip: 5.2, slog: 0.12, climb: 14, pull: 3.2, pass: 'Excuse me. Coming through.', passed: 'Well driven. I\'ll be along shortly.', waiting: ['I drive the tea lane every morning, before it\'s light. This is wider, and I can see.', 'Two minutes and a quarter is a good time. I\'ve done a little better than that.'] },
@@ -114,7 +116,7 @@ export class Race {
       `There are seven of you. The roads are closed until everybody's back, so nobody will be coming the other way. First place is ${yen(PRIZES[0])}, second is ${yen(PRIZES[1])} and third is ${yen(PRIZES[2])}.`, 'If you go off the road, you can be put back on it. The clock won\'t stop.'], [go, no]);
   }
   /** What the others say while they're standing about. */
-  chat(id: VillagerId) { const e = ENTRIES.find((q) => q.who === id); return e && this.open && this.posted.has(id) ? e.waiting[(this.state.s.day + (this.mine++)) % e.waiting.length] : null; }
+  chat(id: VillagerId) { const e = ENTRIES.find((q) => q.who === id), says = id === 'nagi' && this.state.s.bike ? SINCE : e?.waiting; return says && this.open && this.posted.has(id) ? says[(this.state.s.day + (this.mine++)) % says.length] : null; }
 
   private begin() {
     this.onCut(() => {

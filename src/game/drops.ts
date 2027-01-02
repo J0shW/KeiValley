@@ -5,11 +5,11 @@ import type { Truck } from '../vehicle/Truck';
 
 export interface Drop { x: number; z: number; r: number }
 
-/** Packages set down inside an area: not in your arms, not still in the truck, not already handed over. */
+/** Packages set down inside an area: not in your arms, not still in the truck or on the bike, not already handed over. */
 export function setDown(cargo: Cargo, truck: Truck, at: Drop, want?: (kind: CargoKind) => boolean) {
   const v = new Vector3();
   return cargo.items.filter((i) => {
-    if (i.spent || i === cargo.held || !i.body.isEnabled() || (want && !want(i.kind))) return false;
+    if (i.spent || i.racked || i === cargo.held || !i.body.isEnabled() || (want && !want(i.kind))) return false;
     const t = i.body.translation();
     return Math.hypot(t.x - at.x, t.z - at.z) < at.r && !truck.inBed(truck.toLocal(v.copy(t), v), 0.1);
   });

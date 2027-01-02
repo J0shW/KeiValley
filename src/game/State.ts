@@ -87,7 +87,7 @@ export interface GameState {
   radio: number;
   /** Title of whatever the arrow points to. Empty for nothing at all. */
   following: string;
-  cargo: { kind: CargoKind; p: number[]; q: number[]; job?: string; held?: boolean; /** Of the truck's load, on it or fallen off it. */ off?: boolean; left?: number }[] | null;
+  cargo: { kind: CargoKind; p: number[]; q: number[]; job?: string; held?: boolean; /** Of the truck's load, on it or fallen off it. */ off?: boolean; /** Tied on the back of the bike. */ racked?: boolean; left?: number }[] | null;
   truck: number[] | null;
   /** Where you were, and whether that was behind the wheel. Missing from older saves. */
   you: { p: number[]; yaw: number; driving: boolean } | null;
@@ -152,6 +152,8 @@ export interface GameState {
   wish?: { day: number; luck: Luck };
   /** Kiyo's tea: baskets in, how fresh they were all told, whose have been taken, how many pinches of your own row are done, and what it was called. */
   tea?: { day: number; in: number; good: number; taken: number[]; picked: number; done?: boolean; coal?: number; name?: string; named?: number; years?: number };
+  /** Nagi's old bike: where it stands and which way it points, and whether it's in the back of the truck or you're on it. */
+  bike?: { at: number[]; on?: 'truck' | 'me' };
   /** The mud race: the day of the last one, how many you've finished, won, and the best you've done. */
   race?: { day: number; years: number; won?: number; best?: number; place?: number };
   /** Kanbe's logs: how many are in, how many were dropped, and how far the big one has got. */

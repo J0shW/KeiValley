@@ -23,6 +23,8 @@ export interface CargoItem {
   left?: number;
   /** Gone over the side, and not to be held on by anything. */
   loose?: boolean;
+  /** Tied to the back of the bike, and going wherever that goes. */
+  racked?: boolean;
   /** Seconds since it was put out, while it's still popping into place. */
   age?: number;
 }
@@ -109,7 +111,7 @@ export class Cargo {
   /** Put out whatever a job needs, topping up anything lost and bringing back anything left lying about. */
   supply(job: string, need: Partial<Record<CargoKind, number>>, [x, z]: [number, number], drop: { x: number; z: number; r: number }, ground: (x: number, z: number) => number) {
     const lift = ground(x, z) - this.terrain.heightAt(x, z), loaded = this.loaded();
-    for (const i of this.items.filter((i) => i.job === job && !i.spent && i !== this.held && !loaded.includes(i))) {
+    for (const i of this.items.filter((i) => i.job === job && !i.spent && !i.racked && i !== this.held && !loaded.includes(i))) {
       const t = i.body.translation();
       if (Math.hypot(t.x - x, t.z - z) > 14 && Math.hypot(t.x - drop.x, t.z - drop.z) > drop.r) this.remove(i);
     }
@@ -127,7 +129,7 @@ export class Cargo {
     const loaded = this.loaded(), me = this.player.position;
     let best: { x: number; z: number } | null = null, d = Infinity;
     for (const i of this.items) {
-      if (i.job !== job || i.spent || i === this.held || loaded.includes(i)) continue;
+      if (i.job !== job || i.spent || i.racked || i === this.held || loaded.includes(i)) continue;
       const t = i.body.translation(), far = Math.hypot(t.x - me.x, t.z - me.z);
       if (Math.hypot(t.x - drop.x, t.z - drop.z) > drop.r && far < d) { d = far; best = { x: t.x, z: t.z }; }
     }
@@ -174,7 +176,7 @@ export class Cargo {
   /** Items currently riding in the bed. */
   loaded() {
     const l = new Vector3();
-    return this.items.filter((i) => i !== this.held && i.body.isEnabled() && this.truck.inBed(this.truck.toLocal(new Vector3().copy(i.body.translation()), l), 0.05));
+    return this.items.filter((i) => i !== this.held && !i.racked && i.body.isEnabled() && this.truck.inBed(this.truck.toLocal(new Vector3().copy(i.body.translation()), l), 0.05));
   }
 
   /** Best package to grab: whatever the camera points at, else the nearest one in front. */
@@ -206,7 +208,18 @@ export class Cargo {
     this.marker.scale.copy(item.half).multiplyScalar(2).addScalar(0.03);
   }
 
+  /** Out of your arms, and into something else's keeping. */
+  release(item: CargoItem) { if (this.held !== item) return; this.held = null; this.player.carrying = false; item.body.setEnabled(true); }
+  /** Held fast by something: it can be seen and reached, but not knocked about. */
+  stiffen(item: CargoItem, on: boolean) {
+    const b = item.body; this.still.delete(b); this.seats.delete(item); this.lashed.delete(item); this.aboard.delete(item); item.loose = false;
+    b.setBodyType(on ? RAPIER.RigidBodyType.KinematicPositionBased : RAPIER.RigidBodyType.Dynamic, true); for (let k = 0; k < b.numColliders(); k++) b.collider(k).setSensor(on); if (on) b.setEnabled(true);
+  }
+  /** Where it has been taken to. */
+  carry(item: CargoItem, p: Vector3, q: Quaternion) { item.body.setTranslation(p, false); item.body.setRotation(q, false); this.physics.snap(item.body); }
+
   pickUp(item: CargoItem) {
+    if (item.racked) { item.racked = false; this.stiffen(item, false); }
     this.held = item; item.loose = false;
     this.seats.delete(item); this.lashed.delete(item); this.aboard.delete(item);
     this.pickT = 0;
@@ -343,7 +356,7 @@ export class Cargo {
   private still = new Set<RAPIER.RigidBody>();
   private settleFar() {
     const me = this.player.position, truck = this.truck.body;
-    for (const b of [truck, ...this.items.map((i) => i.body)]) {
+    for (const b of [truck, ...this.items.filter((i) => !i.racked).map((i) => i.body)]) {
       const t = b.translation(), far = Math.hypot(t.x - me.x, t.z - me.z), held = this.still.has(b);
       if (!held && far > 340 && b.isEnabled()) { this.still.add(b); b.setEnabled(false); }
       else if (held && far < 280) { this.still.delete(b); b.setEnabled(true); }
@@ -365,7 +378,7 @@ export class Cargo {
     this.truck.payload = this.truck.ballast;
     for (const item of this.items) {
       const b = item.body;
-      if (!b.isEnabled()) continue;
+      if (!b.isEnabled() || item.racked) continue;
       c.copy(b.translation());
       v.copy(b.linvel());
 
@@ -464,7 +477,7 @@ export class Cargo {
     const at = this.truck.body.translation();
     for (const item of this.items) {
       const b = item.body, p = b.translation();
-      if (!b.isEnabled() || Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z) > 3.5) continue;
+      if (!b.isEnabled() || item.racked || Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z) > 3.5) continue;
       this.truck.toLocal(l.copy(p), l);
       this.extent(item, iq, e);
       const riding = this.seats.has(item);
@@ -496,7 +509,7 @@ export class Cargo {
     const lifted = this.truck.surface(), l = new Vector3();
     for (const item of this.items) {
       const b = item.body, p = b.translation();
-      if (!b.isEnabled()) continue;
+      if (!b.isEnabled() || item.racked) continue;
       let up = lifted && this.truck.inBed(this.truck.toLocal(l.copy(p), l).setY(l.y + lifted), 0.05) ? lifted : 0;
       const least = Math.min(item.half.x, item.half.y, item.half.z), top = this.terrain.topAt(p.x, p.z, p.y), sunk = top < 0.2 ? 0 : top + least * 0.4 - p.y - up;
       if (sunk > 0) up += sunk;
@@ -524,7 +537,7 @@ export class Cargo {
     const { bed } = TRUCK, iq = this.truck.rotation().invert(), l = new Vector3(), e = new Vector3(), at = this.truck.body.translation();
     return this.items.some((item) => {
       const p = item.body.translation();
-      if (!item.body.isEnabled() || Math.hypot(p.x - at.x, p.z - at.z) > 4.5) return false;
+      if (!item.body.isEnabled() || item.racked || Math.hypot(p.x - at.x, p.z - at.z) > 4.5) return false;
       this.truck.toLocal(l.copy(p), l); this.extent(item, iq, e);
       if (l.y - e.y > bed.floor + bed.gate - 0.01 || l.y + e.y < bed.floor + 0.02) return false;
       if (id === 'tail') return l.z - e.z < bed.rear - 0.015 && l.z + e.z > bed.rear - bed.gate && Math.abs(l.x) - e.x < bed.halfWidth;
@@ -536,7 +549,7 @@ export class Cargo {
   /** Is anything resting only on the tailgate, and about to lose it? */
   onTail() {
     const { bed } = TRUCK, l = new Vector3();
-    return this.truck.level && this.items.some((i) => { if (!i.body.isEnabled()) return false; this.truck.toLocal(l.copy(i.body.translation()), l); return Math.abs(l.x) < bed.halfWidth && l.z < bed.rear && l.z > bed.rear - bed.gate - 0.6 && l.y > bed.floor && l.y < bed.floor + 1.5; });
+    return this.truck.level && this.items.some((i) => { if (!i.body.isEnabled() || i.racked) return false; this.truck.toLocal(l.copy(i.body.translation()), l); return Math.abs(l.x) < bed.halfWidth && l.z < bed.rear && l.z > bed.rear - bed.gate - 0.6 && l.y > bed.floor && l.y < bed.floor + 1.5; });
   }
 
   /** Is this part of the truck's load, on it or fallen off it? */
@@ -547,7 +560,7 @@ export class Cargo {
   private spilt(loaded: CargoItem[]) {
     const at = this.truck.body.translation();
     return this.items.filter((i) => {
-      if (!this.aboard.has(i) || i.spent || i === this.held || i === this.tween?.item || loaded.includes(i)) return false;
+      if (!this.aboard.has(i) || i.racked || i.spent || i === this.held || i === this.tween?.item || loaded.includes(i)) return false;
       const p = i.body.translation();
       return Math.hypot(p.x - at.x, p.z - at.z) < SPILT;
     });
@@ -587,7 +600,7 @@ export class Cargo {
   private makeRoom(load: CargoItem[]) {
     const l = new Vector3();
     for (const item of this.items) {
-      if (load.includes(item) || item === this.held || !item.body.isEnabled()) continue;
+      if (load.includes(item) || item.racked || item === this.held || !item.body.isEnabled()) continue;
       const r = Math.max(item.half.x, item.half.z);
       this.truck.toLocal(l.copy(item.body.translation()), l);
       if (Math.abs(l.x) > 0.8 + r || Math.abs(l.z) > 1.8 + r || l.y < -1.5 || l.y > 2) continue;

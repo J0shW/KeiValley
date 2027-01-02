@@ -62,6 +62,8 @@ export class Player {
   private going = 0;
   forward(out = new Vector3()) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
 
+  /** In or on something, and not on your own two feet. */
+  get away() { return !this.active; }
   /** Switch the capsule off while driving. */
   setActive(on: boolean) {
     this.active = on;

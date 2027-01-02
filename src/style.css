@@ -375,6 +375,8 @@ body:is(.reading, .paneled, .film)::before { opacity: 0; }
 .singing #touch .song, .tipped #touch .tip, .cruising #touch .cruise { background-color: var(--sun); color: var(--night); border-radius: 12px; text-shadow: none; }
 #touch .a, #touch .b { right: var(--r); bottom: var(--b); width: 62px; height: 62px; }
 #touch .b { right: calc(var(--r) + 70px); }
+/* On the bike there's nothing else in that corner of the row */
+.wheel #touch .swap { border-radius: 23px; right: var(--r); bottom: calc(var(--b) + 101px); width: calc(var(--w) * 2 + 6px); height: 46px; font-size: 15px; border-color: #fff0d680; background-color: #2a1c1080; }
 #touch .top1, #touch .top2 { right: var(--r); top: var(--t); width: 50px; height: 50px; border-radius: 50%; }
 #touch .top2 { top: calc(var(--t) + 58px); }
 #touch .swap { visibility: hidden; }
@@ -457,7 +459,7 @@ body.touch { --l: calc(14px + env(safe-area-inset-left)); --r: calc(14px + env(s
 .quiet #touch .park { transition-delay: 0.14s; }
 .quiet #touch .cruise { transition-delay: 0.21s; }
 /* Except whatever is switched on */
-.wheel.quiet.cruising #touch .cruise, .wheel.quiet.singing #touch .song, .wheel.quiet.tipready #touch .tip { opacity: 1; transform: none; pointer-events: auto; }
+.wheel.quiet.alt #touch .swap, .wheel.quiet.cruising #touch .cruise, .wheel.quiet.singing #touch .song, .wheel.quiet.tipready #touch .tip { opacity: 1; transform: none; pointer-events: auto; }
 
 /* The keys go too, bar the one that brings them back */
 .quiet #guide div { opacity: 0; transform: translateY(12px); transition-duration: 0.8s; }

@@ -6,7 +6,7 @@ import type { Terrain } from '../world/Terrain';
 /** What's in view: the middle of it, how far across the shorter side goes in metres, and the size of the paper. */
 export interface Frame { cx: number; cz: number; span: number; w: number; h: number }
 interface At { x: number; z: number }
-export interface Marks { player: At; yaw: number; driving: boolean; truck: At; people: { id: VillagerId; x: number; z: number }[]; goals: (At & { on: boolean })[]; way?: readonly XZ[] }
+export interface Marks { player: At; yaw: number; driving: boolean; truck: At; /** Yours, if you have one and it's standing about somewhere. */ bike?: At | null; people: { id: VillagerId; x: number; z: number }[]; goals: (At & { on: boolean })[]; way?: readonly XZ[] }
 interface Sheet { span: number; cx: number; cz: number; whole: boolean }
 
 const ISLAND_SHEET: Sheet = { span: 720, cx: 78, cz: -84, whole: false }, REGION_SHEET: Sheet = { span: 4260, cx: 640, cz: -1190, whole: true };
@@ -144,6 +144,7 @@ export class IslandMap {
     const goals = o.goals.filter((t) => !Number.isNaN(t.x) && seen(t)), pins = (on: boolean) => { for (const t of goals) if (t.on === on) pin(g, px(t.x), pz(t.z), on); };
     pins(false);
     if (HOUSE && home && seen(HOUSE)) house(g, home.x, home.y);
+    if (o.bike && seen(o.bike)) cycle(g, px(o.bike.x), pz(o.bike.z));
     if (!o.driving && seen(o.truck)) parked(g, left.x, left.y);
     pins(true);
     g.beginPath(); g.arc(you.x, you.y, 21, 0, 7); g.fillStyle = '#fff0d626'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff0d6a0'; g.stroke();
@@ -174,6 +175,12 @@ export const house = (g: CanvasRenderingContext2D, x: number, y: number, k = 1) 
   g.beginPath(); g.rect(-1.8, 2.6, 3.6, 5.4); g.fillStyle = '#1f160e'; g.fill();
   g.beginPath(); g.moveTo(-10, 0.4); g.lineTo(0, -9); g.lineTo(10, 0.4); g.closePath(); ink(g, '#e0663a');
   g.restore();
+};
+/** The bike, the same way round. */
+export const cycle = (g: CanvasRenderingContext2D, x: number, y: number, k = 1) => {
+  g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = g.lineCap = 'round';
+  const frame = () => { g.beginPath(); g.moveTo(-5.5, 3); g.lineTo(-3.5, -2.5); g.lineTo(1.5, -1.5); g.lineTo(3.6, -5.5); g.lineTo(5.8, 3); g.moveTo(-6.5, -3); g.lineTo(-1, -3); g.moveTo(1.8, -6); g.lineTo(4.4, -5.5); }, wheels = (r: number) => { for (const at of [-5.5, 5.8]) { g.beginPath(); g.arc(at, 3.2, r, 0, 7); g.stroke(); } };
+  g.strokeStyle = '#1f160ec0'; g.lineWidth = 5.5; frame(); g.stroke(); wheels(3.1); g.strokeStyle = '#fffaf0'; g.lineWidth = 1.8; wheels(3.1); g.strokeStyle = '#ef6a4c'; g.lineWidth = 2.6; frame(); g.stroke(); g.restore();
 };
 /** The truck, from the side, with nobody in it. */
 export const parked = (g: CanvasRenderingContext2D, x: number, y: number, k = 1) => {
